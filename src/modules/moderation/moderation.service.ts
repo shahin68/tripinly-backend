@@ -324,10 +324,20 @@ export class ModerationService {
 
   /** A suspended account active again; the app greets it once (GET /me welcomeBack). */
   async restoreUser(userId: string): Promise<void> {
-    const { count } = await this.prisma.user.updateMany({
-      where: { id: userId, status: 'suspended' },
-      data: { status: 'active', restoredAt: new Date() },
-    });
+    const now = new Date();
+    const [, { count }] = await this.prisma.$transaction([
+      // An admin gave the account a fresh start (Shahin, 2026-11-29): its
+      // strikes go, so one more hidden item doesn't suspend it again. First,
+      // while the account still reads as suspended.
+      this.prisma.userStrike.updateMany({
+        where: { userId, removedAt: null, user: { status: 'suspended' } },
+        data: { removedAt: now },
+      }),
+      this.prisma.user.updateMany({
+        where: { id: userId, status: 'suspended' },
+        data: { status: 'active', restoredAt: now },
+      }),
+    ]);
     if (count === 0) return;
     await this.revocations.clear(userId);
     // Their spots are back on the map.

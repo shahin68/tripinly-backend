@@ -90,7 +90,7 @@ export class DecideAppealDto {
   @ApiProperty({
     enum: APPEAL_DECISIONS,
     description:
-      'restore: the spot or photo is back exactly as before (a new spot with a fresh APP_SPOT_TRIAL_DAYS) and its strike removed, or the account active again. uphold: it stays as it is.',
+      'restore: the spot or photo is back exactly as before (a new spot with a fresh APP_SPOT_TRIAL_DAYS) and its strike removed, or the account active again with all its strikes cleared. uphold: it stays as it is.',
   })
   @IsIn(APPEAL_DECISIONS)
   decision!: (typeof APPEAL_DECISIONS)[number];

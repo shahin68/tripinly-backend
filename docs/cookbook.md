@@ -414,7 +414,7 @@ the map with no trip. It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same
 **Appeal endpoints** (for an admin tool or curl until the admin page exists): `GET /v1/admin/appeals?status=open`
 (oldest first) and `PATCH /v1/admin/appeals/{id}` with `{ "decision": "restore" | "uphold", "note": "…" }`. Restore
 puts the spot or photo back exactly as before (a new spot gets fresh days) and removes its strike, or makes a suspended
-account active again. Dismissing a report that hid something by itself (`auto_hide`) restores it too.
+account active again and clears all its strikes (a fresh start). Dismissing a report that hid something by itself (`auto_hide`) restores it too.
 
 **Before release, once:** reset the test flames on custom spots. On the worker (Railway shell):
 `npm run spots:reset-flames -- --yes`. It deletes flames on custom spots (never on OSM places) and their `place_hot`

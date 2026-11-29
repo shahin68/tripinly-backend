@@ -1031,7 +1031,7 @@ model UserStrike {
   targetId   String           @db.Uuid
   reason     ReportReason
   createdAt  DateTime         @default(now())
-  /// Set when an appeal restores the item.
+  /// Set when an appeal restores the item, or an admin restores the account.
   removedAt  DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

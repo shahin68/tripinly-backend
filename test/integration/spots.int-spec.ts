@@ -480,6 +480,11 @@ describe('Custom spots on the map (integration)', () => {
         'open',
       );
 
+      expect(
+        await prisma.userStrike.count({
+          where: { userId: alice.userId, removedAt: null },
+        }),
+      ).toBe(1);
       const [appeal] = (await as(admin).get('/v1/admin/appeals').expect(200))
         .body.items as { id: string; targetType: string }[];
       expect(appeal.targetType).toBe('user');
@@ -487,6 +492,12 @@ describe('Custom spots on the map (integration)', () => {
         .patch(`/v1/admin/appeals/${appeal.id}`)
         .send({ decision: 'restore' })
         .expect(200);
+      // A fresh start: the restore clears every strike.
+      expect(
+        await prisma.userStrike.count({
+          where: { userId: alice.userId, removedAt: null },
+        }),
+      ).toBe(0);
       const back = await signIn().expect(200);
       const me = () =>
         request(app.getHttpServer())
