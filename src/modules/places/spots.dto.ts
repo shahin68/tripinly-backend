@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { PageQueryDto } from '../../common/pagination/pagination';
 import { LocationDto, PLACE_CATEGORIES } from '../markers/markers.dto';
+import { UserSummaryDto } from '../users/user-summary';
 import { MySpotDto, PlaceItemDto } from './places.dto';
 
 const trim = ({ value }: { value: unknown }) =>
@@ -60,6 +61,14 @@ export class SimilarSpotDto extends PlaceItemDto {
       'A custom spot someone made; false: an OpenStreetMap place ("Map place", credit OpenStreetMap)',
   })
   isSpot: boolean;
+
+  @ApiProperty({
+    type: UserSummaryDto,
+    nullable: true,
+    description:
+      "Who made this spot, credited as 'Spot by': set for a spot on the map (new or hot) while the maker's account is active; null for OSM places and for one of mine off the map",
+  })
+  addedBy: UserSummaryDto | null;
 
   @ApiProperty({
     type: [String],

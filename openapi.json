@@ -8674,6 +8674,16 @@
             "type": "boolean",
             "description": "A custom spot someone made; false: an OpenStreetMap place (\"Map place\", credit OpenStreetMap)"
           },
+          "addedBy": {
+            "nullable": true,
+            "description": "Who made this spot, credited as 'Spot by': set for a spot on the map (new or hot) while the maker's account is active; null for OSM places and for one of mine off the map",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserSummaryDto"
+              }
+            ]
+          },
           "photoThumbUrls": {
             "description": "Up to 3 of its photos, best first (the same rule as coverThumbUrl); signed, valid ≥ 1 h",
             "type": "array",
@@ -8704,6 +8714,7 @@
           "description",
           "isMine",
           "isSpot",
+          "addedBy",
           "photoThumbUrls",
           "tripCount"
         ]

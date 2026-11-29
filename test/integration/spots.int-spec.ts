@@ -177,7 +177,12 @@ describe('Custom spots on the map (integration)', () => {
         .send({ name: 'benchie', location: NEAR })
         .expect(200);
       expect(similar.body.matches).toContainEqual(
-        expect.objectContaining({ id: placeId, isSpot: true, isMine: false }),
+        expect.objectContaining({
+          id: placeId,
+          isSpot: true,
+          isMine: false,
+          addedBy: expect.objectContaining({ id: alice.userId }),
+        }),
       );
       const none = await as(bob)
         .post('/v1/places/similar')
@@ -272,6 +277,10 @@ describe('Custom spots on the map (integration)', () => {
         [offMap, privateStop.placeId as string].sort(),
       );
       expect(matches.every((m) => m.isMine)).toBe(true);
+      // Mine off the map or private: no "Spot by".
+      expect(
+        (similar.body.matches as { addedBy: unknown }[]).map((m) => m.addedBy),
+      ).toEqual([null, null]);
       // Someone else sees neither: one is off the map, the other private, and the names differ.
       const bobs = await as(bob)
         .post('/v1/places/similar')

@@ -16,6 +16,7 @@ import { Prisma, type ReportReason } from '../../generated/prisma/client';
 import { MARKER_INCLUDE, toMarkerDto } from '../markers/markers.dto';
 import { BlocksService } from '../moderation/blocks.service';
 import { thumbUrl } from '../photos/photo-keys';
+import { USER_SUMMARY_SELECT, toUserSummary } from '../users/user-summary';
 import { normalizeUsername } from '../users/username';
 import type { TripSummaryPageDto } from '../trips/trips.dto';
 import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
@@ -115,11 +116,13 @@ export class SpotsService {
           description: string | null;
           isMine: boolean;
           isSpot: boolean;
+          makerId: string | null;
         })[]
       >`
         SELECT ${PLACE_COLUMNS}, p.description,
                (p.source = 'user' AND p."createdById" IS NOT DISTINCT FROM ${userId}::uuid) AS "isMine",
-               p.source = 'user' AS "isSpot"
+               p.source = 'user' AS "isSpot",
+               CASE WHEN p.source = 'user' AND ${LISTED} THEN p."createdById" END AS "makerId"
         FROM places p
         WHERE p.id = ANY(${ids}::uuid[])`,
       this.prisma.$queryRaw<{ placeId: string; id: string }[]>`
@@ -144,6 +147,18 @@ export class SpotsService {
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const ordered = ids.flatMap((id) => byId.get(id) ?? []);
+    // "Spot by": the maker of a spot on the map, while their account is active
+    // (makers with a block either way never reach the check).
+    const makerIds = [...new Set(ordered.flatMap((row) => row.makerId ?? []))];
+    const makers = new Map(
+      (makerIds.length === 0
+        ? []
+        : await this.prisma.user.findMany({
+            where: { id: { in: makerIds }, status: 'active' },
+            select: USER_SUMMARY_SELECT,
+          })
+      ).map((user) => [user.id, toUserSummary(user, this.storage)]),
+    );
     const items = await this.places.personalize(
       userId,
       ordered.map((row) => toPlaceItem(row, lang, this.brands)),
@@ -154,6 +169,7 @@ export class SpotsService {
       description: ordered[index].description,
       isMine: ordered[index].isMine,
       isSpot: ordered[index].isSpot,
+      addedBy: makers.get(ordered[index].makerId ?? '') ?? null,
       photoThumbUrls: photos
         .filter((photo) => photo.placeId === item.id)
         .flatMap((photo) => thumbUrl(this.storage, photo.id) ?? []),
