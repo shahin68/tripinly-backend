@@ -599,3 +599,7 @@ goes live (tracked in the release checklist):
   staging. The api's pre-deploy runs every migration on the empty database. Then load the shared data again: the OSM
   import for each region (with QRank), the worker's Commons place-image sync, brand logos (re-upload, or copy the
   `brands` rows and their R2 files), transit builds, and the legal documents. No tester seeds.
+- **Staging is reset after that** (Shahin, 2026-11-29): its user data (accounts, trips and stops, photos, comments,
+  likes and flames, follows, notifications, reports) goes with its R2 files, its shared data (OSM places, Commons
+  images, brands, transit, legal documents) stays, so staging stays as close to production as possible. A staging-only
+  script, built at the release, runs the full account deletion for every account; then the tester seeds.
