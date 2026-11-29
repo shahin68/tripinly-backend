@@ -183,28 +183,51 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_AROUND_MAX_PINS`           | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring          |
 | `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches          |
 | `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                       |
-| `APP_PLACE_PHOTO_PIN_MIN_LIKES` | 3       | ≥ 1       |     | Likes from others before a stop photo can represent its place |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 1       | ≥ 1       |     | Hot count from which a place ranks by flames instead of fame  |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–1000    |     | The bar: flames from which a place is a hot spot (section 8a) |
 | `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                         |
 | `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's "near me"                                 |
 
 "Showing more photos on pins" (which of these to turn, biggest effect first) is in `docs/deploy/railway-staging.md`.
 
+**Custom spots on the map (`APP_SPOT_…`, `APP_MAP_…`, reports and appeals)**
+
+All optional with safe defaults; what each rule does is in section 8a. None is sent to the apps except
+`APP_SPOT_DESCRIPTION_MAX_CHARS` (as `spotDescriptionMaxChars`); the apps never see the numbers behind the limits.
+
+| Variable                            | Default | Range                | What it changes                                                                                               |
+| ----------------------------------- | ------- | -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90                 | How long a new spot stays on the map to gather flames. **Also on the worker** (its 15-minute check uses it)   |
+| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | After a person's first spot goes on the map, how long until they can share the next one                       |
+| `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)     | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown |
+| `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168                | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…"     |
+| `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                     |
+| `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000              | Longest spot description. App: `spotDescriptionMaxChars`                                                      |
+| `APP_SPOT_MAX_RETRIALS`             | 1       | 0–5 (0 = none)       | How many times a maker can give a spot that left the map one more round                                       |
+| `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90 (0 = all count) | Reports from accounts younger than this don't count toward hiding (they still reach the admin queue)          |
+| `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100                | Counted reports that hide a spot or photo                                                                     |
+| `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20                 | Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker    |
+| `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20                 | Hidden spots or photos (strikes) that suspend the maker                                                       |
+| `APP_MAP_STRIKE_EXPIRY_DAYS`        | 365     | 30–3650              | How long a strike counts                                                                                      |
+| `APP_APPEAL_MAX_CHARS`              | 300     | 50–1000              | Longest appeal message (spots, photos, suspended accounts)                                                    |
+| `APP_REPORT_NOTE_MAX_CHARS`         | 1000    | 50–1000              | Longest note on a report                                                                                      |
+
 ### worker only
 
-| Variable                               | Default                         | Values                                | What it does                                                                                     |
-| -------------------------------------- | ------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` 🔑     | unset                           | the JSON, raw or base64               | Pushes. Unset: no pushes; the notification center and live updates still work                    |
-| `RESEND_API_KEY` 🔑, `EMAIL_FROM`      | unset                           | key + an address on a verified domain | Email (export ready, account deleted). Unset: skipped with a warning                             |
-| `REVENUECAT_API_KEY` 🔑                | unset                           | the same key as on the api            | Account deletion deletes the RevenueCat customer                                                 |
-| `NOTIFICATION_REPEAT_COOLDOWN_SECONDS` | 5                               | 0–300                                 | The same notification again from the same person within this time is dropped (0 = off)           |
-| `APP_NOTIFICATION_MILESTONES`          | `5,25,100,500,1000,5000`        | ascending counts, up to 20            | The like and flame counts that push, once each; other likes show only in the notification center |
-| `OSM_IMPORT_ENABLED`                   | `false`                         | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                |
-| `OSM_IMPORT_CRON`                      | `0 3 2 * *`                     | cron, UTC                             | When the monthly import runs                                                                     |
-| `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary` | Geofabrik paths                       | Which regions are imported                                                                       |
-| `OSM_IMPORT_TMP_DIR`                   | system temp                     | folder                                | Scratch space (a few GB per import)                                                              |
-| `GEOFABRIK_BASE_URL`, `QRANK_URL`      | Geofabrik, QRank                | URL                                   | Only for a mirror                                                                                |
-| `PLACE_IMAGES_SYNC_ENABLED`            | `false`                         | `true` / `false`                      | Copies Wikimedia images of places and brand logos into R2 (needs R2)                             |
+| Variable                               | Default                         | Values                                | What it does                                                                                                                                             |
+| -------------------------------------- | ------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` 🔑     | unset                           | the JSON, raw or base64               | Pushes. Unset: no pushes; the notification center and live updates still work                                                                            |
+| `RESEND_API_KEY` 🔑, `EMAIL_FROM`      | unset                           | key + an address on a verified domain | Email (export ready, account deleted). Unset: skipped with a warning                                                                                     |
+| `REVENUECAT_API_KEY` 🔑                | unset                           | the same key as on the api            | Account deletion deletes the RevenueCat customer                                                                                                         |
+| `NOTIFICATION_REPEAT_COOLDOWN_SECONDS` | 5                               | 0–300                                 | The same notification again from the same person within this time is dropped (0 = off)                                                                   |
+| `APP_NOTIFICATION_MILESTONES`          | `5,25,100,500,1000,5000`        | ascending counts, up to 20            | The like and flame counts that push, once each; other likes show only in the notification center                                                         |
+| `APP_SPOT_PUSH_COOLDOWN_DAYS`          | 14                              | 1–90                                  | A spot push ("getting hot", "hot spot", "off the map") goes out at most once per spot and kind in this time; a repeat only updates its row in the center |
+| `APP_SPOT_TRIAL_DAYS`                  | 14                              | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                         |
+| `OSM_IMPORT_ENABLED`                   | `false`                         | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                        |
+| `OSM_IMPORT_CRON`                      | `0 3 2 * *`                     | cron, UTC                             | When the monthly import runs                                                                                                                             |
+| `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary` | Geofabrik paths                       | Which regions are imported                                                                                                                               |
+| `OSM_IMPORT_TMP_DIR`                   | system temp                     | folder                                | Scratch space (a few GB per import)                                                                                                                      |
+| `GEOFABRIK_BASE_URL`, `QRANK_URL`      | Geofabrik, QRank                | URL                                   | Only for a mirror                                                                                                                                        |
+| `PLACE_IMAGES_SYNC_ENABLED`            | `false`                         | `true` / `false`                      | Copies Wikimedia images of places and brand logos into R2 (needs R2)                                                                                     |
 
 ### transit and transit-builder
 
@@ -354,6 +377,50 @@ timetable credit with public transport (sent by the api), Google's logo and noti
 downloads are fine.
 
 **Location** from Nearby and the map is used for the one query and never stored or logged.
+
+## 8a. Custom spots on the map
+
+A spot someone makes (not from OpenStreetMap) is private in their trip until they switch **Public** on. Then:
+
+1. **The check.** Before it goes on the map we look within `APP_SPOT_NEARBY_CHECK_METERS` for spots with a similar
+   name. If there are some, the app shows them ("Please check if your spot already exists"); the maker uses one or
+   says theirs is new.
+2. **The limits.** A person's first spot goes on the map at once. The next one waits `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS`
+   after the first (the app greys the switch with a short note). After that the only limit is the hidden cap
+   (`APP_SPOT_MAP_CAP` in `APP_SPOT_MAP_COOLDOWN_HOURS`); over it the spot stays private in the trip.
+3. **New on the map.** For `APP_SPOT_TRIAL_DAYS` everyone sees it with a small flame badge and can give it flames.
+   The maker's own flame never counts.
+4. **The bar.** When it reaches the bar (`APP_PLACE_RANK_MIN_HOT_COUNT`, or the bar it was made with if that was
+   lower) it becomes a **hot spot** and stays while it holds that many flames.
+5. **Off the map.** A new spot that ends its days below the bar, or a hot spot that drops below it, leaves the map.
+   It stays in every trip that has it; with no trip left it is deleted. The maker can **Retry** it
+   (`APP_SPOT_MAX_RETRIALS` times; switching Public on again counts as one), which keeps its flames and gives it fresh days.
+6. **Reports.** Reports count only from accounts older than `APP_REPORT_MIN_ACCOUNT_DAYS`. At
+   `APP_MAP_REPORTS_TO_HIDE` counted reports (or `APP_MAP_SEVERE_REPORTS_TO_HIDE` severe ones) a spot or photo is
+   hidden and its maker gets a strike. `APP_MAP_STRIKES_TO_SUSPEND` strikes within `APP_MAP_STRIKE_EXPIRY_DAYS`, or a
+   severe hide, suspend the account (signed out everywhere). Every report also reaches the admin queue.
+7. **Appeals.** The maker can appeal a hidden spot or photo once, and a suspended person can appeal from the sign-in
+   screen (up to `APP_APPEAL_MAX_CHARS`). An admin restores or upholds it on `/v1/admin/appeals`; the answer arrives as a
+   row in the notification center (a suspended person gets an email).
+
+**Pushes** to the maker: "Your spot is getting hot", "Your spot is a hot spot on the map", and "<name> is off the map
+for now" or "<name> cooled down". Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
+rest (on the map, noticed, hidden, appeal answer) are center only.
+
+**The worker's check** (`spots` queue, cron `*/15 * * * *`, starts with the worker, nothing to switch on) runs every
+15 minutes: it ends new spots' days, moves spots after a change of `APP_PLACE_RANK_MIN_HOT_COUNT` and deletes spots off
+the map with no trip. It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same value as on the api.
+
+**Appeal endpoints** (for an admin tool or curl until the admin page exists): `GET /v1/admin/appeals?status=open`
+(oldest first) and `PATCH /v1/admin/appeals/{id}` with `{ "decision": "restore" | "uphold", "note": "…" }`. Restore
+puts the spot or photo back exactly as before (a new spot gets fresh days) and removes its strike, or makes a suspended
+account active again. Dismissing a report that hid something by itself (`auto_hide`) restores it too.
+
+**Before release, once:** reset the test flames on custom spots. On the worker (Railway shell):
+`npm run spots:reset-flames -- --yes`. It deletes flames on custom spots (never on OSM places) and their `place_hot`
+notices, then recomputes the spots' states. Without `--yes` it changes nothing.
+
+**Raising or lowering a number** takes effect at once for every spot (the bar only up to each spot's own bar).
 
 ---
 

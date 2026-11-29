@@ -39,6 +39,16 @@ export class SessionRevocationService {
     }
   }
 
+  /** An account active again (an appeal lifted its suspension): new sign-ins work at once. */
+  async clear(userId: string): Promise<void> {
+    try {
+      await this.redis.del(key(userId));
+    } catch (error) {
+      // The mark expires within one access-token lifetime anyway.
+      this.logger.warn(`Could not clear the revocation mark: ${String(error)}`);
+    }
+  }
+
   /** The reason the user's sessions were revoked, or null. Fails open. */
   async reason(userId: string): Promise<RevocationReason | null> {
     try {

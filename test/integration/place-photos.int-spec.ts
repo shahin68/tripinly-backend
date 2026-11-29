@@ -115,26 +115,21 @@ describe('Place photos and stop deletion (integration)', () => {
       });
     });
 
-    it('also shows the liked public trip photos taken there, once each', async () => {
+    it('also shows the public trip photos taken there, once each, most liked first', async () => {
       const fan = await onboardedUser(app, 'fan');
       const stop = await addStop(owner, { placeId });
       const tripPhoto = await readyPhoto(app, owner, stop.id);
       const placePhoto = await readyPlacePhoto(app, editor, placeId);
-      const likeBoth = async (session: Session) => {
-        await as(session).put(`/v1/likes/photo/${tripPhoto}`).expect(200);
-        await as(session).put(`/v1/likes/photo/${placePhoto}`).expect(200);
-      };
 
-      // The uploader's own like doesn't count; two others aren't enough yet.
-      await as(owner).put(`/v1/likes/photo/${tripPhoto}`).expect(200);
-      await likeBoth(stranger);
-      await likeBoth(fan);
+      // No likes needed (Shahin, 2026-11-29); newest first while nobody liked them.
       expect((await placeGallery(stranger)).map((p) => p.id)).toEqual([
         placePhoto,
+        tripPhoto,
       ]);
 
-      await as(editor).put(`/v1/likes/photo/${tripPhoto}`).expect(200);
-      await as(owner).put(`/v1/likes/photo/${placePhoto}`).expect(200);
+      await as(stranger).put(`/v1/likes/photo/${tripPhoto}`).expect(200);
+      await as(fan).put(`/v1/likes/photo/${tripPhoto}`).expect(200);
+      await as(fan).put(`/v1/likes/photo/${placePhoto}`).expect(200);
       const gallery = await placeGallery(stranger);
       expect(gallery.map((p) => p.id)).toEqual([tripPhoto, placePhoto]);
       expect(gallery[0]).toMatchObject({ markerId: stop.id, placeId: null });
@@ -406,7 +401,12 @@ describe('Place photos and stop deletion (integration)', () => {
           .send({ title: 'Mine', visibility: 'public' })
           .expect(201)
       ).body as TripBody;
-      const theirs = await addStop(stranger, spot, other.days[0].id);
+      // A private spot isn't matched by name for others; they add it from the public trip.
+      const theirs = await addStop(
+        stranger,
+        { placeId: mine.placeId },
+        other.days[0].id,
+      );
       expect(theirs.placeId).toBe(mine.placeId);
       const photo = await readyPlacePhoto(app, editor, mine.placeId);
 

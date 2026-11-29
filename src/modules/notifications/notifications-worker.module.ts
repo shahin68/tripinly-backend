@@ -8,6 +8,7 @@ import { NotificationPlanner } from './notification-planner';
 import { NotificationPublisher } from './notification-publisher';
 import { NotificationRenderer } from './notification-renderer';
 import { NOTIFICATIONS_QUEUE } from './notifications.queue';
+import { SpotNoticesListener } from './spot-notices.listener';
 import { NotificationsProcessor } from './notifications.processor';
 import { PushProvider } from './push.provider';
 import { PushService } from './push.service';
@@ -27,6 +28,7 @@ import { PushService } from './push.service';
     { provide: PushProvider, useClass: FcmPushProvider },
     TripAccessService,
     BlocksService,
+    SpotNoticesListener,
   ],
 })
 export class NotificationsWorkerModule {}

@@ -46,6 +46,8 @@
     "violence": "Erőszak",
     "hate": "Gyűlöletbeszéd",
     "copyright": "Szerzői jog vagy tulajdon",
+    "fake_place": "Nem valós hely, vagy nem az, aminek mondja",
+    "child_safety": "Gyermekvédelem",
     "other": "Valami más"
   },
   "periods": {

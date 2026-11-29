@@ -8,6 +8,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma, type User } from '../../generated/prisma/client';
 import { DevicesService } from '../users/devices.service';
 import { AccessTokenService } from './access-token.service';
+import { AppealTokenService } from './appeal-token.service';
 import type { AuthTokensDto } from './auth.dto';
 import { RefreshTokenService } from './refresh-token.service';
 import type { VerifiedIdentity } from './identity/verified-identity';
@@ -29,6 +30,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accessTokens: AccessTokenService,
+    private readonly appealTokens: AppealTokenService,
     private readonly refreshTokens: RefreshTokenService,
     private readonly devices: DevicesService,
     config: ConfigService<Env, true>,
@@ -64,7 +66,7 @@ export class AuthService {
     let user: User;
     if (existing) {
       user = existing.user;
-      this.assertCanSignIn(user);
+      await this.assertCanSignIn(user);
       const changes: Prisma.AuthIdentityUpdateInput = {};
       if (identity.email && identity.email !== existing.email)
         changes.email = identity.email;
@@ -151,16 +153,34 @@ export class AuthService {
           },
           include: { user: true },
         });
-        this.assertCanSignIn(winner.user);
+        await this.assertCanSignIn(winner.user);
         return winner.user;
       }
       throw error;
     }
   }
 
-  private assertCanSignIn(user: User): void {
+  /**
+   * A suspended account gets ACCOUNT_SUSPENDED with a one-hour appeal token
+   * (appeal the suspension, or delete the account) and its appeal's status:
+   * none (show Appeal), open (Appeal sent) or upheld (stays suspended).
+   */
+  private async assertCanSignIn(user: User): Promise<void> {
     if (user.status === 'suspended') {
-      throw new AppException(ErrorCode.ACCOUNT_SUSPENDED, HttpStatus.FORBIDDEN);
+      const appeal = await this.prisma.appeal.findFirst({
+        where: { userId: user.id, targetType: 'user', targetId: user.id },
+        orderBy: { createdAt: 'desc' },
+        select: { status: true },
+      });
+      throw new AppException(
+        ErrorCode.ACCOUNT_SUSPENDED,
+        HttpStatus.FORBIDDEN,
+        {
+          appealToken: await this.appealTokens.issue(user.id),
+          appealStatus:
+            !appeal || appeal.status === 'restored' ? 'none' : appeal.status,
+        },
+      );
     }
     if (user.status !== 'active') {
       throw new AppException(

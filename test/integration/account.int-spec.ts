@@ -147,6 +147,53 @@ describe('Account deletion and export (integration)', () => {
       ).toBe('active');
     });
 
+    it("deletes every spot the maker made, leaving others' stops as plain stops", async () => {
+      const alice = await onboardedUser(app, 'alice');
+      const bob = await onboardedUser(app, 'bob');
+      const aliceTrip = await createTrip(alice, 'Vienna');
+      const spot = await as(alice)
+        .post(`/v1/days/${aliceTrip.days[0].id}/markers`)
+        .send({
+          name: 'Benchie',
+          location: { lat: 48.2, lng: 16.37 },
+          description: 'By the river',
+          putOnMap: true,
+        })
+        .expect(201);
+      const spotId = spot.body.placeId as string;
+      const bobTrip = await createTrip(bob, 'Mine');
+      const bobsStop = await as(bob)
+        .post(`/v1/days/${bobTrip.days[0].id}/markers`)
+        .send({ placeId: spotId })
+        .expect(201);
+      await as(bob).put(`/v1/places/${spotId}/hot`).expect(200);
+
+      await as(alice).delete('/v1/me').expect(202);
+      await eventually(
+        async () =>
+          (await prisma.user.count({ where: { id: alice.userId } })) === 0,
+        10_000,
+        'alice deleted',
+      );
+      expect(await prisma.place.count({ where: { id: spotId } })).toBe(0);
+      const stop = await prisma.marker.findUniqueOrThrow({
+        where: { id: bobsStop.body.id as string },
+        include: { place: true },
+      });
+      expect(stop.place).toMatchObject({
+        name: 'Benchie',
+        source: 'user',
+        mapState: 'private',
+        createdById: bob.userId,
+        description: null,
+      });
+      expect(
+        await prisma.like.count({
+          where: { targetType: 'place', targetId: spotId },
+        }),
+      ).toBe(0);
+    });
+
     it('works while a consent is still owed', async () => {
       const newcomer = await devSignIn(app, 'newcomer', 'Newcomer');
       await as(newcomer).delete('/v1/me').expect(202);

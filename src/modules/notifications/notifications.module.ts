@@ -5,6 +5,7 @@ import { NotificationRenderer } from './notification-renderer';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsListener } from './notifications.listener';
 import { NOTIFICATIONS_QUEUE } from './notifications.queue';
+import { SpotNoticesListener } from './spot-notices.listener';
 import { NotificationsService } from './notifications.service';
 
 /** API side: the in-app list and settings, and domain events → plan jobs. */
@@ -18,6 +19,7 @@ import { NotificationsService } from './notifications.service';
     NotificationsService,
     NotificationRenderer,
     NotificationsListener,
+    SpotNoticesListener,
   ],
 })
 export class NotificationsModule {}

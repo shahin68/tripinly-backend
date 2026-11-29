@@ -127,5 +127,41 @@
   "removed_from_trip": {
     "title": "{actor} removed you from {trip}",
     "body": "You can't see the trip any more."
+  },
+  "spot_on_map": {
+    "title": "Your spot is on the map",
+    "body": "{place} is on the map. Flames keep it there."
+  },
+  "spot_noticed": {
+    "title": "Your spot is getting noticed",
+    "body": "{place} got its first flame."
+  },
+  "spot_almost_hot": {
+    "title": "Your spot is getting hot",
+    "body": "{place} is one flame away from being a hot spot."
+  },
+  "spot_hot": {
+    "title": "Your spot is a hot spot on the map",
+    "body": "{place} is a hot spot now. Nice find!"
+  },
+  "spot_left_map": {
+    "title_spark": "{place} is off the map for now",
+    "body_spark": "Share your trip to gather flames.",
+    "title_hot": "{place} cooled down",
+    "body_hot": "Share your trip to make it hot again."
+  },
+  "spot_hidden": {
+    "title": "Your spot was hidden after reports",
+    "body": "{place}. Open it to see why."
+  },
+  "appeal_decided": {
+    "title_restored": "Your appeal was accepted",
+    "title_upheld": "Your appeal was declined",
+    "place_restored": "{place} is back on the map.",
+    "place_upheld": "{place} stays hidden.",
+    "photo_restored": "Your photo is back.",
+    "photo_upheld": "Your photo stays hidden.",
+    "user_restored": "Your account is active again.",
+    "user_upheld": "Your account stays suspended."
   }
 }

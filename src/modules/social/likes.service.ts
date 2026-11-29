@@ -7,6 +7,10 @@ import { Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
 import { PlaceMatchingService } from '../places/place-matching.service';
 import { recomputePopularity } from '../places/popularity';
+import {
+  type SpotChange,
+  SpotStateService,
+} from '../places/spot-state.service';
 import { TripAccessService } from '../trips/trip-access.service';
 import type {
   HotStateDto,
@@ -48,6 +52,7 @@ export class LikesService {
     private readonly blocks: BlocksService,
     private readonly places: PlaceMatchingService,
     private readonly events: EventEmitter2,
+    private readonly spots: SpotStateService,
   ) {}
 
   like(
@@ -95,7 +100,7 @@ export class LikesService {
   ): Promise<number> {
     const target = await this.resolve(userId, targetType, targetId);
 
-    const { changed, likeCount } = await this.prisma.$transaction(
+    const { changed, likeCount, spotChanges } = await this.prisma.$transaction(
       async (tx) => {
         await lockTarget(tx, targetType, targetId);
         let changed: boolean;
@@ -114,15 +119,20 @@ export class LikesService {
         if (changed && targetType !== 'place') {
           await moveCount(tx, targetType, targetId, liked ? 1 : -1);
         }
+        let spotChanges: SpotChange[] = [];
         if (changed && target.placeId) {
           await recomputePopularity(tx, [target.placeId]);
+          // A custom spot at its bar becomes hot; a hot one below it leaves the map at once.
+          spotChanges = await this.spots.afterFlames(tx, [target.placeId]);
         }
         return {
           changed,
           likeCount: await readCount(tx, targetType, targetId),
+          spotChanges,
         };
       },
     );
+    await this.spots.announce(userId, spotChanges);
 
     if (changed && targetType === 'place') {
       this.events.emit(
@@ -131,6 +141,7 @@ export class LikesService {
           placeId: targetId,
           hotCount: likeCount,
           hot: liked,
+          becameHot: spotChanges.some((change) => change.to === 'hot'),
         }),
       );
     } else if (changed) {
@@ -209,7 +220,7 @@ export class LikesService {
       case 'place': {
         const place = await this.prisma.place.findUnique({
           where: { id: targetId },
-          select: { id: true, source: true, popularity: true },
+          select: { id: true, source: true, mapState: true, createdById: true },
         });
         if (
           !place ||

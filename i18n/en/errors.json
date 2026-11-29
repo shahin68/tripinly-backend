@@ -33,6 +33,13 @@
   "IDEMPOTENCY_KEY_REUSED": "This request key was already used for a different request.",
   "IDEMPOTENCY_KEY_IN_PROGRESS": "This request is still being processed. Please try again in a moment.",
   "ID_CONFLICT": "Something with this ID already exists.",
+  "SIMILAR_SPOTS_FOUND": "Please check if your spot already exists. We found similar spots nearby.",
+  "SPOT_MAP_LIMIT": "You've shared your first spot. To keep our community safe, you can share more soon. Yours is saved in your trip.",
+  "SPOT_MAP_COOLDOWN": "Take a short break from sharing spots. Yours is saved in your trip.",
+  "SPOT_NOT_EDITABLE": "This can't be changed any more.",
+  "RETRIAL_USED": "This spot can't go back on the map again.",
+  "ALREADY_APPEALED": "You've already appealed. We'll let you know.",
+  "APPEAL_TOKEN_INVALID": "Please sign in again to appeal.",
   "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Please try again later.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again."
 }

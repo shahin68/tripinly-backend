@@ -1,0 +1,50 @@
+import { Prisma } from '../../generated/prisma/client';
+
+/**
+ * SQL over `places p` for what the public sees (02-domain-rules.md, "Custom
+ * spots on the map"): OSM places, and custom spots while they are new or hot
+ * on the map and their maker's account is active. A spot only in trips, off the
+ * map or hidden is never listed, whatever its flames.
+ */
+export const LISTED = Prisma.sql`(p.source = 'osm' OR (p."mapState" IN ('spark', 'hot')
+  AND EXISTS (SELECT 1 FROM users maker WHERE maker.id = p."createdById" AND maker.status = 'active')))`;
+
+/** A hot spot: an OSM place at the bar, or a custom spot whose state is hot (its own bar decided it). */
+export function hotSpot(bar: number): Prisma.Sql {
+  return Prisma.sql`((p.source = 'osm' AND p.popularity >= ${bar}) OR p."mapState" = 'hot')`;
+}
+
+/** A custom spot new on the map. */
+export const NEW_SPOT = Prisma.sql`(p."mapState" = 'spark')`;
+
+/** Map order of a listed place: hot spots, then new spots, then flamed OSM places, then the rest (0 first). */
+export function mapTier(bar: number): Prisma.Sql {
+  return Prisma.sql`CASE WHEN ${hotSpot(bar)} THEN 0 WHEN ${NEW_SPOT} THEN 1 WHEN p.popularity > 0 THEN 2 ELSE 3 END`;
+}
+
+/** Places among these made by someone with a block with the viewer, either way: never shown to them. */
+export async function blockedMakerPlaceIds(
+  db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  userId: string,
+  placeIds: string[],
+): Promise<Set<string>> {
+  if (placeIds.length === 0) return new Set();
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM places p
+    WHERE p.id = ANY(${placeIds}::uuid[]) AND p."createdById" IS NOT NULL
+      AND p."createdById" <> ${userId}::uuid
+      AND EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE (b."blockerId" = ${userId}::uuid AND b."blockedId" = p."createdById")
+           OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = p."createdById"))`;
+  return new Set(rows.map((row) => row.id));
+}
+
+/** Not made by someone with a block with the viewer (for queries that aren't shared by everyone). */
+export function notBlockedMaker(userId: string): Prisma.Sql {
+  return Prisma.sql`NOT EXISTS (
+    SELECT 1 FROM blocks b
+    WHERE p."createdById" IS NOT NULL
+      AND ((b."blockerId" = ${userId}::uuid AND b."blockedId" = p."createdById")
+        OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = p."createdById")))`;
+}

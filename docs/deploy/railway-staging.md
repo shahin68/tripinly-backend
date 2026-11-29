@@ -123,49 +123,64 @@ DEV_AUTH_SECRET=<the staging value> node scripts/seed-test-accounts.mjs https://
 
 ## Checklist of every value
 
-| Where                    | Variable                                                                                                                                    | Status                                                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Shared                   | `NODE_ENV`, `DEPLOY_ENV`, `LOG_LEVEL`, `R2_BUCKET`                                                                                          | plain values                                                                                                                      |
-| Shared                   | `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY`                                                                                                       | generated (step 2)                                                                                                                |
-| Shared                   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`                                                                                 | Cloudflare (step 3)                                                                                                               |
-| api + worker             | `DATABASE_URL`, `REDIS_URL`                                                                                                                 | Railway references                                                                                                                |
-| api                      | `DEV_AUTH_ENABLED`, `DEV_AUTH_SECRET`, `DEV_ACCOUNTS_PRO`                                                                                   | staging only                                                                                                                      |
-| api                      | `ORS_API_KEY`                                                                                                                               | you hold it                                                                                                                       |
-| api + worker             | `REVENUECAT_API_KEY`                                                                                                                        | you hold it (api: the purchase webhook reads purchases with it; worker: account deletion)                                         |
-| api                      | `REVENUECAT_WEBHOOK_AUTH`                                                                                                                   | a long random value; the same value goes in RevenueCat's webhook Authorization header (a `Bearer ` prefix on either side is fine) |
-| worker                   | `FIREBASE_SERVICE_ACCOUNT_JSON`                                                                                                             | from Firebase, when ready                                                                                                         |
-| worker                   | `OSM_IMPORT_ENABLED`                                                                                                                        | `true`                                                                                                                            |
-| worker                   | `PLACE_IMAGES_SYNC_ENABLED`                                                                                                                 | `true` (copies Commons images of places; the first run takes hours at one request a second)                                       |
-| later                    | `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_IDS`, `APPLE_*`, `APP_LINK_BASE_URL`                                                         | need the domain, developer accounts or the webhook                                                                                |
-| api                      | `TRANSIT_ENABLED`, `TRANSIT_REGIONS` (+ `TRANSIT_BASE_URL`, `TRANSIT_TIMEOUT_MS`, `TRANSIT_CACHE_SECONDS`, `TRANSIT_DAILY_QUOTA`, optional) | public transport routes: set up the two transit services first, `docs/deploy/transit.md`                                          |
-| api                      | `OSM_PINS_ENABLED` (default `true`, `true` / `false`) | `false`: the apps show no OpenStreetMap places, only users' own spots (map, search, along the way, Around, Nearby); routes stay. Read by the apps at start |
-| transit, transit-builder | `R2_*`, `TRANSIT_REGIONS`, `RAILWAY_API_TOKEN`, `TRANSIT_SERVICE_ID`                                                                        | see `docs/deploy/transit.md`                                                                                                      |
-| api                      | the `APP_*` tuning values below                                                                                                             | optional: the default applies while unset                                                                                         |
+| Where                    | Variable                                                                                                                                    | Status                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared                   | `NODE_ENV`, `DEPLOY_ENV`, `LOG_LEVEL`, `R2_BUCKET`                                                                                          | plain values                                                                                                                                               |
+| Shared                   | `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY`                                                                                                       | generated (step 2)                                                                                                                                         |
+| Shared                   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`                                                                                 | Cloudflare (step 3)                                                                                                                                        |
+| api + worker             | `DATABASE_URL`, `REDIS_URL`                                                                                                                 | Railway references                                                                                                                                         |
+| api                      | `DEV_AUTH_ENABLED`, `DEV_AUTH_SECRET`, `DEV_ACCOUNTS_PRO`                                                                                   | staging only                                                                                                                                               |
+| api                      | `ORS_API_KEY`                                                                                                                               | you hold it                                                                                                                                                |
+| api + worker             | `REVENUECAT_API_KEY`                                                                                                                        | you hold it (api: the purchase webhook reads purchases with it; worker: account deletion)                                                                  |
+| api                      | `REVENUECAT_WEBHOOK_AUTH`                                                                                                                   | a long random value; the same value goes in RevenueCat's webhook Authorization header (a `Bearer ` prefix on either side is fine)                          |
+| worker                   | `FIREBASE_SERVICE_ACCOUNT_JSON`                                                                                                             | from Firebase, when ready                                                                                                                                  |
+| worker                   | `OSM_IMPORT_ENABLED`                                                                                                                        | `true`                                                                                                                                                     |
+| worker                   | `PLACE_IMAGES_SYNC_ENABLED`                                                                                                                 | `true` (copies Commons images of places; the first run takes hours at one request a second)                                                                |
+| later                    | `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_IDS`, `APPLE_*`, `APP_LINK_BASE_URL`                                                         | need the domain, developer accounts or the webhook                                                                                                         |
+| api                      | `TRANSIT_ENABLED`, `TRANSIT_REGIONS` (+ `TRANSIT_BASE_URL`, `TRANSIT_TIMEOUT_MS`, `TRANSIT_CACHE_SECONDS`, `TRANSIT_DAILY_QUOTA`, optional) | public transport routes: set up the two transit services first, `docs/deploy/transit.md`                                                                   |
+| api                      | `OSM_PINS_ENABLED` (default `true`, `true` / `false`)                                                                                       | `false`: the apps show no OpenStreetMap places, only users' own spots (map, search, along the way, Around, Nearby); routes stay. Read by the apps at start |
+| transit, transit-builder | `R2_*`, `TRANSIT_REGIONS`, `RAILWAY_API_TOKEN`, `TRANSIT_SERVICE_ID`                                                                        | see `docs/deploy/transit.md`                                                                                                                               |
+| api                      | the `APP_*` tuning values below                                                                                                             | optional: the default applies while unset                                                                                                                  |
 
 ### App tuning values (api)
 
 Each one is optional and has a default. A value outside its range stops the api from booting, so check the range before changing one. The ones the apps read are sent by `GET /v1/app-config` and apply after the api restarts and the app relaunches.
 
-| Variable                        | Default | Range     | What it changes                                                                       |
-| ------------------------------- | ------- | --------- | ------------------------------------------------------------------------------------- |
-| `APP_PLACES_REFRESH_SECONDS`    | 300     | ≥ 10      | How old a map square's places get before the app reloads them                         |
-| `APP_PHOTO_MAX_EDGE_PX`         | 2560    | 1024–4096 | Longest photo edge the app uploads                                                    |
-| `APP_PHOTO_JPEG_QUALITY`        | 85      | 50–100    | JPEG quality of uploaded photos                                                       |
-| `APP_PHOTO_PARALLEL_UPLOADS`    | 2       | 1–4       | Photos uploaded at once                                                               |
-| `APP_PIN_LARGE_MIN_PROMINENCE`  | 95      | 0–100     | Prominence from which a place pin is largest                                          |
-| `APP_PIN_MEDIUM_MIN_PROMINENCE` | 60      | 0–100     | Prominence from which a place pin is middle-sized                                     |
-| `APP_MAP_MAX_PINS`              | 150     | 20–1000   | Most place pins on the map at once                                                    |
-| `APP_AROUND_MAX_PINS`           | 150     | 10–500    | Most places Around a pin sends at once, spread over the ring                          |
-| `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    | Most places along the way a route returns, spread over ten stretches of it            |
-| `APP_PHOTO_PIN_MIN_PROMINENCE`  | 90      | 0–100     | Prominence from which a pin shows its place's photo…                                  |
-| `APP_PHOTO_PIN_MIN_HOT_COUNT`   | 3       | ≥ 1       | …or the hot count from which it does                                                  |
-| `APP_MAP_MAX_PHOTO_PINS`        | 100     | 0–500     | Most photo pins at once                                                               |
-| `APP_PIN_DOT_BELOW_ZOOM`        | 14      | 0–22      | Below this camera zoom, place pins are small dots                                     |
-| `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       | Most people in one trip, owner included                                               |
-| `APP_PLACE_PHOTO_PIN_MIN_LIKES` | 3       | ≥ 1       | Likes from people other than the uploader before a stop photo can represent its place |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 1       | ≥ 1       | Hot count from which a place is a hot spot and ranks by it instead of prominence      |
-| `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       | Place photos one person may add a day                                                 |
-| `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     | Radius of Explore's nearby trips                                                      |
+| Variable                            | Default | Range     | What it changes                                                                                                     |
+| ----------------------------------- | ------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
+| `APP_PLACES_REFRESH_SECONDS`        | 300     | ≥ 10      | How old a map square's places get before the app reloads them                                                       |
+| `APP_PHOTO_MAX_EDGE_PX`             | 2560    | 1024–4096 | Longest photo edge the app uploads                                                                                  |
+| `APP_PHOTO_JPEG_QUALITY`            | 85      | 50–100    | JPEG quality of uploaded photos                                                                                     |
+| `APP_PHOTO_PARALLEL_UPLOADS`        | 2       | 1–4       | Photos uploaded at once                                                                                             |
+| `APP_PIN_LARGE_MIN_PROMINENCE`      | 95      | 0–100     | Prominence from which a place pin is largest                                                                        |
+| `APP_PIN_MEDIUM_MIN_PROMINENCE`     | 60      | 0–100     | Prominence from which a place pin is middle-sized                                                                   |
+| `APP_MAP_MAX_PINS`                  | 150     | 20–1000   | Most place pins on the map at once                                                                                  |
+| `APP_AROUND_MAX_PINS`               | 150     | 10–500    | Most places Around a pin sends at once, spread over the ring                                                        |
+| `APP_ALONG_THE_WAY_MAX_PLACES`      | 40      | 10–200    | Most places along the way a route returns, spread over ten stretches of it                                          |
+| `APP_PHOTO_PIN_MIN_PROMINENCE`      | 90      | 0–100     | Prominence from which a pin shows its place's photo…                                                                |
+| `APP_PHOTO_PIN_MIN_HOT_COUNT`       | 3       | ≥ 1       | …or the hot count from which it does                                                                                |
+| `APP_MAP_MAX_PHOTO_PINS`            | 100     | 0–500     | Most photo pins at once                                                                                             |
+| `APP_PIN_DOT_BELOW_ZOOM`            | 14      | 0–22      | Below this camera zoom, place pins are small dots                                                                   |
+| `APP_TRIP_MAX_MEMBERS`              | 50      | ≥ 2       | Most people in one trip, owner included                                                                             |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`      | 5       | 1–1000    | The flame bar: flames from which a place is a hot spot and ranks by them; a custom spot needs it to stay on the map |
+| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90      | Days a new spot stays on the map to gather flames. **Also on the worker**                                           |
+| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90      | After a person's first spot went on the map, days until they can share the next (0 = no wait)                       |
+| `APP_SPOT_MAP_CAP`                  | 20      | 0–1000    | Hidden cap: spots one person can put on the map within the cooldown window (0 = off)                                |
+| `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168     | The rolling window of `APP_SPOT_MAP_CAP`                                                                            |
+| `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500    | How far around a new spot the similar-spot check looks                                                              |
+| `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000   | Longest spot description (app-config `spotDescriptionMaxChars`)                                                     |
+| `APP_SPOT_MAX_RETRIALS`             | 1       | 0–5       | Retries a maker gets after their spot left the map                                                                  |
+| `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90      | Reports from accounts younger than this don't count toward hiding                                                   |
+| `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100     | Counted reports that hide a spot or photo and give its maker a strike                                               |
+| `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20      | Counted severe reports that hide it and suspend its maker                                                           |
+| `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20      | Strikes within the expiry that suspend an account                                                                   |
+| `APP_MAP_STRIKE_EXPIRY_DAYS`        | 365     | 30–3650   | Days a strike counts                                                                                                |
+| `APP_APPEAL_MAX_CHARS`              | 300     | 50–1000   | Longest appeal message (app-config `appealMaxChars`)                                                                |
+| `APP_REPORT_NOTE_MAX_CHARS`         | 1000    | 50–1000   | Longest note on a report (app-config `reportNoteMaxChars`)                                                          |
+| `APP_PLACE_PHOTO_DAILY_LIMIT`       | 20      | ≥ 1       | Place photos one person may add a day                                                                               |
+| `APP_EXPLORE_NEARBY_RADIUS_KM`      | 50      | 1–500     | Radius of Explore's nearby trips                                                                                    |
+
+On the **worker**: `APP_SPOT_TRIAL_DAYS` (same value as the api; its 15-minute spot check ends the days) and `APP_SPOT_PUSH_COOLDOWN_DAYS` (default 14, 1–90: a spot push goes out at most once per spot and kind in that many days; a repeat only updates its notification row). `APP_PLACE_PHOTO_PIN_MIN_LIKES` is gone (2026-11-29): delete it from the api service.
 
 A PR that adds, renames or removes a variable adds its row here in the same change.
 
@@ -216,14 +231,14 @@ How to switch things on and off, run them, and see what they're doing. Written a
 
 ### Switches
 
-| What | Variable | Service | Default | Values |
-| --- | --- | --- | --- | --- |
-| OSM import at all (scheduled and first loads) | `OSM_IMPORT_ENABLED` | worker | `false` | `true` / `false` |
-| When the scheduled import runs | `OSM_IMPORT_CRON` | worker | `0 3 2 * *` (03:00 UTC on the 2nd) | cron in **UTC** |
-| Which regions | `OSM_IMPORT_REGIONS` | worker | `europe/austria,europe/hungary` | comma-separated Geofabrik paths |
-| Place photos and brand logos copied from Wikimedia | `PLACE_IMAGES_SYNC_ENABLED` | worker | `false` | `true` / `false` (needs the R2 variables) |
-| Brands at all: logos, the brand picker, "Brand store" on new spots | `BRAND_LOGOS_ENABLED` | api | `false` | `true` / `false` |
-| Which brands show their logo | `BRAND_LOGOS_SHOWN` | api | empty (no logos) | comma-separated names or Wikidata ids, any case, e.g. `Zara,H&M,Q147662` |
+| What                                                               | Variable                    | Service | Default                            | Values                                                                   |
+| ------------------------------------------------------------------ | --------------------------- | ------- | ---------------------------------- | ------------------------------------------------------------------------ |
+| OSM import at all (scheduled and first loads)                      | `OSM_IMPORT_ENABLED`        | worker  | `false`                            | `true` / `false`                                                         |
+| When the scheduled import runs                                     | `OSM_IMPORT_CRON`           | worker  | `0 3 2 * *` (03:00 UTC on the 2nd) | cron in **UTC**                                                          |
+| Which regions                                                      | `OSM_IMPORT_REGIONS`        | worker  | `europe/austria,europe/hungary`    | comma-separated Geofabrik paths                                          |
+| Place photos and brand logos copied from Wikimedia                 | `PLACE_IMAGES_SYNC_ENABLED` | worker  | `false`                            | `true` / `false` (needs the R2 variables)                                |
+| Brands at all: logos, the brand picker, "Brand store" on new spots | `BRAND_LOGOS_ENABLED`       | api     | `false`                            | `true` / `false`                                                         |
+| Which brands show their logo                                       | `BRAND_LOGOS_SHOWN`         | api     | empty (no logos)                   | comma-separated names or Wikidata ids, any case, e.g. `Zara,H&M,Q147662` |
 
 Saving a variable restarts that service. A change to the brand switches shows on the map once the in-view cache expires (a few minutes). Names in `BRAND_LOGOS_SHOWN` must match the brand's name as OpenStreetMap spells it (`H&M`, `McDonald's`); a Wikidata id always matches.
 
@@ -232,11 +247,13 @@ Saving a variable restarts that service. A change to the brand switches shows on
 ### Running an OSM import by hand (Windows `cmd`)
 
 One-time setup:
+
 1. `npm install -g @railway/cli --allow-scripts=@railway/cli` (without `--allow-scripts` npm blocks the step that downloads `railway.exe`), then `railway --version`.
 2. `railway login` (opens the browser).
 3. `railway ssh` needs an SSH key: `ssh-keygen`, Enter at every prompt.
 
 Each time:
+
 1. `cd %USERPROFILE%` (any folder; nothing from the repo is needed).
 2. `railway link`: pick the project, the `staging` environment and the `worker` service.
 3. `railway ssh`: a Linux shell inside the worker, in `/app`. **The import command only works here, not on your PC.**
@@ -254,6 +271,7 @@ Set `OSM_IMPORT_CRON` on the worker to `<minute> <hour UTC> <day> <month> *`; Bu
 Railway → the service (`worker` or `api`) → **Deployments** → the active deployment → **View logs** (Deploy Logs). The search box filters lines, e.g. `OSM import`, `Brand logos`, `Place images`. `railway logs` (after `railway link`) shows the same in the terminal.
 
 Lines and what they mean:
+
 - `OSM import of <region>: downloading` / `… MB to download` / `filtering with osmium` / `… places staged, saving` / `… succeeded: seen …`: an import's steps.
 - `OSM import of <region>: Geofabrik publishes no checksum for it, importing unchecked`: fine; osmium still rejects a broken file.
 - `Brand logos: N brands, M logos`: one logo run finished (up to 200 brands; written every run, also with 0).
@@ -293,12 +311,12 @@ Many trademark logos on Wikimedia aren't public domain, so the worker skips them
 
 ### Troubleshooting
 
-| You see | Means | Do |
-| --- | --- | --- |
-| `checksum of <region> failed with HTTP 404` | Geofabrik published no `.md5` (old code). Since backend#90 the import goes on without it. | Make sure the worker runs develop. |
-| `fetch failed: redirect count exceeded` | Geofabrik is turning us away, most likely after many full downloads in a row. | Stop retries (`OSM_IMPORT_CRON` back to `0 3 2 * *`), wait a few hours, run once by hand. |
-| `npm error … Could not read package.json` | The command ran on your PC. | `railway ssh` first. |
-| `could not find the CLI binary … railway.exe` | npm blocked the CLI's install script. | Reinstall with `--allow-scripts=@railway/cli`. |
-| Brand stores found but round pins | No logo yet, or the brand isn't in `BRAND_LOGOS_SHOWN`, or logos are off. | Check the SQL above; restart the worker; check the api variables. |
-| Nothing at all after `Worker started` | Before backend#92 a failed image run left no log line. Now a failure logs `Place images job … failed: …`. | Send that line to the developer. |
-| No "Brand store" row on a new spot | Logos are off, no brands imported yet, or the spot's name matches no brand. | Type a brand name, e.g. "Zara". |
+| You see                                       | Means                                                                                                     | Do                                                                                        |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `checksum of <region> failed with HTTP 404`   | Geofabrik published no `.md5` (old code). Since backend#90 the import goes on without it.                 | Make sure the worker runs develop.                                                        |
+| `fetch failed: redirect count exceeded`       | Geofabrik is turning us away, most likely after many full downloads in a row.                             | Stop retries (`OSM_IMPORT_CRON` back to `0 3 2 * *`), wait a few hours, run once by hand. |
+| `npm error … Could not read package.json`     | The command ran on your PC.                                                                               | `railway ssh` first.                                                                      |
+| `could not find the CLI binary … railway.exe` | npm blocked the CLI's install script.                                                                     | Reinstall with `--allow-scripts=@railway/cli`.                                            |
+| Brand stores found but round pins             | No logo yet, or the brand isn't in `BRAND_LOGOS_SHOWN`, or logos are off.                                 | Check the SQL above; restart the worker; check the api variables.                         |
+| Nothing at all after `Worker started`         | Before backend#92 a failed image run left no log line. Now a failure logs `Place images job … failed: …`. | Send that line to the developer.                                                          |
+| No "Brand store" row on a new spot            | Logos are off, no brands imported yet, or the spot's name matches no brand.                               | Type a brand name, e.g. "Zara".                                                           |

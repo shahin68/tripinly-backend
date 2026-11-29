@@ -9,14 +9,18 @@ import { PhotonClient } from './photon.client';
 import { PlaceMatchingService } from './place-matching.service';
 import { PlacesController } from './places.controller';
 import { PlacesService } from './places.service';
+import { SpotsController } from './spots.controller';
+import { SpotsService } from './spots.service';
+import { SpotStateModule } from './spot-state.module';
 
 @Module({
   // Billing is global in the API, but the worker also loads this module.
-  imports: [TripsModule, PlaceCoversModule, BillingModule],
-  controllers: [PlacesController, BrandsController],
+  imports: [TripsModule, PlaceCoversModule, BillingModule, SpotStateModule],
+  controllers: [PlacesController, BrandsController, SpotsController],
   providers: [
     PlaceMatchingService,
     PlacesService,
+    SpotsService,
     PhotonClient,
     BrandPolicy,
     BrandsService,
@@ -24,7 +28,9 @@ import { PlacesService } from './places.service';
   exports: [
     PlaceMatchingService,
     PlacesService,
+    SpotsService,
     PlaceCoversModule,
+    SpotStateModule,
     BrandPolicy,
     BrandsService,
   ],

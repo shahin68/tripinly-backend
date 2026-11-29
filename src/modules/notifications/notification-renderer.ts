@@ -9,10 +9,12 @@ import {
   type UserSummaryDto,
 } from '../users/user-summary';
 import type {
+  AppealPayload,
   CommentPayload,
   LikesPayload,
   MembershipPayload,
   PlaceHotPayload,
+  SpotPayload,
   TripChangesPayload,
 } from './notification-types';
 import { COMMENT_TYPES, shownActorIds } from './notification-types';
@@ -228,6 +230,45 @@ export class NotificationRenderer {
           body: this.t(`push.${row.type}.body`, lang, ended),
         };
       }
+      case 'spot_on_map':
+      case 'spot_noticed':
+      case 'spot_almost_hot':
+      case 'spot_hot':
+      case 'spot_hidden': {
+        const payload = row.payload as unknown as SpotPayload;
+        const spot = { ...args, place: payload.placeName };
+        return {
+          title: this.t(`push.${row.type}.title`, lang, spot),
+          body: this.t(`push.${row.type}.body`, lang, spot),
+        };
+      }
+      case 'spot_left_map': {
+        const payload = row.payload as unknown as SpotPayload;
+        const spot = { ...args, place: payload.placeName };
+        const from = payload.leftFrom ?? 'spark';
+        return {
+          title: this.t(`push.spot_left_map.title_${from}`, lang, spot),
+          body: this.t(`push.spot_left_map.body_${from}`, lang, spot),
+        };
+      }
+      case 'appeal_decided': {
+        const payload = row.payload as unknown as AppealPayload;
+        const item =
+          payload.targetType === 'place' || payload.targetType === 'user'
+            ? payload.targetType
+            : 'photo';
+        return {
+          title: this.t(
+            `push.appeal_decided.title_${payload.status}`,
+            lang,
+            args,
+          ),
+          body: this.t(`push.appeal_decided.${item}_${payload.status}`, lang, {
+            ...args,
+            place: payload.placeName ?? '',
+          }),
+        };
+      }
     }
   }
 
@@ -270,6 +311,20 @@ export class NotificationRenderer {
       // The spot's own map (Shahin, 2026-11-23), not the creator's stop.
       case 'place_hot':
         return `tripinly://places/${(row.payload as unknown as PlaceHotPayload).placeId}`;
+      // A spot's notices open its pin on the spot's map, also when hidden (its maker sees why there).
+      case 'spot_on_map':
+      case 'spot_noticed':
+      case 'spot_almost_hot':
+      case 'spot_hot':
+      case 'spot_left_map':
+      case 'spot_hidden':
+        return `tripinly://places/${(row.payload as unknown as SpotPayload).placeId}`;
+      case 'appeal_decided': {
+        const payload = row.payload as unknown as AppealPayload;
+        return payload.targetType === 'place'
+          ? `tripinly://places/${payload.targetId}`
+          : 'tripinly://notifications';
+      }
       default:
         if (row.markerId) return `tripinly://markers/${row.markerId}`;
         return row.tripId

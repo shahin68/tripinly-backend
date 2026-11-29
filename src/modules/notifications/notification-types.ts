@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import type {
+  AppealStatus,
   NotificationSettings,
   NotificationType,
+  ReportReason,
+  ReportTargetType,
 } from '../../generated/prisma/client';
 
 export const NOTIFICATION_TYPES = [
@@ -19,7 +22,35 @@ export const NOTIFICATION_TYPES = [
   'comment_mention',
   'join_declined',
   'removed_from_trip',
+  'spot_on_map',
+  'spot_noticed',
+  'spot_almost_hot',
+  'spot_hot',
+  'spot_left_map',
+  'spot_hidden',
+  'appeal_decided',
 ] as const satisfies readonly NotificationType[];
+
+/**
+ * A custom spot's notices to its maker (02-domain-rules.md, "Custom spots on
+ * the map"): one center row per spot that each notice replaces.
+ */
+export const SPOT_TYPES = [
+  'spot_on_map',
+  'spot_noticed',
+  'spot_almost_hot',
+  'spot_hot',
+  'spot_left_map',
+  'spot_hidden',
+] as const satisfies readonly NotificationType[];
+export type SpotNoticeType = (typeof SPOT_TYPES)[number];
+
+/** Spot notices that push (once per spot per APP_SPOT_PUSH_COOLDOWN_DAYS); the rest are center only. */
+export const SPOT_PUSHED: ReadonlySet<NotificationType> = new Set([
+  'spot_almost_hot',
+  'spot_hot',
+  'spot_left_map',
+]);
 
 /** A new comment on a stop, a reply, or a mention in either: payload CommentPayload. */
 export const COMMENT_TYPES = [
@@ -75,6 +106,14 @@ export const SETTING_FOR_TYPE = {
   comment_mention: 'commentOnMarker',
   join_declined: 'addedToTrip',
   removed_from_trip: 'addedToTrip',
+  // A spot's notices are about its flames.
+  spot_on_map: 'likesGrouped',
+  spot_noticed: 'likesGrouped',
+  spot_almost_hot: 'likesGrouped',
+  spot_hot: 'likesGrouped',
+  spot_left_map: 'likesGrouped',
+  spot_hidden: 'likesGrouped',
+  appeal_decided: 'likesGrouped',
 } as const satisfies Record<
   NotificationType,
   keyof Omit<NotificationSettings, 'userId' | 'updatedAt'>
@@ -130,6 +169,26 @@ export interface PlaceHotPayload {
   milestone?: number;
 }
 
+/** A custom spot's notice (SPOT_TYPES); the row's placeId is the spot. */
+export interface SpotPayload {
+  placeId: string;
+  placeName: string;
+  /** spot_left_map: it left as a new spot (`spark`, its days ended) or a hot one (`hot`, it lost flames). */
+  leftFrom?: 'spark' | 'hot';
+  /** spot_hidden: why. */
+  reason?: ReportReason;
+}
+
+/** appeal_decided: what was appealed and the answer (center only). */
+export interface AppealPayload {
+  appealId: string;
+  targetType: ReportTargetType;
+  targetId: string;
+  status: Exclude<AppealStatus, 'open'>;
+  /** The spot's name, for a spot. */
+  placeName?: string;
+}
+
 /**
  * join_declined and removed_from_trip: the trip is named here, not in
  * tripId, so the entry stays (and pushes) after access to it is gone.
@@ -167,6 +226,8 @@ export type NotificationPayload =
   | LikesPayload
   | PlaceHotPayload
   | MembershipPayload
+  | SpotPayload
+  | AppealPayload
   | Record<string, never>;
 
 /**
@@ -218,7 +279,11 @@ export type NewsKind = (typeof NEWS_KINDS)[number];
 
 export function newsKind(row: { type: string; payload: unknown }): NewsKind {
   if (isAboutComments(row)) return 'comments';
-  if (row.type === 'place_hot') return 'hot';
+  if (
+    row.type === 'place_hot' ||
+    (SPOT_TYPES as readonly string[]).includes(row.type)
+  )
+    return 'hot';
   const payload = row.payload as
     (Partial<LikesPayload> & Partial<TripChangesPayload>) | null;
   if (row.type === 'likes_grouped' && payload?.targetType === 'photo')

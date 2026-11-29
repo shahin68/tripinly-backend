@@ -222,6 +222,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         coverSource: null,
         coverThumbUrl: null,
         hotByMe: false,
+        isNew: false,
         brand: null,
       });
       expect(body.places[2].isTripinly).toBe(false);
@@ -338,7 +339,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(names(body.places)).toEqual(['Café Sacher', 'Corner café']);
     });
 
-    it('ranks places by likes from APP_PLACE_RANK_MIN_HOT_COUNT on, below it by prominence', async () => {
+    it('ranks hot places by flames from APP_PLACE_RANK_MIN_HOT_COUNT on, then flamed places, then by prominence', async () => {
       const at = (
         lat: number,
         name: string,
@@ -346,8 +347,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         prominence = 0,
       ) =>
         insertPlace(app, { name, lat, lng: 16.3701, popularity, prominence });
-      await at(48.2051, 'Liked twice', 2);
-      await at(48.2052, 'Liked once', 1);
+      await at(48.2051, 'Liked twice', 6);
+      await at(48.2052, 'Liked once', 5);
       await at(48.2053, 'Stephansdom', 0, 90);
       const inView = async () =>
         names(
@@ -370,15 +371,16 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         .spyOn(config, 'get')
         .mockImplementation((key: string, options?: unknown) =>
           key === 'APP_PLACE_RANK_MIN_HOT_COUNT'
-            ? 2
+            ? 6
             : get(key, options as never),
         );
       try {
         await app.get<Redis>(REDIS).incr(IN_VIEW_CACHE_VERSION_KEY);
+        // Below the bar it is a flamed OSM place: after hot spots, before the rest (Shahin, 2026-11-29).
         expect(await inView()).toEqual([
           'Liked twice',
-          'Stephansdom',
           'Liked once',
+          'Stephansdom',
         ]);
       } finally {
         jest.restoreAllMocks();
@@ -447,7 +449,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         name: 'Hot spot',
         lat: 48.21,
         lng: 16.37,
-        popularity: 3,
+        popularity: 5,
       });
       const bbox = '16.1,48.1,16.6,48.4';
 
@@ -468,20 +470,20 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           name: `West ${i}`,
           lat: 48.2 + i * 0.001,
           lng: 16.3,
-          popularity: 1,
+          popularity: 5,
         });
         await insertPlace(app, {
           name: `East ${i}`,
           lat: 48.2 + i * 0.001,
           lng: 16.45,
-          popularity: 1,
+          popularity: 5,
         });
       }
       await insertPlace(app, {
         name: 'Lonely',
         lat: 48.15,
         lng: 16.2,
-        popularity: 5,
+        popularity: 9,
       });
       await insertPlace(app, { name: 'OSM only', lat: 48.201, lng: 16.301 });
       const bbox = '16.1,48.1,16.6,48.4';
@@ -651,6 +653,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.3,
         source: 'user',
         popularity: 3,
+        mapState: 'spark',
+        createdById: bob.userId,
       });
 
       const { body } = await as(alice)
@@ -731,6 +735,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.3695,
         source: 'user',
         popularity: 12,
+        mapState: 'hot',
+        createdById: bob.userId,
       });
       await insertPlace(app, {
         name: 'Graben Gallery',
@@ -1079,7 +1085,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         category: 'museum',
         lat: 48.208,
         lng: 16.37,
-        popularity: 4,
+        popularity: 5,
       });
       await insertPlace(app, {
         name: 'Liked spot',
@@ -1088,6 +1094,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.37,
         source: 'user',
         popularity: 1,
+        mapState: 'spark',
+        createdById: bob.userId,
       });
       // A custom pin nobody liked (or only on a private trip) never shows.
       await insertPlace(app, {
@@ -1265,6 +1273,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.3704,
         source: 'user',
         popularity: 2,
+        mapState: 'spark',
+        createdById: bob.userId,
       });
     });
 
@@ -1369,13 +1379,15 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         prominence: 90,
         tags: { 'addr:city': 'Wien' },
       });
-      // A hot custom spot far away still ranks first.
+      // A new custom spot far away ranks first without a point, last with one (Shahin, 2026-11-29).
       await insertPlace(app, {
         name: 'Stephans Garden',
         lat: 47.07,
         lng: 15.44,
         source: 'user',
         popularity: 3,
+        mapState: 'spark',
+        createdById: bob.userId,
       });
       // A custom spot only in private trips never shows.
       await insertPlace(app, {
@@ -1409,13 +1421,16 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       const first = await spots(
         `?q=stephans&lat=${CENTRE.lat}&lng=${CENTRE.lng}&limit=2`,
       );
-      expect(names(first.items)).toEqual(['Stephans Garden', 'Stephansdom']);
+      expect(names(first.items).sort()).toEqual([
+        'Stephansdom',
+        'Stephansplatz Bar',
+      ]);
       expect(first.items[1].distanceMeters).toEqual(expect.any(Number));
       expect(first.items[1].distanceMeters).toBeLessThan(1000);
       const second = await spots(
         `?q=stephans&lat=${CENTRE.lat}&lng=${CENTRE.lng}&limit=2&cursor=${first.nextCursor ?? ''}`,
       );
-      expect(names(second.items)).toEqual(['Stephansplatz Bar']);
+      expect(names(second.items)).toEqual(['Stephans Garden']);
       expect(second.nextCursor).toBeNull();
     });
 
@@ -1455,6 +1470,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         coverSource: null,
         coverThumbUrl: null,
         hotByMe: false,
+        isNew: false,
         brand: null,
         source: 'osm',
         isActive: true,
@@ -1471,6 +1487,9 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         address: null,
         tripCount: 0,
         addedBy: null,
+        description: null,
+        isMine: false,
+        mySpot: null,
         attribution: '© OpenStreetMap contributors',
       });
     });

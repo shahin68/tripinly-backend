@@ -5,6 +5,7 @@ import { RevenueCatClient } from '../billing/revenuecat.client';
 import { EmailModule } from '../notifications/email/email.module';
 import { PhotoJobsModule } from '../photos/photo-jobs.module';
 import { PhotosModule } from '../photos/photos.module';
+import { SpotStateModule } from '../places/spot-state.module';
 import { SocialModule } from '../social/social.module';
 import { TripsModule } from '../trips/trips.module';
 import { AccountDeletionService } from './account-deletion.service';
@@ -27,6 +28,7 @@ import { DataExportService } from './data-export.service';
     SocialModule,
     PhotoJobsModule,
     EmailModule,
+    SpotStateModule,
   ],
   providers: [
     AccountProcessor,

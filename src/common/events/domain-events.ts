@@ -33,6 +33,14 @@ export const DomainEvents = {
   LIKE_COUNT_CHANGED: 'like.count_changed',
   /** A place marked or unmarked hot; realtime sends it at once (see 05-realtime). */
   PLACE_HOT_CHANGED: 'place.hot_changed',
+  /**
+   * A custom spot moved on the public map (new, hot, off the map, private,
+   * hidden, or deleted); data SpotChange. Realtime sends it to every trip with
+   * a stop there and to its maker; notifications tell the maker.
+   */
+  PLACE_STATE_CHANGED: 'place.state_changed',
+  /** An appeal was answered (upheld or restored); data `{ appealId }`. Notifications tell whoever sent it. */
+  APPEAL_DECIDED: 'appeal.decided',
   MEMBER_ADDED: 'member.added',
   MEMBER_REMOVED: 'member.removed',
   USER_BLOCKED: 'user.blocked',

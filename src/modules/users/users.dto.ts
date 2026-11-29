@@ -110,6 +110,21 @@ export class MeDto {
       'When the entitlements end (UTC); null when they never end (lifetime) or there are none. The app ends Pro locally at this time; changes before it arrive as the pro.changed socket event.',
   })
   proExpiresAt: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 7,
+    description:
+      'The week after my first spot went on the map: its length in days (APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS), so the app greys out the new spot card\'s Public switch and says "you can share more after a week" (never a date). Null: I can share',
+  })
+  spotShareWaitDays: number | null;
+
+  @ApiProperty({
+    description:
+      'My suspension was lifted on appeal: show "Welcome back. Your account is active again." once. True in one answer only',
+  })
+  welcomeBack: boolean;
 }
 
 export class UpdateMeDto {

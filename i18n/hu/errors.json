@@ -33,6 +33,13 @@
   "IDEMPOTENCY_KEY_REUSED": "Ezt a kéréskulcsot már egy másik kéréshez használták.",
   "IDEMPOTENCY_KEY_IN_PROGRESS": "Ez a kérés még feldolgozás alatt áll. Kérjük, próbáld újra egy pillanat múlva.",
   "ID_CONFLICT": "Már létezik elem ezzel az azonosítóval.",
+  "SIMILAR_SPOTS_FOUND": "Kérjük, nézd meg, létezik-e már a helyed. Hasonló helyeket találtunk a közelben.",
+  "SPOT_MAP_LIMIT": "Megosztottad az első helyedet. A közösségünk biztonsága érdekében hamarosan újabbakat is megoszthatsz. A helyed el van mentve az utadban.",
+  "SPOT_MAP_COOLDOWN": "Tarts egy kis szünetet a helyek megosztásában. A helyed el van mentve az utadban.",
+  "SPOT_NOT_EDITABLE": "Ez már nem módosítható.",
+  "RETRIAL_USED": "Ez a hely nem kerülhet újra a térképre.",
+  "ALREADY_APPEALED": "Már fellebbeztél. Értesíteni fogunk.",
+  "APPEAL_TOKEN_INVALID": "A fellebbezéshez jelentkezz be újra.",
   "SERVICE_UNAVAILABLE": "A szolgáltatás átmenetileg nem érhető el. Kérjük, próbáld újra később.",
   "INTERNAL_ERROR": "Hiba történt nálunk. Kérjük, próbáld újra."
 }

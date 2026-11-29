@@ -378,7 +378,7 @@ export class PhotosService {
   /**
    * A place's people's photos (at most MAX_PLACE_GALLERY, most liked first,
    * then newest): the photos added to the place, and the public trip photos
-   * taken there that may represent it (enough likes, see
+   * taken there that may represent it (no likes needed, see
    * PlaceCoversService.representativePhotos); with `ownUploads`, the viewer's
    * own place photos still processing or failed too. And its ready Commons
    * images, most liked first. Trip photos and Commons images are their own
@@ -511,7 +511,7 @@ export class PhotosService {
         ids: [marker.placeId],
       }),
     ]);
-    return toMarkerDto(marker, this.storage, hidden, liked);
+    return toMarkerDto(marker, this.storage, hidden, liked, undefined, userId);
   }
 
   /**

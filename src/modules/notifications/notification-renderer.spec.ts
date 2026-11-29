@@ -23,6 +23,7 @@ function row(overrides: Partial<Notification>): Notification {
     type: 'added_to_trip',
     actorId: JONAS,
     tripId: TRIP,
+    placeId: null,
     markerId: null,
     payload: {},
     groupKey: null,
@@ -304,6 +305,79 @@ describe('NotificationRenderer', () => {
     expect(
       renderer.deepLink({ ...hot, markerId: null, tripId: null }, context),
     ).toBe('tripinly://places/p');
+  });
+
+  it("tells a spot's maker how their spot does on the map, in every language", () => {
+    const spot = (type: Notification['type'], payload: object) =>
+      row({
+        type,
+        actorId: null,
+        tripId: null,
+        payload: { placeId: 'p', placeName: 'Benchie', ...payload },
+      });
+    expect(renderer.text(spot('spot_almost_hot', {}), context, 'en')).toEqual({
+      title: 'Your spot is getting hot',
+      body: 'Benchie is one flame away from being a hot spot.',
+    });
+    expect(
+      renderer.text(
+        spot('spot_left_map', { leftFrom: 'spark' }),
+        context,
+        'en',
+      ),
+    ).toEqual({
+      title: 'Benchie is off the map for now',
+      body: 'Share your trip to gather flames.',
+    });
+    expect(
+      renderer.text(spot('spot_left_map', { leftFrom: 'hot' }), context, 'en'),
+    ).toEqual({
+      title: 'Benchie cooled down',
+      body: 'Share your trip to make it hot again.',
+    });
+    expect(renderer.deepLink(spot('spot_hidden', {}), context)).toBe(
+      'tripinly://places/p',
+    );
+    for (const lang of ['en', 'de', 'hu']) {
+      for (const type of [
+        'spot_on_map',
+        'spot_noticed',
+        'spot_almost_hot',
+        'spot_hot',
+        'spot_hidden',
+        'spot_left_map',
+      ] as const) {
+        const text = renderer.text(
+          spot(type, { leftFrom: 'hot' }),
+          context,
+          lang,
+        );
+        expect(text.title).not.toContain('push.');
+        expect(text.body).not.toContain('push.');
+      }
+      for (const targetType of ['place', 'photo', 'user'] as const) {
+        for (const status of ['restored', 'upheld'] as const) {
+          const text = renderer.text(
+            row({
+              type: 'appeal_decided',
+              actorId: null,
+              tripId: null,
+              payload: {
+                appealId: 'a',
+                targetType,
+                targetId: 'p',
+                status,
+                placeName: 'Benchie',
+              },
+            }),
+            context,
+            lang,
+          );
+          expect(text.title).not.toContain('push.');
+          expect(text.body).not.toContain('push.');
+        }
+      }
+    }
   });
 });
 

@@ -12,5 +12,17 @@
     "heading": "Dein Konto wurde gelöscht",
     "body": "Wie gewünscht wurden dein Tripinly-Konto und die damit verbundenen Daten gelöscht. Wir schreiben dir nicht mehr.",
     "ignore": "Danke, dass du mit uns gereist bist."
+  },
+  "appeal_restored": {
+    "subject": "Dein Tripinly-Konto ist wieder aktiv",
+    "heading": "Willkommen zurück",
+    "body": "Wir haben uns deinen Einspruch angesehen und dein Konto ist wieder aktiv. Du kannst dich wie gewohnt bei Tripinly anmelden.",
+    "ignore": "Danke für deine Geduld."
+  },
+  "appeal_upheld": {
+    "subject": "Dein Einspruch bei Tripinly wurde beantwortet",
+    "heading": "Dein Konto bleibt gesperrt",
+    "body": "Wir haben uns deinen Einspruch genau angesehen. Dein Konto bleibt gesperrt. Du kannst dein Konto weiterhin über den Anmeldebildschirm löschen.",
+    "ignore": "Danke, dass du dir die Zeit genommen hast, uns zu schreiben."
   }
 }

@@ -1,0 +1,156 @@
+import type { PlaceMapState } from '../../generated/prisma/client';
+import { spotNoticeFor } from '../notifications/notification-planner';
+import { photoBeatsCommons } from './place-covers.service';
+import { mySpotOf } from './places.service';
+import {
+  editableFields,
+  effectiveBar,
+  isAlmostHot,
+  shareWaitDays,
+  stateAfterFlames,
+  stateAfterTrial,
+  stateWhenPublished,
+  stateWord,
+  DAY_MS,
+} from './spot-rules';
+
+describe('spot rules', () => {
+  it('takes the lower of the bar a spot was made with and today’s', () => {
+    expect(effectiveBar(null, 5)).toBe(5);
+    expect(effectiveBar(3, 5)).toBe(3);
+    expect(effectiveBar(8, 5)).toBe(5);
+  });
+
+  it.each<[PlaceMapState, number, number, PlaceMapState]>([
+    ['spark', 4, 5, 'spark'],
+    ['spark', 5, 5, 'hot'],
+    ['off_map', 5, 5, 'hot'],
+    ['off_map', 4, 5, 'off_map'],
+    ['hot', 5, 5, 'hot'],
+    ['hot', 4, 5, 'off_map'],
+    ['private', 9, 5, 'private'],
+    ['hidden', 9, 5, 'hidden'],
+  ])('%s with %i flames at bar %i goes %s', (state, flames, bar, to) => {
+    expect(stateAfterFlames(state, flames, bar)).toBe(to);
+  });
+
+  it('ends a new spot’s days hot at the bar, else off the map', () => {
+    expect(stateAfterTrial(5, 5)).toBe('hot');
+    expect(stateAfterTrial(4, 5)).toBe('off_map');
+  });
+
+  it('puts a spot on the map new, or hot at once with enough flames', () => {
+    expect(stateWhenPublished(0, 5)).toBe('spark');
+    expect(stateWhenPublished(5, 5)).toBe('hot');
+  });
+
+  it('is almost hot one flame below the bar, never at a bar of 1', () => {
+    expect(isAlmostHot(4, 5)).toBe(true);
+    expect(isAlmostHot(3, 5)).toBe(false);
+    expect(isAlmostHot(0, 1)).toBe(false);
+  });
+
+  it('runs the week after the first spot, and never when it is 0 days', () => {
+    const first = new Date('2026-11-01T00:00:00Z');
+    expect(shareWaitDays(null, 7, first)).toBeNull();
+    expect(shareWaitDays(first, 0, first)).toBeNull();
+    expect(
+      shareWaitDays(first, 7, new Date(first.getTime() + 6 * DAY_MS)),
+    ).toBe(7);
+    expect(
+      shareWaitDays(first, 7, new Date(first.getTime() + 7 * DAY_MS)),
+    ).toBeNull();
+  });
+
+  it.each<[PlaceMapState, number, string]>([
+    ['private', 0, 'private'],
+    ['spark', 0, 'new'],
+    ['spark', 1, 'noticed'],
+    ['spark', 4, 'almost'],
+    ['hot', 5, 'hot'],
+    ['off_map', 2, 'off'],
+    ['hidden', 9, 'hidden'],
+  ])('calls %s with %i flames “%s” (bar 5)', (state, flames, word) => {
+    expect(stateWord(state, flames, 5)).toBe(word);
+  });
+
+  it('lets a hot spot change only its description, a hidden one nothing', () => {
+    expect(editableFields('spark')).toEqual([
+      'name',
+      'category',
+      'description',
+    ]);
+    expect(editableFields('hot')).toEqual(['description']);
+    expect(editableFields('hidden')).toEqual([]);
+  });
+});
+
+describe('mySpotOf', () => {
+  const place = {
+    mapState: 'off_map' as PlaceMapState,
+    popularity: 2,
+    retrialsUsed: 0,
+    leftMapFrom: 'spark' as PlaceMapState | null,
+    hiddenReason: null,
+  };
+  const options = { bar: 5, maxRetrials: 1, appealStatus: null };
+
+  it('offers the one retry off the map, and says why it left', () => {
+    expect(mySpotOf(place, options)).toMatchObject({
+      state: 'off',
+      isPublic: false,
+      canPublish: true,
+      canRetrial: true,
+      offReason: 'trial_ended',
+    });
+    expect(
+      mySpotOf({ ...place, retrialsUsed: 1, leftMapFrom: 'hot' }, options),
+    ).toMatchObject({
+      canPublish: false,
+      canRetrial: false,
+      offReason: 'lost_flames',
+    });
+  });
+
+  it('shows the hidden reason and the appeal only while hidden', () => {
+    expect(
+      mySpotOf(
+        { ...place, mapState: 'hidden', hiddenReason: 'spam' },
+        { ...options, appealStatus: 'open' },
+      ),
+    ).toMatchObject({
+      state: 'hidden',
+      canPublish: false,
+      hiddenReason: 'spam',
+      appealStatus: 'open',
+      editableFields: [],
+    });
+    expect(
+      mySpotOf({ ...place, mapState: 'hot', hiddenReason: 'spam' }, options),
+    ).toMatchObject({ isPublic: true, hiddenReason: null, offReason: null });
+  });
+});
+
+describe('covers', () => {
+  it('keeps the Commons image until one of people’s photos has a like', () => {
+    expect(photoBeatsCommons(0, true)).toBe(false);
+    expect(photoBeatsCommons(1, true)).toBe(true);
+    expect(photoBeatsCommons(0, false)).toBe(true);
+  });
+});
+
+describe('spot notices', () => {
+  it.each<[string, string, boolean, string | null]>([
+    ['private', 'spark', false, 'spot_on_map'],
+    ['off_map', 'spark', true, null],
+    ['spark', 'hot', false, 'spot_hot'],
+    ['spark', 'off_map', false, 'spot_left_map'],
+    ['hot', 'off_map', false, 'spot_left_map'],
+    ['spark', 'hidden', false, 'spot_hidden'],
+    ['hidden', 'hot', false, null],
+    ['spark', 'private', false, null],
+    ['hot', 'deleted', false, null],
+  ])('%s → %s (retry %s) tells the maker %s', (from, to, retrial, type) => {
+    expect(spotNoticeFor(from, to, retrial)).toBe(type);
+  });
+});

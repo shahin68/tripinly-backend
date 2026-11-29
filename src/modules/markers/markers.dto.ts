@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsLatitude,
@@ -14,6 +15,7 @@ import {
   Length,
   Matches,
   Max,
+  MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
@@ -178,6 +180,36 @@ export class CreateMarkerDto {
   time?: string;
 
   @ApiPropertyOptional({
+    type: String,
+    maxLength: 1000,
+    description:
+      'A new custom spot only: its description, at most APP_SPOT_DESCRIPTION_MAX_CHARS (app-config spotDescriptionMaxChars), else VALIDATION_FAILED. Ignored when the stop joins an existing place',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(1000)
+  description?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'A new custom spot only: Public on ("Share it on the map for everyone"). The stop is saved either way; over a share limit the answer is 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.markerId, and the spot stays private',
+  })
+  @IsOptional()
+  @IsBoolean()
+  putOnMap?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Mine is new: skip the similar-spot check. Without it, a new custom spot with putOnMap and similar spots nearby answers 409 SIMILAR_SPOTS_FOUND (details.matches) and nothing is saved',
+  })
+  @IsOptional()
+  @IsBoolean()
+  newSpotConfirmed?: boolean;
+
+  @ApiPropertyOptional({
     minimum: 0,
     description: 'Insert position in the day; appended when omitted',
   })
@@ -331,9 +363,21 @@ export class MarkerDto {
 
   @ApiProperty({
     description:
-      'False for a custom spot that is only in private trips: it has no flame button',
+      "False for a custom spot that is only in private trips, a hidden one, and for the spot's own maker (their flame never counts): it has no flame button",
   })
   canMarkHot: boolean;
+
+  @ApiProperty({
+    description:
+      "The stop's custom spot is on the public map (new or hot): the globe marks on the stop card, plan chip, Photos sheet and pin. False for OSM places",
+  })
+  spotOnMap: boolean;
+
+  @ApiProperty({
+    description:
+      "Only to the spot's maker: reports hid the stop's spot (the small hidden mark after its name). Everyone else sees a normal stop",
+  })
+  spotHidden: boolean;
 
   @ApiProperty()
   commentCount: number;
@@ -376,6 +420,8 @@ export const MARKER_INCLUDE = {
       source: true,
       category: true,
       popularity: true,
+      mapState: true,
+      createdById: true,
       markers: { where: PUBLIC_STOP_WHERE, select: { id: true }, take: 1 },
     },
   },
@@ -450,7 +496,8 @@ export function pickedCover(
  * targets the viewer liked (see `likedAmong`), here places. `placeCovers`:
  * the places' images for this viewer (`PlacesService.coversOf`), shown by a
  * stop without a picked cover; left out in live events, which reach many
- * viewers.
+ * viewers. `viewerId`: who reads it (null in live events): the spot's maker
+ * gets no flame button and sees its hidden mark.
  */
 export function toMarkerDto(
   marker: MarkerWithCreator,
@@ -458,7 +505,10 @@ export function toMarkerDto(
   hiddenUserIds: ReadonlySet<string> = new Set(),
   likedIds: ReadonlySet<string> = new Set(),
   placeCovers: ReadonlyMap<string, PlaceCover> = new Map(),
+  viewerId: string | null = null,
 ): MarkerDto {
+  const place = marker.place;
+  const mine = place.createdById !== null && place.createdById === viewerId;
   const creatorHidden =
     marker.createdById !== null && hiddenUserIds.has(marker.createdById);
   const cover =
@@ -481,9 +531,13 @@ export function toMarkerDto(
     hotCount: marker.place.popularity,
     hotByMe: likedIds.has(marker.placeId),
     canMarkHot:
-      marker.place.source === 'osm' ||
-      marker.place.popularity > 0 ||
-      marker.place.markers.length > 0,
+      !mine &&
+      place.mapState !== 'hidden' &&
+      (place.source === 'osm' ||
+        place.mapState !== 'private' ||
+        place.markers.length > 0),
+    spotOnMap: place.mapState === 'spark' || place.mapState === 'hot',
+    spotHidden: mine && place.mapState === 'hidden',
     commentCount: marker.commentCount,
     createdBy:
       marker.createdBy && !creatorHidden

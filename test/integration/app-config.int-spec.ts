@@ -36,6 +36,9 @@ describe('App config (integration)', () => {
       photoPinMinHotCount: 3,
       mapMaxPhotoPins: 100,
       pinDotBelowZoom: 14,
+      spotDescriptionMaxChars: 200,
+      appealMaxChars: 300,
+      reportNoteMaxChars: 1000,
       // Switched on in global-setup; TRANSIT_REGIONS defaults to vienna.
       transitAreas: [
         {

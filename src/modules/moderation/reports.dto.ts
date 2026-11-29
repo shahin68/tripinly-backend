@@ -10,6 +10,7 @@ export const REPORT_TARGET_TYPES = [
   'photo',
   'comment',
   'place_image',
+  'place',
 ] as const;
 export type ReportTargetTypeValue = (typeof REPORT_TARGET_TYPES)[number];
 
@@ -20,8 +21,26 @@ export const REPORT_REASONS = [
   'violence',
   'hate',
   'copyright',
+  'fake_place',
+  'child_safety',
   'other',
 ] as const;
+export type ReportReasonValue = (typeof REPORT_REASONS)[number];
+
+/** Reasons that hide at APP_MAP_SEVERE_REPORTS_TO_HIDE and suspend the maker at once (Shahin, 2026-11-28/29). */
+export const SEVERE_REASONS: readonly ReportReasonValue[] = [
+  'harassment',
+  'hate',
+  'nudity',
+  'child_safety',
+];
+
+/** Reasons offered only for some targets (app-config `reportReasons[].targets`); the rest fit everything. */
+export const REASON_TARGETS: Partial<
+  Record<ReportReasonValue, ReportTargetTypeValue[]>
+> = {
+  fake_place: ['place'],
+};
 
 export const REPORT_STATUSES = ['open', 'actioned', 'dismissed'] as const;
 
@@ -54,7 +73,11 @@ export class CreateReportDto {
   @IsIn(REPORT_REASONS)
   reason!: (typeof REPORT_REASONS)[number];
 
-  @ApiPropertyOptional({ maxLength: 1000 })
+  @ApiPropertyOptional({
+    maxLength: 1000,
+    description:
+      'At most APP_REPORT_NOTE_MAX_CHARS (app-config `reportNoteMaxChars`); longer is VALIDATION_FAILED',
+  })
   @IsOptional()
   @Transform(trim)
   @IsString()
@@ -157,11 +180,25 @@ export class AdminReportDto extends ReportDto {
   details!: string | null;
 
   @ApiProperty({
-    enum: [...REVIEW_ACTIONS, 'target_deleted'],
+    enum: [
+      ...REVIEW_ACTIONS,
+      'target_deleted',
+      'auto_hide',
+      'appeal_restored',
+      'appeal_upheld',
+    ],
     nullable: true,
     type: String,
+    description:
+      'auto_hide: counted reports hid it with no admin (it stays open for review); appeal_*: an appeal answered it',
   })
-  action!: ReviewAction | 'target_deleted' | null;
+  action!:
+    | ReviewAction
+    | 'target_deleted'
+    | 'auto_hide'
+    | 'appeal_restored'
+    | 'appeal_upheld'
+    | null;
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   reviewedAt!: string | null;

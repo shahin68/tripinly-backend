@@ -127,5 +127,41 @@
   "removed_from_trip": {
     "title": "{actor} eltávolított innen: {trip}",
     "body": "Már nem látod az utat."
+  },
+  "spot_on_map": {
+    "title": "A helyed felkerült a térképre",
+    "body": "{place} a térképen van. A lángok tartják ott."
+  },
+  "spot_noticed": {
+    "title": "A helyedet észrevették",
+    "body": "{place} megkapta az első lángját."
+  },
+  "spot_almost_hot": {
+    "title": "A helyed kezd felforrósodni",
+    "body": "{place} egy lángra van attól, hogy hot spot legyen."
+  },
+  "spot_hot": {
+    "title": "A helyed hot spot lett a térképen",
+    "body": "{place} mostantól hot spot. Remek felfedezés!"
+  },
+  "spot_left_map": {
+    "title_spark": "{place} egyelőre lekerült a térképről",
+    "body_spark": "Oszd meg az utad, hogy lángokat gyűjts.",
+    "title_hot": "{place} kihűlt",
+    "body_hot": "Oszd meg az utad, hogy újra hot spot legyen."
+  },
+  "spot_hidden": {
+    "title": "A helyedet bejelentések után elrejtettük",
+    "body": "{place}. Nyisd meg, hogy lásd, miért."
+  },
+  "appeal_decided": {
+    "title_restored": "Elfogadtuk a fellebbezésedet",
+    "title_upheld": "Elutasítottuk a fellebbezésedet",
+    "place_restored": "{place} újra a térképen van.",
+    "place_upheld": "{place} rejtve marad.",
+    "photo_restored": "A fotód újra látható.",
+    "photo_upheld": "A fotód rejtve marad.",
+    "user_restored": "A fiókod újra aktív.",
+    "user_upheld": "A fiókod felfüggesztve marad."
   }
 }

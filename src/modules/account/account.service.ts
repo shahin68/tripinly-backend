@@ -7,6 +7,7 @@ import { domainEvent, DomainEvents } from '../../common/events/domain-events';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { type DataExport, Prisma } from '../../generated/prisma/client';
+import { AppealTokenService } from '../auth/appeal-token.service';
 import { AppleIdentityVerifier } from '../auth/identity/apple-identity.verifier';
 import { GoogleIdentityVerifier } from '../auth/identity/google-identity.verifier';
 import { RefreshTokenService } from '../auth/refresh-token.service';
@@ -38,6 +39,7 @@ export class AccountService {
     private readonly events: EventEmitter2,
     private readonly google: GoogleIdentityVerifier,
     private readonly apple: AppleIdentityVerifier,
+    private readonly appealTokens: AppealTokenService,
   ) {}
 
   /**
@@ -78,6 +80,29 @@ export class AccountService {
       });
     }
     await this.closeAndDelete(user.id, { releaseUsername: false });
+    return { status: 'deleting' };
+  }
+
+  /**
+   * POST /auth/appeal/delete-account: a suspended person can't reach
+   * Settings, so the one-hour appeal token from the ACCOUNT_SUSPENDED sign-in
+   * allows this one deletion without a second sign-in. A pending appeal goes
+   * with the account.
+   */
+  async deleteSuspended(appealToken: string): Promise<AccountDeletionDto> {
+    const userId = await this.appealTokens.verify(appealToken);
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true },
+    });
+    if (user?.status === 'deleting') return { status: 'deleting' };
+    if (user?.status !== 'suspended') {
+      throw new AppException(
+        ErrorCode.APPEAL_TOKEN_INVALID,
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+    await this.closeAndDelete(userId, { releaseUsername: false });
     return { status: 'deleting' };
   }
 

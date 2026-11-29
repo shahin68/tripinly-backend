@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { Env } from '../../common/config/env';
 import { domainEvent, DomainEvents } from '../../common/events/domain-events';
 import { AppException } from '../../common/errors/app.exception';
 import { withClientIds } from '../../common/errors/id-conflict';
@@ -16,6 +18,11 @@ import {
 } from '../places/place-matching.service';
 import { PlaceCoversService } from '../places/place-covers.service';
 import { PlacesService } from '../places/places.service';
+import {
+  type PublishResult,
+  SpotStateService,
+} from '../places/spot-state.service';
+import { SpotsService } from '../places/spots.service';
 import { releaseUserPlaces } from '../places/user-places';
 import { recountLikes } from '../social/counters.service';
 import { TripAccessService } from '../trips/trip-access.service';
@@ -51,6 +58,9 @@ export class MarkersService {
     private readonly storage: StorageService,
     private readonly photoJobs: PhotoJobsService,
     private readonly covers: PlaceCoversService,
+    private readonly spotState: SpotStateService,
+    private readonly spots: SpotsService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async create(
@@ -73,7 +83,29 @@ export class MarkersService {
             lang,
           )
         : toPlaceInput(input);
+    // A new custom spot (a named point, not from Photon). The app runs the similar-spot check before
+    // saving (POST /places/similar); going on the map, the server checks again. Old apps never send
+    // putOnMap: their spots stay private and are never refused.
+    const custom =
+      'name' in placeInput && !placeInput.osm && input.name !== undefined;
+    const maxDescription = this.config.get('APP_SPOT_DESCRIPTION_MAX_CHARS', {
+      infer: true,
+    });
+    if (input.description && input.description.length > maxDescription) {
+      throw AppException.validation({ description: ['tooLong'] });
+    }
+    if (custom && input.putOnMap && !input.newSpotConfirmed) {
+      const similar = await this.spotState.similarIds(this.prisma, userId, {
+        name: placeInput.name,
+        lat: placeInput.lat,
+        lng: placeInput.lng,
+      });
+      if (similar.length > 0) {
+        throw await this.spots.similarFound(userId, similar, lang);
+      }
+    }
 
+    let shared: PublishResult | undefined;
     const marker = await withClientIds(input.id !== undefined, () =>
       this.prisma.$transaction(async (tx) => {
         await lockTrip(tx, trip.id);
@@ -83,6 +115,19 @@ export class MarkersService {
           throw limitReached('markers', TripLimits.MARKERS_PER_DAY);
         }
         const place = await this.places.match(tx, placeInput, userId);
+        if (place.created && input.description) {
+          await tx.place.update({
+            where: { id: place.id },
+            data: { description: input.description },
+          });
+        }
+        // Public on: checked above, so only the share limits can stop it (the stop is saved either way).
+        shared =
+          place.created && input.putOnMap
+            ? await this.spotState.publish(tx, userId, place.id, {
+                confirmed: true,
+              })
+            : undefined;
         const position = Math.min(input.position ?? count, count);
         await tx.marker.updateMany({
           where: { dayId, position: { gte: position } },
@@ -119,6 +164,13 @@ export class MarkersService {
         trip.id,
       ),
     );
+    if (shared?.kind === 'published') {
+      await this.spotState.announce(userId, [shared.change]);
+    } else if (shared?.kind === 'wait' || shared?.kind === 'cooldown') {
+      throw await this.spots.refusal(userId, marker.placeId, shared, lang, {
+        markerId: marker.id,
+      });
+    }
     return this.toVisibleDto(userId, marker);
   }
 
@@ -611,7 +663,7 @@ export class MarkersService {
       likedAmong(this.prisma, userId, { type: 'place', ids: [marker.placeId] }),
       this.covers.coversOf(userId, [marker.placeId]),
     ]);
-    return toMarkerDto(marker, this.storage, hidden, liked, covers);
+    return toMarkerDto(marker, this.storage, hidden, liked, covers, userId);
   }
 }
 

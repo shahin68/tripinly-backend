@@ -9,13 +9,19 @@ import { IdempotencyStore } from '../../common/idempotency/idempotency.store';
 import { domainEvent, DomainEvents } from '../../common/events/domain-events';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
+import type { PlaceCategory } from '../../generated/prisma/client';
 import { AppleIdentityVerifier } from '../auth/identity/apple-identity.verifier';
 import { RevenueCatClient } from '../billing/revenuecat.client';
 import { closeReportsOnMissingTargets } from '../moderation/report-targets';
 import { EmailService } from '../notifications/email/email.service';
 import { PhotoJobsService } from '../photos/photos.queue';
 import { PhotosService } from '../photos/photos.service';
+import { MARKER_INCLUDE, toMarkerDto } from '../markers/markers.dto';
 import { recomputePopularity } from '../places/popularity';
+import {
+  type SpotChange,
+  SpotStateService,
+} from '../places/spot-state.service';
 import { CommentsService } from '../social/comments.service';
 import { recountLikes } from '../social/counters.service';
 import { TripsService } from '../trips/trips.service';
@@ -55,6 +61,7 @@ export class AccountDeletionService {
     private readonly email: EmailService,
     private readonly events: EventEmitter2,
     private readonly idempotency: IdempotencyStore,
+    private readonly spots: SpotStateService,
     config: ConfigService<Env, true>,
   ) {
     this.encryptionKey = Buffer.from(
@@ -96,6 +103,7 @@ export class AccountDeletionService {
         }
         await this.deleteOwnedTrips(userId);
         await this.deleteContentElsewhere(userId);
+        await this.deleteOwnSpots(userId);
         await this.deleteLikes(userId);
         await this.cleanUpReferences(userId);
         if (!job.data.appleRevoked) {
@@ -215,6 +223,127 @@ export class AccountDeletionService {
     }
   }
 
+  /**
+   * Every custom spot they made goes, hot ones too, with its photos (Shahin,
+   * 2026-11-29). Other people's stops on it stay in their trips as plain
+   * stops: each moves to a private copy of the spot (name, kind, point, brand;
+   * not the maker's description) made by whoever added the stop, or the
+   * trip's owner. Their stop photos stay with the stop. Places from Photon
+   * (with an OSM id) are shared by everyone and only lose their maker.
+   */
+  private async deleteOwnSpots(userId: string): Promise<void> {
+    for (;;) {
+      const spots = await this.prisma.place.findMany({
+        where: { source: 'user', createdById: userId, osmType: null },
+        select: { id: true },
+        take: BATCH,
+      });
+      if (spots.length === 0) return;
+      for (const spot of spots) await this.deleteSpot(userId, spot.id);
+    }
+  }
+
+  private async deleteSpot(userId: string, placeId: string): Promise<void> {
+    const done = await this.prisma.$transaction(async (tx) => {
+      // Serializes with new stops and photo uploads, like releaseUserPlaces.
+      const [spot] = await tx.$queryRaw<
+        {
+          name: string;
+          normalizedName: string;
+          searchText: string;
+          category: PlaceCategory;
+          lat: number;
+          lng: number;
+          brandId: string | null;
+          mapState: SpotChange['from'];
+        }[]
+      >`
+        SELECT name, "normalizedName", "searchText", category, lat, lng, "brandId", "mapState"
+        FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
+      if (!spot) return null;
+      const stops = await tx.marker.findMany({
+        where: { placeId },
+        select: {
+          id: true,
+          createdById: true,
+          trip: { select: { ownerId: true } },
+        },
+      });
+      const byPerson = new Map<string, string[]>();
+      for (const stop of stops) {
+        const who =
+          stop.createdById && stop.createdById !== userId
+            ? stop.createdById
+            : stop.trip.ownerId;
+        byPerson.set(who, [...(byPerson.get(who) ?? []), stop.id]);
+      }
+      const copies: string[] = [];
+      for (const [who, markerIds] of byPerson) {
+        const copy = await tx.place.create({
+          data: {
+            name: spot.name,
+            normalizedName: spot.normalizedName,
+            searchText: spot.searchText,
+            category: spot.category,
+            lat: spot.lat,
+            lng: spot.lng,
+            brandId: spot.brandId,
+            source: 'user',
+            createdById: who,
+          },
+          select: { id: true },
+        });
+        copies.push(copy.id);
+        await tx.marker.updateMany({
+          where: { id: { in: markerIds } },
+          data: { placeId: copy.id },
+        });
+        // Stop photos leave the spot's public gallery and stay with their stop.
+        await tx.photo.updateMany({
+          where: { markerId: { in: markerIds }, placeId },
+          data: { placeId: null },
+        });
+      }
+      const photos = await tx.photo.findMany({
+        where: { placeId },
+        select: { id: true },
+      });
+      // Its gallery photos cascade; the likes trigger removes flames on it and its photos.
+      await tx.place.delete({ where: { id: placeId } });
+      await recomputePopularity(tx, copies);
+      return {
+        photoIds: photos.map((photo) => photo.id),
+        markerIds: stops.map((stop) => stop.id),
+        change: {
+          placeId,
+          makerId: userId,
+          from: spot.mapState,
+          to: 'deleted',
+          flames: 0,
+        } satisfies SpotChange,
+      };
+    });
+    if (!done) return;
+    await this.photoJobs.deleteFiles(done.photoIds);
+    // The pin leaves every map; trip members see their stop as a plain stop.
+    await this.spots.announce(userId, [done.change]);
+    const markers = await this.prisma.marker.findMany({
+      where: { id: { in: done.markerIds } },
+      include: MARKER_INCLUDE,
+    });
+    for (const marker of markers) {
+      this.events.emit(
+        DomainEvents.MARKER_UPDATED,
+        domainEvent(
+          DomainEvents.MARKER_UPDATED,
+          userId,
+          { marker: toMarkerDto(marker, this.storage) },
+          marker.tripId,
+        ),
+      );
+    }
+  }
+
   /** All their likes, then the counts and place popularity they fed. */
   private async deleteLikes(userId: string): Promise<void> {
     for (;;) {
@@ -226,7 +355,7 @@ export class AccountDeletionService {
       if (likes.length === 0) return;
       const idsOf = (type: string) =>
         likes.filter((l) => l.targetType === type).map((l) => l.targetId);
-      await this.prisma.$transaction(async (tx) => {
+      const changes = await this.prisma.$transaction(async (tx) => {
         await tx.like.deleteMany({
           where: { id: { in: likes.map((like) => like.id) } },
         });
@@ -234,7 +363,10 @@ export class AccountDeletionService {
           await recountLikes(tx, type, idsOf(type));
         }
         await recomputePopularity(tx, idsOf('place'));
+        // A spot they flamed can drop below the bar and leave the map.
+        return this.spots.afterFlames(tx, idsOf('place'));
       });
+      await this.spots.announce(null, changes);
     }
   }
 

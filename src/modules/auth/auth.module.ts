@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConsentsModule } from '../consents/consents.module';
 import { UsersModule } from '../users/users.module';
 import { AccessTokenService } from './access-token.service';
+import { AppealTokenService } from './appeal-token.service';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
@@ -16,6 +17,7 @@ import { SessionRevocationService } from './session-revocation.service';
   providers: [
     AuthService,
     AccessTokenService,
+    AppealTokenService,
     RefreshTokenService,
     GoogleIdentityVerifier,
     AppleIdentityVerifier,
@@ -24,6 +26,7 @@ import { SessionRevocationService } from './session-revocation.service';
   ],
   exports: [
     AccessTokenService,
+    AppealTokenService,
     AuthGuard,
     RefreshTokenService,
     SessionRevocationService,

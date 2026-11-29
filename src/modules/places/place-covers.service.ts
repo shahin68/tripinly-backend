@@ -1,6 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../common/config/env';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
@@ -14,8 +12,8 @@ export interface PlaceCover {
   thumbUrl: string | null;
 }
 
-/** The best photo first: the most likes, then the newest. */
-export const BEST_PHOTO_FIRST = Prisma.sql`q.likes DESC, q."createdAt" DESC, q.id`;
+/** The best photo first: the most likes, then the first uploaded, so a cover nobody liked stays put (Shahin, 2026-11-29). */
+export const BEST_PHOTO_FIRST = Prisma.sql`q.likes DESC, q."createdAt" ASC, q.id`;
 
 /**
  * Which photos may represent a place, and its image: on its map pin and card,
@@ -27,14 +25,15 @@ export class PlaceCoversService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
-    private readonly config: ConfigService<Env, true>,
   ) {}
 
   /**
    * Each place's image for this viewer, by place id: its photo with the most
    * likes that may represent it (see `representativePhotos`), else its most
-   * liked ready Commons image (the first in Commons order on a tie). Places
-   * without one are left out.
+   * liked ready Commons image (the first in Commons order on a tie). A place
+   * with a Commons image keeps it until one of people's photos has a like
+   * (Shahin, 2026-11-29); without one, its first photo shows at once. Places
+   * without any image are left out.
    */
   async coversOf(
     userId: string,
@@ -43,8 +42,10 @@ export class PlaceCoversService {
     const ids = [...new Set(placeIds)];
     if (ids.length === 0) return new Map();
     const [photos, commons] = await Promise.all([
-      this.prisma.$queryRaw<{ placeId: string; photoId: string }[]>`
-        SELECT DISTINCT ON (q."placeId") q."placeId" AS "placeId", q.id AS "photoId"
+      this.prisma.$queryRaw<
+        { placeId: string; photoId: string; likes: number }[]
+      >`
+        SELECT DISTINCT ON (q."placeId") q."placeId" AS "placeId", q.id AS "photoId", q.likes
         FROM (${this.representativePhotos(userId, ids)}) q
         ORDER BY q."placeId", ${BEST_PHOTO_FIRST}`,
       this.prisma.$queryRaw<{ placeId: string; imageId: string }[]>`
@@ -62,6 +63,7 @@ export class PlaceCoversService {
       });
     }
     for (const row of photos) {
+      if (!photoBeatsCommons(row.likes, covers.has(row.placeId))) continue;
       covers.set(row.placeId, {
         id: row.photoId,
         source: 'trip',
@@ -86,22 +88,21 @@ export class PlaceCoversService {
 
   /**
    * Ready photos that may represent one of [placeIds] (its cover, so its map
-   * pin, and the detail photos): the place's own photos and photos on stops
-   * there in public trips, liked by at least APP_PLACE_PHOTO_PIN_MIN_LIKES
-   * people other than the uploader (the trip's owner and members count). Hidden
-   * content and suspended uploaders or trip owners are left out. A block with
-   * the viewer leaves out trip photos, never place photos (the pin names no
-   * one). Columns: id, placeId, likes, createdAt.
+   * pin, and the detail photos): the place's own photos, photos on stops
+   * there in public trips, and, for a custom spot on the map, the photos on
+   * its maker's own stops there in private trips too (everything on a shared
+   * spot is public, only the trip stays private). No likes needed (Shahin,
+   * 2026-11-29); the most liked first. Hidden content, hidden spots and
+   * suspended uploaders or trip owners are left out. A block with the viewer
+   * leaves out trip photos, never place photos (the pin names no one).
+   * Columns: id, placeId, likes, createdAt.
    */
   representativePhotos(userId: string, placeIds: string[]): Prisma.Sql {
-    const minLikes = this.config.get('APP_PLACE_PHOTO_PIN_MIN_LIKES', {
-      infer: true,
-    });
     const likes = Prisma.sql`(
       SELECT count(*)::int FROM likes l
       WHERE l."targetType" = 'photo' AND l."targetId" = ph.id AND l."userId" <> ph."uploaderId")`;
     const ready = Prisma.sql`ph.status = 'ready' AND ph."hiddenAt" IS NULL
-      AND ph."likeCount" >= ${minLikes} AND ${ownerActive(Prisma.sql`ph."uploaderId"`)}`;
+      AND ${ownerActive(Prisma.sql`ph."uploaderId"`)}`;
     return Prisma.sql`
       SELECT id, "placeId", likes, "createdAt" FROM (
         SELECT ph.id, ph."placeId", ${likes} AS likes, ph."createdAt"
@@ -117,9 +118,27 @@ export class PlaceCoversService {
           AND ${ownerActive(Prisma.sql`t."ownerId"`)}
           AND ${notBlockedWith(userId, Prisma.sql`ph."uploaderId"`)}
           AND ${notBlockedWith(userId, Prisma.sql`t."ownerId"`)}
+        UNION ALL
+        -- A spot its maker put on the map from a private trip: the photos on their stops there go public too.
+        SELECT ph.id, m."placeId", ${likes} AS likes, ph."createdAt"
+        FROM photos ph
+        JOIN markers m ON m.id = ph."markerId"
+        JOIN places sp ON sp.id = m."placeId"
+        JOIN trips t ON t.id = m."tripId"
+        WHERE m."placeId" = ANY(${placeIds}::uuid[]) AND ${ready}
+          AND m."hiddenAt" IS NULL AND t.visibility <> 'public' AND t."hiddenAt" IS NULL
+          AND sp.source = 'user' AND sp."mapState" IN ('spark', 'hot')
+          AND m."createdById" = sp."createdById"
+          AND ${notBlockedWith(userId, Prisma.sql`ph."uploaderId"`)}
+          AND ${notBlockedWith(userId, Prisma.sql`t."ownerId"`)}
       ) photo
-      WHERE likes >= ${minLikes}`;
+      WHERE NOT EXISTS (SELECT 1 FROM places hp WHERE hp.id = photo."placeId" AND hp."mapState" = 'hidden')`;
   }
+}
+
+/** People's best photo is the cover over a Commons image only once it has a like. */
+export function photoBeatsCommons(likes: number, hasCommons: boolean): boolean {
+  return likes > 0 || !hasCommons;
 }
 
 /** No block between `userId` and the user in `column`, in either direction. */
