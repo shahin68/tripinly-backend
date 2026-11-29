@@ -62,12 +62,13 @@ import {
   blockedMakerPlaceIds,
   hotSpot,
   LISTED,
+  makersTripTitles,
   mapTier,
   NEW_SPOT,
   notBlockedMaker,
 } from './spot-sql';
 import { placeImageKeys } from './place-image-keys';
-import { editableFields, stateWord } from './spot-rules';
+import { DAY_MS, editableFields, stateWord } from './spot-rules';
 import { SpotStateService } from './spot-state.service';
 import {
   PlaceMatchingService,
@@ -645,6 +646,8 @@ export class PlacesService {
         retrialsUsed: true,
         leftMapFrom: true,
         hiddenReason: true,
+        sparkUntil: true,
+        createdAt: true,
         brand: {
           select: { id: true, name: true, wikidataId: true, logoHash: true },
         },
@@ -681,7 +684,7 @@ export class PlacesService {
           markers: { some: { placeId: place.id, hiddenAt: null } },
         },
       }),
-      isMine ? this.mySpot(place) : null,
+      isMine ? this.mySpot(userId, place) : null,
     ]);
     return {
       ...item,
@@ -747,23 +750,32 @@ export class PlacesService {
   }
 
   /** The maker's own view of their spot (MySpotDto). */
-  private async mySpot(place: {
-    id: string;
-    mapState: PlaceMapState;
-    popularity: number;
-    retrialsUsed: number;
-    leftMapFrom: PlaceMapState | null;
-    hiddenReason: ReportReason | null;
-  }): Promise<MySpotDto> {
-    const appeal = await this.prisma.appeal.findFirst({
-      where: { targetType: 'place', targetId: place.id },
-      orderBy: { createdAt: 'desc' },
-      select: { status: true },
-    });
+  private async mySpot(
+    userId: string,
+    place: {
+      id: string;
+      mapState: PlaceMapState;
+      popularity: number;
+      retrialsUsed: number;
+      leftMapFrom: PlaceMapState | null;
+      hiddenReason: ReportReason | null;
+      sparkUntil: Date | null;
+      createdAt: Date;
+    },
+  ): Promise<MySpotDto> {
+    const [appeal, titles] = await Promise.all([
+      this.prisma.appeal.findFirst({
+        where: { targetType: 'place', targetId: place.id },
+        orderBy: { createdAt: 'desc' },
+        select: { status: true },
+      }),
+      makersTripTitles(this.prisma, userId, [place.id]),
+    ]);
     return mySpotOf(place, {
       bar: this.spotState.bar(),
       maxRetrials: this.config.get('APP_SPOT_MAX_RETRIALS', { infer: true }),
       appealStatus: appeal?.status ?? null,
+      tripTitle: titles.get(place.id) ?? null,
     });
   }
 
@@ -1348,19 +1360,31 @@ export function mySpotOf(
     retrialsUsed: number;
     leftMapFrom: PlaceMapState | null;
     hiddenReason: ReportReason | null;
+    sparkUntil: Date | null;
+    createdAt: Date;
   },
   options: {
     bar: number;
     maxRetrials: number;
     appealStatus: AppealStatus | null;
+    tripTitle: string | null;
+    now?: Date;
   },
 ): MySpotDto {
   const off = place.mapState === 'off_map';
-  const canRetrial = off && place.retrialsUsed < options.maxRetrials;
+  const retryLeft = place.retrialsUsed < options.maxRetrials;
+  const canRetrial = off && retryLeft;
+  const now = options.now ?? new Date();
+  // Days on the map run from the first share and never restart (sparkUntil kept while private).
+  const days = place.sparkUntil
+    ? Math.ceil((place.sparkUntil.getTime() - now.getTime()) / DAY_MS)
+    : null;
+  const isPrivate = place.mapState === 'private';
   return {
     state: stateWord(place.mapState, place.popularity, options.bar),
     isPublic: place.mapState === 'spark' || place.mapState === 'hot',
-    canPublish: place.mapState === 'private' || canRetrial,
+    canPublish:
+      (isPrivate && (days === null || days > 0 || retryLeft)) || canRetrial,
     canRetrial,
     offReason: off
       ? place.leftMapFrom === 'hot'
@@ -1370,5 +1394,15 @@ export function mySpotOf(
     editableFields: editableFields(place.mapState),
     hiddenReason: place.mapState === 'hidden' ? place.hiddenReason : null,
     appealStatus: options.appealStatus,
+    daysLeft:
+      days === null
+        ? null
+        : place.mapState === 'spark'
+          ? Math.max(1, days)
+          : isPrivate
+            ? Math.max(0, days)
+            : null,
+    madeAt: place.createdAt.toISOString(),
+    tripTitle: options.tripTitle,
   };
 }

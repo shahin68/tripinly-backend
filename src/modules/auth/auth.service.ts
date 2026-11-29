@@ -167,11 +167,14 @@ export class AuthService {
    */
   private async assertCanSignIn(user: User): Promise<void> {
     if (user.status === 'suspended') {
-      const appeal = await this.prisma.appeal.findFirst({
-        where: { userId: user.id, targetType: 'user', targetId: user.id },
-        orderBy: { createdAt: 'desc' },
-        select: { status: true },
-      });
+      const [appeal, about] = await Promise.all([
+        this.prisma.appeal.findFirst({
+          where: { userId: user.id, targetType: 'user', targetId: user.id },
+          orderBy: { createdAt: 'desc' },
+          select: { status: true },
+        }),
+        this.suspendedAbout(user.id),
+      ]);
       throw new AppException(
         ErrorCode.ACCOUNT_SUSPENDED,
         HttpStatus.FORBIDDEN,
@@ -179,6 +182,8 @@ export class AuthService {
           appealToken: await this.appealTokens.issue(user.id),
           appealStatus:
             !appeal || appeal.status === 'restored' ? 'none' : appeal.status,
+          ...(about && { about }),
+          ...(user.username && { username: user.username }),
         },
       );
     }
@@ -188,6 +193,37 @@ export class AuthService {
         HttpStatus.UNAUTHORIZED,
       );
     }
+  }
+
+  /**
+   * What the suspension was about, for "After reports about …": the spot, or
+   * the stop of the photo, behind the latest strike still counting. None when
+   * an admin suspended the account by hand, or the item is gone.
+   */
+  private async suspendedAbout(userId: string): Promise<string | null> {
+    const strike = await this.prisma.userStrike.findFirst({
+      where: { userId, removedAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: { targetType: true, targetId: true },
+    });
+    if (strike?.targetType === 'place') {
+      const place = await this.prisma.place.findUnique({
+        where: { id: strike.targetId },
+        select: { name: true },
+      });
+      return place?.name ?? null;
+    }
+    if (strike?.targetType === 'photo') {
+      const photo = await this.prisma.photo.findUnique({
+        where: { id: strike.targetId },
+        select: {
+          marker: { select: { name: true } },
+          place: { select: { name: true } },
+        },
+      });
+      return photo?.marker?.name ?? photo?.place?.name ?? null;
+    }
+    return null;
   }
 
   private async issueTokens(user: User): Promise<AuthTokensDto> {

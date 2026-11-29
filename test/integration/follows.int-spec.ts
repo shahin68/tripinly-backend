@@ -207,6 +207,7 @@ describe('Follows (integration)', () => {
       user: { username: 'bea' },
       followerCount: 2,
       followingCount: 1,
+      friendCount: 1,
       isFollowing: true,
       followsMe: true,
       isFriend: true,
@@ -226,6 +227,7 @@ describe('Follows (integration)', () => {
     const blockedView = await as(cid).get('/v1/users/bea').expect(200);
     expect(blockedView.body).toMatchObject({
       followerCount: 1,
+      friendCount: 0,
       isFollowing: true,
       isFriend: false,
     });

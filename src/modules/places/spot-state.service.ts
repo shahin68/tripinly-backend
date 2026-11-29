@@ -142,7 +142,10 @@ export class SpotStateService {
   /**
    * Puts the maker's spot on the map: a first share, Public switched on again,
    * or a retry (`retrial`). Public on for a spot off the map is its retry, so
-   * switching can't get round the retry limit. Runs the similar-spot check
+   * switching can't get round the retry limit. A spot's days on the map run
+   * from its first share and never restart (Shahin, 2026-11-29): Public on
+   * again keeps what is left (off on day 4, on again on day 7: 7 days left),
+   * and once they are over it is the Retry, unless the flames make it hot. Runs the similar-spot check
    * unless `confirmed` (Mine is new), then the limits: the week after the first
    * spot, and the hidden cap. Returns what happened; only `published` changed
    * anything.
@@ -153,17 +156,33 @@ export class SpotStateService {
     placeId: string,
     options: { confirmed: boolean; retrial?: boolean },
   ): Promise<PublishResult> {
-    const [row] = await tx.$queryRaw<(SpotRow & { retrialsUsed: number })[]>`
-      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "retrialsUsed" FROM places
+    const [row] = await tx.$queryRaw<
+      (SpotRow & { retrialsUsed: number; sparkUntil: Date | null })[]
+    >`
+      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "retrialsUsed", "sparkUntil" FROM places
       WHERE id = ${placeId}::uuid AND source = 'user' AND "isActive"
       FOR UPDATE`;
     if (!row || row.createdById !== userId) return { kind: 'not_allowed' };
-    const retrial = options.retrial || row.mapState === 'off_map';
+    if (options.retrial && row.mapState !== 'off_map') {
+      return { kind: 'not_allowed' };
+    }
+    const now = new Date();
+    const bar = this.bar();
+    // Popularity counts flames only once the spot is on the map: count them as they will be.
+    const [{ flames }] = await tx.$queryRaw<{ flames: number }[]>`
+      SELECT count(*)::int AS flames FROM likes
+      WHERE "targetType" = 'place' AND "targetId" = ${row.id}::uuid
+        AND "userId" IS DISTINCT FROM ${userId}::uuid`;
+    const hotBar = row.hotBar ?? bar;
+    const to = stateWhenPublished(flames, effectiveBar(hotBar, bar));
+    const daysOver =
+      row.mapState === 'private' &&
+      row.sparkUntil !== null &&
+      row.sparkUntil <= now;
+    const retrial = row.mapState === 'off_map' || (daysOver && to !== 'hot');
     if (retrial) {
       const max = this.config.get('APP_SPOT_MAX_RETRIALS', { infer: true });
-      if (row.mapState !== 'off_map' || row.retrialsUsed >= max) {
-        return { kind: 'not_allowed' };
-      }
+      if (row.retrialsUsed >= max) return { kind: 'not_allowed' };
     } else if (row.mapState !== 'private') {
       return { kind: 'not_allowed' };
     }
@@ -181,24 +200,20 @@ export class SpotStateService {
     const share = await this.takeShare(tx, userId, row.id);
     if (share === 'wait' || share === 'cooldown') return { kind: share };
 
-    const now = new Date();
-    const bar = this.bar();
-    // Popularity counts flames only once the spot is on the map: count them as they will be.
-    const [{ flames }] = await tx.$queryRaw<{ flames: number }[]>`
-      SELECT count(*)::int AS flames FROM likes
-      WHERE "targetType" = 'place' AND "targetId" = ${row.id}::uuid
-        AND "userId" IS DISTINCT FROM ${userId}::uuid`;
-    const hotBar = row.hotBar ?? bar;
-    const to = stateWhenPublished(flames, effectiveBar(hotBar, bar));
     await tx.place.update({
       where: { id: row.id },
       data: {
         mapState: to,
         hotBar,
-        sparkUntil: new Date(
-          now.getTime() +
-            this.config.get('APP_SPOT_TRIAL_DAYS', { infer: true }) * DAY_MS,
-        ),
+        // Fresh days only on the first share and on a Retry; else what is left.
+        sparkUntil:
+          retrial || row.sparkUntil === null
+            ? new Date(
+                now.getTime() +
+                  this.config.get('APP_SPOT_TRIAL_DAYS', { infer: true }) *
+                    DAY_MS,
+              )
+            : undefined,
         retrialsUsed: retrial ? { increment: 1 } : undefined,
         leftMapFrom: null,
         wentPublicAt: row.mapState === 'private' ? now : undefined,
@@ -216,7 +231,7 @@ export class SpotStateService {
     };
   }
 
-  /** The maker turns Public off (any time, new or hot): private again; its flames stay stored for a later share. Off the map, nothing to switch off. */
+  /** The maker turns Public off (any time, new or hot): private again; its flames stay stored for a later share, and its days keep running (sparkUntil stays). Off the map, nothing to switch off. */
   async unpublish(
     tx: Tx,
     userId: string,
@@ -230,7 +245,7 @@ export class SpotStateService {
     if (row.mapState !== 'spark' && row.mapState !== 'hot') return null;
     await tx.place.update({
       where: { id: row.id },
-      data: { mapState: 'private', sparkUntil: null },
+      data: { mapState: 'private' },
     });
     await recomputePopularity(tx, [row.id]);
     const [after] = await tx.$queryRaw<{ popularity: number }[]>`
@@ -362,11 +377,8 @@ export class SpotStateService {
         );
         await tx.place.update({
           where: { id: row.id },
-          data: {
-            mapState: to,
-            sparkUntil: null,
-            leftMapFrom: leftFrom(row.mapState, to),
-          },
+          // sparkUntil stays: the spot's days are over for good, whatever Public does later.
+          data: { mapState: to, leftMapFrom: leftFrom(row.mapState, to) },
         });
         out.push(this.change(row, to));
       }

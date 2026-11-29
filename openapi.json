@@ -6633,6 +6633,10 @@
             "type": "number",
             "description": "People they follow (leaves out suspended users and anyone with a block with me)"
           },
+          "friendCount": {
+            "type": "number",
+            "description": "People who follow them and whom they follow, as in my friends list (leaves out suspended users and anyone with a block with me; added 2026-11-29)"
+          },
           "isFollowing": {
             "type": "boolean",
             "description": "I follow them"
@@ -6648,6 +6652,10 @@
           "publicTripCount": {
             "type": "number",
             "description": "Public trips they own"
+          },
+          "spotCount": {
+            "type": "number",
+            "description": "Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine that was ever shared, as GET /me/spots (added 2026-11-29)"
           },
           "trips": {
             "description": "Their public trips, most recently changed first",
@@ -6666,10 +6674,12 @@
           "user",
           "followerCount",
           "followingCount",
+          "friendCount",
           "isFollowing",
           "followsMe",
           "isFriend",
           "publicTripCount",
+          "spotCount",
           "trips",
           "nextCursor"
         ]
@@ -8117,7 +8127,7 @@
           },
           "canPublish": {
             "type": "boolean",
-            "description": "Public can be switched on: a private spot (subject to GET /me spotShareWaitDays), or an off-map spot with its Retry left (switching it on is the Retry)"
+            "description": "Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays; or an off-map spot with its Retry left (switching it on is the Retry)"
           },
           "canRetrial": {
             "type": "boolean",
@@ -8158,6 +8168,21 @@
             ],
             "nullable": true,
             "description": "Its appeal, if any: open shows a greyed Appealed; null with hiddenReason shows Appeal (POST /appeals)"
+          },
+          "daysLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 (\"New on the map · 9 days left\"); private after Public off, what is left, 0 once they are over (Public on is then its Retry); null otherwise (never shared, hot, off the map, hidden)"
+          },
+          "madeAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the spot was made (\"Made 5 days ago\")"
+          },
+          "tripTitle": {
+            "type": "string",
+            "nullable": true,
+            "description": "The title of my first trip with a stop on it (\"in Me3\"); null when none is left"
           }
         },
         "required": [
@@ -8168,7 +8193,10 @@
           "offReason",
           "editableFields",
           "hiddenReason",
-          "appealStatus"
+          "appealStatus",
+          "daysLeft",
+          "madeAt",
+          "tripTitle"
         ]
       },
       "PlaceDetailDto": {
@@ -9734,6 +9762,23 @@
           "title"
         ]
       },
+      "NotificationSpotDto": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canRetrial": {
+            "type": "boolean",
+            "description": "Off the map with its Retry left right now (as mySpot.canRetrial): show Retry on the row"
+          }
+        },
+        "required": [
+          "placeId",
+          "canRetrial"
+        ]
+      },
       "NotificationDto": {
         "type": "object",
         "properties": {
@@ -9798,6 +9843,16 @@
             "format": "uuid",
             "nullable": true
           },
+          "spot": {
+            "nullable": true,
+            "description": "The custom spot of a spot notice (spot_*), while it exists (added 2026-11-29)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationSpotDto"
+              }
+            ]
+          },
           "aboutComments": {
             "type": "boolean",
             "description": "About the stop's comments (a new comment or a like on one): its \"new\" mark clears when the comments are seen (added 2026-11-05)"
@@ -9845,6 +9900,7 @@
           "actors",
           "trip",
           "markerId",
+          "spot",
           "aboutComments",
           "newsKind",
           "count",

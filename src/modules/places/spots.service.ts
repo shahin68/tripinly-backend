@@ -31,7 +31,7 @@ import {
   toPlaceItem,
 } from './places.service';
 import { editableFields, type EditableField } from './spot-rules';
-import { LISTED, notBlockedMaker } from './spot-sql';
+import { LISTED, makersTripTitles, notBlockedMaker } from './spot-sql';
 import {
   type PublishResult,
   type SpotChange,
@@ -406,15 +406,16 @@ export class SpotsService {
         retrialsUsed: number;
         leftMapFrom: PlaceRow['mapState'] | null;
         hiddenReason: ReportReason | null;
+        sparkUntil: Date | null;
       })[]
     >`
-      SELECT ${PLACE_COLUMNS}, p."createdAt", p."retrialsUsed", p."leftMapFrom", p."hiddenReason"
+      SELECT ${PLACE_COLUMNS}, p."createdAt", p."retrialsUsed", p."leftMapFrom", p."hiddenReason", p."sparkUntil"
       FROM places p
       WHERE p.source = 'user' AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
       ORDER BY p.popularity DESC, p."createdAt" DESC, p.id DESC
       LIMIT ${limit + 1}`;
     const kept = rows.slice(0, limit);
-    const [items, appeals] = await Promise.all([
+    const [items, appeals, titles] = await Promise.all([
       this.places.personalize(
         viewerId,
         kept.map((row) => toPlaceItem(row, lang, this.brands)),
@@ -429,6 +430,13 @@ export class SpotsService {
             select: { targetId: true, status: true },
           })
         : [],
+      mine
+        ? makersTripTitles(
+            this.prisma,
+            makerId,
+            kept.map((row) => row.id),
+          )
+        : new Map<string, string>(),
     ]);
     const appealOf = new Map(appeals.map((a) => [a.targetId, a.status]));
     const bar = this.spots.bar();
@@ -453,8 +461,15 @@ export class SpotsService {
                 retrialsUsed: row.retrialsUsed,
                 leftMapFrom: row.leftMapFrom ?? null,
                 hiddenReason: row.hiddenReason,
+                sparkUntil: row.sparkUntil,
+                createdAt: row.createdAt,
               },
-              { bar, maxRetrials, appealStatus: appealOf.get(row.id) ?? null },
+              {
+                bar,
+                maxRetrials,
+                appealStatus: appealOf.get(row.id) ?? null,
+                tripTitle: titles.get(row.id) ?? null,
+              },
             )
           : null,
       }),
@@ -523,9 +538,15 @@ export class SpotsService {
       case 'not_allowed': {
         const place = await this.prisma.place.findUnique({
           where: { id: placeId },
-          select: { createdById: true, mapState: true },
+          select: { createdById: true, mapState: true, sparkUntil: true },
         });
-        return place?.createdById === userId && place.mapState === 'off_map'
+        // Off the map, or private with its days over: the Retry is used.
+        const retryUsed =
+          place?.mapState === 'off_map' ||
+          (place?.mapState === 'private' &&
+            place.sparkUntil !== null &&
+            place.sparkUntil <= new Date());
+        return place?.createdById === userId && retryUsed
           ? new AppException(ErrorCode.RETRIAL_USED, HttpStatus.CONFLICT)
           : AppException.notFound();
       }

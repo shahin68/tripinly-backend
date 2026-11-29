@@ -389,7 +389,8 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    after the first (the app greys the switch with a short note). After that the only limit is the hidden cap
    (`APP_SPOT_MAP_CAP` in `APP_SPOT_MAP_COOLDOWN_HOURS`); over it the spot stays private in the trip.
 3. **New on the map.** For `APP_SPOT_TRIAL_DAYS` everyone sees it with a small flame badge and can give it flames.
-   The maker's own flame never counts.
+   The maker's own flame never counts. The days run from its first share and never restart: switching Public off
+   and on keeps what is left, and once they are over Public on is its Retry. A new value applies to spots shared after it.
 4. **The bar.** When it reaches the bar (`APP_PLACE_RANK_MIN_HOT_COUNT`, or the bar it was made with if that was
    lower) it becomes a **hot spot** and stays while it holds that many flames.
 5. **Off the map.** A new spot that ends its days below the bar, or a hot spot that drops below it, leaves the map.

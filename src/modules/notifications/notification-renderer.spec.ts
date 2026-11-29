@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { I18nService } from 'nestjs-i18n';
 import { i18nModule } from '../../common/i18n/i18n.config';
@@ -52,6 +53,7 @@ describe('NotificationRenderer', () => {
       ],
     ]),
     trips: new Map([[TRIP, { id: TRIP, title: 'Vienna' }]]),
+    spots: new Map(),
   };
 
   beforeAll(async () => {
@@ -61,6 +63,7 @@ describe('NotificationRenderer', () => {
         NotificationRenderer,
         { provide: PrismaService, useValue: {} },
         { provide: StorageService, useValue: {} },
+        { provide: ConfigService, useValue: {} },
       ],
     }).compile();
     await moduleRef.init();
@@ -68,6 +71,7 @@ describe('NotificationRenderer', () => {
       moduleRef.get(I18nService),
       moduleRef.get(PrismaService),
       moduleRef.get(StorageService),
+      moduleRef.get(ConfigService),
     );
   });
 

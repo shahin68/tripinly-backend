@@ -48,3 +48,18 @@ export function notBlockedMaker(userId: string): Prisma.Sql {
       AND ((b."blockerId" = ${userId}::uuid AND b."blockedId" = p."createdById")
         OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = p."createdById")))`;
 }
+
+/** The title of the maker's first trip with a stop they made on each spot ("Bench · in Me3"), per place id. */
+export async function makersTripTitles(
+  db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  makerId: string,
+  placeIds: string[],
+): Promise<Map<string, string>> {
+  if (placeIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<{ placeId: string; title: string }[]>`
+    SELECT DISTINCT ON (m."placeId") m."placeId", t.title
+    FROM markers m JOIN trips t ON t.id = m."tripId"
+    WHERE m."placeId" = ANY(${placeIds}::uuid[]) AND m."createdById" = ${makerId}::uuid
+    ORDER BY m."placeId", m."createdAt", m.id`;
+  return new Map(rows.map((row) => [row.placeId, row.title]));
+}

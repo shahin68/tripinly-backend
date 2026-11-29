@@ -92,8 +92,15 @@ describe('mySpotOf', () => {
     retrialsUsed: 0,
     leftMapFrom: 'spark' as PlaceMapState | null,
     hiddenReason: null,
+    sparkUntil: null as Date | null,
+    createdAt: new Date('2026-11-20T00:00:00Z'),
   };
-  const options = { bar: 5, maxRetrials: 1, appealStatus: null };
+  const options = {
+    bar: 5,
+    maxRetrials: 1,
+    appealStatus: null,
+    tripTitle: null,
+  };
 
   it('offers the one retry off the map, and says why it left', () => {
     expect(mySpotOf(place, options)).toMatchObject({
@@ -128,6 +135,55 @@ describe('mySpotOf', () => {
     expect(
       mySpotOf({ ...place, mapState: 'hot', hiddenReason: 'spam' }, options),
     ).toMatchObject({ isPublic: true, hiddenReason: null, offReason: null });
+  });
+
+  it('counts the days left only while new on the map, at least one', () => {
+    const now = new Date('2026-11-29T12:00:00Z');
+    const sparkUntil = new Date(now.getTime() + 8.5 * 24 * 60 * 60 * 1000);
+    expect(
+      mySpotOf(
+        { ...place, mapState: 'spark', sparkUntil },
+        { ...options, now, tripTitle: 'Me3' },
+      ),
+    ).toMatchObject({
+      daysLeft: 9,
+      madeAt: '2026-11-20T00:00:00.000Z',
+      tripTitle: 'Me3',
+    });
+    expect(
+      mySpotOf(
+        {
+          ...place,
+          mapState: 'spark',
+          sparkUntil: new Date(now.getTime() - 1),
+        },
+        { ...options, now },
+      ).daysLeft,
+    ).toBe(1);
+    expect(mySpotOf({ ...place, sparkUntil }, options).daysLeft).toBeNull();
+  });
+
+  it('keeps the days running while private; once over, Public on needs the Retry', () => {
+    const now = new Date('2026-11-29T12:00:00Z');
+    const hidden = { ...place, mapState: 'private' as PlaceMapState };
+    const left = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    expect(
+      mySpotOf({ ...hidden, sparkUntil: left }, { ...options, now }),
+    ).toMatchObject({ daysLeft: 7, canPublish: true });
+    const over = new Date(now.getTime() - 1);
+    expect(
+      mySpotOf({ ...hidden, sparkUntil: over }, { ...options, now }),
+    ).toMatchObject({ daysLeft: 0, canPublish: true });
+    expect(
+      mySpotOf(
+        { ...hidden, sparkUntil: over, retrialsUsed: 1 },
+        { ...options, now },
+      ),
+    ).toMatchObject({ daysLeft: 0, canPublish: false });
+    expect(mySpotOf(hidden, options)).toMatchObject({
+      daysLeft: null,
+      canPublish: true,
+    });
   });
 });
 

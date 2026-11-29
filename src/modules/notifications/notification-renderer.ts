@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { I18nService } from 'nestjs-i18n';
+import type { Env } from '../../common/config/env';
 import { SUPPORTED_LANGUAGES } from '../../common/i18n/i18n.config';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { Notification } from '../../generated/prisma/client';
@@ -17,13 +19,17 @@ import type {
   SpotPayload,
   TripChangesPayload,
 } from './notification-types';
-import { COMMENT_TYPES, shownActorIds } from './notification-types';
+import { COMMENT_TYPES, SPOT_TYPES, shownActorIds } from './notification-types';
 import { StorageService } from '../../common/storage/storage.service';
 
 export interface RenderContext {
   actors: Map<string, UserSummaryDto>;
   trips: Map<string, { id: string; title: string }>;
+  /** Custom spots of spot notices, by place id: whether the maker can Retry it now. */
+  spots: Map<string, { canRetrial: boolean }>;
 }
+
+const SPOT_TYPE_SET: ReadonlySet<string> = new Set(SPOT_TYPES);
 
 export interface RenderedText {
   title: string;
@@ -55,16 +61,19 @@ export class NotificationRenderer {
     private readonly i18n: I18nService,
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async context(rows: Notification[]): Promise<RenderContext> {
     const actorIds = new Set<string>();
     const tripIds = new Set<string>();
+    const spotIds = new Set<string>();
     for (const row of rows) {
       for (const id of shownActorIds(row)) actorIds.add(id);
       if (row.tripId) tripIds.add(row.tripId);
+      if (row.placeId && SPOT_TYPE_SET.has(row.type)) spotIds.add(row.placeId);
     }
-    const [actors, trips] = await Promise.all([
+    const [actors, trips, spots] = await Promise.all([
       actorIds.size
         ? this.prisma.user.findMany({
             where: { id: { in: [...actorIds] } },
@@ -77,12 +86,30 @@ export class NotificationRenderer {
             select: { id: true, title: true },
           })
         : [],
+      spotIds.size
+        ? this.prisma.place.findMany({
+            where: { id: { in: [...spotIds] } },
+            select: { id: true, mapState: true, retrialsUsed: true },
+          })
+        : [],
     ]);
+    const maxRetrials = this.config.get('APP_SPOT_MAX_RETRIALS', {
+      infer: true,
+    });
     return {
       actors: new Map(
         actors.map((user) => [user.id, toUserSummary(user, this.storage)]),
       ),
       trips: new Map(trips.map((trip) => [trip.id, trip])),
+      spots: new Map(
+        spots.map((spot) => [
+          spot.id,
+          {
+            canRetrial:
+              spot.mapState === 'off_map' && spot.retrialsUsed < maxRetrials,
+          },
+        ]),
+      ),
     };
   }
 

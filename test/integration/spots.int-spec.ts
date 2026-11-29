@@ -142,7 +142,27 @@ describe('Custom spots on the map (integration)', () => {
         isPublic: true,
         canPublish: false,
         canRetrial: false,
+        daysLeft: 14,
+        madeAt: spot.createdAt.toISOString(),
+        tripTitle: 'Vienna',
       });
+      // My profile counts every spot of mine ever shared, others' only those on the map.
+      const username = (
+        await prisma.user.findUniqueOrThrow({ where: { id: alice.userId } })
+      ).username!;
+      const mine = await as(alice).get(`/v1/users/${username}`).expect(200);
+      expect(mine.body).toMatchObject({ spotCount: 1, friendCount: 0 });
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { mapState: 'off_map' },
+      });
+      expect(
+        (await as(alice).get(`/v1/users/${username}`).expect(200)).body
+          .spotCount,
+      ).toBe(1);
+      expect(
+        (await as(bob).get(`/v1/users/${username}`).expect(200)).body.spotCount,
+      ).toBe(0);
       // The week after the first spot starts.
       const me = await as(alice).get('/v1/me').expect(200);
       expect(me.body.spotShareWaitDays).toBe(7);
@@ -262,6 +282,23 @@ describe('Custom spots on the map (integration)', () => {
         where: { id: placeId },
         data: { mapState: 'off_map', leftMapFrom: 'spark', sparkUntil: null },
       });
+      await prisma.notification.create({
+        data: {
+          recipientId: alice.userId,
+          type: 'spot_left_map',
+          placeId,
+          groupKey: `spot:${placeId}`,
+          payload: { placeId, placeName: 'Benchie', leftFrom: 'spark' },
+        },
+      });
+      const rowSpot = async () =>
+        (
+          (await as(alice).get('/v1/notifications').expect(200)).body.items as {
+            type: string;
+            spot: unknown;
+          }[]
+        ).find((item) => item.type === 'spot_left_map')?.spot;
+      expect(await rowSpot()).toEqual({ placeId, canRetrial: true });
       const waiting = await as(alice)
         .post(`/v1/places/${placeId}/retrial`)
         .expect(403);
@@ -278,6 +315,7 @@ describe('Custom spots on the map (integration)', () => {
         state: 'new',
         canRetrial: false,
       });
+      expect(await rowSpot()).toEqual({ placeId, canRetrial: false });
 
       await prisma.place.update({
         where: { id: placeId },
@@ -323,6 +361,60 @@ describe('Custom spots on the map (integration)', () => {
         .patch(`/v1/places/${placeId}`)
         .send({ description: 'Mine now' })
         .expect(404);
+    });
+
+    it('keeps a spot’s days through Public off and on; once they are over, Public on is the Retry', async () => {
+      const placeId = await aliceSpot();
+      await prisma.user.update({
+        where: { id: alice.userId },
+        data: { firstSpotOnMapAt: new Date(Date.now() - 8 * DAY_MS) },
+      });
+      const toggle = (on: boolean) =>
+        as(alice).patch(`/v1/places/${placeId}`).send({ public: on });
+      // Day 7 of 14: off, then on again later, with the same 7 days left.
+      const until = new Date(Date.now() + 7 * DAY_MS - 60_000);
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { sparkUntil: until },
+      });
+      const off = await toggle(false).expect(200);
+      expect(off.body.mySpot).toMatchObject({
+        state: 'private',
+        daysLeft: 7,
+        canPublish: true,
+      });
+      const on = await toggle(true).expect(200);
+      expect(on.body.mySpot).toMatchObject({ state: 'new', daysLeft: 7 });
+      expect((await place(placeId)).sparkUntil).toEqual(until);
+      expect((await place(placeId)).retrialsUsed).toBe(0);
+
+      // Off until its days are over: Public on is then its Retry, with fresh days.
+      await toggle(false).expect(200);
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { sparkUntil: new Date(Date.now() - 1000) },
+      });
+      expect(await mySpot(alice, placeId)).toMatchObject({
+        state: 'private',
+        daysLeft: 0,
+        canPublish: true,
+      });
+      const retried = await toggle(true).expect(200);
+      expect(retried.body.mySpot).toMatchObject({
+        state: 'new',
+        daysLeft: 14,
+      });
+      expect((await place(placeId)).retrialsUsed).toBe(1);
+
+      // No Retry left: once its days are over again, it can't go back on.
+      await toggle(false).expect(200);
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { sparkUntil: new Date(Date.now() - 1000) },
+      });
+      expect((await mySpot(alice, placeId)).canPublish).toBe(false);
+      const refused = await toggle(true).expect(409);
+      expect(refused.body.error.code).toBe('RETRIAL_USED');
     });
   });
 
@@ -463,7 +555,16 @@ describe('Custom spots on the map (integration)', () => {
       const refused = await signIn().expect(403);
       expect(refused.body.error).toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
-        details: { appealStatus: 'none', appealToken: expect.any(String) },
+        details: {
+          appealStatus: 'none',
+          appealToken: expect.any(String),
+          about: 'Benchie',
+          username: (
+            await prisma.user.findUniqueOrThrow({
+              where: { id: alice.userId },
+            })
+          ).username,
+        },
       });
       const token = refused.body.error.details.appealToken as string;
 

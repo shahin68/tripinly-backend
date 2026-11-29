@@ -18,6 +18,12 @@ export class ProfileDto {
   })
   followingCount: number;
 
+  @ApiProperty({
+    description:
+      'People who follow them and whom they follow, as in my friends list (leaves out suspended users and anyone with a block with me; added 2026-11-29)',
+  })
+  friendCount: number;
+
   @ApiProperty({ description: 'I follow them' })
   isFollowing: boolean;
 
@@ -31,6 +37,12 @@ export class ProfileDto {
 
   @ApiProperty({ description: 'Public trips they own' })
   publicTripCount: number;
+
+  @ApiProperty({
+    description:
+      'Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine that was ever shared, as GET /me/spots (added 2026-11-29)',
+  })
+  spotCount: number;
 
   @ApiProperty({
     type: [TripSummaryDto],

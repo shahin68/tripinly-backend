@@ -451,7 +451,7 @@ model Place {
   brandId          String?                               @db.Uuid
   /// User places only: where the spot is on the public map.
   mapState         PlaceMapState                         @default(private)
-  /// End of its days as a new spot on the map (APP_SPOT_TRIAL_DAYS).
+  /// End of its days as a new spot on the map (APP_SPOT_TRIAL_DAYS from its first share or a Retry). Never restarts: kept while private and after the days end.
   sparkUntil       DateTime?
   /// The bar (APP_PLACE_RANK_MIN_HOT_COUNT) when it first went on the map; the lower of it and today's applies.
   hotBar           Int?

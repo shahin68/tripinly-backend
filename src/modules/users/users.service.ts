@@ -345,8 +345,19 @@ export class UsersService {
     const where: Prisma.TripWhereInput =
       user.id === viewerId ? { ownerId: user.id, hiddenAt: null } : publicTrips;
     const position = cursor ? decodeCursor(cursor) : undefined;
-    const [publicTripCount, followState, rows] = await Promise.all([
+    const [publicTripCount, spotCount, followState, rows] = await Promise.all([
       this.prisma.trip.count({ where: publicTrips }),
+      // As GET /me/spots and GET /users/{username}/spots list them.
+      this.prisma.place.count({
+        where: {
+          source: 'user',
+          createdById: user.id,
+          mapState:
+            user.id === viewerId
+              ? { not: 'private' }
+              : { in: ['spark', 'hot'] },
+        },
+      }),
       this.follows.stateFor(viewerId, user.id),
       this.prisma.trip.findMany({
         where: {
@@ -380,6 +391,7 @@ export class UsersService {
       user: toUserSummary(user, this.storage),
       ...followState,
       publicTripCount,
+      spotCount,
       trips: page.items,
       nextCursor: page.nextCursor,
     };

@@ -803,7 +803,7 @@ export class MySpotDto {
 
   @ApiProperty({
     description:
-      'Public can be switched on: a private spot (subject to GET /me spotShareWaitDays), or an off-map spot with its Retry left (switching it on is the Retry)',
+      'Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays; or an off-map spot with its Retry left (switching it on is the Retry)',
   })
   canPublish: boolean;
 
@@ -844,6 +844,28 @@ export class MySpotDto {
       'Its appeal, if any: open shows a greyed Appealed; null with hiddenReason shows Appeal (POST /appeals)',
   })
   appealStatus: AppealStatus | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 ("New on the map · 9 days left"); private after Public off, what is left, 0 once they are over (Public on is then its Retry); null otherwise (never shared, hot, off the map, hidden)',
+  })
+  daysLeft: number | null;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When the spot was made ("Made 5 days ago")',
+  })
+  madeAt: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The title of my first trip with a stop on it ("in Me3"); null when none is left',
+  })
+  tripTitle: string | null;
 }
 
 export class PlaceDetailDto extends PickType(PlaceItemDto, [
