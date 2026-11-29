@@ -12,6 +12,7 @@ The rules are product decisions in `docs/knowledge/02-domain-rules.md` → "Acco
 1. **Request** `DELETE /me` (recent sign-in required: Google/Apple sign-in within the last 10 minutes, otherwise `REAUTH_REQUIRED`), or `POST /me/deletion` with a fresh Google/Apple token that must belong to the same account (`REAUTH_FAILED` otherwise; no session is created from it).
 2. Capture the provider email for the confirmation email, set `users.status = 'deleting'`, revoke all refresh tokens, disconnect sockets, remove devices. Respond `202 Accepted`. From now on the user can't sign in.
 3. Enqueue `account.delete` (worker, idempotent, resumable — each step checks what's already done).
+4. **A suspended account deleting itself** (`POST /auth/appeal/delete-account`): before step 2, each of its sign-ins is kept as a keyed hash in `sign_in_holds` for `SUSPENDED_SIGN_IN_HOLD_DAYS` (no email, no user id), and a new sign-up with it answers 403 `SUSPENDED_ACCOUNT_DELETED` until then (Shahin, 2026-11-29). This is the one row deliberately left after a deletion; the daily consent-proof purge drops it when it ends.
 
 ## Worker steps (in order)
 

@@ -50,6 +50,12 @@ export class SimilarSpotDto extends PlaceItemDto {
   description: string | null;
 
   @ApiProperty({
+    description:
+      'One of the caller\'s own spots, in any state (private, off the map or hidden too) and whatever its name: "You already have this spot". Listed first',
+  })
+  isMine: boolean;
+
+  @ApiProperty({
     type: [String],
     description:
       'Up to 3 of its photos, best first (the same rule as coverThumbUrl); signed, valid ≥ 1 h',
@@ -67,7 +73,7 @@ export class SimilarSpotsDto {
   @ApiProperty({
     type: [SimilarSpotDto],
     description:
-      'OSM places and spots on the map within APP_SPOT_NEARBY_CHECK_METERS with a similar name, nearest first, at most 5. Never a private spot, nor one by someone with a block with you. Empty: no sheet, make the spot',
+      "Within APP_SPOT_NEARBY_CHECK_METERS, at most 5: your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's spot off the map, nor one by someone with a block with you. Empty: no sheet, make the spot",
   })
   matches: SimilarSpotDto[];
 

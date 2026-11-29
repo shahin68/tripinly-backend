@@ -111,6 +111,8 @@ Counters (`likeCount` on trips, photos, comments; `markers.commentCount`; `place
 
 **data_exports** — user → users (`CASCADE`), `status` (`pending` | `ready` | `failed` | `expired`), `bytes`, `readyAt`, `expiresAt` (7 days after ready; the hourly sweep deletes the file and marks it `expired`). The file is `exports/{userId}/{id}.zip`. A partial unique index allows one `pending` export per user.
 
+**sign_in_holds** — the sign-in of an account deleted while suspended (`02-domain-rules.md`, Suspended): `hash` (HMAC-SHA256 of `provider:subject` with `ENCRYPTION_KEY`, the key), `until` (deletion + `SUSPENDED_SIGN_IN_HOLD_DAYS`; a new sign-up with it is refused until then, and the daily consent-proof purge drops rows past it), `createdAt`. No email, no link to any user row.
+
 **consent_proofs** — the minimal record kept after account deletion (`07-security-and-gdpr.md`): `subjectHash` (HMAC-SHA256 of the deleted user id with `ENCRYPTION_KEY`), `documentType`, `version`, `locale`, `grantedAt`, `withdrawnAt`, `retainUntil` (deletion + `CONSENT_PROOF_RETENTION_YEARS`; a daily job purges rows past it). No link to any user row.
 
 ## Notifications and billing

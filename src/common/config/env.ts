@@ -39,6 +39,13 @@ export const envSchema = z
       .string()
       .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
     CONSENT_PROOF_RETENTION_YEARS: z.coerce.number().int().min(1).default(5),
+    // An account deleted while suspended: its Google or Apple sign-in can't sign up again for this long (keyed hash only).
+    SUSPENDED_SIGN_IN_HOLD_DAYS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(3650)
+      .default(365),
 
     // App settings sent to the clients by GET /v1/app-config, so they change
     // without an app update (docs/knowledge/04-api-spec.md).
@@ -197,7 +204,7 @@ export const envSchema = z
       .number()
       .int()
       .min(1)
-      .max(1000)
+      .max(100000)
       .default(5),
     // Custom spots on the public map (02-domain-rules.md, "Custom spots on the map").
     /** Days a new spot stays on the map to gather flames. Api and worker (the spot check ends them). */

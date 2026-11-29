@@ -122,6 +122,7 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` 🔑, `R2_SECRET_ACCESS_KEY` 🔑, `R2_BUCKET` | unset               | all together or none             | Photo storage. Unset: photo endpoints answer 503, the worker doesn't process or sync images                    |
 | `R2_ENDPOINT`                                                                  | from the account id | URL                              | Only for a local S3 stand-in                                                                                   |
 | `CONSENT_PROOF_RETENTION_YEARS`                                                | 5                   | ≥ 1                              | How long the minimal consent proof is kept after an account is deleted                                         |
+| `SUSPENDED_SIGN_IN_HOLD_DAYS`                                                  | 365                 | 1–3650                           | Days a Google or Apple sign-in of an account deleted while suspended is refused at sign-up (keyed hash only)   |
 
 ### api only
 
@@ -183,7 +184,7 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_AROUND_MAX_PINS`           | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring          |
 | `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches          |
 | `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                       |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–1000    |     | The bar: flames from which a place is a hot spot (section 8a) |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a) |
 | `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                         |
 | `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's "near me"                                 |
 
@@ -309,7 +310,7 @@ written again on every worker start; the transit builder's is a Railway cron.
 | Wikimedia images and brand logos | daily 04:30, recheck Sundays 05:00, and on every worker start                              | worker, `PLACE_IMAGES_SYNC_ENABLED` | Copies place images and brand logos into R2 at one request a second                                   |
 | Counters rebuild                 | daily 03:40                                                                                | worker                              | Recounts likes, flames, comments, so a missed update can't drift for long                             |
 | Account sweep                    | hourly at :17                                                                              | worker                              | Keeps stuck deletions moving, deletes expired data exports (7 days) and gives up on exports stuck 6 h |
-| Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`                                     |
+| Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day                                     |
 | Photo cleanup                    | hourly at :17 (only with R2 set)                                                           | worker                              | Removes uploads never finished and failed photos, rows first, then files                              |
 | Public transport timetables      | daily 04:17 (`17 4 * * *`)                                                                 | `transit-builder` cron              | See below                                                                                             |
 
@@ -526,6 +527,7 @@ Notifications → Billing usage alert for R2.
 | Publish the legal placeholders (once) | `railway ssh -- npm run db:seed` on the api                                                                                                                                                                      |
 | Make someone an admin                 | In SQL: `UPDATE users SET role = 'admin' WHERE username = '<name>';` Admins use Swagger (`/v1/docs`) for the admin endpoints below                                                                               |
 | Review reports                        | `GET /v1/admin/reports` (oldest first), then `PATCH /v1/admin/reports/{id}` with `dismiss`, `hide_content`, `delete_content` or `suspend_user`; every action is logged                                           |
+| Strike or suspend anyone              | `POST /v1/admin/users/{id}/strike` with `{ "reason": "spam", "note": "…" }` (the third counting strike suspends), or `POST /v1/admin/users/{id}/suspend` with `{ "note": "…" }`; any time, no report needed, both logged|
 | Fix a brand                           | `POST /v1/admin/brands`, `PUT`/`DELETE /v1/admin/brands/{id}/logo`, `PUT /v1/admin/places/{id}/brand`                                                                                                            |
 | Rotate a secret                       | Project files `guides/railway-key-rotation-2026-10.md`, one section per secret (Postgres, Redis, JWT, encryption, R2, ORS, Firebase, RevenueCat)                                                                 |
 | Roll back a deploy                    | Railway → the service → Deployments → an older one → **Redeploy**. Migrations only go forward, so roll back code only when the newer migration is harmless to the old code                                       |

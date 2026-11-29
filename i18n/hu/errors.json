@@ -24,6 +24,7 @@
   "PREMIUM_REQUIRED": "Ez a funkció a Tripinly Pro része.",
   "RATE_LIMITED": "Túl sok kérés. Kérjük, próbáld újra egy kicsit később.",
   "ACCOUNT_SUSPENDED": "A fiókodat felfüggesztettük.",
+  "SUSPENDED_ACCOUNT_DELETED": "Ezt a fiókot felfüggesztették, majd törölték, ezért egyelőre nem lehet vele újra regisztrálni.",
   "REAUTH_REQUIRED": "Kérjük, jelentkezz be újra, hogy megerősítsd, te vagy az.",
   "REAUTH_FAILED": "Ez a bejelentkezés nem erősítette meg ezt a fiókot. Válaszd azt a fiókot, amelyet a Tripinlyhez használsz.",
   "ROUTING_UNAVAILABLE": "Az útvonalak jelenleg nem érhetők el. Kérjük, próbáld újra később.",

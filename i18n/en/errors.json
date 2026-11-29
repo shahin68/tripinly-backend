@@ -24,6 +24,7 @@
   "PREMIUM_REQUIRED": "This feature is part of Tripinly Pro.",
   "RATE_LIMITED": "Too many requests. Please try again in a moment.",
   "ACCOUNT_SUSPENDED": "Your account has been suspended.",
+  "SUSPENDED_ACCOUNT_DELETED": "This account was suspended and then deleted, so it can't be used to sign up again for now.",
   "REAUTH_REQUIRED": "Please sign in again to confirm it's you.",
   "REAUTH_FAILED": "That sign-in didn't confirm this account. Choose the account you use for Tripinly.",
   "ROUTING_UNAVAILABLE": "Routes are unavailable right now. Please try again later.",

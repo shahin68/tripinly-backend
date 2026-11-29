@@ -186,6 +186,7 @@ export class AdminReportDto extends ReportDto {
       'auto_hide',
       'appeal_restored',
       'appeal_upheld',
+      'strike_user',
     ],
     nullable: true,
     type: String,
@@ -198,6 +199,7 @@ export class AdminReportDto extends ReportDto {
     | 'auto_hide'
     | 'appeal_restored'
     | 'appeal_upheld'
+    | 'strike_user'
     | null;
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
@@ -225,4 +227,48 @@ export class AdminReportsDto implements Page<AdminReportDto> {
 
   @ApiProperty({ type: String, nullable: true })
   nextCursor!: string | null;
+}
+
+/** POST /admin/users/{id}/strike: a strike given by hand, with or without a report. */
+export class AdminStrikeBodyDto {
+  @ApiProperty({ enum: REPORT_REASONS })
+  @IsIn(REPORT_REASONS)
+  reason!: (typeof REPORT_REASONS)[number];
+
+  @ApiPropertyOptional({
+    maxLength: 1000,
+    description: 'Kept in the audit log.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
+/** POST /admin/users/{id}/suspend. */
+export class AdminSuspendBodyDto {
+  @ApiPropertyOptional({
+    maxLength: 1000,
+    description: 'Kept in the audit log.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
+export class AdminStrikeDto {
+  @ApiProperty({
+    description:
+      'Strikes that count now (not removed, younger than APP_MAP_STRIKE_EXPIRY_DAYS), this one included.',
+  })
+  activeStrikes!: number;
+
+  @ApiProperty({
+    description:
+      'Suspended now: this strike reached APP_MAP_STRIKES_TO_SUSPEND, or the account already was.',
+  })
+  suspended!: boolean;
 }

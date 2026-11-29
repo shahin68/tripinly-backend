@@ -5478,6 +5478,107 @@
           "moderation"
         ]
       }
+    },
+    "/v1/admin/users/{id}/strike": {
+      "post": {
+        "description": "Any time, with or without a report (for example false reports). APP_MAP_STRIKES_TO_SUSPEND counting strikes suspend the account, as with hidden items. Never shown to the user. Written to the audit log. 403 for another admin.",
+        "operationId": "AdminUsers_strike",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStrikeBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStrikeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          },
+          "404": {
+            "description": "No such account, or it is being deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give a user a strike (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/suspend": {
+      "post": {
+        "description": "At once, with or without a report: signed out everywhere, their spots leave the map; they can appeal on the next sign-in. Already suspended: nothing changes. Written to the audit log. 403 for another admin.",
+        "operationId": "AdminUsers_suspend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSuspendBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          },
+          "404": {
+            "description": "No such account, or it is being deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Suspend a user (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
     }
   },
   "info": {
@@ -5588,6 +5689,7 @@
               "PREMIUM_REQUIRED",
               "RATE_LIMITED",
               "ACCOUNT_SUSPENDED",
+              "SUSPENDED_ACCOUNT_DELETED",
               "REAUTH_REQUIRED",
               "REAUTH_FAILED",
               "ROUTING_UNAVAILABLE",
@@ -8564,6 +8666,10 @@
             "type": "string",
             "nullable": true
           },
+          "isMine": {
+            "type": "boolean",
+            "description": "One of the caller's own spots, in any state (private, off the map or hidden too) and whatever its name: \"You already have this spot\". Listed first"
+          },
           "photoThumbUrls": {
             "description": "Up to 3 of its photos, best first (the same rule as coverThumbUrl); signed, valid ≥ 1 h",
             "type": "array",
@@ -8592,6 +8698,7 @@
           "hotByMe",
           "brand",
           "description",
+          "isMine",
           "photoThumbUrls",
           "tripCount"
         ]
@@ -8600,7 +8707,7 @@
         "type": "object",
         "properties": {
           "matches": {
-            "description": "OSM places and spots on the map within APP_SPOT_NEARBY_CHECK_METERS with a similar name, nearest first, at most 5. Never a private spot, nor one by someone with a block with you. Empty: no sheet, make the spot",
+            "description": "Within APP_SPOT_NEARBY_CHECK_METERS, at most 5: your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's spot off the map, nor one by someone with a block with you. Empty: no sheet, make the spot",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SimilarSpotDto"
@@ -10389,7 +10496,8 @@
               "target_deleted",
               "auto_hide",
               "appeal_restored",
-              "appeal_upheld"
+              "appeal_upheld",
+              "strike_user"
             ],
             "nullable": true,
             "description": "auto_hide: counted reports hid it with no admin (it stays open for review); appeal_*: an appeal answered it"
@@ -10660,6 +10768,60 @@
         "required": [
           "decision"
         ]
+      },
+      "AdminStrikeBodyDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "harassment",
+              "nudity",
+              "violence",
+              "hate",
+              "copyright",
+              "fake_place",
+              "child_safety",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Kept in the audit log."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "AdminStrikeDto": {
+        "type": "object",
+        "properties": {
+          "activeStrikes": {
+            "type": "number",
+            "description": "Strikes that count now (not removed, younger than APP_MAP_STRIKE_EXPIRY_DAYS), this one included."
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "Suspended now: this strike reached APP_MAP_STRIKES_TO_SUSPEND, or the account already was."
+          }
+        },
+        "required": [
+          "activeStrikes",
+          "suspended"
+        ]
+      },
+      "AdminSuspendBodyDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Kept in the audit log."
+          }
+        }
       }
     }
   }

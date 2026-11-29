@@ -33,6 +33,8 @@ export const ErrorCode = {
   PREMIUM_REQUIRED: 'PREMIUM_REQUIRED',
   RATE_LIMITED: 'RATE_LIMITED',
   ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
+  /** A new sign-up with a Google or Apple account whose account was deleted while suspended; `details.until` (403). */
+  SUSPENDED_ACCOUNT_DELETED: 'SUSPENDED_ACCOUNT_DELETED',
   REAUTH_REQUIRED: 'REAUTH_REQUIRED',
   /** The Google/Apple proof sent to confirm account deletion is invalid or belongs to another account (403). */
   REAUTH_FAILED: 'REAUTH_FAILED',

@@ -246,6 +246,54 @@ describe('Custom spots on the map (integration)', () => {
         .get(`/v1/places/${body.placeId as string}`)
         .expect(404);
     });
+
+    it("shows the maker's own spots nearby in any state and with any name, and still lets them go on", async () => {
+      const offMap = await aliceSpot();
+      await prisma.place.update({
+        where: { id: offMap },
+        data: { mapState: 'off_map' },
+      });
+      const privateTrip = await createTrip(alice, 'private');
+      const { body: privateStop } = await addStop(
+        alice,
+        privateTrip.days[0].id,
+        {
+          name: 'Secret bench',
+          location: NEAR,
+        },
+      ).expect(201);
+
+      const similar = await as(alice)
+        .post('/v1/places/similar')
+        .send({ name: 'Sunset view', location: SPOT })
+        .expect(200);
+      const matches = similar.body.matches as { id: string; isMine: boolean }[];
+      expect(matches.map((m) => m.id).sort()).toEqual(
+        [offMap, privateStop.placeId as string].sort(),
+      );
+      expect(matches.every((m) => m.isMine)).toBe(true);
+      // Someone else sees neither: one is off the map, the other private, and the names differ.
+      const bobs = await as(bob)
+        .post('/v1/places/similar')
+        .send({ name: 'Sunset view', location: SPOT })
+        .expect(200);
+      expect(bobs.body.matches).toEqual([]);
+
+      const refused = await addStop(alice, trip.days[0].id, {
+        name: 'Sunset view',
+        location: SPOT,
+        putOnMap: true,
+      }).expect(409);
+      expect(refused.body.error.code).toBe('SIMILAR_SPOTS_FOUND');
+      expect(refused.body.error.details.matches[0].isMine).toBe(true);
+      // Mine is new: never blocked.
+      await addStop(alice, trip.days[0].id, {
+        name: 'Sunset view',
+        location: SPOT,
+        putOnMap: true,
+        newSpotConfirmed: true,
+      }).expect((res) => expect(res.status).not.toBe(409));
+    });
   });
 
   describe('flames and days', () => {
@@ -628,6 +676,23 @@ describe('Custom spots on the map (integration)', () => {
         (await prisma.user.findUniqueOrThrow({ where: { id: alice.userId } }))
           .status,
       ).toBe('deleting');
+
+      // The worker removes the sign-in with the account; the same sign-in can't sign up again.
+      await prisma.authIdentity.deleteMany({ where: { userId: alice.userId } });
+      const held = await signIn().expect(403);
+      expect(held.body.error.code).toBe('SUSPENDED_ACCOUNT_DELETED');
+      const [hold] = await prisma.signInHold.findMany();
+      expect(hold.hash).not.toContain('alice');
+      expect(hold.until.getTime()).toBeGreaterThan(Date.now() + 364 * DAY_MS);
+      // Another sign-in is free, and the hold ends on its day.
+      await request(app.getHttpServer())
+        .post('/v1/auth/dev')
+        .send({ subject: 'alice2' })
+        .expect(200);
+      await prisma.signInHold.updateMany({
+        data: { until: new Date(Date.now() - 1000) },
+      });
+      await signIn().expect(200);
     });
   });
 });

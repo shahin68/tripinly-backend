@@ -174,18 +174,24 @@ export class AutoModerationService {
     });
   }
 
-  private async strikesReached(userId: string): Promise<boolean> {
+  /** Whether the strikes that count now reach APP_MAP_STRIKES_TO_SUSPEND. */
+  async strikesReached(userId: string): Promise<boolean> {
+    return (
+      (await this.activeStrikes(userId)) >=
+      this.config.get('APP_MAP_STRIKES_TO_SUSPEND', { infer: true })
+    );
+  }
+
+  /** Strikes not removed and younger than APP_MAP_STRIKE_EXPIRY_DAYS. */
+  async activeStrikes(userId: string): Promise<number> {
     const days = this.config.get('APP_MAP_STRIKE_EXPIRY_DAYS', { infer: true });
-    const strikes = await this.prisma.userStrike.count({
+    return this.prisma.userStrike.count({
       where: {
         userId,
         removedAt: null,
         createdAt: { gt: new Date(Date.now() - days * DAY_MS) },
       },
     });
-    return (
-      strikes >= this.config.get('APP_MAP_STRIKES_TO_SUSPEND', { infer: true })
-    );
   }
 }
 

@@ -110,8 +110,12 @@ export class SpotsService {
   ): Promise<SimilarSpotDto[]> {
     if (ids.length === 0) return [];
     const [rows, photos, trips] = await Promise.all([
-      this.prisma.$queryRaw<(PlaceRow & { description: string | null })[]>`
-        SELECT ${PLACE_COLUMNS}, p.description FROM places p
+      this.prisma.$queryRaw<
+        (PlaceRow & { description: string | null; isMine: boolean })[]
+      >`
+        SELECT ${PLACE_COLUMNS}, p.description,
+               (p.source = 'user' AND p."createdById" IS NOT DISTINCT FROM ${userId}::uuid) AS "isMine"
+        FROM places p
         WHERE p.id = ANY(${ids}::uuid[])`,
       this.prisma.$queryRaw<{ placeId: string; id: string }[]>`
         SELECT "placeId", id FROM (
@@ -143,6 +147,7 @@ export class SpotsService {
     return items.map((item, index) => ({
       ...item,
       description: ordered[index].description,
+      isMine: ordered[index].isMine,
       photoThumbUrls: photos
         .filter((photo) => photo.placeId === item.id)
         .flatMap((photo) => thumbUrl(this.storage, photo.id) ?? []),

@@ -7,6 +7,8 @@ import { PlacesModule } from '../places/places.module';
 import { SocialModule } from '../social/social.module';
 import { TripsModule } from '../trips/trips.module';
 import { AdminGuard } from './admin.guard';
+import { AdminUsersController } from './admin-users.controller';
+import { AdminUsersService } from './admin-users.service';
 import { AppealsController } from './appeals.controller';
 import { AppealsService } from './appeals.service';
 import { AutoModerationService } from './auto-moderation.service';
@@ -28,12 +30,13 @@ import { ReportsService } from './reports.service';
     SocialModule,
     EmailModule,
   ],
-  controllers: [ReportsController, AppealsController],
+  controllers: [ReportsController, AppealsController, AdminUsersController],
   providers: [
     ReportsService,
     ModerationService,
     AutoModerationService,
     AppealsService,
+    AdminUsersService,
     AdminGuard,
   ],
 })

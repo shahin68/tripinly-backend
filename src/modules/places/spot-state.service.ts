@@ -322,9 +322,10 @@ export class SpotStateService {
   }
 
   /**
-   * The similar-spot check: OSM places and spots on the map within
-   * APP_SPOT_NEARBY_CHECK_METERS whose name is similar (either one in the
-   * other, or pg_trgm word similarity either way), nearest first. Never a
+   * The similar-spot check within APP_SPOT_NEARBY_CHECK_METERS: the caller's
+   * own spots in any state and with any name (theirs first), then OSM places
+   * and spots on the map whose name is similar (either one in the other, or
+   * pg_trgm word similarity either way), nearest first. Never someone else's
    * private, off-map or hidden spot, nor one by someone with a block with the
    * caller. The point is used for this query only.
    */
@@ -343,16 +344,19 @@ export class SpotStateService {
     const exclude = input.excludePlaceId
       ? Prisma.sql`AND p.id <> ${input.excludePlaceId}::uuid`
       : Prisma.empty;
+    // The maker's own spots match by place alone, in any state: the same spot under a new name
+    // would otherwise get fresh days. Theirs come first so the limit never cuts them.
+    const mine = Prisma.sql`(p.source = 'user' AND p."createdById" = ${userId}::uuid)`;
     const rows = await db.$queryRaw<{ id: string }[]>`
       SELECT p.id FROM places p
-      WHERE p."isActive" AND ${LISTED} AND ${notBlockedMaker(userId)} ${exclude}
+      WHERE p."isActive" ${exclude}
         AND ST_DWithin(p.location, ${point}, ${radius})
-        AND (
+        AND (${mine} OR (${LISTED} AND ${notBlockedMaker(userId)} AND (
           p."normalizedName" LIKE ${'%' + like(q) + '%'}
           OR ${q} LIKE '%' || p."normalizedName" || '%'
           OR greatest(word_similarity(${q}, p."normalizedName"), word_similarity(p."normalizedName", ${q})) >= ${SIMILAR_NAME_MIN}
-        )
-      ORDER BY p.location <-> ${point}, p.id
+        )))
+      ORDER BY ${mine} DESC, p.location <-> ${point}, p.id
       LIMIT ${MAX_SIMILAR}`;
     return rows.map((row) => row.id);
   }

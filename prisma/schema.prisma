@@ -977,6 +977,8 @@ enum ModerationAction {
   /// An appeal's answer: the item (or account) is back, or stays as it is.
   appeal_restored
   appeal_upheld
+  /// A strike an admin gave by hand (POST /admin/users/{id}/strike).
+  strike_user
 }
 
 model Report {
@@ -1097,6 +1099,19 @@ model DataExport {
   @@index([userId, createdAt])
   @@index([status, expiresAt])
   @@map("data_exports")
+}
+
+/// The sign-in of an account deleted while suspended (02-domain-rules.md, "Suspension"):
+/// the same Google or Apple account can't sign up again until `until`
+/// (SUSPENDED_SIGN_IN_HOLD_DAYS). Only a keyed hash: no email, no link to any user row.
+model SignInHold {
+  /// HMAC-SHA256 of "provider:subject" with ENCRYPTION_KEY.
+  hash      String   @id
+  until     DateTime
+  createdAt DateTime @default(now())
+
+  @@index([until])
+  @@map("sign_in_holds")
 }
 
 /// The minimal consent record kept after account deletion (07-security-and-gdpr.md),

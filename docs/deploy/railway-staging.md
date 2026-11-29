@@ -162,7 +162,7 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_MAP_MAX_PHOTO_PINS`            | 100     | 0–500     | Most photo pins at once                                                                                             |
 | `APP_PIN_DOT_BELOW_ZOOM`            | 14      | 0–22      | Below this camera zoom, place pins are small dots                                                                   |
 | `APP_TRIP_MAX_MEMBERS`              | 50      | ≥ 2       | Most people in one trip, owner included                                                                             |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`      | 5       | 1–1000    | The flame bar: flames from which a place is a hot spot and ranks by them; a custom spot needs it to stay on the map |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`      | 5       | 1–100000  | The flame bar: flames from which a place is a hot spot and ranks by them; a custom spot needs it to stay on the map |
 | `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90      | Days a new spot stays on the map to gather flames. **Also on the worker**                                           |
 | `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90      | After a person's first spot went on the map, days until they can share the next (0 = no wait)                       |
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000    | Hidden cap: spots one person can put on the map within the cooldown window (0 = off)                                |

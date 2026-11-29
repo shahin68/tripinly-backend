@@ -11,6 +11,7 @@ import { AccessTokenService } from './access-token.service';
 import { AppealTokenService } from './appeal-token.service';
 import type { AuthTokensDto } from './auth.dto';
 import { RefreshTokenService } from './refresh-token.service';
+import { signInHash } from './sign-in-hold';
 import type { VerifiedIdentity } from './identity/verified-identity';
 
 const DISPLAY_NAME_MAX = 50;
@@ -78,6 +79,7 @@ export class AuthService {
         });
       }
     } else {
+      await this.assertNotHeld(identity);
       user = await this.createAccount(
         identity,
         options.locale,
@@ -157,6 +159,26 @@ export class AuthService {
         return winner.user;
       }
       throw error;
+    }
+  }
+
+  /** A new sign-up with the sign-in of an account deleted while suspended (account.service holdSignIns). */
+  private async assertNotHeld(identity: VerifiedIdentity): Promise<void> {
+    const hold = await this.prisma.signInHold.findUnique({
+      where: {
+        hash: signInHash(
+          identity.provider,
+          identity.subject,
+          this.encryptionKey,
+        ),
+      },
+    });
+    if (hold && hold.until > new Date()) {
+      throw new AppException(
+        ErrorCode.SUSPENDED_ACCOUNT_DELETED,
+        HttpStatus.FORBIDDEN,
+        { until: hold.until.toISOString() },
+      );
     }
   }
 
