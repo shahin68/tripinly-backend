@@ -8670,6 +8670,10 @@
             "type": "boolean",
             "description": "One of the caller's own spots, in any state (private, off the map or hidden too) and whatever its name: \"You already have this spot\". Listed first"
           },
+          "isSpot": {
+            "type": "boolean",
+            "description": "A custom spot someone made; false: an OpenStreetMap place (\"Map place\", credit OpenStreetMap)"
+          },
           "photoThumbUrls": {
             "description": "Up to 3 of its photos, best first (the same rule as coverThumbUrl); signed, valid ≥ 1 h",
             "type": "array",
@@ -8699,6 +8703,7 @@
           "brand",
           "description",
           "isMine",
+          "isSpot",
           "photoThumbUrls",
           "tripCount"
         ]

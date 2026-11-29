@@ -56,6 +56,12 @@ export class SimilarSpotDto extends PlaceItemDto {
   isMine: boolean;
 
   @ApiProperty({
+    description:
+      'A custom spot someone made; false: an OpenStreetMap place ("Map place", credit OpenStreetMap)',
+  })
+  isSpot: boolean;
+
+  @ApiProperty({
     type: [String],
     description:
       'Up to 3 of its photos, best first (the same rule as coverThumbUrl); signed, valid ≥ 1 h',

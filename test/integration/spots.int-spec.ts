@@ -176,8 +176,8 @@ describe('Custom spots on the map (integration)', () => {
         .post('/v1/places/similar')
         .send({ name: 'benchie', location: NEAR })
         .expect(200);
-      expect(similar.body.matches.map((m: { id: string }) => m.id)).toContain(
-        placeId,
+      expect(similar.body.matches).toContainEqual(
+        expect.objectContaining({ id: placeId, isSpot: true, isMine: false }),
       );
       const none = await as(bob)
         .post('/v1/places/similar')
