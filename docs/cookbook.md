@@ -416,7 +416,7 @@ the map with no trip. It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same
 puts the spot or photo back exactly as before (a new spot gets fresh days) and removes its strike, or makes a suspended
 account active again and clears all its strikes (a fresh start). Dismissing a report that hid something by itself (`auto_hide`) restores it too.
 
-**Before release, once:** reset the test flames on custom spots. On the worker (Railway shell):
+**Staging only, when wanted:** reset the test flames on custom spots (production starts empty, section 15). On the worker (Railway shell):
 `npm run spots:reset-flames -- --yes`. It deletes flames on custom spots (never on OSM places) and their `place_hot`
 notices, then recomputes the spots' states. Without `--yes` it changes nothing.
 
@@ -594,3 +594,7 @@ goes live (tracked in the release checklist):
 - Brand logos only after the legal review; legal texts reviewed by the lawyer and published.
 - Measure every cost and replace the estimates in section 11.
 - Walk through every key in section 5 one by one for the production environment.
+- **Production starts empty** (Shahin, 2026-11-29): no user data (accounts, trips, spots, photos, flames) moves from
+  staging. The api's pre-deploy runs every migration on the empty database. Then load the shared data again: the OSM
+  import for each region (with QRank), the worker's Commons place-image sync, brand logos (re-upload, or copy the
+  `brands` rows and their R2 files), transit builds, and the legal documents. No tester seeds.

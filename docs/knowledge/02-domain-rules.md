@@ -133,7 +133,7 @@ Users build the map. Full wording, screens and edge cases: the spots flow canvas
 - **Order**: on the map hot spots, then new spots, then OSM places with flames, then the rest by prominence. In search the best name match, then (with a point) the nearest, then hot, new and OSM.
 - **The maker's notices** (one center row per spot, updated and put back on top, unread): on the map, getting noticed (first flame from someone else), getting hot (one below the bar, push), hot (push; the flame that makes it hot pushes only this, never a milestone too), off the map / cooled down (push), hidden (center only). Each spot pushes each kind at most once per `APP_SPOT_PUSH_COOLDOWN_DAYS`; a repeat only updates the row. They follow the Likes push switch.
 - **The maker deletes their account**: every spot they made goes, hot ones too, with its photos and flames. Other people's stops on it stay as plain stops on a private copy (name, kind, point; not the description) made by whoever added the stop. Places from Photon (with an OSM id) are shared and only lose their maker.
-- **Before release** the flames on today's custom spots are reset once (`npm run spots:reset-flames -- --yes`); the migration made every existing custom place private.
+- **Production starts empty** (Shahin, 2026-11-29): no user data moves from staging. On staging the migration made every existing custom place private, and `npm run spots:reset-flames -- --yes` can clear test flames on custom spots whenever wanted.
 
 ## Reports, strikes and appeals (decided 2026-11-29)
 
