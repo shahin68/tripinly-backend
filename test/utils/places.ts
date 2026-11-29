@@ -15,6 +15,9 @@ export interface PlaceSeed {
   names?: Record<string, string>;
   tags?: Record<string, string>;
   osmId?: number;
+  /** Custom spots only: where it is on the map, and its maker (listed only while new or hot with an active maker). */
+  mapState?: 'private' | 'spark' | 'hot' | 'off_map' | 'hidden';
+  createdById?: string;
 }
 
 let nextOsmId = 1_000_000;
@@ -46,6 +49,8 @@ export async function insertPlace(
       prominence: seed.prominence ?? 0,
       isActive: seed.isActive ?? true,
       tags: seed.tags ?? {},
+      mapState: seed.mapState,
+      createdById: seed.createdById,
     },
     select: { id: true },
   });

@@ -70,6 +70,13 @@ export class AccountSweeper {
       where: { retainUntil: { lte: new Date() } },
     });
     if (count > 0) this.logger.log(`Purged ${count} expired consent proof(s)`);
+    // Sign-in holds past their time (sign-up checks the time anyway).
+    const holds = await this.prisma.signInHold.deleteMany({
+      where: { until: { lte: new Date() } },
+    });
+    if (holds.count > 0) {
+      this.logger.log(`Purged ${holds.count} expired sign-in hold(s)`);
+    }
     return count;
   }
 }

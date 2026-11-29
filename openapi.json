@@ -2032,7 +2032,7 @@
     },
     "/v1/places/spots": {
       "get": {
-        "description": "Only our places (no Photon addresses or cities), from anywhere: hot spots first, then OSM places. For the Nearby tab search. lat/lng only rank results and give distances; they are not stored.",
+        "description": "Only our places (no Photon addresses or cities), from anywhere: the best name match first, then the nearest (with lat/lng), then hot spots, new spots and OSM places. For the Search tab. lat/lng only rank results and give distances; they are not stored.",
         "operationId": "Places_spots",
         "parameters": [
           {
@@ -2372,6 +2372,52 @@
         "tags": [
           "places"
         ]
+      },
+      "patch": {
+        "description": "Name, kind and description while private, new or off the map; only the description once hot; nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. `public` switches it on or off the map (see POST /places/{id}/publish). All or nothing. 404 for a spot not mine.",
+        "operationId": "Spots_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSpotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit my spot",
+        "tags": [
+          "places"
+        ]
       }
     },
     "/v1/brands": {
@@ -2629,6 +2675,295 @@
         "summary": "Tie a place to a brand or untie it (admins)",
         "tags": [
           "brands"
+        ]
+      }
+    },
+    "/v1/places/similar": {
+      "post": {
+        "description": "Before a new custom spot (Public on or off) and a rename: OSM places and spots on the map within APP_SPOT_NEARBY_CHECK_METERS with a similar name. No matches: no sheet. The point is used for this check only. Saving checks again unless confirmed when the spot goes on the map (POST /days/{id}/markers with putOnMap, POST /places/{id}/publish) and on a rename (PATCH /places/{id}).",
+        "operationId": "Spots_similar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimilarSpotsBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarSpotsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The similar-spot check",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/places/{id}/publish": {
+      "post": {
+        "description": "A private spot of mine goes on the map, new for APP_SPOT_TRIAL_DAYS days (hot at once with enough flames). For a spot off the map this is its Retry. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the week after my first spot; 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 RETRIAL_USED off the map with no Retry left; 404 for a spot not mine. Answers the spot with mySpot.",
+        "operationId": "Spots_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishSpotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put my spot on the map (Public on)",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/places/{id}/retrial": {
+      "post": {
+        "description": "Only for my spot off the map with its Retry left (mySpot.canRetrial): new on the map again for APP_SPOT_TRIAL_DAYS days, flames kept, no similar-spot check, counts toward the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN). 409 RETRIAL_USED when it was used or the spot is not off the map. Sends no \"on the map\" notice.",
+        "operationId": "Spots_retrial",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Retry: my spot back on the map, once",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/places/{id}/trips": {
+      "get": {
+        "description": "Most liked first. Not trips of people with a block with me either way, nor hidden or suspended owners. 404 for a place I cannot see.",
+        "operationId": "Spots_trips",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripSummaryPageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Public trips that have this place",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/me/spots": {
+      "get": {
+        "description": "Every spot of mine that was ever shared (not those only private), most flames first, each with mySpot: its state word, Retry and Appeal.",
+        "operationId": "Spots_mine",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileSpotPageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "My spots (Profile, Spots)",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/users/{username}/spots": {
+      "get": {
+        "description": "Their spots new or hot on the map, most flames first. Unknown users and users with a block either way: 404.",
+        "operationId": "Spots_ofUser",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "jonas.k",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileSpotPageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Someone's spots on the map",
+        "tags": [
+          "places"
         ]
       }
     },
@@ -3409,7 +3744,7 @@
     },
     "/v1/places/{id}/photos": {
       "get": {
-        "description": "Ready place photos, plus photos on stops here in public trips that APP_PLACE_PHOTO_PIN_MIN_LIKES (3) people other than the uploader liked (the same photos, not copies; markerId set), most liked first, then newest; at most 100. Your own place photos still processing or failed are included. A place photo by someone you blocked (or who blocked you) shows without its uploader; their trip photos don't show.",
+        "description": "Ready place photos, plus photos on stops here in public trips, no likes needed (the same photos, not copies; markerId set), most liked first, then newest; at most 100. Your own place photos still processing or failed are included. A place photo by someone you blocked (or who blocked you) shows without its uploader; their trip photos don't show.",
         "operationId": "Photos_placeGallery",
         "parameters": [
           {
@@ -4746,6 +5081,42 @@
         ]
       }
     },
+    "/v1/auth/appeal/delete-account": {
+      "post": {
+        "description": "With the appealToken from the ACCOUNT_SUSPENDED sign-in error, no second sign-in. The full account deletion, like DELETE /me; a pending appeal goes with it. 401 APPEAL_TOKEN_INVALID when the token expired or the account is not suspended.",
+        "operationId": "SuspendedAccount_delete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppealTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "APPEAL_TOKEN_INVALID"
+          }
+        },
+        "summary": "Delete my suspended account (signed out)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/reports": {
       "post": {
         "description": "You must be able to see the target (404 otherwise). One open report per target: repeating it answers 200 with the existing report. Up to 20 reports a day.",
@@ -4910,6 +5281,304 @@
           "moderation"
         ]
       }
+    },
+    "/v1/appeals": {
+      "post": {
+        "description": "One appeal per item, from any device: a second one is 409 ALREADY_APPEALED and the app shows Appealed. 404 when it is not mine or not hidden. The answer is a center row (appeal_decided), no push.",
+        "operationId": "Appeals_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppealDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_APPEALED"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Appeal my hidden spot or photo",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/auth/appeal": {
+      "post": {
+        "description": "With the appealToken from the ACCOUNT_SUSPENDED sign-in error. One appeal per suspension: 409 ALREADY_APPEALED once one is open or was declined (sign-in then says appealStatus open or upheld). 401 APPEAL_TOKEN_INVALID when the token expired or the account is no longer suspended. The answer comes by email.",
+        "operationId": "Appeals_appealSuspension",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspensionAppealDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "APPEAL_TOKEN_INVALID"
+          },
+          "409": {
+            "description": "ALREADY_APPEALED"
+          }
+        },
+        "summary": "Appeal my suspension (signed out)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/admin/appeals": {
+      "get": {
+        "description": "Oldest first, with the appealed spot, photo or account and the reason it was hidden.",
+        "operationId": "Appeals_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "open",
+              "type": "string",
+              "enum": [
+                "open",
+                "upheld",
+                "restored"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAppealsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Appeals to review (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/admin/appeals/{id}": {
+      "patch": {
+        "description": "restore puts the item back exactly as before (a new spot gets fresh days) and removes its strike, or makes the account active again; uphold keeps it. Answers the open reports on it and writes the audit log. 404 once answered.",
+        "operationId": "Appeals_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAppealDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAppealDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer an appeal (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/strike": {
+      "post": {
+        "description": "Any time, with or without a report (for example false reports). APP_MAP_STRIKES_TO_SUSPEND counting strikes suspend the account, as with hidden items. Never shown to the user. Written to the audit log. 403 for another admin.",
+        "operationId": "AdminUsers_strike",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStrikeBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStrikeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          },
+          "404": {
+            "description": "No such account, or it is being deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give a user a strike (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/suspend": {
+      "post": {
+        "description": "At once, with or without a report: signed out everywhere, their spots leave the map; they can appeal on the next sign-in. Already suspended: nothing changes. Written to the audit log. 403 for another admin.",
+        "operationId": "AdminUsers_suspend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSuspendBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          },
+          "404": {
+            "description": "No such account, or it is being deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Suspend a user (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
     }
   },
   "info": {
@@ -5020,6 +5689,7 @@
               "PREMIUM_REQUIRED",
               "RATE_LIMITED",
               "ACCOUNT_SUSPENDED",
+              "SUSPENDED_ACCOUNT_DELETED",
               "REAUTH_REQUIRED",
               "REAUTH_FAILED",
               "ROUTING_UNAVAILABLE",
@@ -5029,6 +5699,13 @@
               "IDEMPOTENCY_KEY_REUSED",
               "IDEMPOTENCY_KEY_IN_PROGRESS",
               "ID_CONFLICT",
+              "SIMILAR_SPOTS_FOUND",
+              "SPOT_MAP_LIMIT",
+              "SPOT_MAP_COOLDOWN",
+              "SPOT_NOT_EDITABLE",
+              "RETRIAL_USED",
+              "ALREADY_APPEALED",
+              "APPEAL_TOKEN_INVALID",
               "SERVICE_UNAVAILABLE",
               "INTERNAL_ERROR"
             ],
@@ -5173,11 +5850,21 @@
           "label": {
             "type": "string",
             "example": "Spam"
+          },
+          "targets": {
+            "nullable": true,
+            "example": null,
+            "description": "The report targets (POST /reports `targetType`) this reason is offered for; null for every target. `fake_place` is only for spots (`place`)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "key",
-          "label"
+          "label",
+          "targets"
         ]
       },
       "AppConfigDto": {
@@ -5250,6 +5937,21 @@
             "example": true,
             "description": "Whether OpenStreetMap places are listed (OSM_PINS_ENABLED). Off: the server leaves them out of in-view, tiles, search (no addresses), along the way, Around, Nearby and Popular, so only users' own spots come back; routes stay. The apps then show the OpenStreetMap credit only with a route."
           },
+          "spotDescriptionMaxChars": {
+            "type": "number",
+            "example": 200,
+            "description": "Longest custom spot description (APP_SPOT_DESCRIPTION_MAX_CHARS); the field's counter and the server's limit"
+          },
+          "appealMaxChars": {
+            "type": "number",
+            "example": 300,
+            "description": "Longest appeal message (APP_APPEAL_MAX_CHARS)"
+          },
+          "reportNoteMaxChars": {
+            "type": "number",
+            "example": 1000,
+            "description": "Longest note on a report (APP_REPORT_NOTE_MAX_CHARS)"
+          },
           "placeKinds": {
             "description": "Every place kind in display order, labels in the Accept-Language language. The apps keep it with the config, per language.",
             "type": "array",
@@ -5286,6 +5988,9 @@
           "pinDotBelowZoom",
           "transitAreas",
           "osmPinsEnabled",
+          "spotDescriptionMaxChars",
+          "appealMaxChars",
+          "reportNoteMaxChars",
           "placeKinds",
           "explorePeriods",
           "reportReasons"
@@ -5605,6 +6310,16 @@
             "nullable": true,
             "example": "2027-10-20T08:00:00.000Z",
             "description": "When the entitlements end (UTC); null when they never end (lifetime) or there are none. The app ends Pro locally at this time; changes before it arrive as the pro.changed socket event."
+          },
+          "spotShareWaitDays": {
+            "type": "number",
+            "nullable": true,
+            "example": 7,
+            "description": "The week after my first spot went on the map: its length in days (APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS), so the app greys out the new spot card's Public switch and says \"you can share more after a week\" (never a date). Null: I can share"
+          },
+          "welcomeBack": {
+            "type": "boolean",
+            "description": "My suspension was lifted on appeal: show \"Welcome back. Your account is active again.\" once. True in one answer only"
           }
         },
         "required": [
@@ -5618,7 +6333,9 @@
           "defaultTripVisibility",
           "role",
           "onboarding",
-          "entitlements"
+          "entitlements",
+          "spotShareWaitDays",
+          "welcomeBack"
         ]
       },
       "UpdateMeDto": {
@@ -6018,6 +6735,10 @@
             "type": "number",
             "description": "People they follow (leaves out suspended users and anyone with a block with me)"
           },
+          "friendCount": {
+            "type": "number",
+            "description": "People who follow them and whom they follow, as in my friends list (leaves out suspended users and anyone with a block with me; added 2026-11-29)"
+          },
           "isFollowing": {
             "type": "boolean",
             "description": "I follow them"
@@ -6033,6 +6754,10 @@
           "publicTripCount": {
             "type": "number",
             "description": "Public trips they own"
+          },
+          "spotCount": {
+            "type": "number",
+            "description": "Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine that was ever shared, as GET /me/spots (added 2026-11-29)"
           },
           "trips": {
             "description": "Their public trips, most recently changed first",
@@ -6051,10 +6776,12 @@
           "user",
           "followerCount",
           "followingCount",
+          "friendCount",
           "isFollowing",
           "followsMe",
           "isFriend",
           "publicTripCount",
+          "spotCount",
           "trips",
           "nextCursor"
         ]
@@ -6265,7 +6992,15 @@
           },
           "canMarkHot": {
             "type": "boolean",
-            "description": "False for a custom spot that is only in private trips: it has no flame button"
+            "description": "False for a custom spot that is only in private trips, a hidden one, and for the spot's own maker (their flame never counts): it has no flame button"
+          },
+          "spotOnMap": {
+            "type": "boolean",
+            "description": "The stop's custom spot is on the public map (new or hot): the globe marks on the stop card, plan chip, Photos sheet and pin. False for OSM places"
+          },
+          "spotHidden": {
+            "type": "boolean",
+            "description": "Only to the spot's maker: reports hid the stop's spot (the small hidden mark after its name). Everyone else sees a normal stop"
           },
           "commentCount": {
             "type": "number"
@@ -6303,6 +7038,8 @@
           "hotCount",
           "hotByMe",
           "canMarkHot",
+          "spotOnMap",
+          "spotHidden",
           "commentCount",
           "createdBy",
           "createdAt",
@@ -6693,11 +7430,15 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A hot spot (hotCount > 0); show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says \"New spot. Flames keep it on the map.\""
           },
           "hotCount": {
             "type": "number",
-            "description": "How many people marked the place hot (a stop's flame marks its place); a custom spot counts only while a public trip has it"
+            "description": "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0"
           },
           "prominence": {
             "type": "number",
@@ -6729,7 +7470,7 @@
           "coverThumbUrl": {
             "type": "string",
             "nullable": true,
-            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes, once at least APP_PLACE_PHOTO_PIN_MIN_LIKES (3) people other than its uploader liked it (ties: the newest); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
+            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
           },
           "hotByMe": {
             "type": "boolean",
@@ -6752,6 +7493,7 @@
           "category",
           "location",
           "isTripinly",
+          "isNew",
           "hotCount",
           "prominence",
           "coverPhotoId",
@@ -7031,11 +7773,15 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A hot spot (hotCount > 0); show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says \"New spot. Flames keep it on the map.\""
           },
           "hotCount": {
             "type": "number",
-            "description": "How many people marked the place hot (a stop's flame marks its place); a custom spot counts only while a public trip has it"
+            "description": "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0"
           },
           "prominence": {
             "type": "number",
@@ -7067,7 +7813,7 @@
           "coverThumbUrl": {
             "type": "string",
             "nullable": true,
-            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes, once at least APP_PLACE_PHOTO_PIN_MIN_LIKES (3) people other than its uploader liked it (ties: the newest); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
+            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
           },
           "hotByMe": {
             "type": "boolean",
@@ -7101,6 +7847,7 @@
           "category",
           "location",
           "isTripinly",
+          "isNew",
           "hotCount",
           "prominence",
           "coverPhotoId",
@@ -7159,11 +7906,15 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A hot spot (hotCount > 0); show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says \"New spot. Flames keep it on the map.\""
           },
           "hotCount": {
             "type": "number",
-            "description": "How many people marked the place hot (a stop's flame marks its place); a custom spot counts only while a public trip has it"
+            "description": "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0"
           },
           "prominence": {
             "type": "number",
@@ -7195,7 +7946,7 @@
           "coverThumbUrl": {
             "type": "string",
             "nullable": true,
-            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes, once at least APP_PLACE_PHOTO_PIN_MIN_LIKES (3) people other than its uploader liked it (ties: the newest); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
+            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
           },
           "hotByMe": {
             "type": "boolean",
@@ -7222,6 +7973,7 @@
           "category",
           "location",
           "isTripinly",
+          "isNew",
           "hotCount",
           "prominence",
           "coverPhotoId",
@@ -7455,6 +8207,100 @@
           "uploader"
         ]
       },
+      "MySpotDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "private",
+              "new",
+              "noticed",
+              "almost",
+              "hot",
+              "off",
+              "hidden"
+            ],
+            "description": "The spot's state as a word, never a number: private (never shared, or Public off), new (on the map, no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot, off (left the map), hidden (after reports)"
+          },
+          "isPublic": {
+            "type": "boolean",
+            "description": "Public is on: the spot is on the map (new or hot). Edit spot shows the switch on"
+          },
+          "canPublish": {
+            "type": "boolean",
+            "description": "Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays; or an off-map spot with its Retry left (switching it on is the Retry)"
+          },
+          "canRetrial": {
+            "type": "boolean",
+            "description": "Off the map with its one Retry left (APP_SPOT_MAX_RETRIALS): show Retry (POST /places/{id}/retrial)"
+          },
+          "offReason": {
+            "type": "string",
+            "enum": [
+              "trial_ended",
+              "lost_flames"
+            ],
+            "nullable": true,
+            "description": "Off the map: \"Off the map. It didn’t get enough flames.\" (trial_ended) or \"Off the map. It no longer has enough flames.\" (lost_flames); null otherwise"
+          },
+          "editableFields": {
+            "type": "array",
+            "description": "What Edit spot may change: everything while private, new or off the map; only the description once hot; nothing while hidden",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "category",
+                "description"
+              ]
+            }
+          },
+          "hiddenReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Hidden after reports: the reason key (app-config reportReasons), shown as \"Hidden after reports for “…”.\"; null otherwise"
+          },
+          "appealStatus": {
+            "type": "string",
+            "enum": [
+              "open",
+              "upheld",
+              "restored"
+            ],
+            "nullable": true,
+            "description": "Its appeal, if any: open shows a greyed Appealed; null with hiddenReason shows Appeal (POST /appeals)"
+          },
+          "daysLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 (\"New on the map · 9 days left\"); private after Public off, what is left, 0 once they are over (Public on is then its Retry); null otherwise (never shared, hot, off the map, hidden)"
+          },
+          "madeAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the spot was made (\"Made 5 days ago\")"
+          },
+          "tripTitle": {
+            "type": "string",
+            "nullable": true,
+            "description": "The title of my first trip with a stop on it (\"in Me3\"); null when none is left"
+          }
+        },
+        "required": [
+          "state",
+          "isPublic",
+          "canPublish",
+          "canRetrial",
+          "offReason",
+          "editableFields",
+          "hiddenReason",
+          "appealStatus",
+          "daysLeft",
+          "madeAt",
+          "tripTitle"
+        ]
+      },
       "PlaceDetailDto": {
         "type": "object",
         "properties": {
@@ -7476,11 +8322,15 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A hot spot (hotCount > 0); show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says \"New spot. Flames keep it on the map.\""
           },
           "hotCount": {
             "type": "number",
-            "description": "How many people marked the place hot (a stop's flame marks its place); a custom spot counts only while a public trip has it"
+            "description": "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0"
           },
           "prominence": {
             "type": "number",
@@ -7512,7 +8362,7 @@
           "coverThumbUrl": {
             "type": "string",
             "nullable": true,
-            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes, once at least APP_PLACE_PHOTO_PIN_MIN_LIKES (3) people other than its uploader liked it (ties: the newest); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
+            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
           },
           "hotByMe": {
             "type": "boolean",
@@ -7582,11 +8432,30 @@
           },
           "addedBy": {
             "nullable": true,
-            "description": "Who made this user place, credited as 'Added by': set only while they have it in one of their public trips, and never for someone with a block either way. Null for OSM places",
+            "description": "Who made this custom spot, credited as 'Spot by': set while it is on the map (new or hot) or in one of their public trips, never for someone with a block either way or a suspended account. Null for OSM places",
             "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UserSummaryDto"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "A custom spot's description, by its maker only (at most APP_SPOT_DESCRIPTION_MAX_CHARS); shown in full in the ⓘ details. Null for OSM places"
+          },
+          "isMine": {
+            "type": "boolean",
+            "description": "I made this custom spot"
+          },
+          "mySpot": {
+            "nullable": true,
+            "description": "Only for the maker of a custom spot; null for everyone else",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MySpotDto"
               }
             ]
           },
@@ -7603,6 +8472,7 @@
           "category",
           "location",
           "isTripinly",
+          "isNew",
           "hotCount",
           "prominence",
           "coverPhotoId",
@@ -7621,6 +8491,9 @@
           "address",
           "tripCount",
           "addedBy",
+          "description",
+          "isMine",
+          "mySpot",
           "attribution"
         ]
       },
@@ -7684,6 +8557,359 @@
           "brandId"
         ]
       },
+      "SimilarSpotsBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Benchie"
+          },
+          "location": {
+            "description": "Where the new spot would be; used for this check only",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocationDto"
+              }
+            ]
+          },
+          "excludePlaceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A spot being renamed: left out of its own matches"
+          }
+        },
+        "required": [
+          "name",
+          "location"
+        ]
+      },
+      "SimilarSpotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Localized from OSM name:<lang> when available"
+          },
+          "category": {
+            "type": "string",
+            "example": "cafe",
+            "description": "A place kind key from app-config `placeKinds`; can be one the app does not know yet (shown as Spot)"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "isTripinly": {
+            "type": "boolean",
+            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says \"New spot. Flames keep it on the map.\""
+          },
+          "hotCount": {
+            "type": "number",
+            "description": "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0"
+          },
+          "prominence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "How well known the place is, 0–100, from QRank (Wikimedia page views) and OSM tags; 0 when unknown. Size map pins by it (thresholds in GET /v1/app-config)"
+          },
+          "coverPhotoId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id of the cover when it is a Tripinly photo (a place photo or a trip photo), or null (a Commons cover has only coverImageId)"
+          },
+          "coverImageId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id of the cover image, a Tripinly photo or a Commons image (stable; cache the image by it and coverSource), or null"
+          },
+          "coverSource": {
+            "type": "string",
+            "enum": [
+              "trip",
+              "commons"
+            ],
+            "nullable": true,
+            "description": "`trip`: a Tripinly photo (a place photo or a trip photo); `commons`: a Wikimedia Commons image (credit it on tap from GET /places/{id}); null without a cover"
+          },
+          "coverThumbUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
+          },
+          "hotByMe": {
+            "type": "boolean",
+            "description": "I marked the place hot"
+          },
+          "brand": {
+            "nullable": true,
+            "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlaceBrandDto"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "isMine": {
+            "type": "boolean",
+            "description": "One of the caller's own spots, in any state (private, off the map or hidden too) and whatever its name: \"You already have this spot\". Listed first"
+          },
+          "isSpot": {
+            "type": "boolean",
+            "description": "A custom spot someone made; false: an OpenStreetMap place (\"Map place\", credit OpenStreetMap)"
+          },
+          "addedBy": {
+            "nullable": true,
+            "description": "Who made this spot, credited as 'Spot by': set for a spot on the map (new or hot) while the maker's account is active; null for OSM places and for one of mine off the map",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserSummaryDto"
+              }
+            ]
+          },
+          "photoThumbUrls": {
+            "description": "Up to 3 of its photos, best first (the same rule as coverThumbUrl); signed, valid ≥ 1 h",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tripCount": {
+            "type": "number",
+            "description": "Public, visible trips with a visible stop here (not counting trips of people with a block with you)"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "location",
+          "isTripinly",
+          "isNew",
+          "hotCount",
+          "prominence",
+          "coverPhotoId",
+          "coverImageId",
+          "coverSource",
+          "coverThumbUrl",
+          "hotByMe",
+          "brand",
+          "description",
+          "isMine",
+          "isSpot",
+          "addedBy",
+          "photoThumbUrls",
+          "tripCount"
+        ]
+      },
+      "SimilarSpotsDto": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "description": "Within APP_SPOT_NEARBY_CHECK_METERS, at most 5: your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's spot off the map, nor one by someone with a block with you. Empty: no sheet, make the spot",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SimilarSpotDto"
+            }
+          },
+          "attribution": {
+            "type": "string",
+            "example": "© OpenStreetMap contributors"
+          }
+        },
+        "required": [
+          "matches",
+          "attribution"
+        ]
+      },
+      "PublishSpotDto": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mine is new: skip the similar-spot check (the person saw the matches)"
+          }
+        }
+      },
+      "UpdateSpotDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "While private, new or off the map. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it"
+          },
+          "category": {
+            "type": "string",
+            "example": "viewpoint",
+            "description": "A key from app-config `placeKinds`; while private, new or off the map"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000,
+            "description": "Any time but hidden; null or empty removes it. At most APP_SPOT_DESCRIPTION_MAX_CHARS (app-config spotDescriptionMaxChars), else VALIDATION_FAILED"
+          },
+          "public": {
+            "type": "boolean",
+            "description": "The Public switch. true puts it on the map (a private spot; for an off-map spot it is its Retry), with the similar-spot check and the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN); false takes a new or hot spot off the map, keeping its flames"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mine is new: skip the similar-spot check"
+          }
+        }
+      },
+      "ProfileSpotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Localized from OSM name:<lang> when available"
+          },
+          "category": {
+            "type": "string",
+            "example": "cafe",
+            "description": "A place kind key from app-config `placeKinds`; can be one the app does not know yet (shown as Spot)"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "isTripinly": {
+            "type": "boolean",
+            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says \"New spot. Flames keep it on the map.\""
+          },
+          "hotCount": {
+            "type": "number",
+            "description": "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0"
+          },
+          "prominence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "How well known the place is, 0–100, from QRank (Wikimedia page views) and OSM tags; 0 when unknown. Size map pins by it (thresholds in GET /v1/app-config)"
+          },
+          "coverPhotoId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id of the cover when it is a Tripinly photo (a place photo or a trip photo), or null (a Commons cover has only coverImageId)"
+          },
+          "coverImageId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id of the cover image, a Tripinly photo or a Commons image (stable; cache the image by it and coverSource), or null"
+          },
+          "coverSource": {
+            "type": "string",
+            "enum": [
+              "trip",
+              "commons"
+            ],
+            "nullable": true,
+            "description": "`trip`: a Tripinly photo (a place photo or a trip photo); `commons`: a Wikimedia Commons image (credit it on tap from GET /places/{id}); null without a cover"
+          },
+          "coverThumbUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
+          },
+          "hotByMe": {
+            "type": "boolean",
+            "description": "I marked the place hot"
+          },
+          "brand": {
+            "nullable": true,
+            "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlaceBrandDto"
+              }
+            ]
+          },
+          "mySpot": {
+            "nullable": true,
+            "description": "My own spots only (GET /me/spots): its state word, Retry and Appeal",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MySpotDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "location",
+          "isTripinly",
+          "isNew",
+          "hotCount",
+          "prominence",
+          "coverPhotoId",
+          "coverImageId",
+          "coverSource",
+          "coverThumbUrl",
+          "hotByMe",
+          "brand",
+          "mySpot"
+        ]
+      },
+      "ProfileSpotPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileSpotDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "attribution": {
+            "type": "string",
+            "example": "© OpenStreetMap contributors"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "attribution"
+        ]
+      },
       "CreateMarkerDto": {
         "type": "object",
         "properties": {
@@ -7740,6 +8966,21 @@
             "type": "string",
             "example": "14:30",
             "description": "Local time HH:mm"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "A new custom spot only: its description, at most APP_SPOT_DESCRIPTION_MAX_CHARS (app-config spotDescriptionMaxChars), else VALIDATION_FAILED. Ignored when the stop joins an existing place"
+          },
+          "putOnMap": {
+            "type": "boolean",
+            "default": false,
+            "description": "A new custom spot only: Public on (\"Share it on the map for everyone\"). The stop is saved either way; over a share limit the answer is 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.markerId, and the spot stays private"
+          },
+          "newSpotConfirmed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mine is new: skip the similar-spot check. Without it, a new custom spot with putOnMap and similar spots nearby answers 409 SIMILAR_SPOTS_FOUND (details.matches) and nothing is saved"
           },
           "position": {
             "type": "number",
@@ -8644,6 +9885,23 @@
           "title"
         ]
       },
+      "NotificationSpotDto": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canRetrial": {
+            "type": "boolean",
+            "description": "Off the map with its Retry left right now (as mySpot.canRetrial): show Retry on the row"
+          }
+        },
+        "required": [
+          "placeId",
+          "canRetrial"
+        ]
+      },
       "NotificationDto": {
         "type": "object",
         "properties": {
@@ -8667,7 +9925,14 @@
               "comment_reply",
               "comment_mention",
               "join_declined",
-              "removed_from_trip"
+              "removed_from_trip",
+              "spot_on_map",
+              "spot_noticed",
+              "spot_almost_hot",
+              "spot_hot",
+              "spot_left_map",
+              "spot_hidden",
+              "appeal_decided"
             ]
           },
           "actor": {
@@ -8700,6 +9965,16 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "spot": {
+            "nullable": true,
+            "description": "The custom spot of a spot notice (spot_*), while it exists (added 2026-11-29)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationSpotDto"
+              }
+            ]
           },
           "aboutComments": {
             "type": "boolean",
@@ -8748,6 +10023,7 @@
           "actors",
           "trip",
           "markerId",
+          "spot",
           "aboutComments",
           "newsKind",
           "count",
@@ -9023,6 +10299,18 @@
           "downloadUrl"
         ]
       },
+      "AppealTokenDto": {
+        "type": "object",
+        "properties": {
+          "appealToken": {
+            "type": "string",
+            "description": "The appealToken from the ACCOUNT_SUSPENDED sign-in error (valid one hour)."
+          }
+        },
+        "required": [
+          "appealToken"
+        ]
+      },
       "CreateReportDto": {
         "type": "object",
         "properties": {
@@ -9034,7 +10322,8 @@
               "marker",
               "photo",
               "comment",
-              "place_image"
+              "place_image",
+              "place"
             ]
           },
           "targetId": {
@@ -9048,7 +10337,8 @@
           },
           "details": {
             "type": "string",
-            "maxLength": 1000
+            "maxLength": 1000,
+            "description": "At most APP_REPORT_NOTE_MAX_CHARS (app-config `reportNoteMaxChars`); longer is VALIDATION_FAILED"
           }
         },
         "required": [
@@ -9072,7 +10362,8 @@
               "marker",
               "photo",
               "comment",
-              "place_image"
+              "place_image",
+              "place"
             ]
           },
           "targetId": {
@@ -9183,7 +10474,8 @@
               "marker",
               "photo",
               "comment",
-              "place_image"
+              "place_image",
+              "place"
             ]
           },
           "targetId": {
@@ -9217,9 +10509,14 @@
               "hide_content",
               "suspend_user",
               "delete_content",
-              "target_deleted"
+              "target_deleted",
+              "auto_hide",
+              "appeal_restored",
+              "appeal_upheld",
+              "strike_user"
             ],
-            "nullable": true
+            "nullable": true,
+            "description": "auto_hide: counted reports hid it with no admin (it stays open for review); appeal_*: an appeal answered it"
           },
           "reviewedAt": {
             "type": "string",
@@ -9300,6 +10597,247 @@
         "required": [
           "action"
         ]
+      },
+      "CreateAppealDto": {
+        "type": "object",
+        "properties": {
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "place",
+              "photo"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional, at most APP_APPEAL_MAX_CHARS (app-config `appealMaxChars`); longer is VALIDATION_FAILED"
+          }
+        },
+        "required": [
+          "targetType",
+          "targetId"
+        ]
+      },
+      "AppealDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "place",
+              "photo",
+              "user"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "upheld",
+              "restored"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "targetType",
+          "targetId",
+          "status",
+          "createdAt"
+        ]
+      },
+      "SuspensionAppealDto": {
+        "type": "object",
+        "properties": {
+          "appealToken": {
+            "type": "string",
+            "description": "The appealToken from the ACCOUNT_SUSPENDED sign-in error (valid one hour)."
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional, at most APP_APPEAL_MAX_CHARS (app-config `appealMaxChars`); longer is VALIDATION_FAILED"
+          }
+        },
+        "required": [
+          "appealToken"
+        ]
+      },
+      "AdminAppealDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "place",
+              "photo",
+              "user"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "upheld",
+              "restored"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "user": {
+            "$ref": "#/components/schemas/ReportUserDto"
+          },
+          "hiddenReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The report reason that hid the spot; null for photos and accounts."
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "target": {
+            "$ref": "#/components/schemas/ReportTargetDto"
+          }
+        },
+        "required": [
+          "id",
+          "targetType",
+          "targetId",
+          "status",
+          "createdAt",
+          "message",
+          "user",
+          "hiddenReason",
+          "decidedAt",
+          "target"
+        ]
+      },
+      "AdminAppealsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAppealDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "DecideAppealDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "restore",
+              "uphold"
+            ],
+            "description": "restore: the spot or photo is back exactly as before (a new spot with a fresh APP_SPOT_TRIAL_DAYS) and its strike removed, or the account active again with all its strikes cleared. uphold: it stays as it is."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Kept in the audit log."
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "AdminStrikeBodyDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "harassment",
+              "nudity",
+              "violence",
+              "hate",
+              "copyright",
+              "fake_place",
+              "child_safety",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Kept in the audit log."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "AdminStrikeDto": {
+        "type": "object",
+        "properties": {
+          "activeStrikes": {
+            "type": "number",
+            "description": "Strikes that count now (not removed, younger than APP_MAP_STRIKE_EXPIRY_DAYS), this one included."
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "Suspended now: this strike reached APP_MAP_STRIKES_TO_SUSPEND, or the account already was."
+          }
+        },
+        "required": [
+          "activeStrikes",
+          "suspended"
+        ]
+      },
+      "AdminSuspendBodyDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Kept in the audit log."
+          }
+        }
       }
     }
   }

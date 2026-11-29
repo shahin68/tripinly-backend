@@ -3,11 +3,14 @@ import { AppException } from '../../common/errors/app.exception';
 import {
   Prisma,
   type PlaceCategory,
+  type PlaceMapState,
   type PlaceSource,
 } from '../../generated/prisma/client';
+import { BlocksService } from '../moderation/blocks.service';
 import { TripAccessService } from '../trips/trip-access.service';
 import { normalizePlaceName } from './normalize-name';
 import { PUBLIC_STOP_WHERE } from './popularity';
+import { LISTED, notBlockedMaker } from './spot-sql';
 
 type Tx = Prisma.TransactionClient;
 
@@ -29,12 +32,31 @@ export interface MatchedPlace {
   name: string;
   lat: number;
   lng: number;
+  /** A new custom spot made for this stop (not an existing place, not from Photon). */
+  created?: boolean;
 }
+
+/** What visibility and like checks need of a place. */
+export interface PlaceRef {
+  id: string;
+  source: PlaceSource;
+  mapState: PlaceMapState;
+  createdById: string | null;
+}
+
+const PLACE_REF_SELECT = {
+  id: true,
+  source: true,
+  mapState: true,
+  createdById: true,
+} as const;
 
 /**
  * Links markers to places (geo-discovery skill): an existing place by id, by
- * OSM ids, or by name within 30 m; otherwise a new `user` place. Runs inside
- * the caller's transaction. Never takes Google data.
+ * OSM ids, or by name within 30 m (an OSM place, a custom spot on the map of
+ * the same kind, or one of the caller's own; never a stranger's private spot);
+ * otherwise a new `user` place. Runs inside the caller's transaction. Never
+ * takes Google data.
  */
 @Injectable()
 export class PlaceMatchingService {
@@ -49,14 +71,7 @@ export class PlaceMatchingService {
     if ('placeId' in input) {
       const place = await tx.place.findFirst({
         where: { id: input.placeId, isActive: true },
-        select: {
-          id: true,
-          name: true,
-          lat: true,
-          lng: true,
-          source: true,
-          popularity: true,
-        },
+        select: { ...PLACE_REF_SELECT, name: true, lat: true, lng: true },
       });
       if (!place || !(await this.isVisible(tx, userId, place))) {
         throw AppException.validation({ placeId: ['notFound'] });
@@ -74,11 +89,17 @@ export class PlaceMatchingService {
       });
       if (existing) return existing;
     } else {
+      const sameKind = input.category
+        ? Prisma.sql`p.category = ${input.category}::"PlaceCategory"`
+        : Prisma.sql`TRUE`;
       const [nearby] = await tx.$queryRaw<MatchedPlace[]>`
-        SELECT id, name, lat, lng FROM places
-        WHERE "normalizedName" = ${normalizedName} AND "isActive"
-          AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography, ${PLACE_MATCH_RADIUS_METERS})
-        ORDER BY location <-> ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography
+        SELECT p.id, p.name, p.lat, p.lng FROM places p
+        WHERE p."normalizedName" = ${normalizedName} AND p."isActive"
+          AND (p.source = 'osm'
+            OR (p."createdById" = ${userId}::uuid AND p."mapState" <> 'hidden')
+            OR (${LISTED} AND ${sameKind} AND ${notBlockedMaker(userId)}))
+          AND ST_DWithin(p.location, ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography, ${PLACE_MATCH_RADIUS_METERS})
+        ORDER BY p.location <-> ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography
         LIMIT 1`;
       if (nearby) return nearby;
     }
@@ -96,10 +117,11 @@ export class PlaceMatchingService {
       createdBy: { connect: { id: userId } },
     };
     if (!input.osm) {
-      return tx.place.create({
+      const created = await tx.place.create({
         data,
         select: { id: true, name: true, lat: true, lng: true },
       });
+      return { ...created, created: true };
     }
     // Two markers for the same OSM feature may race; the unique (osmType, osmId) decides.
     const [created] = await tx.$queryRaw<MatchedPlace[]>`
@@ -112,16 +134,20 @@ export class PlaceMatchingService {
   }
 
   /**
-   * OSM places and places liked on public trips are public. Any other user
-   * place (a custom pin, maybe from a private trip) only to people who can see
-   * a marker at it.
+   * OSM places are public, and so are custom spots on the map (new or hot)
+   * except to someone with a block with their maker. A maker always sees their
+   * own. Any other custom spot (private, off the map, hidden) only to people
+   * who can see a stop at it.
    */
-  async isVisible(
-    db: Tx,
-    userId: string,
-    place: { id: string; source: PlaceSource; popularity: number },
-  ): Promise<boolean> {
-    if (place.source === 'osm' || place.popularity > 0) return true;
+  async isVisible(db: Tx, userId: string, place: PlaceRef): Promise<boolean> {
+    if (place.source === 'osm' || place.createdById === userId) return true;
+    if (place.mapState === 'spark' || place.mapState === 'hot') {
+      if (!place.createdById) return true;
+      const blocked = await BlocksService.blockedAmong(db, userId, [
+        place.createdById,
+      ]);
+      if (blocked.size === 0) return true;
+    }
     const marker = await db.marker.findFirst({
       where: { placeId: place.id, trip: this.access.visibleTripsWhere(userId) },
       select: { id: true },
@@ -130,16 +156,14 @@ export class PlaceMatchingService {
   }
 
   /**
-   * Whoever can see a place can like it (E1), except a user-made place that no
-   * public trip has: a custom spot that is only in private trips.
+   * Whoever can see a place can flame it (E1), except a hidden spot and a
+   * private one that no public trip has (a spot only in private trips).
    */
-  async isLikeable(
-    db: Tx,
-    userId: string,
-    place: { id: string; source: PlaceSource; popularity: number },
-  ): Promise<boolean> {
+  async isLikeable(db: Tx, userId: string, place: PlaceRef): Promise<boolean> {
     if (!(await this.isVisible(db, userId, place))) return false;
-    if (place.source === 'osm' || place.popularity > 0) return true;
+    if (place.source === 'osm') return true;
+    if (place.mapState === 'hidden') return false;
+    if (place.mapState !== 'private') return true;
     const stop = await db.marker.findFirst({
       where: { placeId: place.id, ...PUBLIC_STOP_WHERE },
       select: { id: true },
@@ -151,7 +175,7 @@ export class PlaceMatchingService {
   async assertVisible(db: Tx, userId: string, placeId: string): Promise<void> {
     const place = await db.place.findFirst({
       where: { id: placeId, isActive: true },
-      select: { id: true, source: true, popularity: true },
+      select: PLACE_REF_SELECT,
     });
     if (!place || !(await this.isVisible(db, userId, place))) {
       throw AppException.notFound();

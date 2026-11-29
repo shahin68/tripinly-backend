@@ -12,5 +12,17 @@
     "heading": "A fiókodat töröltük",
     "body": "Kérésedre töröltük a Tripinly-fiókodat és a hozzá kapcsolódó adatokat. Több e-mailt nem küldünk.",
     "ignore": "Köszönjük, hogy velünk utaztál."
+  },
+  "appeal_restored": {
+    "subject": "A Tripinly-fiókod újra aktív",
+    "heading": "Üdv újra",
+    "body": "Megnéztük a fellebbezésedet, és a fiókod újra aktív. A szokásos módon bejelentkezhetsz a Tripinlybe.",
+    "ignore": "Köszönjük a türelmedet."
+  },
+  "appeal_upheld": {
+    "subject": "Megválaszoltuk a Tripinly-fellebbezésedet",
+    "heading": "A fiókod felfüggesztve marad",
+    "body": "Alaposan megnéztük a fellebbezésedet. A fiókod felfüggesztve marad. A bejelentkezési képernyőn továbbra is törölheted a fiókodat.",
+    "ignore": "Köszönjük, hogy időt szántál arra, hogy írj nekünk."
   }
 }

@@ -18,7 +18,12 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import type { PlaceCategory } from '../../generated/prisma/client';
+import type {
+  AppealStatus,
+  PlaceCategory,
+  ReportReason,
+} from '../../generated/prisma/client';
+import type { EditableField, SpotStateWord } from './spot-rules';
 import {
   LocationDto,
   OSM_TYPES,
@@ -319,13 +324,20 @@ export class PlaceItemDto {
   location: LocationDto;
 
   @ApiProperty({
-    description: 'A hot spot (hotCount > 0); show the Tripinly pin style',
+    description:
+      'A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style',
   })
   isTripinly: boolean;
 
   @ApiProperty({
     description:
-      "How many people marked the place hot (a stop's flame marks its place); a custom spot counts only while a public trip has it",
+      'A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says "New spot. Flames keep it on the map."',
+  })
+  isNew: boolean;
+
+  @ApiProperty({
+    description:
+      "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0",
   })
   hotCount: number;
 
@@ -367,7 +379,7 @@ export class PlaceItemDto {
     type: String,
     nullable: true,
     description:
-      "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes, once at least APP_PLACE_PHOTO_PIN_MIN_LIKES (3) people other than its uploader liked it (ties: the newest); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h",
+      "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h",
   })
   coverThumbUrl: string | null;
 
@@ -774,12 +786,95 @@ export class PlaceTagsDto {
   wikidata: string | null;
 }
 
+/** The maker's own view of their custom spot (02-domain-rules.md, "Custom spots on the map"). */
+export class MySpotDto {
+  @ApiProperty({
+    enum: ['private', 'new', 'noticed', 'almost', 'hot', 'off', 'hidden'],
+    description:
+      "The spot's state as a word, never a number: private (never shared, or Public off), new (on the map, no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot, off (left the map), hidden (after reports)",
+  })
+  state: SpotStateWord;
+
+  @ApiProperty({
+    description:
+      'Public is on: the spot is on the map (new or hot). Edit spot shows the switch on',
+  })
+  isPublic: boolean;
+
+  @ApiProperty({
+    description:
+      'Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays; or an off-map spot with its Retry left (switching it on is the Retry)',
+  })
+  canPublish: boolean;
+
+  @ApiProperty({
+    description:
+      'Off the map with its one Retry left (APP_SPOT_MAX_RETRIALS): show Retry (POST /places/{id}/retrial)',
+  })
+  canRetrial: boolean;
+
+  @ApiProperty({
+    enum: ['trial_ended', 'lost_flames'],
+    nullable: true,
+    description:
+      'Off the map: "Off the map. It didn’t get enough flames." (trial_ended) or "Off the map. It no longer has enough flames." (lost_flames); null otherwise',
+  })
+  offReason: 'trial_ended' | 'lost_flames' | null;
+
+  @ApiProperty({
+    enum: ['name', 'category', 'description'],
+    isArray: true,
+    description:
+      'What Edit spot may change: everything while private, new or off the map; only the description once hot; nothing while hidden',
+  })
+  editableFields: EditableField[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Hidden after reports: the reason key (app-config reportReasons), shown as "Hidden after reports for “…”."; null otherwise',
+  })
+  hiddenReason: ReportReason | null;
+
+  @ApiProperty({
+    enum: ['open', 'upheld', 'restored'],
+    nullable: true,
+    description:
+      'Its appeal, if any: open shows a greyed Appealed; null with hiddenReason shows Appeal (POST /appeals)',
+  })
+  appealStatus: AppealStatus | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 ("New on the map · 9 days left"); private after Public off, what is left, 0 once they are over (Public on is then its Retry); null otherwise (never shared, hot, off the map, hidden)',
+  })
+  daysLeft: number | null;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When the spot was made ("Made 5 days ago")',
+  })
+  madeAt: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The title of my first trip with a stop on it ("in Me3"); null when none is left',
+  })
+  tripTitle: string | null;
+}
+
 export class PlaceDetailDto extends PickType(PlaceItemDto, [
   'id',
   'name',
   'category',
   'location',
   'isTripinly',
+  'isNew',
   'hotCount',
   'prominence',
   'coverPhotoId',
@@ -840,9 +935,27 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
     type: UserSummaryDto,
     nullable: true,
     description:
-      "Who made this user place, credited as 'Added by': set only while they have it in one of their public trips, and never for someone with a block either way. Null for OSM places",
+      "Who made this custom spot, credited as 'Spot by': set while it is on the map (new or hot) or in one of their public trips, never for someone with a block either way or a suspended account. Null for OSM places",
   })
   addedBy: UserSummaryDto | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "A custom spot's description, by its maker only (at most APP_SPOT_DESCRIPTION_MAX_CHARS); shown in full in the ⓘ details. Null for OSM places",
+  })
+  description: string | null;
+
+  @ApiProperty({ description: 'I made this custom spot' })
+  isMine: boolean;
+
+  @ApiProperty({
+    type: () => MySpotDto,
+    nullable: true,
+    description: 'Only for the maker of a custom spot; null for everyone else',
+  })
+  mySpot: MySpotDto | null;
 
   @ApiProperty({
     type: String,

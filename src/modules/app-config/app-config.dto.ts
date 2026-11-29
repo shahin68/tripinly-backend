@@ -82,6 +82,15 @@ export class ReportReasonDto {
 
   @ApiProperty({ example: 'Spam' })
   label!: string;
+
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    example: null,
+    description:
+      'The report targets (POST /reports `targetType`) this reason is offered for; null for every target. `fake_place` is only for spots (`place`)',
+  })
+  targets!: string[] | null;
 }
 
 /**
@@ -178,6 +187,25 @@ export class AppConfigDto {
       "Whether OpenStreetMap places are listed (OSM_PINS_ENABLED). Off: the server leaves them out of in-view, tiles, search (no addresses), along the way, Around, Nearby and Popular, so only users' own spots come back; routes stay. The apps then show the OpenStreetMap credit only with a route.",
   })
   osmPinsEnabled!: boolean;
+
+  @ApiProperty({
+    example: 200,
+    description:
+      "Longest custom spot description (APP_SPOT_DESCRIPTION_MAX_CHARS); the field's counter and the server's limit",
+  })
+  spotDescriptionMaxChars!: number;
+
+  @ApiProperty({
+    example: 300,
+    description: 'Longest appeal message (APP_APPEAL_MAX_CHARS)',
+  })
+  appealMaxChars!: number;
+
+  @ApiProperty({
+    example: 1000,
+    description: 'Longest note on a report (APP_REPORT_NOTE_MAX_CHARS)',
+  })
+  reportNoteMaxChars!: number;
 
   @ApiProperty({
     type: [PlaceKindDto],

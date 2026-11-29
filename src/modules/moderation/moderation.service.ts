@@ -11,7 +11,11 @@ import {
 } from '../../common/pagination/pagination';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
-import type { ModerationAction, Report } from '../../generated/prisma/client';
+import type {
+  ModerationAction,
+  Report,
+  ReportReason,
+} from '../../generated/prisma/client';
 import { RefreshTokenService } from '../auth/refresh-token.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
 import { MarkersService } from '../markers/markers.service';
@@ -19,6 +23,7 @@ import { thumbUrl } from '../photos/photo-keys';
 import { PhotosService } from '../photos/photos.service';
 import { placeImageThumbUrl } from '../places/place-image-keys';
 import { recomputePopularity } from '../places/popularity';
+import { SpotStateService } from '../places/spot-state.service';
 import { CommentsService } from '../social/comments.service';
 import { lockTrip, TripsService, userPlaceIds } from '../trips/trips.service';
 import {
@@ -54,6 +59,7 @@ export class ModerationService {
     private readonly refreshTokens: RefreshTokenService,
     private readonly revocations: SessionRevocationService,
     private readonly events: EventEmitter2,
+    private readonly spots: SpotStateService,
   ) {}
 
   /** Oldest first, so nothing waits forever. */
@@ -101,20 +107,42 @@ export class ModerationService {
     let audited: TargetRef = ref;
     switch (input.action) {
       case 'dismiss':
+        // Reports that hid a spot or photo by themselves were wrong: it comes back.
+        if (info.hidden && (await this.autoHidden(ref))) {
+          await this.restoreContent(ref);
+        }
         break;
       case 'hide_content':
         this.requireContent(ref, info, input.action);
-        await this.hide(ref);
+        await this.hide(ref, report.reason);
+        // A hidden spot or photo is a strike against its maker (AutoModerationService counts them).
+        if (
+          info.ownerId &&
+          !info.hidden &&
+          (ref.targetType === 'place' || ref.targetType === 'photo')
+        ) {
+          await this.prisma.userStrike.create({
+            data: {
+              userId: info.ownerId,
+              targetType: ref.targetType,
+              targetId: ref.targetId,
+              reason: report.reason,
+            },
+          });
+        }
         break;
       case 'delete_content':
         this.requireContent(ref, info, input.action);
         // A deleted Commons image would come back with the next sync; hide it.
-        if (ref.targetType === 'place_image') throw notApplicable(input.action);
+        // A custom spot is hidden, never deleted: other people's stops use it.
+        if (ref.targetType === 'place_image' || ref.targetType === 'place') {
+          throw notApplicable(input.action);
+        }
         await this.remove(adminId, ref);
         break;
       case 'suspend_user': {
         if (!info.exists || !info.ownerId) throw notApplicable(input.action);
-        await this.suspend(adminId, info.ownerId);
+        await this.suspendUser(adminId, info.ownerId);
         audited = { targetType: 'user', targetId: info.ownerId };
         break;
       }
@@ -173,9 +201,16 @@ export class ModerationService {
    * Hidden content disappears for everyone but admins and its author, who sees
    * it marked hidden. Hiding a public trip or liked marker updates popularity.
    */
-  private async hide(ref: TargetRef): Promise<void> {
+  private async hide(ref: TargetRef, reason: ReportReason): Promise<void> {
     const now = new Date();
     switch (ref.targetType) {
+      case 'place': {
+        const change = await this.prisma.$transaction((tx) =>
+          this.spots.hide(tx, ref.targetId, reason),
+        );
+        if (change) await this.spots.announce(null, [change]);
+        return;
+      }
       case 'trip':
         await this.prisma.$transaction(async (tx) => {
           await lockTrip(tx, ref.targetId);
@@ -236,6 +271,79 @@ export class ModerationService {
     }
   }
 
+  private async autoHidden(ref: TargetRef): Promise<boolean> {
+    if (ref.targetType !== 'place' && ref.targetType !== 'photo') return false;
+    const count = await this.prisma.report.count({
+      where: {
+        targetType: ref.targetType,
+        targetId: ref.targetId,
+        status: 'open',
+        action: 'auto_hide',
+      },
+    });
+    return count > 0;
+  }
+
+  /**
+   * A hidden spot or photo back exactly as before (an appeal, or reports that
+   * hid it by themselves dismissed), and its strike gone. A new spot gets a
+   * fresh APP_SPOT_TRIAL_DAYS; a photo that was a profile photo does not
+   * become the avatar again.
+   */
+  async restoreContent(ref: TargetRef): Promise<void> {
+    if (ref.targetType === 'place') {
+      const change = await this.prisma.$transaction((tx) =>
+        this.spots.restore(tx, ref.targetId),
+      );
+      if (change) await this.spots.announce(null, [change]);
+    } else if (ref.targetType === 'photo') {
+      await this.prisma.$transaction(async (tx) => {
+        const photo = await tx.photo.findUnique({
+          where: { id: ref.targetId },
+          select: { tripId: true },
+        });
+        if (!photo) return;
+        if (photo.tripId) await lockTrip(tx, photo.tripId);
+        await tx.photo.update({
+          where: { id: ref.targetId },
+          data: { hiddenAt: null },
+        });
+      });
+    } else {
+      return;
+    }
+    await this.prisma.userStrike.updateMany({
+      where: {
+        targetType: ref.targetType,
+        targetId: ref.targetId,
+        removedAt: null,
+      },
+      data: { removedAt: new Date() },
+    });
+  }
+
+  /** A suspended account active again; the app greets it once (GET /me welcomeBack). */
+  async restoreUser(userId: string): Promise<void> {
+    const now = new Date();
+    const [, { count }] = await this.prisma.$transaction([
+      // An admin gave the account a fresh start (Shahin, 2026-11-29): its
+      // strikes go, so one more hidden item doesn't suspend it again. First,
+      // while the account still reads as suspended.
+      this.prisma.userStrike.updateMany({
+        where: { userId, removedAt: null, user: { status: 'suspended' } },
+        data: { removedAt: now },
+      }),
+      this.prisma.user.updateMany({
+        where: { id: userId, status: 'suspended' },
+        data: { status: 'active', restoredAt: now },
+      }),
+    ]);
+    if (count === 0) return;
+    await this.revocations.clear(userId);
+    // Their spots are back on the map.
+    await this.spots.dropMapCache();
+  }
+
   /** Hard delete through the owning service, with storage cleanup and events. */
   private async remove(adminId: string, ref: TargetRef): Promise<void> {
     switch (ref.targetType) {
@@ -258,9 +366,10 @@ export class ModerationService {
 
   /**
    * Signs the user out everywhere at once and keeps them out; their public
-   * content leaves discovery while suspended.
+   * content leaves discovery while suspended. [actorId] is the admin, or the
+   * user themselves when reports suspended them (AutoModerationService).
    */
-  private async suspend(adminId: string, userId: string): Promise<void> {
+  async suspendUser(actorId: string, userId: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { role: true, status: true },
@@ -275,11 +384,13 @@ export class ModerationService {
     await this.revocations.revoke(userId, ErrorCode.ACCOUNT_SUSPENDED);
     this.events.emit(
       DomainEvents.ACCOUNT_CLOSED,
-      domainEvent(DomainEvents.ACCOUNT_CLOSED, adminId, {
+      domainEvent(DomainEvents.ACCOUNT_CLOSED, actorId, {
         userId,
         reason: 'suspended',
       }),
     );
+    // Their spots leave the map with them (LISTED needs an active maker).
+    await this.spots.dropMapCache();
   }
 
   private async toDtos(rows: ReportWithReporter[]): Promise<AdminReportDto[]> {

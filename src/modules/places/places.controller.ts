@@ -74,10 +74,11 @@ export class PlacesController {
   })
   @ApiOkResponse({ type: SearchResponseDto })
   search(
+    @CurrentUser() user: AuthUser,
     @Query() query: SearchQueryDto,
     @I18nLang() lang: string,
   ): Promise<SearchResponseDto> {
-    return this.places.search(query, lang);
+    return this.places.search(user.id, query, lang);
   }
 
   @Get('spots')
@@ -85,7 +86,7 @@ export class PlacesController {
   @ApiOperation({
     summary: 'Search our spots by name',
     description:
-      'Only our places (no Photon addresses or cities), from anywhere: hot spots first, then OSM places. For the Nearby tab search. lat/lng only rank results and give distances; they are not stored.',
+      'Only our places (no Photon addresses or cities), from anywhere: the best name match first, then the nearest (with lat/lng), then hot spots, new spots and OSM places. For the Search tab. lat/lng only rank results and give distances; they are not stored.',
   })
   @ApiOkResponse({ type: SpotPageDto })
   spots(

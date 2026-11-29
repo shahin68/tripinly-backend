@@ -33,6 +33,8 @@ export const ErrorCode = {
   PREMIUM_REQUIRED: 'PREMIUM_REQUIRED',
   RATE_LIMITED: 'RATE_LIMITED',
   ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
+  /** A new sign-up with a Google or Apple account whose account was deleted while suspended; `details.until` (403). */
+  SUSPENDED_ACCOUNT_DELETED: 'SUSPENDED_ACCOUNT_DELETED',
   REAUTH_REQUIRED: 'REAUTH_REQUIRED',
   /** The Google/Apple proof sent to confirm account deletion is invalid or belongs to another account (403). */
   REAUTH_FAILED: 'REAUTH_FAILED',
@@ -48,6 +50,20 @@ export const ErrorCode = {
   IDEMPOTENCY_KEY_IN_PROGRESS: 'IDEMPOTENCY_KEY_IN_PROGRESS',
   /** A client-chosen `id` on create already exists (409). */
   ID_CONFLICT: 'ID_CONFLICT',
+  /** Custom spots: spots with a similar name are near; `details.matches` (SimilarSpotDto[]). Nothing was saved (409). */
+  SIMILAR_SPOTS_FOUND: 'SIMILAR_SPOTS_FOUND',
+  /** The week after my first spot on the map still runs (APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS); the stop is saved, private; `details.markerId` when one was made (403). */
+  SPOT_MAP_LIMIT: 'SPOT_MAP_LIMIT',
+  /** The hidden cap (APP_SPOT_MAP_CAP per APP_SPOT_MAP_COOLDOWN_HOURS); the stop is saved, private; `details.markerId` when one was made (429). */
+  SPOT_MAP_COOLDOWN: 'SPOT_MAP_COOLDOWN',
+  /** This field of the spot can't change in its state (a hot spot keeps its name and kind), or it's not my spot (409). */
+  SPOT_NOT_EDITABLE: 'SPOT_NOT_EDITABLE',
+  /** The spot's retry was used, or it isn't off the map (409). */
+  RETRIAL_USED: 'RETRIAL_USED',
+  /** This item (or suspension) already has an appeal; the app shows Appealed (409). */
+  ALREADY_APPEALED: 'ALREADY_APPEALED',
+  /** The appeal token is missing, expired or not for a suspended account (401). */
+  APPEAL_TOKEN_INVALID: 'APPEAL_TOKEN_INVALID',
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;

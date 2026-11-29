@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { Env } from '../../common/config/env';
 import type { AuthUser } from '../../common/auth/auth.decorators';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -7,10 +9,12 @@ import { domainEvent, DomainEvents } from '../../common/events/domain-events';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { type DataExport, Prisma } from '../../generated/prisma/client';
+import { AppealTokenService } from '../auth/appeal-token.service';
 import { AppleIdentityVerifier } from '../auth/identity/apple-identity.verifier';
 import { GoogleIdentityVerifier } from '../auth/identity/google-identity.verifier';
 import { RefreshTokenService } from '../auth/refresh-token.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
+import { signInHash } from '../auth/sign-in-hold';
 import type {
   AccountDeletionDto,
   ConfirmedDeletionDto,
@@ -19,6 +23,8 @@ import type {
 import { normalizeUsername } from '../users/username';
 import { AccountJobsService } from './account.queue';
 import { exportKey } from './export-keys';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Account deletion needs a Google/Apple sign-in this recent. */
 export const REAUTH_WINDOW_MS = 10 * 60 * 1000;
@@ -38,6 +44,8 @@ export class AccountService {
     private readonly events: EventEmitter2,
     private readonly google: GoogleIdentityVerifier,
     private readonly apple: AppleIdentityVerifier,
+    private readonly appealTokens: AppealTokenService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   /**
@@ -79,6 +87,66 @@ export class AccountService {
     }
     await this.closeAndDelete(user.id, { releaseUsername: false });
     return { status: 'deleting' };
+  }
+
+  /**
+   * POST /auth/appeal/delete-account: a suspended person can't reach
+   * Settings, so the one-hour appeal token from the ACCOUNT_SUSPENDED sign-in
+   * allows this one deletion without a second sign-in. A pending appeal goes
+   * with the account.
+   */
+  async deleteSuspended(appealToken: string): Promise<AccountDeletionDto> {
+    const userId = await this.appealTokens.verify(appealToken);
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true },
+    });
+    if (user?.status === 'deleting') return { status: 'deleting' };
+    if (user?.status !== 'suspended') {
+      throw new AppException(
+        ErrorCode.APPEAL_TOKEN_INVALID,
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+    await this.holdSignIns(userId);
+    await this.closeAndDelete(userId, { releaseUsername: false });
+    return { status: 'deleting' };
+  }
+
+  /**
+   * A suspended account deleting itself: its Google and Apple sign-ins are
+   * kept as keyed hashes so they can't sign up again for
+   * SUSPENDED_SIGN_IN_HOLD_DAYS (02-domain-rules.md, "Suspension"). A hold
+   * already there is extended.
+   */
+  private async holdSignIns(userId: string): Promise<void> {
+    const identities = await this.prisma.authIdentity.findMany({
+      where: { userId },
+      select: { provider: true, providerSubject: true },
+    });
+    const key = Buffer.from(
+      this.config.get('ENCRYPTION_KEY', { infer: true }),
+      'base64',
+    );
+    const until = new Date(
+      Date.now() +
+        this.config.get('SUSPENDED_SIGN_IN_HOLD_DAYS', { infer: true }) *
+          DAY_MS,
+    );
+    await this.prisma.$transaction(
+      identities.map((identity) => {
+        const hash = signInHash(
+          identity.provider,
+          identity.providerSubject,
+          key,
+        );
+        return this.prisma.signInHold.upsert({
+          where: { hash },
+          create: { hash, until },
+          update: { until },
+        });
+      }),
+    );
   }
 
   /** A rejected token is 403 here, not 401: the session itself is fine. */

@@ -46,6 +46,8 @@
     "violence": "Violence",
     "hate": "Hate speech",
     "copyright": "Copyright or ownership",
+    "fake_place": "Not a real place, or not what it says",
+    "child_safety": "Child safety",
     "other": "Something else"
   },
   "periods": {

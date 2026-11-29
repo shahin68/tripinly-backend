@@ -367,4 +367,79 @@ describe('Moderation (integration)', () => {
       await report(other, 'place_image', image.id).expect(404);
     });
   });
+
+  describe('admin strikes and suspensions', () => {
+    it('strikes anyone by hand, and the third strike suspends', async () => {
+      await as(reporter)
+        .post(`/v1/admin/users/${other.userId}/strike`)
+        .send({ reason: 'spam' })
+        .expect(403);
+      const strike = () =>
+        as(admin)
+          .post(`/v1/admin/users/${reporter.userId}/strike`)
+          .send({ reason: 'harassment', note: 'False reports with others' });
+      expect((await strike().expect(201)).body).toEqual({
+        activeStrikes: 1,
+        suspended: false,
+      });
+      expect((await strike().expect(201)).body.suspended).toBe(false);
+      expect((await strike().expect(201)).body).toEqual({
+        activeStrikes: 3,
+        suspended: true,
+      });
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: reporter.userId },
+      });
+      expect(user.status).toBe('suspended');
+      expect(
+        await prisma.adminAuditLog.count({
+          where: { action: 'strike_user', targetId: reporter.userId },
+        }),
+      ).toBe(3);
+      await as(reporter).get('/v1/me').expect(403);
+    });
+
+    it('suspends anyone at once with no report, never another admin', async () => {
+      await as(admin)
+        .post(`/v1/admin/users/${other.userId}/suspend`)
+        .send({ note: 'Ganged up on owner' })
+        .expect(204);
+      await as(admin)
+        .post(`/v1/admin/users/${other.userId}/suspend`)
+        .send({})
+        .expect(204);
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: other.userId } }))
+          .status,
+      ).toBe('suspended');
+      expect(
+        await prisma.adminAuditLog.count({
+          where: { action: 'suspend_user', targetId: other.userId },
+        }),
+      ).toBe(1);
+      await as(other).get('/v1/me').expect(403);
+
+      const second = await onboardedUser(app, 'zoe');
+      await prisma.user.update({
+        where: { id: second.userId },
+        data: { role: 'admin' },
+      });
+      await as(admin)
+        .post(`/v1/admin/users/${second.userId}/suspend`)
+        .send({})
+        .expect(403);
+      await as(admin)
+        .post(`/v1/admin/users/${second.userId}/strike`)
+        .send({ reason: 'spam' })
+        .expect(403);
+      await as(admin)
+        .post('/v1/admin/users/00000000-0000-4000-8000-000000000000/strike')
+        .send({ reason: 'spam' })
+        .expect(404);
+      await as(admin)
+        .post(`/v1/admin/users/${owner.userId}/strike`)
+        .send({ reason: 'nonsense' })
+        .expect(400);
+    });
+  });
 });

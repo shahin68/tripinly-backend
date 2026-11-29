@@ -33,7 +33,7 @@ Reject any field that looks like a Google place ID (`ChIJ…` / `googlePlaceId`)
 
 ## In-view — `GET /places/in-view`
 
-Follow the algorithm in `10-maps-places-routing.md` (places with at least `APP_PLACE_RANK_MIN_HOT_COUNT` likes first, by popularity; then a fill of the places below it at zoom ≥ 14, well-known only (prominence ≥ 60) at zoom 10–13 while hot spots are few; well-known places always by prominence alone so a place shown at one zoom stays at closer zooms, the rest spread over map-fixed cells by category priority, most prominent first; every Place carries `prominence`; server clusters per map tile at low zoom; bbox size limit → `BBOX_TOO_LARGE`; 60 s Redis cache per rounded tile).
+Follow the algorithm in `10-maps-places-routing.md` (hot spots (`APP_PLACE_RANK_MIN_HOT_COUNT` flames, or a spot's own lower bar), then new custom spots, then flamed OSM places, by popularity (`mapTier` in `spot-sql.ts`); only listed places; then a fill of the places below it at zoom ≥ 14, well-known only (prominence ≥ 60) at zoom 10–13 while hot spots are few; well-known places always by prominence alone so a place shown at one zoom stays at closer zooms, the rest spread over map-fixed cells by category priority, most prominent first; every Place carries `prominence`; server clusters per map tile at low zoom; bbox size limit → `BBOX_TOO_LARGE`; 60 s Redis cache per rounded tile).
 
 Response item:
 ```json
@@ -42,7 +42,7 @@ Response item:
 ```
 or `{ "cluster": true, "count": 37, "location": {…} }`. Include `"attribution": "© OpenStreetMap contributors"` at the top level.
 
-Place covers (and so pin photos) and detail photos come only from place photos and public trip photos with at least `APP_PLACE_PHOTO_PIN_MIN_LIKES` likes from people other than the uploader (`PlaceCoversService.representativePhotos`, rule in `02-domain-rules.md`); never pick a place image by marker likes or `popularity`. Without such a photo the cover is the place's first `ready` Commons image (`place_images`, rank order; `coverSource: commons`). Commons images come only from the worker's sync (`PlaceImagesService`, rules in `10-maps-places-routing.md` "Place images"); never hotlink Commons or show a file whose licence the filter in `commons-metadata.ts` refused.
+Place covers (and so pin photos) and detail photos come from place photos and public trip photos, no likes needed, the most liked first and the first uploaded on a tie (`PlaceCoversService.representativePhotos`, rule in `02-domain-rules.md`); never pick a place image by marker likes or `popularity`. A place with a Commons image keeps it as its cover until one of those photos has a like ("Wikimedia until a like"); without photos the cover is the place's first `ready` Commons image (`place_images`, rank order; `coverSource: commons`). Commons images come only from the worker's sync (`PlaceImagesService`, rules in `10-maps-places-routing.md` "Place images"); never hotlink Commons or show a file whose licence the filter in `commons-metadata.ts` refused.
 
 ## Map squares — `GET /places/tiles`
 

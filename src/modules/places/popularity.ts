@@ -9,24 +9,34 @@ export const PUBLIC_STOP_WHERE = {
 } satisfies Prisma.MarkerWhereInput;
 
 /**
- * A place's popularity is its likes (E1). A user-made place counts them only
- * while a visible stop of a public, visible trip is on it, so a custom spot
- * that is only in private trips stays out of every public list.
+ * A place's popularity is its flames (E1). An OSM place counts all of them. A
+ * custom spot never counts its maker's own flame, counts nothing while hidden
+ * (the flames stay stored, so a restore is exact), and otherwise counts while it
+ * is new, hot or off the map, or while a visible stop of a public, visible
+ * trip has it; a spot only in private trips stays out of every public list.
  */
 const POPULARITY_OF = (placeId: Prisma.Sql) => Prisma.sql`
-  CASE WHEN EXISTS (SELECT 1 FROM places p WHERE p.id = ${placeId} AND p.source = 'osm')
-    OR EXISTS (
+  (SELECT CASE
+    WHEN p.source = 'osm' THEN
+      (SELECT count(*) FROM likes l WHERE l."targetType" = 'place' AND l."targetId" = p.id)
+    WHEN p."mapState" = 'hidden' THEN 0
+    WHEN p."mapState" IN ('spark', 'hot', 'off_map') OR EXISTS (
       SELECT 1 FROM markers m JOIN trips t ON t.id = m."tripId"
-      WHERE m."placeId" = ${placeId} AND m."hiddenAt" IS NULL
+      WHERE m."placeId" = p.id AND m."hiddenAt" IS NULL
         AND t.visibility = 'public' AND t."hiddenAt" IS NULL)
-  THEN (SELECT count(*) FROM likes l WHERE l."targetType" = 'place' AND l."targetId" = ${placeId})
-  ELSE 0 END`;
+    THEN (SELECT count(*) FROM likes l
+          WHERE l."targetType" = 'place' AND l."targetId" = p.id
+            AND l."userId" IS DISTINCT FROM p."createdById")
+    ELSE 0 END
+  FROM places p WHERE p.id = ${placeId})`;
 
 /**
  * Recomputes `places.popularity` for the given places. Call it in the same
  * transaction as any change that can move it: a like on a place, and, for
- * user-made places, a trip's visibility change, hiding a trip or stop, and
- * creating, copying, moving or deleting stops (with their days and trips).
+ * user-made places, a change of their map state, a trip's visibility change,
+ * hiding a trip or stop, and creating, copying, moving or deleting stops (with
+ * their days and trips). A flame change on a spot also moves its map state:
+ * likes call SpotStateService.afterFlames after it.
  */
 export async function recomputePopularity(
   tx: Tx,
@@ -50,7 +60,7 @@ export async function recomputeAllPopularity(tx: Tx): Promise<number> {
     FROM (
       SELECT id, (${POPULARITY_OF(Prisma.sql`candidate.id`)})::int AS popularity
       FROM (
-        SELECT id FROM places WHERE popularity > 0
+        SELECT id FROM places WHERE popularity > 0 OR "mapState" <> 'private'
         UNION SELECT DISTINCT "targetId" FROM likes WHERE "targetType" = 'place'
       ) candidate
     ) c

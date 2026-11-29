@@ -22,6 +22,7 @@ import { StorageService } from '../../common/storage/storage.service';
 export interface FollowState {
   followerCount: number;
   followingCount: number;
+  friendCount: number;
   isFollowing: boolean;
   followsMe: boolean;
   isFriend: boolean;
@@ -189,36 +190,45 @@ export class FollowsService {
    * and deleting users and anyone with a block with the viewer.
    */
   async stateFor(viewerId: string, userId: string): Promise<FollowState> {
-    const [followerCount, followingCount, mine] = await Promise.all([
-      this.prisma.follow.count({
-        where: {
-          followeeId: userId,
-          follower: FollowsService.visibleTo(viewerId),
-        },
-      }),
-      this.prisma.follow.count({
-        where: {
-          followerId: userId,
-          followee: FollowsService.visibleTo(viewerId),
-        },
-      }),
-      viewerId === userId
-        ? Promise.resolve([])
-        : this.prisma.follow.findMany({
-            where: {
-              OR: [
-                { followerId: viewerId, followeeId: userId },
-                { followerId: userId, followeeId: viewerId },
-              ],
-            },
-            select: { followerId: true },
-          }),
-    ]);
+    const [followerCount, followingCount, friendCount, mine] =
+      await Promise.all([
+        this.prisma.follow.count({
+          where: {
+            followeeId: userId,
+            follower: FollowsService.visibleTo(viewerId),
+          },
+        }),
+        this.prisma.follow.count({
+          where: {
+            followerId: userId,
+            followee: FollowsService.visibleTo(viewerId),
+          },
+        }),
+        this.prisma.user.count({
+          where: {
+            ...FollowsService.visibleTo(viewerId),
+            followers: { some: { followerId: userId } },
+            following: { some: { followeeId: userId } },
+          },
+        }),
+        viewerId === userId
+          ? Promise.resolve([])
+          : this.prisma.follow.findMany({
+              where: {
+                OR: [
+                  { followerId: viewerId, followeeId: userId },
+                  { followerId: userId, followeeId: viewerId },
+                ],
+              },
+              select: { followerId: true },
+            }),
+      ]);
     const isFollowing = mine.some((row) => row.followerId === viewerId);
     const followsMe = mine.some((row) => row.followerId === userId);
     return {
       followerCount,
       followingCount,
+      friendCount,
       isFollowing,
       followsMe,
       isFriend: isFollowing && followsMe,

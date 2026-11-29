@@ -46,6 +46,8 @@
     "violence": "Gewalt",
     "hate": "Hassrede",
     "copyright": "Urheberrecht oder Eigentum",
+    "fake_place": "Kein echter Ort oder nicht, was er vorgibt",
+    "child_safety": "Kinderschutz",
     "other": "Etwas anderes"
   },
   "periods": {

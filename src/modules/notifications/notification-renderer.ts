@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { I18nService } from 'nestjs-i18n';
+import type { Env } from '../../common/config/env';
 import { SUPPORTED_LANGUAGES } from '../../common/i18n/i18n.config';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { Notification } from '../../generated/prisma/client';
@@ -9,19 +11,25 @@ import {
   type UserSummaryDto,
 } from '../users/user-summary';
 import type {
+  AppealPayload,
   CommentPayload,
   LikesPayload,
   MembershipPayload,
   PlaceHotPayload,
+  SpotPayload,
   TripChangesPayload,
 } from './notification-types';
-import { COMMENT_TYPES, shownActorIds } from './notification-types';
+import { COMMENT_TYPES, SPOT_TYPES, shownActorIds } from './notification-types';
 import { StorageService } from '../../common/storage/storage.service';
 
 export interface RenderContext {
   actors: Map<string, UserSummaryDto>;
   trips: Map<string, { id: string; title: string }>;
+  /** Custom spots of spot notices, by place id: whether the maker can Retry it now. */
+  spots: Map<string, { canRetrial: boolean }>;
 }
+
+const SPOT_TYPE_SET: ReadonlySet<string> = new Set(SPOT_TYPES);
 
 export interface RenderedText {
   title: string;
@@ -53,16 +61,19 @@ export class NotificationRenderer {
     private readonly i18n: I18nService,
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async context(rows: Notification[]): Promise<RenderContext> {
     const actorIds = new Set<string>();
     const tripIds = new Set<string>();
+    const spotIds = new Set<string>();
     for (const row of rows) {
       for (const id of shownActorIds(row)) actorIds.add(id);
       if (row.tripId) tripIds.add(row.tripId);
+      if (row.placeId && SPOT_TYPE_SET.has(row.type)) spotIds.add(row.placeId);
     }
-    const [actors, trips] = await Promise.all([
+    const [actors, trips, spots] = await Promise.all([
       actorIds.size
         ? this.prisma.user.findMany({
             where: { id: { in: [...actorIds] } },
@@ -75,12 +86,30 @@ export class NotificationRenderer {
             select: { id: true, title: true },
           })
         : [],
+      spotIds.size
+        ? this.prisma.place.findMany({
+            where: { id: { in: [...spotIds] } },
+            select: { id: true, mapState: true, retrialsUsed: true },
+          })
+        : [],
     ]);
+    const maxRetrials = this.config.get('APP_SPOT_MAX_RETRIALS', {
+      infer: true,
+    });
     return {
       actors: new Map(
         actors.map((user) => [user.id, toUserSummary(user, this.storage)]),
       ),
       trips: new Map(trips.map((trip) => [trip.id, trip])),
+      spots: new Map(
+        spots.map((spot) => [
+          spot.id,
+          {
+            canRetrial:
+              spot.mapState === 'off_map' && spot.retrialsUsed < maxRetrials,
+          },
+        ]),
+      ),
     };
   }
 
@@ -228,6 +257,45 @@ export class NotificationRenderer {
           body: this.t(`push.${row.type}.body`, lang, ended),
         };
       }
+      case 'spot_on_map':
+      case 'spot_noticed':
+      case 'spot_almost_hot':
+      case 'spot_hot':
+      case 'spot_hidden': {
+        const payload = row.payload as unknown as SpotPayload;
+        const spot = { ...args, place: payload.placeName };
+        return {
+          title: this.t(`push.${row.type}.title`, lang, spot),
+          body: this.t(`push.${row.type}.body`, lang, spot),
+        };
+      }
+      case 'spot_left_map': {
+        const payload = row.payload as unknown as SpotPayload;
+        const spot = { ...args, place: payload.placeName };
+        const from = payload.leftFrom ?? 'spark';
+        return {
+          title: this.t(`push.spot_left_map.title_${from}`, lang, spot),
+          body: this.t(`push.spot_left_map.body_${from}`, lang, spot),
+        };
+      }
+      case 'appeal_decided': {
+        const payload = row.payload as unknown as AppealPayload;
+        const item =
+          payload.targetType === 'place' || payload.targetType === 'user'
+            ? payload.targetType
+            : 'photo';
+        return {
+          title: this.t(
+            `push.appeal_decided.title_${payload.status}`,
+            lang,
+            args,
+          ),
+          body: this.t(`push.appeal_decided.${item}_${payload.status}`, lang, {
+            ...args,
+            place: payload.placeName ?? '',
+          }),
+        };
+      }
     }
   }
 
@@ -270,6 +338,20 @@ export class NotificationRenderer {
       // The spot's own map (Shahin, 2026-11-23), not the creator's stop.
       case 'place_hot':
         return `tripinly://places/${(row.payload as unknown as PlaceHotPayload).placeId}`;
+      // A spot's notices open its pin on the spot's map, also when hidden (its maker sees why there).
+      case 'spot_on_map':
+      case 'spot_noticed':
+      case 'spot_almost_hot':
+      case 'spot_hot':
+      case 'spot_left_map':
+      case 'spot_hidden':
+        return `tripinly://places/${(row.payload as unknown as SpotPayload).placeId}`;
+      case 'appeal_decided': {
+        const payload = row.payload as unknown as AppealPayload;
+        return payload.targetType === 'place'
+          ? `tripinly://places/${payload.targetId}`
+          : 'tripinly://notifications';
+      }
       default:
         if (row.markerId) return `tripinly://markers/${row.markerId}`;
         return row.tripId

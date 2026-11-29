@@ -13,6 +13,8 @@ export const UserEvents = {
   PRO_CHANGED: 'pro.changed',
   ME_CHANGED: 'me.changed',
   ACCOUNT_SUSPENDED: 'account.suspended',
+  /** One of my custom spots moved on the map: `{ placeId, mapState, onMap, isNew, hotCount }`. */
+  SPOT_CHANGED: 'spot.changed',
 } as const;
 
 /** What every realtime event carries on the wire. */

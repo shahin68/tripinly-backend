@@ -5,7 +5,7 @@ import { I18nLang, I18nService } from 'nestjs-i18n';
 import { Public } from '../../common/auth/auth.decorators';
 import type { Env } from '../../common/config/env';
 import { TRANSIT_REGIONS } from '../routing/transit/transit-regions';
-import { REPORT_REASONS } from '../moderation/reports.dto';
+import { REASON_TARGETS, REPORT_REASONS } from '../moderation/reports.dto';
 import { AppConfigDto } from './app-config.dto';
 import { EXPLORE_PERIOD_ITEMS, PLACE_KINDS } from './app-lists';
 
@@ -67,6 +67,14 @@ export class AppConfigController {
       osmPinsEnabled: this.config.get('OSM_PINS_ENABLED', {
         infer: true,
       }),
+      spotDescriptionMaxChars: this.config.get(
+        'APP_SPOT_DESCRIPTION_MAX_CHARS',
+        { infer: true },
+      ),
+      appealMaxChars: this.config.get('APP_APPEAL_MAX_CHARS', { infer: true }),
+      reportNoteMaxChars: this.config.get('APP_REPORT_NOTE_MAX_CHARS', {
+        infer: true,
+      }),
       placeKinds: PLACE_KINDS.map((kind) => ({
         ...kind,
         label: label(`kinds.${kind.key}`),
@@ -78,6 +86,7 @@ export class AppConfigController {
       reportReasons: REPORT_REASONS.map((key) => ({
         key,
         label: label(`reasons.${key}`),
+        targets: REASON_TARGETS[key] ?? null,
       })),
     };
   }

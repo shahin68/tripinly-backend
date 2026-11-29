@@ -127,5 +127,41 @@
   "removed_from_trip": {
     "title": "{actor} hat dich aus {trip} entfernt",
     "body": "Du kannst die Reise nicht mehr sehen."
+  },
+  "spot_on_map": {
+    "title": "Dein Spot ist auf der Karte",
+    "body": "{place} ist auf der Karte. Flammen halten ihn dort."
+  },
+  "spot_noticed": {
+    "title": "Dein Spot wird entdeckt",
+    "body": "{place} hat seine erste Flamme bekommen."
+  },
+  "spot_almost_hot": {
+    "title": "Dein Spot wird heiß",
+    "body": "{place} ist nur eine Flamme von einem Hot Spot entfernt."
+  },
+  "spot_hot": {
+    "title": "Dein Spot ist ein Hot Spot auf der Karte",
+    "body": "{place} ist jetzt ein Hot Spot. Toller Fund!"
+  },
+  "spot_left_map": {
+    "title_spark": "{place} ist vorerst nicht auf der Karte",
+    "body_spark": "Teile deine Reise, um Flammen zu sammeln.",
+    "title_hot": "{place} hat sich abgekühlt",
+    "body_hot": "Teile deine Reise, damit er wieder heiß wird."
+  },
+  "spot_hidden": {
+    "title": "Dein Spot wurde nach Meldungen ausgeblendet",
+    "body": "{place}. Öffne ihn, um den Grund zu sehen."
+  },
+  "appeal_decided": {
+    "title_restored": "Dein Einspruch wurde angenommen",
+    "title_upheld": "Dein Einspruch wurde abgelehnt",
+    "place_restored": "{place} ist wieder auf der Karte.",
+    "place_upheld": "{place} bleibt ausgeblendet.",
+    "photo_restored": "Dein Foto ist wieder da.",
+    "photo_upheld": "Dein Foto bleibt ausgeblendet.",
+    "user_restored": "Dein Konto ist wieder aktiv.",
+    "user_upheld": "Dein Konto bleibt gesperrt."
   }
 }

@@ -33,6 +33,17 @@ export class NotificationTripDto {
   title: string;
 }
 
+export class NotificationSpotDto {
+  @ApiProperty({ format: 'uuid' })
+  placeId: string;
+
+  @ApiProperty({
+    description:
+      'Off the map with its Retry left right now (as mySpot.canRetrial): show Retry on the row',
+  })
+  canRetrial: boolean;
+}
+
 export class NotificationDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -59,6 +70,14 @@ export class NotificationDto {
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   markerId: string | null;
+
+  @ApiProperty({
+    type: NotificationSpotDto,
+    nullable: true,
+    description:
+      'The custom spot of a spot notice (spot_*), while it exists (added 2026-11-29)',
+  })
+  spot: NotificationSpotDto | null;
 
   @ApiProperty({
     description:
@@ -281,6 +300,7 @@ export function toNotificationDto(
       .filter((user): user is UserSummaryDto => !!user),
     trip: trip ? { id: trip.id, title: trip.title } : null,
     markerId: row.markerId,
+    spot: spotOf(row, context),
     aboutComments: isAboutComments(row),
     newsKind: newsKind(row),
     count: row.count,
@@ -291,6 +311,16 @@ export function toNotificationDto(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+function spotOf(
+  row: Notification,
+  context: RenderContext,
+): NotificationSpotDto | null {
+  const spot = row.placeId ? context.spots.get(row.placeId) : undefined;
+  return row.placeId && spot
+    ? { placeId: row.placeId, canRetrial: spot.canRetrial }
+    : null;
 }
 
 /**

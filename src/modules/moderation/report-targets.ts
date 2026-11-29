@@ -17,11 +17,13 @@ export async function closeReportsOnMissingTargets(
       OR (r."targetType" = 'photo' AND NOT EXISTS (SELECT 1 FROM photos x WHERE x.id = r."targetId"))
       OR (r."targetType" = 'comment' AND NOT EXISTS (SELECT 1 FROM comments x WHERE x.id = r."targetId"))
       OR (r."targetType" = 'place_image' AND NOT EXISTS (SELECT 1 FROM place_images x WHERE x.id = r."targetId"))
+      OR (r."targetType" = 'place' AND NOT EXISTS (SELECT 1 FROM places x WHERE x.id = r."targetId"))
     )`;
 }
 
 export interface TargetRef {
-  targetType: 'user' | 'trip' | 'marker' | 'photo' | 'comment' | 'place_image';
+  targetType:
+    'user' | 'trip' | 'marker' | 'photo' | 'comment' | 'place_image' | 'place';
   targetId: string;
 }
 
@@ -58,7 +60,7 @@ export async function describeTargets(
       refs.filter((r) => r.targetType === type).map((r) => r.targetId),
     ),
   ];
-  const [users, trips, markers, photos, comments, placeImages] =
+  const [users, trips, markers, photos, comments, placeImages, places] =
     await Promise.all([
       prisma.user.findMany({
         where: { id: { in: ids('user') } },
@@ -99,6 +101,16 @@ export async function describeTargets(
           commonsTitle: true,
           status: true,
           place: { select: { name: true } },
+        },
+      }),
+      prisma.place.findMany({
+        where: { id: { in: ids('place') } },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          createdById: true,
+          mapState: true,
         },
       }),
     ]);
@@ -161,6 +173,16 @@ export async function describeTargets(
       placeImageId: null,
       tripId: c.tripId,
       hidden: c.hiddenAt !== null,
+    });
+  }
+  for (const p of places) {
+    put('place', p.id, {
+      ownerId: p.createdById,
+      text: p.description ? `${p.name}: ${p.description}` : p.name,
+      photoId: null,
+      placeImageId: null,
+      tripId: null,
+      hidden: p.mapState === 'hidden',
     });
   }
   for (const i of placeImages) {

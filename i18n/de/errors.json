@@ -24,6 +24,7 @@
   "PREMIUM_REQUIRED": "Diese Funktion ist Teil von Tripinly Pro.",
   "RATE_LIMITED": "Zu viele Anfragen. Bitte versuche es gleich noch einmal.",
   "ACCOUNT_SUSPENDED": "Dein Konto wurde gesperrt.",
+  "SUSPENDED_ACCOUNT_DELETED": "Dieses Konto wurde gesperrt und dann gelöscht. Du kannst dich damit vorerst nicht neu registrieren.",
   "REAUTH_REQUIRED": "Bitte melde dich erneut an, um zu bestätigen, dass du es bist.",
   "REAUTH_FAILED": "Diese Anmeldung hat dieses Konto nicht bestätigt. Wähle das Konto, das du für Tripinly nutzt.",
   "ROUTING_UNAVAILABLE": "Routen sind gerade nicht verfügbar. Bitte versuche es später erneut.",
@@ -33,6 +34,13 @@
   "IDEMPOTENCY_KEY_REUSED": "Dieser Anfrageschlüssel wurde bereits für eine andere Anfrage verwendet.",
   "IDEMPOTENCY_KEY_IN_PROGRESS": "Diese Anfrage wird noch bearbeitet. Bitte versuche es gleich noch einmal.",
   "ID_CONFLICT": "Ein Eintrag mit dieser ID existiert bereits.",
+  "SIMILAR_SPOTS_FOUND": "Bitte prüf, ob es deinen Spot schon gibt. Wir haben ähnliche Spots in der Nähe gefunden.",
+  "SPOT_MAP_LIMIT": "Du hast deinen ersten Spot geteilt. Damit unsere Community sicher bleibt, kannst du bald weitere teilen. Deiner ist in deiner Reise gespeichert.",
+  "SPOT_MAP_COOLDOWN": "Mach eine kurze Pause vom Teilen. Dein Spot ist in deiner Reise gespeichert.",
+  "SPOT_NOT_EDITABLE": "Das kann nicht mehr geändert werden.",
+  "RETRIAL_USED": "Dieser Spot kann nicht noch einmal auf die Karte.",
+  "ALREADY_APPEALED": "Du hast schon Einspruch eingelegt. Wir melden uns.",
+  "APPEAL_TOKEN_INVALID": "Bitte melde dich erneut an, um Einspruch einzulegen.",
   "SERVICE_UNAVAILABLE": "Der Dienst ist vorübergehend nicht verfügbar. Bitte versuche es später erneut.",
   "INTERNAL_ERROR": "Bei uns ist etwas schiefgelaufen. Bitte versuche es erneut."
 }

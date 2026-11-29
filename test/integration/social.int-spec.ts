@@ -866,38 +866,22 @@ describe('Social (integration)', () => {
     const people = (...subjects: string[]) =>
       Promise.all(subjects.map((subject) => onboardedUser(app, subject)));
 
-    it('shows no cover or detail photo for a photo nobody liked', async () => {
-      await readyPhoto(app, owner, markerId);
+    it('shows a photo nobody liked yet as the cover and a detail photo (no likes needed)', async () => {
+      const photoId = await readyPhoto(app, owner, markerId);
       await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
 
       const item = await inViewItem(stranger);
       expect(item).toMatchObject({
         hotCount: 1,
         hotByMe: true,
-        coverPhotoId: null,
-        coverThumbUrl: null,
+        coverPhotoId: photoId,
       });
       const place = await detail(stranger);
-      expect(place).toMatchObject({ coverPhotoId: null, coverThumbUrl: null });
-      expect(place.photoThumbUrls).toEqual([]);
+      expect(place.coverPhotoId).toBe(photoId);
+      expect(place.photoThumbUrls).toHaveLength(1);
     });
 
-    it("counts three likes from anyone but the uploader, the trip's members too", async () => {
-      const photoId = await readyPhoto(app, owner, markerId);
-      await likePhoto(owner, photoId);
-      await likePhoto(editor, photoId);
-      await likePhoto(stranger, photoId);
-      expect(await detail(stranger)).toMatchObject({
-        coverPhotoId: null,
-        photoThumbUrls: [],
-      });
-
-      const [other] = await people('other');
-      await likePhoto(other, photoId);
-      expect((await detail(stranger)).coverPhotoId).toBe(photoId);
-    });
-
-    it('shows a photo three people liked, in every place shape', async () => {
+    it('shows a liked photo in every place shape', async () => {
       const photoId = await readyPhoto(app, owner, markerId);
       const [other] = await people('other');
       await likePhoto(stranger, photoId);
@@ -935,7 +919,7 @@ describe('Social (integration)', () => {
       ).toMatchObject({ coverPhotoId: photoId });
     });
 
-    it('falls back to the Commons image, with its credit, until a photo qualifies', async () => {
+    it("keeps the Commons image, with its credit, until one of people's photos has a like", async () => {
       const commons = await app.get(PrismaService).placeImage.create({
         data: {
           placeId,
@@ -989,8 +973,18 @@ describe('Social (integration)', () => {
       ]);
 
       const photoId = await readyPhoto(app, owner, markerId);
-      for (const session of await people('ada', 'ben', 'cal'))
-        await likePhoto(session, photoId);
+      // A photo nobody liked yet comes after the Commons image.
+      expect(await inViewItem(stranger)).toMatchObject({
+        coverImageId: commons.id,
+        coverSource: 'commons',
+      });
+      expect((await detail(stranger)).images.map((image) => image.id)).toEqual([
+        commons.id,
+        photoId,
+      ]);
+
+      const [ada] = await people('ada');
+      await likePhoto(ada, photoId);
       expect(await inViewItem(stranger)).toMatchObject({
         coverPhotoId: photoId,
         coverImageId: photoId,
@@ -1007,7 +1001,7 @@ describe('Social (integration)', () => {
       expect(after.images[1].uploader).toBeNull();
     });
 
-    it("picks the most liked photo, the place's own photos too, the newer on a tie", async () => {
+    it("picks the most liked photo, the place's own photos too, the first uploaded on a tie", async () => {
       const [a, b, c] = await people('ada', 'ben', 'cal');
       const tripPhoto = await readyPhoto(app, owner, markerId);
       for (const session of [a, b, c]) await likePhoto(session, tripPhoto);
@@ -1020,8 +1014,8 @@ describe('Social (integration)', () => {
       expect(place.coverPhotoId).toBe(best);
       expect(place.images.map((image) => [image.id, image.source])).toEqual([
         [best, 'trip'],
-        [newer, 'trip'],
         [tripPhoto, 'trip'],
+        [newer, 'trip'],
       ]);
       expect(place.images[0].uploader).toMatchObject({ id: stranger.userId });
       // A place photo stays after a block, without its uploader.

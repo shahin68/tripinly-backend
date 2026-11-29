@@ -39,6 +39,13 @@ export const envSchema = z
       .string()
       .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
     CONSENT_PROOF_RETENTION_YEARS: z.coerce.number().int().min(1).default(5),
+    // An account deleted while suspended: its Google or Apple sign-in can't sign up again for this long (keyed hash only).
+    SUSPENDED_SIGN_IN_HOLD_DAYS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(3650)
+      .default(365),
 
     // App settings sent to the clients by GET /v1/app-config, so they change
     // without an app update (docs/knowledge/04-api-spec.md).
@@ -190,15 +197,101 @@ export const envSchema = z
       .regex(/^https?:\/\/\S+$/, 'must be an http(s) URL')
       .default('https://photon.komoot.io'),
     /**
-     * Likes a photo needs, not counting its uploader's, before it can represent
-     * a place (cover, so the map pin's photo, and the place detail photos).
-     */
-    APP_PLACE_PHOTO_PIN_MIN_LIKES: z.coerce.number().int().min(1).default(3),
-    /**
      * Hot count (popularity) a place needs before it ranks on the map by it,
      * ahead of every other place; below it, prominence (QRank) ranks it.
      */
-    APP_PLACE_RANK_MIN_HOT_COUNT: z.coerce.number().int().min(1).default(1),
+    APP_PLACE_RANK_MIN_HOT_COUNT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100000)
+      .default(5),
+    // Custom spots on the public map (02-domain-rules.md, "Custom spots on the map").
+    /** Days a new spot stays on the map to gather flames. Api and worker (the spot check ends them). */
+    APP_SPOT_TRIAL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+    /** After a person's first spot went on the map, days until they can share the next one (0 = no wait). */
+    APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(90)
+      .default(7),
+    /** Hidden cap: spots one person can put on the map within APP_SPOT_MAP_COOLDOWN_HOURS (0 = off). Never shown. */
+    APP_SPOT_MAP_CAP: z.coerce.number().int().min(0).max(1000).default(20),
+    /** The rolling window of APP_SPOT_MAP_CAP, in hours. */
+    APP_SPOT_MAP_COOLDOWN_HOURS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(168)
+      .default(24),
+    /** How far around a spot the similar-spot check looks. */
+    APP_SPOT_NEARBY_CHECK_METERS: z.coerce
+      .number()
+      .int()
+      .min(10)
+      .max(500)
+      .default(50),
+    /** Longest spot description. Served as app-config spotDescriptionMaxChars. */
+    APP_SPOT_DESCRIPTION_MAX_CHARS: z.coerce
+      .number()
+      .int()
+      .min(50)
+      .max(1000)
+      .default(200),
+    /** Retries a maker gets after their spot left the map. */
+    APP_SPOT_MAX_RETRIALS: z.coerce.number().int().min(0).max(5).default(1),
+    /** Reports from accounts younger than this many days don't count toward hiding. */
+    APP_REPORT_MIN_ACCOUNT_DAYS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(90)
+      .default(7),
+    /** Counted reports that hide a spot or photo and give its maker a strike. */
+    APP_MAP_REPORTS_TO_HIDE: z.coerce.number().int().min(1).max(100).default(5),
+    /** Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker. */
+    APP_MAP_SEVERE_REPORTS_TO_HIDE: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .default(2),
+    /** Strikes within APP_MAP_STRIKE_EXPIRY_DAYS that suspend an account. */
+    APP_MAP_STRIKES_TO_SUSPEND: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .default(3),
+    /** Days a strike counts. */
+    APP_MAP_STRIKE_EXPIRY_DAYS: z.coerce
+      .number()
+      .int()
+      .min(30)
+      .max(3650)
+      .default(365),
+    /** Longest appeal message. Served as app-config appealMaxChars. */
+    APP_APPEAL_MAX_CHARS: z.coerce
+      .number()
+      .int()
+      .min(50)
+      .max(1000)
+      .default(300),
+    /** Longest note on a report. Served as app-config reportNoteMaxChars. */
+    APP_REPORT_NOTE_MAX_CHARS: z.coerce
+      .number()
+      .int()
+      .min(50)
+      .max(1000)
+      .default(1000),
+    /** Worker: a spot push goes out at most once per spot and kind in this many days; a repeat only updates its row. */
+    APP_SPOT_PUSH_COOLDOWN_DAYS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(90)
+      .default(14),
     /** Place photos one person may add in 24 hours, across all places. */
     APP_PLACE_PHOTO_DAILY_LIMIT: z.coerce.number().int().min(1).default(20),
     /** Explore's Nearby filter: trips with a stop within this many km of the user. */

@@ -12,5 +12,17 @@
     "heading": "Your account has been deleted",
     "body": "As you asked, your Tripinly account and the data connected to it have been deleted. We won't email you again.",
     "ignore": "Thanks for travelling with us."
+  },
+  "appeal_restored": {
+    "subject": "Your Tripinly account is active again",
+    "heading": "Welcome back",
+    "body": "We looked at your appeal and your account is active again. You can sign in to Tripinly as before.",
+    "ignore": "Thanks for your patience."
+  },
+  "appeal_upheld": {
+    "subject": "Your Tripinly appeal was answered",
+    "heading": "Your account stays suspended",
+    "body": "We looked at your appeal carefully. Your account stays suspended. You can still delete your account from the sign-in screen.",
+    "ignore": "Thanks for taking the time to write to us."
   }
 }

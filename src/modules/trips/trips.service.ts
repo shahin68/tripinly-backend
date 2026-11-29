@@ -194,7 +194,11 @@ export class TripsService {
       this.storage,
       hidden,
       liked,
-      { savedByMe: saved > 0, joinRequest: joinRequest?.status ?? null },
+      {
+        userId,
+        savedByMe: saved > 0,
+        joinRequest: joinRequest?.status ?? null,
+      },
       covers,
     );
   }

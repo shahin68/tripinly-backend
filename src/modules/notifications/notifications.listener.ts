@@ -122,7 +122,12 @@ export class NotificationsListener {
 
   @OnEvent(DomainEvents.PLACE_HOT_CHANGED)
   onPlaceHotChanged(
-    event: DomainEvent<{ placeId: string; hotCount: number; hot?: boolean }>,
+    event: DomainEvent<{
+      placeId: string;
+      hotCount: number;
+      hot?: boolean;
+      becameHot?: boolean;
+    }>,
   ): Promise<void> {
     // Only flames given notify (the spot's creator, in the center; pushes at milestones).
     if (event.data.hot === false) return Promise.resolve();
@@ -131,6 +136,7 @@ export class NotificationsListener {
       actorId: event.actorId,
       placeId: event.data.placeId,
       hotCount: event.data.hotCount,
+      becameHot: event.data.becameHot,
     });
   }
 

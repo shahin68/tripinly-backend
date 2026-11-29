@@ -1,3 +1,7 @@
+import type {
+  PlaceMapState,
+  ReportReason,
+} from '../../generated/prisma/client';
 import type { TripChangeKind } from './notification-types';
 
 export const NOTIFICATIONS_QUEUE = 'notifications';
@@ -72,7 +76,21 @@ export type PlanInput =
       hotCount: number;
       /** Who gave the flame (absent on jobs queued before 2026-11-07). */
       actorId?: string;
+      /** This flame made the custom spot hot: only spot_hot pushes, not a milestone. */
+      becameHot?: boolean;
     }
+  | {
+      /** A custom spot moved on the map (SpotStateService). */
+      kind: 'spot_changed';
+      placeId: string;
+      makerId: string;
+      from: PlaceMapState;
+      to: PlaceMapState | 'deleted';
+      /** Back on the map by its maker's retry: no "on the map" notice. */
+      retrial?: boolean;
+      reason?: ReportReason;
+    }
+  | { kind: 'appeal_decided'; appealId: string }
   | {
       /** The owner declined a join request, or removed a member. */
       kind: 'join_declined' | 'removed_from_trip';

@@ -101,11 +101,14 @@ export function destinationColumns(destination: DestinationDto | null) {
 
 /** The viewer's own save and join request on a trip. */
 export interface TripViewerState {
+  /** Who reads the trip; null in live events. */
+  userId: string | null;
   savedByMe: boolean;
   joinRequest: JoinRequestStatus | null;
 }
 
 const NO_VIEWER_STATE: TripViewerState = {
+  userId: null,
   savedByMe: false,
   joinRequest: null,
 };
@@ -158,7 +161,14 @@ export function toTripDto(
       position: day.position,
       date: dayDate(trip, day.position),
       markers: day.markers.map((marker) =>
-        toMarkerDto(marker, signer, hiddenUserIds, likedIds, placeCovers),
+        toMarkerDto(
+          marker,
+          signer,
+          hiddenUserIds,
+          likedIds,
+          placeCovers,
+          viewer.userId,
+        ),
       ),
     })),
     createdAt: trip.createdAt.toISOString(),

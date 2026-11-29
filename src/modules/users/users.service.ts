@@ -1,6 +1,8 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { Redis } from 'ioredis';
+import type { Env } from '../../common/config/env';
 import { AppException } from '../../common/errors/app.exception';
 import { DomainEvents, domainEvent } from '../../common/events/domain-events';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -16,6 +18,7 @@ import { Prisma, type User } from '../../generated/prisma/client';
 import { EntitlementService } from '../billing/entitlement.service';
 import { toProStatusDto } from '../billing/billing.dto';
 import { ConsentsService } from '../consents/consents.service';
+import { shareWaitDays } from '../places/spot-rules';
 import { FollowsService } from './follows.service';
 import { BlocksService } from '../moderation/blocks.service';
 import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
@@ -102,11 +105,21 @@ export class UsersService {
     private readonly entitlements: EntitlementService,
     private readonly follows: FollowsService,
     private readonly events: EventEmitter2,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async getMe(userId: string): Promise<MeDto> {
     const user = await this.requireUser(userId);
-    return this.toMeDto(user);
+    // The welcome-back banner shows once: the answer that carries it clears it.
+    const welcomeBack =
+      user.restoredAt !== null &&
+      (
+        await this.prisma.user.updateMany({
+          where: { id: userId, restoredAt: { not: null } },
+          data: { restoredAt: null },
+        })
+      ).count === 1;
+    return this.toMeDto(user, welcomeBack);
   }
 
   async updateMe(userId: string, input: UpdateMeDto): Promise<MeDto> {
@@ -332,8 +345,19 @@ export class UsersService {
     const where: Prisma.TripWhereInput =
       user.id === viewerId ? { ownerId: user.id, hiddenAt: null } : publicTrips;
     const position = cursor ? decodeCursor(cursor) : undefined;
-    const [publicTripCount, followState, rows] = await Promise.all([
+    const [publicTripCount, spotCount, followState, rows] = await Promise.all([
       this.prisma.trip.count({ where: publicTrips }),
+      // As GET /me/spots and GET /users/{username}/spots list them.
+      this.prisma.place.count({
+        where: {
+          source: 'user',
+          createdById: user.id,
+          mapState:
+            user.id === viewerId
+              ? { not: 'private' }
+              : { in: ['spark', 'hot'] },
+        },
+      }),
       this.follows.stateFor(viewerId, user.id),
       this.prisma.trip.findMany({
         where: {
@@ -367,6 +391,7 @@ export class UsersService {
       user: toUserSummary(user, this.storage),
       ...followState,
       publicTripCount,
+      spotCount,
       trips: page.items,
       nextCursor: page.nextCursor,
     };
@@ -436,7 +461,7 @@ export class UsersService {
     return user;
   }
 
-  private async toMeDto(user: User): Promise<MeDto> {
+  private async toMeDto(user: User, welcomeBack = false): Promise<MeDto> {
     const missingConsents = await this.consents.missingRequired(user.id);
     const missingFields = missingProfileFields(user);
     const pro = toProStatusDto(await this.entitlements.status(user.id));
@@ -460,6 +485,12 @@ export class UsersService {
       },
       entitlements: pro.entitlements,
       proExpiresAt: pro.proExpiresAt,
+      spotShareWaitDays: shareWaitDays(
+        user.firstSpotOnMapAt,
+        this.config.get('APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS', { infer: true }),
+        new Date(),
+      ),
+      welcomeBack,
     };
   }
 }

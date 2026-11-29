@@ -8,6 +8,7 @@ import {
   OnDomainEvents,
 } from '../../common/events/domain-events';
 import { RealtimePublisher } from './realtime.publisher';
+import type { SpotChange } from '../places/spot-state.service';
 import { type RealtimeMessage, UserEvents } from './realtime.rooms';
 
 /** Trip-room events that go out with the service's data as is. */
@@ -107,6 +108,43 @@ export class RealtimeListener {
   @OnEvent(DomainEvents.PLACE_HOT_CHANGED)
   onPlaceHotChanged(event: DomainEvent<CountData>): Promise<void> {
     return this.sendCount(event);
+  }
+
+  /**
+   * A custom spot moved on the map: every trip with a stop there hears whether
+   * it is on the map and new (the pin's badges, its card line), and its maker
+   * hears its state, in their user room too (Profile, Spots; the stop's ⓘ
+   * details). A public map open elsewhere refreshes on its own timer.
+   */
+  @OnEvent(DomainEvents.PLACE_STATE_CHANGED)
+  onPlaceStateChanged(event: DomainEvent<SpotChange>): Promise<void> {
+    return this.safely(event, async () => {
+      const { placeId, makerId, to, flames } = event.data;
+      const onMap = to === 'spark' || to === 'hot';
+      const stops = await this.prisma.marker.findMany({
+        where: { placeId, hiddenAt: null },
+        select: { tripId: true },
+        distinct: ['tripId'],
+      });
+      const shared = {
+        placeId,
+        onMap,
+        isNew: to === 'spark',
+        hotCount: to === 'hidden' ? 0 : flames,
+      };
+      for (const { tripId } of stops) {
+        await this.toTrip({ ...event, tripId }, shared);
+      }
+      if (makerId) {
+        this.publisher.toUser(makerId, {
+          event: UserEvents.SPOT_CHANGED,
+          tripId: null,
+          actorId: event.actorId,
+          at: event.at,
+          data: { ...shared, mapState: to },
+        });
+      }
+    });
   }
 
   @OnEvent(DomainEvents.TRIP_CREATED)

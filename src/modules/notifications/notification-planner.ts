@@ -19,9 +19,14 @@ import {
   type LikesPayload,
   type MembershipPayload,
   milestoneReached,
+  type AppealPayload,
   type PlaceHotPayload,
+  SPOT_PUSHED,
+  type SpotNoticeType,
+  type SpotPayload,
   type TripChangesPayload,
 } from './notification-types';
+import { effectiveBar, isAlmostHot } from '../places/spot-rules';
 import {
   DELIVERY_RETRIES,
   NotificationJobs,
@@ -80,6 +85,10 @@ export class NotificationPlanner {
       case 'join_declined':
       case 'removed_from_trip':
         return this.membershipEnded(input);
+      case 'spot_changed':
+        return this.spotChanged(input);
+      case 'appeal_decided':
+        return this.appealDecided(input.appealId);
     }
   }
 
@@ -466,7 +475,14 @@ export class NotificationPlanner {
   ): Promise<void> {
     const place = await this.prisma.place.findUnique({
       where: { id: input.placeId },
-      select: { name: true, createdById: true },
+      select: {
+        name: true,
+        createdById: true,
+        source: true,
+        mapState: true,
+        popularity: true,
+        hotBar: true,
+      },
     });
     if (!place?.createdById) return;
     const [recipientId] = input.actorId
@@ -488,7 +504,148 @@ export class NotificationPlanner {
         payload: payload as unknown as Prisma.InputJsonObject,
       },
       `hot:${input.placeId}:${recipientId}`,
-      { count: input.hotCount, push: 'milestones' },
+      // The flame that made it hot pushes only "a hot spot on the map".
+      { count: input.hotCount, push: input.becameHot ? 'never' : 'milestones' },
+    );
+    // A custom spot new on the map: its first flame from someone else, and one flame from hot.
+    if (
+      place.source === 'user' &&
+      input.actorId &&
+      (place.mapState === 'spark' || place.mapState === 'off_map')
+    ) {
+      const bar = effectiveBar(
+        place.hotBar,
+        this.config.get('APP_PLACE_RANK_MIN_HOT_COUNT', { infer: true }),
+      );
+      if (isAlmostHot(place.popularity, bar)) {
+        await this.spotNotice(recipientId, input.placeId, 'spot_almost_hot');
+      } else if (place.popularity === 1 && place.mapState === 'spark') {
+        await this.spotNotice(recipientId, input.placeId, 'spot_noticed');
+      }
+    }
+  }
+
+  /**
+   * A custom spot's move on the map, to its maker: on the map (not after a
+   * retry), hot, off the map (as a new spot or a hot one), hidden after
+   * reports. Going private, a restore (the appeal's answer says it) and a
+   * deleted spot tell nobody.
+   */
+  private async spotChanged(
+    input: Extract<PlanInput, { kind: 'spot_changed' }>,
+  ): Promise<void> {
+    const type = spotNoticeFor(input.from, input.to, input.retrial ?? false);
+    if (!type) return;
+    return this.spotNotice(input.makerId, input.placeId, type, {
+      ...(type === 'spot_hidden' && { reason: input.reason }),
+      ...(type === 'spot_left_map' && {
+        leftFrom: input.from === 'hot' ? 'hot' : 'spark',
+      }),
+    });
+  }
+
+  /**
+   * The spot's one center row (Shahin, 2026-11-29): each notice replaces it
+   * and puts it back on top, unread. Pushed notices (SPOT_PUSHED) go out at
+   * most once per spot and kind in APP_SPOT_PUSH_COOLDOWN_DAYS, so a spot
+   * flipping around the bar doesn't spam; a repeat only updates the row.
+   */
+  private async spotNotice(
+    recipientId: string,
+    placeId: string,
+    type: SpotNoticeType,
+    extra: Pick<SpotPayload, 'leftFrom' | 'reason'> = {},
+  ): Promise<void> {
+    const [place, recipient] = await Promise.all([
+      this.prisma.place.findUnique({
+        where: { id: placeId },
+        select: { name: true },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: recipientId },
+        select: { status: true },
+      }),
+    ]);
+    if (!place || recipient?.status !== 'active') return;
+    const payload: SpotPayload = { placeId, placeName: place.name, ...extra };
+    const groupKey = `spot:${placeId}`;
+    const fields = {
+      recipientId,
+      type,
+      actorId: null,
+      tripId: null,
+      markerId: null,
+      placeId,
+      payload: payload as unknown as Prisma.InputJsonObject,
+      count: 1,
+      readAt: null,
+      createdAt: new Date(),
+    };
+    const open = await this.prisma.notification.findFirst({
+      where: { groupKey, recipientId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    const row = open
+      ? await this.prisma.notification.update({
+          where: { id: open.id },
+          data: fields,
+        })
+      : await this.prisma.notification.create({
+          data: { ...fields, groupKey },
+        });
+    const days = this.config.get('APP_SPOT_PUSH_COOLDOWN_DAYS', {
+      infer: true,
+    });
+    if (
+      SPOT_PUSHED.has(type) &&
+      (await this.isFirstInCooldown(`${groupKey}:${type}`, days * 86_400))
+    ) {
+      await this.queue.add(
+        NotificationJobs.PUSH,
+        { notificationId: row.id },
+        {
+          ...DELIVERY_RETRIES,
+          jobId: pushJobId(row.id, row.updatedAt.getTime()),
+        },
+      );
+    }
+    await this.publisher.publish(row.id);
+  }
+
+  /**
+   * An appeal's answer, to whoever sent it: a center row only (Shahin,
+   * 2026-11-29). A suspended person hears by email instead (no devices while
+   * suspended), so their row waits for them if they are let back in.
+   */
+  private async appealDecided(appealId: string): Promise<void> {
+    const appeal = await this.prisma.appeal.findUnique({
+      where: { id: appealId },
+      select: { userId: true, targetType: true, targetId: true, status: true },
+    });
+    if (!appeal || appeal.status === 'open') return;
+    const place =
+      appeal.targetType === 'place'
+        ? await this.prisma.place.findUnique({
+            where: { id: appeal.targetId },
+            select: { name: true },
+          })
+        : null;
+    const payload: AppealPayload = {
+      appealId,
+      targetType: appeal.targetType,
+      targetId: appeal.targetId,
+      status: appeal.status,
+      placeName: place?.name,
+    };
+    await this.immediate(
+      {
+        recipientId: appeal.userId,
+        type: 'appeal_decided',
+        placeId: place ? appeal.targetId : undefined,
+        payload: payload as unknown as Prisma.InputJsonObject,
+      },
+      false,
     );
   }
 
@@ -775,6 +932,7 @@ export class NotificationPlanner {
       actorId?: string;
       tripId?: string;
       markerId?: string;
+      placeId?: string;
       payload?: Prisma.InputJsonObject;
     },
     push = true,
@@ -796,4 +954,23 @@ export class NotificationPlanner {
 /** The start of a liked item's group keys (one per recipient). */
 function likesKey(targetType: string, targetId: string): string {
   return `like:${targetType}:${targetId}`;
+}
+
+/**
+ * The maker's notice for a move of their spot, or none: hidden after reports;
+ * nothing for a restore (the appeal's answer says it); hot; off the map; on
+ * the map the first time (not for a retry, nor for being turned private or
+ * deleted).
+ */
+export function spotNoticeFor(
+  from: string,
+  to: string,
+  retrial: boolean,
+): SpotNoticeType | null {
+  if (to === 'hidden') return 'spot_hidden';
+  if (from === 'hidden') return null;
+  if (to === 'hot') return 'spot_hot';
+  if (to === 'off_map') return 'spot_left_map';
+  if (to === 'spark' && from === 'private' && !retrial) return 'spot_on_map';
+  return null;
 }

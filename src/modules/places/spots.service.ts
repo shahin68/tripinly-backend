@@ -1,0 +1,605 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { Env } from '../../common/config/env';
+import { AppException } from '../../common/errors/app.exception';
+import { ErrorCode } from '../../common/errors/error-codes';
+import { domainEvent, DomainEvents } from '../../common/events/domain-events';
+import {
+  DEFAULT_PAGE_SIZE,
+  decodeCursor,
+  toPage,
+} from '../../common/pagination/pagination';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { StorageService } from '../../common/storage/storage.service';
+import { Prisma, type ReportReason } from '../../generated/prisma/client';
+import { MARKER_INCLUDE, toMarkerDto } from '../markers/markers.dto';
+import { BlocksService } from '../moderation/blocks.service';
+import { thumbUrl } from '../photos/photo-keys';
+import { USER_SUMMARY_SELECT, toUserSummary } from '../users/user-summary';
+import { normalizeUsername } from '../users/username';
+import type { TripSummaryPageDto } from '../trips/trips.dto';
+import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
+import { normalizePlaceName } from './normalize-name';
+import { BEST_PHOTO_FIRST, PlaceCoversService } from './place-covers.service';
+import { PlaceMatchingService } from './place-matching.service';
+import { OSM_ATTRIBUTION, type PlaceDetailDto } from './places.dto';
+import {
+  mySpotOf,
+  PLACE_COLUMNS,
+  type PlaceRow,
+  PlacesService,
+  toPlaceItem,
+} from './places.service';
+import { editableFields, type EditableField } from './spot-rules';
+import { LISTED, makersTripTitles, notBlockedMaker } from './spot-sql';
+import {
+  type PublishResult,
+  type SpotChange,
+  SpotStateService,
+} from './spot-state.service';
+import type {
+  ProfileSpotDto,
+  ProfileSpotPageDto,
+  SimilarSpotDto,
+  SimilarSpotsBodyDto,
+  SimilarSpotsDto,
+  UpdateSpotDto,
+} from './spots.dto';
+import { BrandPolicy } from './brands';
+
+const SIMILAR_PHOTOS = 3;
+
+/**
+ * A custom spot's own endpoints (02-domain-rules.md, "Custom spots on the
+ * map"): the similar-spot check, Public on and off, Retry, Edit spot, the
+ * trips that have it and the Profile's Spots. Moves on the map go through
+ * SpotStateService.
+ */
+@Injectable()
+export class SpotsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<Env, true>,
+    private readonly spots: SpotStateService,
+    private readonly places: PlacesService,
+    private readonly matching: PlaceMatchingService,
+    private readonly covers: PlaceCoversService,
+    private readonly storage: StorageService,
+    private readonly brands: BrandPolicy,
+    private readonly events: EventEmitter2,
+  ) {}
+
+  /** The similar-spot check before a new spot or a rename (POST /places/similar). */
+  async similar(
+    userId: string,
+    body: SimilarSpotsBodyDto,
+    lang: string,
+  ): Promise<SimilarSpotsDto> {
+    const ids = await this.spots.similarIds(this.prisma, userId, {
+      name: body.name,
+      lat: body.location.lat,
+      lng: body.location.lng,
+      excludePlaceId: body.excludePlaceId,
+    });
+    return {
+      matches: await this.describeSimilar(userId, ids, lang),
+      attribution: OSM_ATTRIBUTION,
+    };
+  }
+
+  /** 409 SIMILAR_SPOTS_FOUND with the matches, for the sheet. */
+  async similarFound(
+    userId: string,
+    ids: string[],
+    lang: string,
+  ): Promise<AppException> {
+    return new AppException(
+      ErrorCode.SIMILAR_SPOTS_FOUND,
+      HttpStatus.CONFLICT,
+      {
+        matches: await this.describeSimilar(userId, ids, lang),
+      },
+    );
+  }
+
+  /** Each match in full: name, kind, photos, description, flames and trips. */
+  async describeSimilar(
+    userId: string,
+    ids: string[],
+    lang: string,
+  ): Promise<SimilarSpotDto[]> {
+    if (ids.length === 0) return [];
+    const [rows, photos, trips] = await Promise.all([
+      this.prisma.$queryRaw<
+        (PlaceRow & {
+          description: string | null;
+          isMine: boolean;
+          isSpot: boolean;
+          makerId: string | null;
+        })[]
+      >`
+        SELECT ${PLACE_COLUMNS}, p.description,
+               (p.source = 'user' AND p."createdById" IS NOT DISTINCT FROM ${userId}::uuid) AS "isMine",
+               p.source = 'user' AS "isSpot",
+               CASE WHEN p.source = 'user' AND ${LISTED} THEN p."createdById" END AS "makerId"
+        FROM places p
+        WHERE p.id = ANY(${ids}::uuid[])`,
+      this.prisma.$queryRaw<{ placeId: string; id: string }[]>`
+        SELECT "placeId", id FROM (
+          SELECT q."placeId", q.id,
+                 row_number() OVER (PARTITION BY q."placeId" ORDER BY ${BEST_PHOTO_FIRST}) AS n
+          FROM (${this.covers.representativePhotos(userId, ids)}) q
+        ) ranked
+        WHERE n <= ${SIMILAR_PHOTOS}
+        ORDER BY "placeId", n`,
+      this.prisma.$queryRaw<{ placeId: string; trips: number }[]>`
+        SELECT m."placeId", count(DISTINCT m."tripId")::int AS trips
+        FROM markers m JOIN trips t ON t.id = m."tripId"
+        WHERE m."placeId" = ANY(${ids}::uuid[]) AND m."hiddenAt" IS NULL
+          AND t.visibility = 'public' AND t."hiddenAt" IS NULL
+          AND EXISTS (SELECT 1 FROM users o WHERE o.id = t."ownerId" AND o.status = 'active')
+          AND NOT EXISTS (
+            SELECT 1 FROM blocks b
+            WHERE (b."blockerId" = ${userId}::uuid AND b."blockedId" = t."ownerId")
+               OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = t."ownerId"))
+        GROUP BY m."placeId"`,
+    ]);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const ordered = ids.flatMap((id) => byId.get(id) ?? []);
+    // "Spot by": the maker of a spot on the map, while their account is active
+    // (makers with a block either way never reach the check).
+    const makerIds = [...new Set(ordered.flatMap((row) => row.makerId ?? []))];
+    const makers = new Map(
+      (makerIds.length === 0
+        ? []
+        : await this.prisma.user.findMany({
+            where: { id: { in: makerIds }, status: 'active' },
+            select: USER_SUMMARY_SELECT,
+          })
+      ).map((user) => [user.id, toUserSummary(user, this.storage)]),
+    );
+    const items = await this.places.personalize(
+      userId,
+      ordered.map((row) => toPlaceItem(row, lang, this.brands)),
+    );
+    const tripCount = new Map(trips.map((row) => [row.placeId, row.trips]));
+    return items.map((item, index) => ({
+      ...item,
+      description: ordered[index].description,
+      isMine: ordered[index].isMine,
+      isSpot: ordered[index].isSpot,
+      addedBy: makers.get(ordered[index].makerId ?? '') ?? null,
+      photoThumbUrls: photos
+        .filter((photo) => photo.placeId === item.id)
+        .flatMap((photo) => thumbUrl(this.storage, photo.id) ?? []),
+      tripCount: tripCount.get(item.id) ?? 0,
+    }));
+  }
+
+  /**
+   * Public on (POST /places/{id}/publish): the similar-spot check unless
+   * confirmed, then the share limits. For a spot off the map this is its
+   * Retry.
+   */
+  async publish(
+    userId: string,
+    placeId: string,
+    confirmed: boolean,
+    lang: string,
+  ): Promise<PlaceDetailDto> {
+    const result = await this.prisma.$transaction((tx) =>
+      this.spots.publish(tx, userId, placeId, { confirmed }),
+    );
+    await this.settle(userId, placeId, result, lang);
+    return this.places.get(userId, placeId, lang);
+  }
+
+  /** Retry (POST /places/{id}/retrial): once per spot, no similar-spot check, counts toward the limits. */
+  async retrial(
+    userId: string,
+    placeId: string,
+    lang: string,
+  ): Promise<PlaceDetailDto> {
+    const result = await this.prisma.$transaction((tx) =>
+      this.spots.publish(tx, userId, placeId, {
+        confirmed: true,
+        retrial: true,
+      }),
+    );
+    await this.settle(userId, placeId, result, lang);
+    return this.places.get(userId, placeId, lang);
+  }
+
+  /**
+   * Edit spot (PATCH /places/{id}): only its maker, only what its state allows
+   * (editableFields), a rename checked for similar spots, and the Public
+   * switch. All or nothing: any refusal leaves the spot as it was.
+   */
+  async update(
+    userId: string,
+    placeId: string,
+    input: UpdateSpotDto,
+    lang: string,
+  ): Promise<PlaceDetailDto> {
+    const maxDescription = this.config.get('APP_SPOT_DESCRIPTION_MAX_CHARS', {
+      infer: true,
+    });
+    if (input.description && input.description.length > maxDescription) {
+      throw AppException.validation({ description: ['tooLong'] });
+    }
+    const { changes, renamedStops, details } = await this.prisma.$transaction(
+      async (tx) => {
+        const [place] = await tx.$queryRaw<
+          {
+            id: string;
+            name: string;
+            category: string;
+            description: string | null;
+            lat: number;
+            lng: number;
+            createdById: string | null;
+            source: string;
+            mapState: string;
+          }[]
+        >`
+          SELECT id, name, category, description, lat, lng, "createdById", source, "mapState"
+          FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
+        if (!place || place.source !== 'user' || place.createdById !== userId) {
+          throw AppException.notFound();
+        }
+        const allowed = editableFields(
+          place.mapState as Parameters<typeof editableFields>[0],
+        );
+        const description =
+          input.description === undefined
+            ? undefined
+            : input.description || null;
+        const wants: [EditableField, boolean][] = [
+          ['name', input.name !== undefined && input.name !== place.name],
+          [
+            'category',
+            input.category !== undefined && input.category !== place.category,
+          ],
+          [
+            'description',
+            description !== undefined && description !== place.description,
+          ],
+        ];
+        for (const [field, changed] of wants) {
+          if (changed && !allowed.includes(field)) {
+            throw new AppException(
+              ErrorCode.SPOT_NOT_EDITABLE,
+              HttpStatus.CONFLICT,
+              { field },
+            );
+          }
+        }
+        const renamed = wants[0][1];
+        let checked = input.confirmed ?? false;
+        if (renamed && !checked) {
+          const similar = await this.spots.similarIds(tx, userId, {
+            name: input.name!,
+            lat: place.lat,
+            lng: place.lng,
+            excludePlaceId: place.id,
+          });
+          if (similar.length > 0) {
+            return { changes: [], renamedStops: [], details: { similar } };
+          }
+          checked = true;
+        }
+        const data: Prisma.PlaceUpdateInput = {};
+        if (renamed) {
+          const normalizedName = normalizePlaceName(input.name!);
+          Object.assign(data, {
+            name: input.name,
+            normalizedName,
+            searchText: normalizedName,
+          });
+        }
+        if (wants[1][1]) data.category = input.category;
+        if (wants[2][1]) data.description = description;
+        if (Object.keys(data).length > 0) {
+          await tx.place.update({ where: { id: place.id }, data });
+        }
+        // My own stops that kept the old name follow the rename; others' stops keep theirs.
+        const stops = renamed
+          ? await tx.marker.findMany({
+              where: {
+                placeId: place.id,
+                createdById: userId,
+                name: place.name,
+              },
+              select: { id: true },
+            })
+          : [];
+        if (stops.length > 0) {
+          await tx.marker.updateMany({
+            where: { id: { in: stops.map((stop) => stop.id) } },
+            data: { name: input.name },
+          });
+        }
+
+        const changes: SpotChange[] = [];
+        let refused: Exclude<PublishResult, { kind: 'published' }> | undefined;
+        if (
+          input.public === true &&
+          place.mapState !== 'spark' &&
+          place.mapState !== 'hot'
+        ) {
+          const result = await this.spots.publish(tx, userId, place.id, {
+            confirmed: checked,
+          });
+          if (result.kind === 'published') changes.push(result.change);
+          else refused = result;
+        } else if (input.public === false) {
+          const change = await this.spots.unpublish(tx, userId, place.id);
+          if (change) changes.push(change);
+        }
+        if (refused) {
+          // Nothing of this edit is kept.
+          throw await this.refusal(userId, place.id, refused, lang);
+        }
+        return {
+          changes,
+          renamedStops: stops.map((stop) => stop.id),
+          details: null,
+        };
+      },
+    );
+    if (details) throw await this.similarFound(userId, details.similar, lang);
+    await this.spots.announce(userId, changes);
+    if (changes.length === 0) await this.spots.dropMapCache();
+    await this.announceStops(userId, renamedStops);
+    return this.places.get(userId, placeId, lang);
+  }
+
+  /**
+   * Public trips that have this spot, most liked first (GET /places/{id}/trips),
+   * for whoever can see the spot; not trips of people with a block either way.
+   */
+  async trips(
+    userId: string,
+    placeId: string,
+    cursor: string | undefined,
+    limit = DEFAULT_PAGE_SIZE,
+  ): Promise<TripSummaryPageDto> {
+    await this.matching.assertVisible(this.prisma, userId, placeId);
+    const position = cursor ? decodeCursor(cursor) : undefined;
+    const rows = await this.prisma.trip.findMany({
+      where: {
+        visibility: 'public',
+        hiddenAt: null,
+        owner: { status: 'active', ...BlocksService.notBlockedWith(userId) },
+        markers: { some: { placeId, hiddenAt: null } },
+        ...(position && {
+          OR: [
+            { likeCount: { lt: position.rank ?? 0 } },
+            {
+              likeCount: position.rank ?? 0,
+              createdAt: { lt: new Date(position.at) },
+            },
+            {
+              likeCount: position.rank ?? 0,
+              createdAt: new Date(position.at),
+              id: { lt: position.id },
+            },
+          ],
+        }),
+      },
+      orderBy: [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: tripSummaryInclude(userId),
+    });
+    const dtos = await toTripSummaries(this.prisma, this.storage, userId, rows);
+    const byId = new Map(dtos.map((dto) => [dto.id, dto]));
+    return toPage(
+      rows,
+      limit,
+      (row) => ({
+        at: row.createdAt.toISOString(),
+        id: row.id,
+        rank: row.likeCount,
+      }),
+      (row) => byId.get(row.id)!,
+    );
+  }
+
+  /**
+   * A person's spots on the map (GET /users/{username}/spots), most flames
+   * first; my own (GET /me/spots) are all of mine, with their state word.
+   */
+  async listOf(
+    viewerId: string,
+    makerId: string,
+    cursor: string | undefined,
+    limit: number,
+    lang: string,
+  ): Promise<ProfileSpotPageDto> {
+    const mine = viewerId === makerId;
+    const position = cursor ? decodeCursor(cursor) : undefined;
+    const after = position
+      ? Prisma.sql`AND (p.popularity < ${position.rank ?? 0}
+          OR (p.popularity = ${position.rank ?? 0} AND p."createdAt" < ${new Date(position.at)})
+          OR (p.popularity = ${position.rank ?? 0} AND p."createdAt" = ${new Date(position.at)} AND p.id < ${position.id}::uuid))`
+      : Prisma.empty;
+    const which = mine
+      ? Prisma.sql`p."mapState" <> 'private'`
+      : Prisma.sql`${LISTED} AND ${notBlockedMaker(viewerId)}`;
+    const rows = await this.prisma.$queryRaw<
+      (PlaceRow & {
+        createdAt: Date;
+        retrialsUsed: number;
+        leftMapFrom: PlaceRow['mapState'] | null;
+        hiddenReason: ReportReason | null;
+        sparkUntil: Date | null;
+      })[]
+    >`
+      SELECT ${PLACE_COLUMNS}, p."createdAt", p."retrialsUsed", p."leftMapFrom", p."hiddenReason", p."sparkUntil"
+      FROM places p
+      WHERE p.source = 'user' AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
+      ORDER BY p.popularity DESC, p."createdAt" DESC, p.id DESC
+      LIMIT ${limit + 1}`;
+    const kept = rows.slice(0, limit);
+    const [items, appeals, titles] = await Promise.all([
+      this.places.personalize(
+        viewerId,
+        kept.map((row) => toPlaceItem(row, lang, this.brands)),
+      ),
+      mine
+        ? this.prisma.appeal.findMany({
+            where: {
+              targetType: 'place',
+              targetId: { in: kept.map((row) => row.id) },
+            },
+            orderBy: { createdAt: 'asc' },
+            select: { targetId: true, status: true },
+          })
+        : [],
+      mine
+        ? makersTripTitles(
+            this.prisma,
+            makerId,
+            kept.map((row) => row.id),
+          )
+        : new Map<string, string>(),
+    ]);
+    const appealOf = new Map(appeals.map((a) => [a.targetId, a.status]));
+    const bar = this.spots.bar();
+    const maxRetrials = this.config.get('APP_SPOT_MAX_RETRIALS', {
+      infer: true,
+    });
+    const page = toPage(
+      rows.map((row, index) => ({ row, item: items[index] })),
+      limit,
+      ({ row }) => ({
+        at: row.createdAt.toISOString(),
+        id: row.id,
+        rank: row.popularity,
+      }),
+      ({ row, item }): ProfileSpotDto => ({
+        ...item,
+        mySpot: mine
+          ? mySpotOf(
+              {
+                mapState: row.mapState!,
+                popularity: row.popularity,
+                retrialsUsed: row.retrialsUsed,
+                leftMapFrom: row.leftMapFrom ?? null,
+                hiddenReason: row.hiddenReason,
+                sparkUntil: row.sparkUntil,
+                createdAt: row.createdAt,
+              },
+              {
+                bar,
+                maxRetrials,
+                appealStatus: appealOf.get(row.id) ?? null,
+                tripTitle: titles.get(row.id) ?? null,
+              },
+            )
+          : null,
+      }),
+    );
+    return { ...page, attribution: OSM_ATTRIBUTION };
+  }
+
+  /** GET /users/{username}/spots: someone's spots on the map; unknown, suspended or blocked either way → 404. */
+  async listByUsername(
+    viewerId: string,
+    username: string,
+    cursor: string | undefined,
+    limit: number,
+    lang: string,
+  ): Promise<ProfileSpotPageDto> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        username: normalizeUsername(username),
+        status: 'active',
+        onboardedAt: { not: null },
+        ...BlocksService.notBlockedWith(viewerId),
+      },
+      select: { id: true },
+    });
+    if (!user) throw AppException.notFound();
+    return this.listOf(viewerId, user.id, cursor, limit, lang);
+  }
+
+  /** Publish's answer as the API's: announced, or the matching error. */
+  private async settle(
+    userId: string,
+    placeId: string,
+    result: PublishResult,
+    lang: string,
+  ): Promise<void> {
+    if (result.kind === 'published') {
+      await this.spots.announce(userId, [result.change]);
+      return;
+    }
+    throw await this.refusal(userId, placeId, result, lang);
+  }
+
+  /** Why a spot didn't go on the map. */
+  async refusal(
+    userId: string,
+    placeId: string,
+    result: Exclude<PublishResult, { kind: 'published' }>,
+    lang: string,
+    details: Record<string, unknown> = {},
+  ): Promise<AppException> {
+    switch (result.kind) {
+      case 'similar':
+        return this.similarFound(userId, result.placeIds, lang);
+      case 'wait':
+        return new AppException(
+          ErrorCode.SPOT_MAP_LIMIT,
+          HttpStatus.FORBIDDEN,
+          details,
+        );
+      case 'cooldown':
+        return new AppException(
+          ErrorCode.SPOT_MAP_COOLDOWN,
+          HttpStatus.TOO_MANY_REQUESTS,
+          details,
+        );
+      case 'not_allowed': {
+        const place = await this.prisma.place.findUnique({
+          where: { id: placeId },
+          select: { createdById: true, mapState: true, sparkUntil: true },
+        });
+        // Off the map, or private with its days over: the Retry is used.
+        const retryUsed =
+          place?.mapState === 'off_map' ||
+          (place?.mapState === 'private' &&
+            place.sparkUntil !== null &&
+            place.sparkUntil <= new Date());
+        return place?.createdById === userId && retryUsed
+          ? new AppException(ErrorCode.RETRIAL_USED, HttpStatus.CONFLICT)
+          : AppException.notFound();
+      }
+    }
+  }
+
+  /** My stops renamed with the spot, live in their trips. */
+  private async announceStops(
+    userId: string,
+    markerIds: string[],
+  ): Promise<void> {
+    if (markerIds.length === 0) return;
+    const markers = await this.prisma.marker.findMany({
+      where: { id: { in: markerIds } },
+      include: MARKER_INCLUDE,
+    });
+    for (const marker of markers) {
+      this.events.emit(
+        DomainEvents.MARKER_UPDATED,
+        domainEvent(
+          DomainEvents.MARKER_UPDATED,
+          userId,
+          { marker: toMarkerDto(marker, this.storage) },
+          marker.tripId,
+        ),
+      );
+    }
+  }
+}
