@@ -10,7 +10,7 @@ import {
 } from '../utils/auth-helpers';
 import { api, type TripBody } from '../utils/api';
 import { createTestApp } from '../utils/create-test-app';
-import { readyPhoto } from '../utils/photos';
+import { jpegWithGps, readyPhoto, upload } from '../utils/photos';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 
 const SPOT = { lat: 48.2, lng: 16.37 };
@@ -373,6 +373,81 @@ describe('Custom spots on the map (integration)', () => {
       expect(await prisma.place.findUnique({ where: { id: copyId } })).toBe(
         null,
       );
+    });
+
+    it("keeps the maker's photos with the spot when their stop goes; only Delete spot takes them", async () => {
+      const photo = (id: string) =>
+        prisma.photo.findUniqueOrThrow({ where: { id } });
+      // Private first: Alice's photo sits on her stop until the spot goes on the map, then it is the spot's.
+      const privateTrip = await createTrip(alice, 'private');
+      const { body: made } = await addStop(alice, privateTrip.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+      }).expect(201);
+      const placeId = made.placeId as string;
+      const before = await readyPhoto(app, alice, made.id as string);
+      expect(await photo(before)).toMatchObject({ markerId: made.id });
+      await as(alice)
+        .post(`/v1/places/${placeId}/publish`)
+        .send({ confirmed: true })
+        .expect(200);
+      expect(await photo(before)).toMatchObject({
+        placeId,
+        markerId: null,
+        tripId: null,
+      });
+      // On the map: a new photo on her stop goes to the spot at once; an editor's stays on the stop.
+      const after = await readyPhoto(app, alice, made.id as string);
+      expect(await photo(after)).toMatchObject({ placeId, markerId: null });
+      // Her stop's grid still shows them, and one still uploading at the top.
+      const { photo: pending } = await upload(
+        app,
+        alice,
+        made.id as string,
+        await jpegWithGps(),
+      );
+      await as(alice).post(`/v1/photos/${pending.id}/complete`).expect(202);
+      const grid = await as(alice)
+        .get(`/v1/markers/${made.id as string}/photos`)
+        .expect(200);
+      expect(
+        (grid.body as { id: string; status: string }[]).map((p) => [
+          p.id,
+          p.status,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [pending.id, 'processing'],
+          [before, 'ready'],
+          [after, 'ready'],
+        ]),
+      );
+      expect(grid.body[0].id).toBe(pending.id);
+      await as(alice)
+        .post(`/v1/trips/${privateTrip.id}/members`)
+        .send({ username: 'bob' })
+        .expect(200);
+      const bobs = await readyPhoto(app, bob, made.id as string);
+      expect(await photo(bobs)).toMatchObject({ markerId: made.id });
+
+      // Her stop goes; the spot keeps her photos (and its pin), Bob's went with the stop.
+      await as(alice)
+        .delete(`/v1/markers/${made.id as string}?confirm=true`)
+        .expect(204);
+      expect((await place(placeId)).mapState).toBe('spark');
+      const seen = await as(bob).get(`/v1/places/${placeId}`).expect(200);
+      expect(
+        (seen.body.images as { id: string }[]).map((image) => image.id).sort(),
+      ).toEqual([before, after].sort());
+      expect(await prisma.photo.findUnique({ where: { id: bobs } })).toBe(null);
+
+      // Delete spot takes everything.
+      await as(alice).delete(`/v1/places/${placeId}`).expect(204);
+      expect(
+        await prisma.photo.count({
+          where: { id: { in: [before, after, pending.id] } },
+        }),
+      ).toBe(0);
     });
 
     it('never refuses an old app: without putOnMap the spot stays private', async () => {
