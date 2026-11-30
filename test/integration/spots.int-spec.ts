@@ -262,6 +262,26 @@ describe('Custom spots on the map (integration)', () => {
       expect(refused.body.error.code).toBe('SPOT_MAP_LIMIT');
     });
 
+    it('keeps the rest of an edit when Public on hits a share limit, the spot private', async () => {
+      await aliceSpot();
+      const other = await addStop(alice, trip.days[0].id, {
+        name: 'Gelato corner',
+        location: FAR,
+      }).expect(201);
+      const placeId = other.body.placeId as string;
+      const refused = await as(alice)
+        .patch(`/v1/places/${placeId}`)
+        .send({ public: true, description: 'Best pistachio' })
+        .expect(403);
+      expect(refused.body.error).toMatchObject({
+        code: 'SPOT_MAP_LIMIT',
+        details: { saved: true },
+      });
+      const saved = await place(placeId);
+      expect(saved.description).toBe('Best pistachio');
+      expect(saved.mapState).toBe('private');
+    });
+
     it('never refuses an old app: without putOnMap the spot stays private', async () => {
       await aliceSpot();
       const bobsTrip = await createTrip(bob, 'public');
