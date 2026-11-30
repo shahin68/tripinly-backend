@@ -476,6 +476,21 @@ describe('Custom spots on the map (integration)', () => {
       expect((sheet.body.items as { id: string }[]).map((t) => t.id)).toEqual([
         bobsTrip.id,
       ]);
+
+      // A private trip never counts nor lists: Carol's from the start, Bob's once he makes it private.
+      const carol = await onboardedUser(app, 'carol');
+      const carolsTrip = await createTrip(carol, 'private');
+      await addStop(carol, carolsTrip.days[0].id, { placeId }).expect(201);
+      expect(await trips()).toBe(1);
+      await as(bob)
+        .patch(`/v1/trips/${bobsTrip.id}`)
+        .send({ visibility: 'private' })
+        .expect(200);
+      expect(await trips()).toBe(0);
+      const none = await as(alice)
+        .get(`/v1/places/${placeId}/trips`)
+        .expect(200);
+      expect(none.body.items).toEqual([]);
     });
 
     it('never refuses an old app: without putOnMap the spot stays private', async () => {
