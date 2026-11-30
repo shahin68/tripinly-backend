@@ -1545,6 +1545,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         address: null,
         tripCount: 0,
         tripCovers: [],
+        inMyTrips: false,
         addedBy: null,
         description: null,
         isMine: false,
@@ -1582,8 +1583,14 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           tripCount: number;
           tripCovers: string[];
         };
-      // Trips without a cover leave no thumbnail on the row.
+      // Alice's own trips never count for her: "In N other trips".
+      expect(await detail(alice)).toMatchObject({
+        tripCount: 0,
+        inMyTrips: true,
+      });
+      // Trips without a cover leave no thumbnail on the row; Bob's private trip makes it one of his.
       expect(await detail(bob)).toMatchObject({
+        inMyTrips: true,
         address: 'Stephansplatz 3, Wien',
         tripCount: 2,
         tripCovers: [],

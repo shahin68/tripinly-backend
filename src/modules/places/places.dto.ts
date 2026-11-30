@@ -947,14 +947,20 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
 
   @ApiProperty({
     description:
-      'Public, visible trips with a visible stop here that someone other than you added, not counting trips of people with a block with you either way. 0 for a custom spot that is not on the map (new or hot)',
+      'Public, visible trips with a visible stop here that you are not part of (neither owner nor member: "In N other trips" when inMyTrips), not counting trips of people with a block with you either way. 0 for a custom spot that is not on the map (new or hot)',
   })
   tripCount: number;
 
   @ApiProperty({
+    description:
+      'This place is on a stop in a trip of mine (owned or joined, public or private): the app says "In N other trips" instead of "In N trips"',
+  })
+  inMyTrips: boolean;
+
+  @ApiProperty({
     type: [String],
     description:
-      "Cover thumbnails of the first three of those trips, most liked first (the 'In N trips' row); trips without a cover are left out",
+      "Cover thumbnails of the first three of those trips, most liked first (the 'In N trips' row, the same trips as GET /places/{id}/trips); trips without a cover are left out",
   })
   tripCovers: string[];
 

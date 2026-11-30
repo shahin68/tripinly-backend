@@ -316,6 +316,38 @@ describe('Realtime (integration)', () => {
     });
   });
 
+  describe('my spots', () => {
+    it('tells my devices, and only mine, about a new spot of mine and an edit to it', async () => {
+      const phone = await open(owner);
+      const other = await open(stranger);
+
+      const { body } = await as(owner)
+        .post(`/v1/days/${privateTrip.days[0].id}/markers`)
+        .send({ name: 'Bench', location: { lat: 48.19, lng: 16.35 } })
+        .expect(201);
+      const spotId = (body as { placeId: string }).placeId;
+      const isSpot = (event: { data: unknown }) =>
+        (event.data as { placeId: string }).placeId === spotId;
+      expect((await phone.waitFor('spot.changed', isSpot)).data).toMatchObject({
+        placeId: spotId,
+        mapState: 'private',
+        onMap: false,
+      });
+
+      await as(owner)
+        .patch(`/v1/places/${spotId}`)
+        .send({ description: 'Sunset view' })
+        .expect(200);
+      await phone.waitFor(
+        'spot.changed',
+        () => phone.events('spot.changed').filter(isSpot).length >= 2,
+      );
+
+      await sleep(300);
+      expect(other.events('spot.changed')).toHaveLength(0);
+    });
+  });
+
   describe('access changes', () => {
     it('evicts non-members when a trip turns private', async () => {
       const strangerSocket = await subscribed(stranger, publicTrip.id);

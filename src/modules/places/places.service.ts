@@ -683,6 +683,7 @@ export class PlacesService {
       tripCount,
       topTrips,
       mySpot,
+      myTrip,
     ] = await Promise.all([
       this.personalize(userId, [toPlaceItem(place, lang, this.brands)]),
       this.placeTripPhotos(userId, place.id),
@@ -705,6 +706,10 @@ export class PlacesService {
           })
         : [],
       isMine ? this.mySpot(userId, place) : null,
+      this.prisma.trip.findFirst({
+        where: myPlaceTripsWhere(userId, place.id),
+        select: { id: true },
+      }),
     ]);
     const tripCovers = (
       await toTripSummaries(
@@ -736,6 +741,7 @@ export class PlacesService {
       address: placeAddress(tags),
       tripCount,
       tripCovers,
+      inMyTrips: myTrip !== null,
       addedBy,
       description: place.source === 'user' ? place.description : null,
       isMine,
@@ -1486,24 +1492,32 @@ export function mySpotOf(
 const TRIP_COVERS = 3;
 
 /**
- * Public, visible trips with a visible stop at [placeId] that someone other
- * than [userId] added (Shahin, 2026-11-30: my own stops never make the row),
- * not of people with a block with [userId] either way: what "In N trips"
- * counts and lists.
+ * Public, visible trips with a visible stop at [placeId] that [userId] is not
+ * part of, owner or member (Shahin, 2026-11-30: "In N other trips", my own
+ * trips never count, public or private), not of people with a block with
+ * [userId] either way: what "In N trips" counts and lists.
  */
-function placeTripsWhere(
+export function placeTripsWhere(
   userId: string,
   placeId: string,
 ): Prisma.TripWhereInput {
   return {
     visibility: 'public',
     hiddenAt: null,
+    ownerId: { not: userId },
+    members: { none: { userId } },
     owner: { status: 'active', ...BlocksService.notBlockedWith(userId) },
-    markers: { some: { placeId, hiddenAt: null, ...notAddedBy(userId) } },
+    markers: { some: { placeId, hiddenAt: null } },
   };
 }
 
-/** A stop someone other than [userId] added (or whose adder's account is gone). */
-export function notAddedBy(userId: string): Prisma.MarkerWhereInput {
-  return { OR: [{ createdById: null }, { createdById: { not: userId } }] };
+/** A trip of [userId]'s (owner or member, any visibility) with a visible stop at [placeId]: "other" trips. */
+function myPlaceTripsWhere(
+  userId: string,
+  placeId: string,
+): Prisma.TripWhereInput {
+  return {
+    OR: [{ ownerId: userId }, { members: { some: { userId } } }],
+    markers: { some: { placeId, hiddenAt: null } },
+  };
 }

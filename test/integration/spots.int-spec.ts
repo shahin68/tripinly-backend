@@ -504,7 +504,7 @@ describe('Custom spots on the map (integration)', () => {
       expect(await cover()).toBe(first);
     });
 
-    it("lists other people's trips with a spot only while it is on the map, never my own", async () => {
+    it("lists other people's trips with a spot only while it is on the map, never one I own or joined", async () => {
       const { body } = await addStop(alice, trip.days[0].id, {
         name: 'Benchie',
         location: SPOT,
@@ -530,6 +530,29 @@ describe('Custom spots on the map (integration)', () => {
       expect((sheet.body.items as { id: string }[]).map((t) => t.id)).toEqual([
         bobsTrip.id,
       ]);
+      // Bob's own trip is "other" for Alice only while she isn't in it.
+      const member = await prisma.tripMember.create({
+        data: { tripId: bobsTrip.id, userId: alice.userId, role: 'editor' },
+      });
+      expect(await trips()).toBe(0);
+      expect(
+        (await as(alice).get(`/v1/places/${placeId}/trips`).expect(200)).body
+          .items,
+      ).toEqual([]);
+      await prisma.tripMember.delete({ where: { id: member.id } });
+      expect(await trips()).toBe(1);
+      // In one of my trips (Bob's own): "other"; not in any of Dave's: plain.
+      const dave = await onboardedUser(app, 'dave');
+      const view = async (session: Session) =>
+        (await as(session).get(`/v1/places/${placeId}`).expect(200)).body as {
+          tripCount: number;
+          inMyTrips: boolean;
+        };
+      expect(await view(bob)).toMatchObject({ tripCount: 1, inMyTrips: true });
+      expect(await view(dave)).toMatchObject({
+        tripCount: 2,
+        inMyTrips: false,
+      });
 
       // A private trip never counts nor lists: Carol's from the start, Bob's once he makes it private.
       const carol = await onboardedUser(app, 'carol');

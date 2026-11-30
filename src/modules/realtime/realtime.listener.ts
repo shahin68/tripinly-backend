@@ -147,6 +147,71 @@ export class RealtimeListener {
     });
   }
 
+  /**
+   * Anything else on a custom spot its maker's Spots list shows (Shahin, 2026-11-30: live): flames, a photo (its
+   * cover), a new stop there (a new spot, its trips) and an edit. Its maker hears spot.changed with where it stands, as
+   * for a move, on every device of theirs; the apps reload the list once a burst settles.
+   */
+  @OnDomainEvents(
+    DomainEvents.PLACE_HOT_CHANGED,
+    DomainEvents.PHOTO_READY,
+    DomainEvents.PHOTO_DELETED,
+    DomainEvents.MARKER_CREATED,
+    DomainEvents.SPOT_EDITED,
+  )
+  onSpotTouched(event: DomainEvent): Promise<void> {
+    return this.safely(event, async () => {
+      const data = event.data as {
+        placeId?: string;
+        photo?: { placeId: string | null; markerId: string | null };
+        marker?: { placeId: string | null };
+        markerId?: string | null;
+      };
+      const markerId = data.photo?.markerId ?? data.markerId ?? null;
+      const placeId =
+        data.placeId ??
+        data.photo?.placeId ??
+        data.marker?.placeId ??
+        (markerId
+          ? (
+              await this.prisma.marker.findUnique({
+                where: { id: markerId },
+                select: { placeId: true },
+              })
+            )?.placeId
+          : null);
+      if (!placeId) return;
+      const place = await this.prisma.place.findUnique({
+        where: { id: placeId },
+        select: {
+          source: true,
+          createdById: true,
+          mapState: true,
+          spotDeletedAt: true,
+        },
+      });
+      if (
+        place?.source !== 'user' ||
+        !place.createdById ||
+        place.spotDeletedAt
+      ) {
+        return;
+      }
+      this.publisher.toUser(place.createdById, {
+        event: UserEvents.SPOT_CHANGED,
+        tripId: null,
+        actorId: event.actorId,
+        at: event.at,
+        data: {
+          placeId,
+          onMap: place.mapState === 'spark' || place.mapState === 'hot',
+          isNew: place.mapState === 'spark',
+          mapState: place.mapState,
+        },
+      });
+    });
+  }
+
   @OnEvent(DomainEvents.TRIP_CREATED)
   onTripCreated(event: DomainEvent<{ memberIds: string[] }>): Promise<void> {
     return this.safely(event, () => {
