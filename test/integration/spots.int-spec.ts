@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { SpotStateService } from '../../src/modules/places/spot-state.service';
@@ -450,6 +451,59 @@ describe('Custom spots on the map (integration)', () => {
       ).toBe(0);
     });
 
+    it("my photo on my spot covers my stop and its trip's card", async () => {
+      const mine = await createTrip(alice, 'public');
+      const { body: made } = await addStop(alice, mine.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+      }).expect(201);
+      const placeId = made.placeId as string;
+      await as(alice)
+        .post(`/v1/places/${placeId}/publish`)
+        .send({ confirmed: true })
+        .expect(200);
+      // On the map, her upload is the spot's, and still her stop's first photo: its cover.
+      const first = await readyPhoto(app, alice, made.id as string);
+      expect(
+        await prisma.photo.findUniqueOrThrow({ where: { id: first } }),
+      ).toMatchObject({ placeId, markerId: null });
+      expect(
+        (
+          await prisma.marker.findUniqueOrThrow({
+            where: { id: made.id as string },
+          })
+        ).coverPhotoId,
+      ).toBe(first);
+      const trips = await as(alice).get('/v1/me/trips').expect(200);
+      expect(
+        (
+          trips.body.items as { id: string; coverPhotoId: string | null }[]
+        ).find((trip) => trip.id === mine.id)?.coverPhotoId,
+      ).toBe(first);
+      // A second photo doesn't take over: the first stays the cover.
+      await readyPhoto(app, alice, made.id as string);
+      const cover = async () =>
+        (
+          await prisma.marker.findUniqueOrThrow({
+            where: { id: made.id as string },
+          })
+        ).coverPhotoId;
+      expect(await cover()).toBe(first);
+
+      // Stops from before this rule get the same cover from the migration.
+      await prisma.marker.update({
+        where: { id: made.id as string },
+        data: { coverPhotoId: null },
+      });
+      await prisma.$executeRawUnsafe(
+        readFileSync(
+          'prisma/migrations/20261130170000_spot_photo_stop_covers/migration.sql',
+          'utf8',
+        ),
+      );
+      expect(await cover()).toBe(first);
+    });
+
     it("lists other people's trips with a spot only while it is on the map, never my own", async () => {
       const { body } = await addStop(alice, trip.days[0].id, {
         name: 'Benchie',
@@ -476,6 +530,21 @@ describe('Custom spots on the map (integration)', () => {
       expect((sheet.body.items as { id: string }[]).map((t) => t.id)).toEqual([
         bobsTrip.id,
       ]);
+
+      // A private trip never counts nor lists: Carol's from the start, Bob's once he makes it private.
+      const carol = await onboardedUser(app, 'carol');
+      const carolsTrip = await createTrip(carol, 'private');
+      await addStop(carol, carolsTrip.days[0].id, { placeId }).expect(201);
+      expect(await trips()).toBe(1);
+      await as(bob)
+        .patch(`/v1/trips/${bobsTrip.id}`)
+        .send({ visibility: 'private' })
+        .expect(200);
+      expect(await trips()).toBe(0);
+      const none = await as(alice)
+        .get(`/v1/places/${placeId}/trips`)
+        .expect(200);
+      expect(none.body.items).toEqual([]);
     });
 
     it('never refuses an old app: without putOnMap the spot stays private', async () => {

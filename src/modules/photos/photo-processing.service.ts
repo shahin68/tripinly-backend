@@ -123,6 +123,8 @@ export class PhotoProcessingService {
         photo.uploaderId,
         photo.tripId,
       );
+    else if (photo.placeId)
+      await this.coverMyStopsAtMySpot(photo.placeId, photoId, photo.uploaderId);
     const ready = await this.prisma.photo.findUniqueOrThrow({
       where: { id: photoId },
       include: PHOTO_INCLUDE,
@@ -164,6 +166,30 @@ export class PhotoProcessingService {
         tripId ?? undefined,
       ),
     );
+  }
+
+  /**
+   * My photo on my spot covers my stops there that have no cover yet, as a
+   * stop's first photo does (Shahin, 2026-11-30): my stop's uploads belong to
+   * the spot, so without this the stop, and its trip's card, never got one.
+   */
+  private async coverMyStopsAtMySpot(
+    placeId: string,
+    photoId: string,
+    uploaderId: string,
+  ): Promise<void> {
+    const stops = await this.prisma.marker.findMany({
+      where: {
+        placeId,
+        createdById: uploaderId,
+        coverPhotoId: null,
+        coverImageId: null,
+        place: { source: 'user', createdById: uploaderId },
+      },
+      select: { id: true, tripId: true },
+    });
+    for (const stop of stops)
+      await this.coverIfNone(stop.id, photoId, uploaderId, stop.tripId);
   }
 
   /**
