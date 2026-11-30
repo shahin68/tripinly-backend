@@ -45,7 +45,7 @@ export interface SpotChange {
   retrial?: boolean;
   /** Hidden after reports: why. */
   reason?: ReportReason;
-  /** The maker's first spot on the map: their week of waiting starts (me.changed). */
+  /** The maker's first spot on the map: a new account waits out its first week (me.changed). */
   firstShare?: boolean;
 }
 
@@ -54,7 +54,7 @@ export type PublishResult =
   | { kind: 'published'; change: SpotChange }
   /** Spots with a similar name nearby (their ids); nothing changed. */
   | { kind: 'similar'; placeIds: string[] }
-  /** The week after the first spot still runs. */
+  /** A new account's first week, and it has shared its one spot. */
   | { kind: 'wait' }
   /** The hidden cap is reached. */
   | { kind: 'cooldown' }
@@ -72,7 +72,6 @@ interface SpotRow {
   hotBar: number | null;
 }
 
-const MAX_SIMILAR = 5;
 /** How similar two names must be for the check (pg_trgm word similarity, either way). */
 const SIMILAR_NAME_MIN = 0.5;
 
@@ -101,13 +100,15 @@ export class SpotStateService {
     return this.config.get('APP_PLACE_RANK_MIN_HOT_COUNT', { infer: true });
   }
 
-  /** The days of the week after a person's first spot on the map, or null when they can share (GET /me spotShareWaitDays). */
+  /** The days left of a new account's one-spot week, or null when they can share (GET /me spotShareWaitDays). */
   shareWaitDays(
     firstSpotOnMapAt: Date | null,
+    registeredAt: Date,
     now = new Date(),
   ): number | null {
     return shareWaitDays(
       firstSpotOnMapAt,
+      registeredAt,
       this.config.get('APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS', { infer: true }),
       now,
     );
@@ -150,8 +151,8 @@ export class SpotStateService {
    * from its first share and never restart (Shahin, 2026-11-29): Public on
    * again keeps what is left (off on day 4, on again on day 7: 7 days left),
    * and once they are over it is the Retry, unless the flames make it hot. Runs the similar-spot check
-   * unless `confirmed` (Mine is new), then the limits: the week after the first
-   * spot, and the hidden cap. Returns what happened; only `published` changed
+   * unless `confirmed` (Mine is new), then the limits: a new account's one spot
+   * in its first week, and the hidden cap. Returns what happened; only `published` changed
    * anything.
    */
   async publish(
@@ -357,6 +358,7 @@ export class SpotStateService {
     const radius = this.config.get('APP_SPOT_NEARBY_CHECK_METERS', {
       infer: true,
     });
+    const max = this.config.get('APP_SPOT_NEARBY_CHECK_MAX', { infer: true });
     const like = (text: string) => text.replace(/[\\%_]/g, '\\$&');
     const exclude = input.excludePlaceId
       ? Prisma.sql`AND p.id <> ${input.excludePlaceId}::uuid`
@@ -374,7 +376,7 @@ export class SpotStateService {
           OR greatest(word_similarity(${q}, p."normalizedName"), word_similarity(p."normalizedName", ${q})) >= ${SIMILAR_NAME_MIN}
         )))
       ORDER BY ${mine} DESC, p.location <-> ${point}, p.id
-      LIMIT ${MAX_SIMILAR}`;
+      LIMIT ${max}`;
     return rows.map((row) => row.id);
   }
 
@@ -487,9 +489,9 @@ export class SpotStateService {
 
   /**
    * Counts one share against the person's limits (`first` for their first
-   * spot ever), or says which stops it: `wait` during the week after their
-   * first spot (not for a spot that was on the map before: during the week
-   * that can only be the first spot itself), `cooldown` at the hidden cap. Serialized per person (their row is locked), so two phones can't
+   * spot ever), or says which stops it: `wait` in a new account's first
+   * days once its one spot was shared (not for a spot that was on the map
+   * before), `cooldown` at the hidden cap. Serialized per person (their row is locked), so two phones can't
    * both slip past a limit.
    */
   private async takeShare(
@@ -498,12 +500,15 @@ export class SpotStateService {
     placeId: string,
     sharedBefore: boolean,
   ): Promise<'wait' | 'cooldown' | 'first' | 'more'> {
-    const [user] = await tx.$queryRaw<{ firstSpotOnMapAt: Date | null }[]>`
-      SELECT "firstSpotOnMapAt" FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+    const [user] = await tx.$queryRaw<
+      { firstSpotOnMapAt: Date | null; createdAt: Date }[]
+    >`
+      SELECT "firstSpotOnMapAt", "createdAt" FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
     const now = new Date();
     if (
       !sharedBefore &&
-      this.shareWaitDays(user?.firstSpotOnMapAt ?? null, now) !== null
+      user &&
+      this.shareWaitDays(user.firstSpotOnMapAt, user.createdAt, now) !== null
     ) {
       return 'wait';
     }

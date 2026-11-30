@@ -116,7 +116,7 @@ export class MeDto {
     nullable: true,
     example: 7,
     description:
-      'The week after my first spot went on the map: its length in days (APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS), so the app greys out the new spot card\'s Public switch and says "you can share more after a week" (never a date). Null: I can share',
+      'A new account shares one spot in its first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days (Shahin, 2026-11-30): once that spot is on the map, the days left until the account is that old (rounded up), so the app greys out Public on a spot never on the map and says "you can share more after N days" (never a date). Null: I can share',
   })
   spotShareWaitDays: number | null;
 

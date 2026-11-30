@@ -41,6 +41,19 @@ describe('validateEnv', () => {
     }
   });
 
+  it('lists 1 to 50 similar spots, 15 by default', () => {
+    expect(validateEnv(valid).APP_SPOT_NEARBY_CHECK_MAX).toBe(15);
+    expect(
+      validateEnv({ ...valid, APP_SPOT_NEARBY_CHECK_MAX: '50' })
+        .APP_SPOT_NEARBY_CHECK_MAX,
+    ).toBe(50);
+    for (const wrong of ['0', '51', '2.5']) {
+      expect(() =>
+        validateEnv({ ...valid, APP_SPOT_NEARBY_CHECK_MAX: wrong }),
+      ).toThrow(/APP_SPOT_NEARBY_CHECK_MAX/);
+    }
+  });
+
   it('reads the push milestones as ascending whole numbers', () => {
     expect(
       validateEnv({ ...valid, APP_NOTIFICATION_MILESTONES: ' 10, 50 ,200' })

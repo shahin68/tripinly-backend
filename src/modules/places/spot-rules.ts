@@ -55,17 +55,20 @@ export function isAlmostHot(flames: number, bar: number): boolean {
 }
 
 /**
- * Whether the week after a person's first spot still runs, and how many days
- * it lasts: null when they can share. The app shows the number, never a date.
+ * A new account's first week (Shahin, 2026-11-30): one spot on the map in the
+ * first `waitDays` days after signing up, then no wait. The days left until
+ * the account is that old once its first spot is on the map (rounded up), or
+ * null when they can share. The app shows the number, never a date.
  */
 export function shareWaitDays(
   firstSpotOnMapAt: Date | null,
+  registeredAt: Date,
   waitDays: number,
   now: Date,
 ): number | null {
   if (!firstSpotOnMapAt || waitDays === 0) return null;
-  const endsAt = firstSpotOnMapAt.getTime() + waitDays * DAY_MS;
-  return now.getTime() < endsAt ? waitDays : null;
+  const left = registeredAt.getTime() + waitDays * DAY_MS - now.getTime();
+  return left > 0 ? Math.ceil(left / DAY_MS) : null;
 }
 
 /** The word for a spot's state on its maker's profile. */

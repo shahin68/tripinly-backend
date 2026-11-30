@@ -827,7 +827,7 @@ export class MySpotDto {
 
   @ApiProperty({
     description:
-      'It was on the map before (its days started). The week after my first spot (GET /me spotShareWaitDays) does not hold it back: during that week only the first spot itself can be one, so it can go back on the map',
+      'It was on the map before (its days started). The first week of a new account (GET /me spotShareWaitDays) does not hold it back, so it can go back on the map',
   })
   sharedBefore: boolean;
 

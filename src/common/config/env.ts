@@ -207,7 +207,7 @@ export const envSchema = z
     // Custom spots on the public map (02-domain-rules.md, "Custom spots on the map").
     /** Days a new spot stays on the map to gather flames. Api and worker (the spot check ends them). */
     APP_SPOT_TRIAL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
-    /** After a person's first spot went on the map, days until they can share the next one (0 = no wait). */
+    /** A new account's first days: one spot on the map until the account is this old, then no wait (0 = no wait). */
     APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS: z.coerce
       .number()
       .int()
@@ -230,6 +230,13 @@ export const envSchema = z
       .min(10)
       .max(500)
       .default(50),
+    /** Most matches the similar-spot check answers with (the maker's own spots first). */
+    APP_SPOT_NEARBY_CHECK_MAX: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(15),
     /** Longest spot description. Served as app-config spotDescriptionMaxChars. */
     APP_SPOT_DESCRIPTION_MAX_CHARS: z.coerce
       .number()

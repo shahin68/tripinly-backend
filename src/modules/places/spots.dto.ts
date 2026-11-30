@@ -88,7 +88,7 @@ export class SimilarSpotsDto {
   @ApiProperty({
     type: [SimilarSpotDto],
     description:
-      "Within APP_SPOT_NEARBY_CHECK_METERS, at most 5: your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's spot off the map, nor one by someone with a block with you. Empty: no sheet, make the spot",
+      "Within APP_SPOT_NEARBY_CHECK_METERS, at most APP_SPOT_NEARBY_CHECK_MAX (default 15): your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's spot off the map, nor one by someone with a block with you. Empty: no sheet, make the spot",
   })
   matches: SimilarSpotDto[];
 

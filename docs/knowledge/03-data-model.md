@@ -106,7 +106,7 @@ Counters (`likeCount` on trips, photos, comments; `markers.commentCount`; `place
 
 **appeals** — user → users (`CASCADE`), `targetType` (`place` | `photo` | `user` for a suspension), `targetId`, `message`, `status` (`open` | `upheld` | `restored`), `decidedById` → users (`SET NULL`), `decidedAt`, `createdAt`. One per spot or photo (partial unique index), one open per suspension.
 
-**spot_map_uses** — user → users (`CASCADE`), place → places (`SET NULL`), `createdAt`: one row per share (a Retry too), counting the hidden cap (`APP_SPOT_MAP_CAP` per `APP_SPOT_MAP_COOLDOWN_HOURS`); rows older than the window are deleted by the 15-minute check. `users.firstSpotOnMapAt` starts the week after the first spot; `users.restoredAt` makes `GET /me` say `welcomeBack` once.
+**spot_map_uses** — user → users (`CASCADE`), place → places (`SET NULL`), `createdAt`: one row per share (a Retry too), counting the hidden cap (`APP_SPOT_MAP_CAP` per `APP_SPOT_MAP_COOLDOWN_HOURS`); rows older than the window are deleted by the 15-minute check. `users.firstSpotOnMapAt` marks the one spot a new account shares in its first `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` (counted from `users.createdAt`); `users.restoredAt` makes `GET /me` say `welcomeBack` once.
 
 ## Account
 
