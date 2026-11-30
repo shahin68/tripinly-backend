@@ -10,6 +10,8 @@ import {
 } from '../utils/auth-helpers';
 import { api, type TripBody } from '../utils/api';
 import { createTestApp } from '../utils/create-test-app';
+import { readyPhoto } from '../utils/photos';
+import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 
 const SPOT = { lat: 48.2, lng: 16.37 };
 /** About 40 m from SPOT: inside the similar-spot check (50 m), outside the 30 m name match. */
@@ -39,7 +41,7 @@ describe('Custom spots on the map (integration)', () => {
   let trip: TripBody;
 
   beforeAll(async () => {
-    app = await createTestApp();
+    app = await createTestApp({ imports: [PhotoProcessingModule] });
     prisma = app.get(PrismaService);
     as = api(app).as;
   });
@@ -167,6 +169,41 @@ describe('Custom spots on the map (integration)', () => {
       // The week after the first spot starts.
       const me = await as(alice).get('/v1/me').expect(200);
       expect(me.body.spotShareWaitDays).toBe(7);
+    });
+
+    it("gives another trip's stop at a spot its photo, the globe only on the maker's trip", async () => {
+      const privateTrip = await createTrip(alice, 'private');
+      const { body: made } = await addStop(alice, privateTrip.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+        putOnMap: true,
+        newSpotConfirmed: true,
+      }).expect(201);
+      await readyPhoto(app, alice, made.id as string);
+      const placeId = made.placeId as string;
+      expect((await place(placeId)).mapState).toBe('spark');
+
+      const bobsTrip = await createTrip(bob, 'private');
+      const { body: bobs } = await addStop(bob, bobsTrip.days[0].id, {
+        placeId,
+      }).expect(201);
+      expect(bobs.coverThumbUrl).toEqual(expect.any(String));
+      expect(bobs.spotOnMap).toBe(false);
+      const bobsView = await as(bob)
+        .get(`/v1/trips/${bobsTrip.id}`)
+        .expect(200);
+      expect(bobsView.body.days[0].markers[0]).toMatchObject({
+        placeId,
+        coverThumbUrl: expect.any(String),
+        spotOnMap: false,
+      });
+      const alicesView = await as(alice)
+        .get(`/v1/trips/${privateTrip.id}`)
+        .expect(200);
+      expect(alicesView.body.days[0].markers[0].spotOnMap).toBe(true);
+      // Spot by shows on the spot to everyone while it is on the map.
+      const seen = await as(bob).get(`/v1/places/${placeId}`).expect(200);
+      expect(seen.body.addedBy).toMatchObject({ id: alice.userId });
     });
 
     it('checks similar spots nearby before another one goes on the map', async () => {

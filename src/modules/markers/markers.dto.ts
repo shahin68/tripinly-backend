@@ -369,7 +369,7 @@ export class MarkerDto {
 
   @ApiProperty({
     description:
-      "The stop's custom spot is on the public map (new or hot): the globe marks on the stop card, plan chip, Photos sheet and pin. False for OSM places",
+      "The stop's custom spot is on the public map (new or hot) and its maker is on this trip: the globe marks on the stop card, plan chip, Photos sheet and pin, which the app shows to the trip's people only. False for OSM places and on other people's trips with the spot (Shahin, 2026-11-30)",
   })
   spotOnMap: boolean;
 
@@ -425,6 +425,8 @@ export const MARKER_INCLUDE = {
       markers: { where: PUBLIC_STOP_WHERE, select: { id: true }, take: 1 },
     },
   },
+  // Its people, for spotOnMap: the globe only on a trip its spot's maker is on.
+  trip: { select: { members: { select: { userId: true } } } },
   _count: {
     select: { photos: { where: { status: 'ready', hiddenAt: null } } },
   },
@@ -536,7 +538,9 @@ export function toMarkerDto(
       (place.source === 'osm' ||
         place.mapState !== 'private' ||
         place.markers.length > 0),
-    spotOnMap: place.mapState === 'spark' || place.mapState === 'hot',
+    spotOnMap:
+      (place.mapState === 'spark' || place.mapState === 'hot') &&
+      marker.trip.members.some((member) => member.userId === place.createdById),
     spotHidden: mine && place.mapState === 'hidden',
     commentCount: marker.commentCount,
     createdBy:

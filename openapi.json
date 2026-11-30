@@ -7020,7 +7020,7 @@
           },
           "spotOnMap": {
             "type": "boolean",
-            "description": "The stop's custom spot is on the public map (new or hot): the globe marks on the stop card, plan chip, Photos sheet and pin. False for OSM places"
+            "description": "The stop's custom spot is on the public map (new or hot) and its maker is on this trip: the globe marks on the stop card, plan chip, Photos sheet and pin, which the app shows to the trip's people only. False for OSM places and on other people's trips with the spot (Shahin, 2026-11-30)"
           },
           "spotHidden": {
             "type": "boolean",
