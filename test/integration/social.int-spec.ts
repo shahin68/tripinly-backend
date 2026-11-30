@@ -162,7 +162,11 @@ describe('Social (integration)', () => {
         .post(`/v1/days/${secret.days[0].id}/markers`)
         .send({ name: 'Our flat', location: { lat: 48.19, lng: 16.35 } })
         .expect(201);
-      expect(pin.body).toMatchObject({ canMarkHot: false, hotCount: 0 });
+      expect(pin.body).toMatchObject({
+        showsHot: false,
+        canMarkHot: false,
+        hotCount: 0,
+      });
       await as(editor).put(`/v1/places/${pin.body.placeId}/hot`).expect(404);
 
       // Going public gives it a flame; private again takes its marks out of the count.
@@ -172,7 +176,17 @@ describe('Social (integration)', () => {
         .expect(200);
       expect(
         (await as(editor).get(`/v1/markers/${pin.body.id}`)).body,
-      ).toMatchObject({ canMarkHot: true });
+      ).toMatchObject({ showsHot: true, canMarkHot: true });
+      expect(
+        (await as(editor).get(`/v1/places/${pin.body.placeId}`)).body,
+      ).toMatchObject({ showsHot: true, canMarkHot: true });
+      // Its maker sees the flame and count, but can't flame it.
+      expect(
+        (await as(owner).get(`/v1/markers/${pin.body.id}`)).body,
+      ).toMatchObject({ showsHot: true, canMarkHot: false });
+      expect(
+        (await as(owner).get(`/v1/places/${pin.body.placeId}`)).body,
+      ).toMatchObject({ showsHot: true, canMarkHot: false });
       await as(editor).put(`/v1/places/${pin.body.placeId}/hot`).expect(200);
       expect(await popularity(pin.body.placeId)).toBe(1);
       await as(owner)
@@ -182,7 +196,7 @@ describe('Social (integration)', () => {
       expect(await popularity(pin.body.placeId)).toBe(0);
       expect(
         (await as(editor).get(`/v1/markers/${pin.body.id}`)).body,
-      ).toMatchObject({ canMarkHot: false, hotCount: 0 });
+      ).toMatchObject({ showsHot: false, canMarkHot: false, hotCount: 0 });
       await as(stranger).get(`/v1/places/${pin.body.placeId}`).expect(404);
       expect(await popularity()).toBe(1);
     });

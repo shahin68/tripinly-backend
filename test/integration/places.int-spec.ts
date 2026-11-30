@@ -222,6 +222,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         coverSource: null,
         coverThumbUrl: null,
         hotByMe: false,
+        showsHot: true,
+        canMarkHot: true,
         isNew: false,
         brand: null,
       });
@@ -1524,6 +1526,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         coverSource: null,
         coverThumbUrl: null,
         hotByMe: false,
+        showsHot: true,
+        canMarkHot: true,
         isNew: false,
         brand: null,
         source: 'osm',
