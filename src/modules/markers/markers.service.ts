@@ -9,6 +9,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
+import { closeReportsOnMissingTargets } from '../moderation/report-targets';
 import { PhotoJobsService } from '../photos/photos.queue';
 import { recomputePopularity } from '../places/popularity';
 import { likedAmong } from '../social/liked';
@@ -404,6 +405,37 @@ export class MarkersService {
     for (const commentId of result.commentIds) {
       emit(DomainEvents.COMMENT_DELETED, { commentId, markerId });
     }
+  }
+
+  /**
+   * DELETE /places/{id}: my custom spot goes for everyone (Shahin, 2026-11-30),
+   * in any state. My own stops on it go with everything on them; everyone
+   * else's stay in their trips as plain private stops (Shahin's pick). An open
+   * appeal about it ends; a strike it caused stays.
+   */
+  async deleteSpot(userId: string, placeId: string): Promise<void> {
+    const place = await this.prisma.place.findUnique({
+      where: { id: placeId },
+      select: { source: true, createdById: true, osmType: true },
+    });
+    if (
+      !place ||
+      place.source !== 'user' ||
+      place.createdById !== userId ||
+      place.osmType !== null
+    ) {
+      throw AppException.notFound();
+    }
+    const mine = await this.prisma.marker.findMany({
+      where: { placeId, createdById: userId },
+      select: { id: true, tripId: true },
+    });
+    for (const stop of mine) await this.remove(userId, stop.id, stop.tripId);
+    await this.spotState.deleteSpot(userId, placeId);
+    await this.prisma.appeal.deleteMany({
+      where: { targetType: 'place', targetId: placeId, status: 'open' },
+    });
+    await closeReportsOnMissingTargets(this.prisma);
   }
 
   /**

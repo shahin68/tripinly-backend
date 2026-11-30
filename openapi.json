@@ -2418,6 +2418,36 @@
         "tags": [
           "places"
         ]
+      },
+      "delete": {
+        "description": "My custom spot in any state (new, hot, private, off the map, hidden): it leaves every map with its flames, gallery photos and description. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+        "operationId": "Markers_deleteSpot",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete my spot for everyone",
+        "tags": [
+          "markers",
+          "places"
+        ]
       }
     },
     "/v1/brands": {

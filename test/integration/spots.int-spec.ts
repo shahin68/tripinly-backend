@@ -282,6 +282,34 @@ describe('Custom spots on the map (integration)', () => {
       expect(saved.mapState).toBe('private');
     });
 
+    it('deletes my spot for everyone; my stops go, others keep theirs as plain stops', async () => {
+      const placeId = await aliceSpot();
+      const bobsTrip = await createTrip(bob, 'public');
+      const bobsStop = await addStop(bob, bobsTrip.days[0].id, {
+        placeId,
+      }).expect(201);
+
+      await as(bob).delete(`/v1/places/${placeId}`).expect(404);
+      await as(alice).delete(`/v1/places/${placeId}`).expect(204);
+
+      expect(await prisma.place.findUnique({ where: { id: placeId } })).toBe(
+        null,
+      );
+      expect(
+        await prisma.marker.count({ where: { createdById: alice.userId } }),
+      ).toBe(0);
+      const kept = await prisma.marker.findUniqueOrThrow({
+        where: { id: bobsStop.body.id as string },
+        include: { place: true },
+      });
+      expect(kept.place).toMatchObject({
+        name: 'Benchie',
+        createdById: bob.userId,
+        mapState: 'private',
+      });
+      await as(alice).delete(`/v1/places/${placeId}`).expect(404);
+    });
+
     it('never refuses an old app: without putOnMap the spot stays private', async () => {
       await aliceSpot();
       const bobsTrip = await createTrip(bob, 'public');
