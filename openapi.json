@@ -2718,7 +2718,7 @@
     },
     "/v1/places/{id}/publish": {
       "post": {
-        "description": "A private spot of mine goes on the map, new for APP_SPOT_TRIAL_DAYS days (hot at once with enough flames). For a spot off the map this is its Retry. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the week after my first spot; 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 RETRIAL_USED off the map with no Retry left; 404 for a spot not mine. Answers the spot with mySpot.",
+        "description": "A private spot of mine goes on the map, new for APP_SPOT_TRIAL_DAYS days (hot at once with enough flames). For a spot off the map this is its Retry. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the week after my first spot (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 RETRIAL_USED off the map with no Retry left; 404 for a spot not mine. Answers the spot with mySpot.",
         "operationId": "Spots_publish",
         "parameters": [
           {
@@ -8229,11 +8229,15 @@
           },
           "canPublish": {
             "type": "boolean",
-            "description": "Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays; or an off-map spot with its Retry left (switching it on is the Retry)"
+            "description": "Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays unless sharedBefore; or an off-map spot with its Retry left (switching it on is the Retry)"
           },
           "canRetrial": {
             "type": "boolean",
             "description": "Off the map with its one Retry left (APP_SPOT_MAX_RETRIALS): show Retry (POST /places/{id}/retrial)"
+          },
+          "sharedBefore": {
+            "type": "boolean",
+            "description": "It was on the map before (its days started). The week after my first spot (GET /me spotShareWaitDays) does not hold it back: during that week only the first spot itself can be one, so it can go back on the map"
           },
           "offReason": {
             "type": "string",
@@ -8292,6 +8296,7 @@
           "isPublic",
           "canPublish",
           "canRetrial",
+          "sharedBefore",
           "offReason",
           "editableFields",
           "hiddenReason",

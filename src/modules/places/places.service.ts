@@ -1386,6 +1386,7 @@ export function mySpotOf(
     canPublish:
       (isPrivate && (days === null || days > 0 || retryLeft)) || canRetrial,
     canRetrial,
+    sharedBefore: place.sparkUntil !== null,
     offReason: off
       ? place.leftMapFrom === 'hot'
         ? 'lost_flames'

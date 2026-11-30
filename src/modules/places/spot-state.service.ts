@@ -197,7 +197,13 @@ export class SpotStateService {
       if (similar.length > 0) return { kind: 'similar', placeIds: similar };
     }
 
-    const share = await this.takeShare(tx, userId, row.id);
+    // A spot that was on the map before (its days started) can go back during the week: only a new one waits.
+    const share = await this.takeShare(
+      tx,
+      userId,
+      row.id,
+      row.sparkUntil !== null,
+    );
     if (share === 'wait' || share === 'cooldown') return { kind: share };
 
     await tx.place.update({
@@ -471,18 +477,23 @@ export class SpotStateService {
   /**
    * Counts one share against the person's limits (`first` for their first
    * spot ever), or says which stops it: `wait` during the week after their
-   * first spot, `cooldown` at the hidden cap. Serialized per person (their row is locked), so two phones can't
+   * first spot (not for a spot that was on the map before: during the week
+   * that can only be the first spot itself), `cooldown` at the hidden cap. Serialized per person (their row is locked), so two phones can't
    * both slip past a limit.
    */
   private async takeShare(
     tx: Tx,
     userId: string,
     placeId: string,
+    sharedBefore: boolean,
   ): Promise<'wait' | 'cooldown' | 'first' | 'more'> {
     const [user] = await tx.$queryRaw<{ firstSpotOnMapAt: Date | null }[]>`
       SELECT "firstSpotOnMapAt" FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
     const now = new Date();
-    if (this.shareWaitDays(user?.firstSpotOnMapAt ?? null, now) !== null) {
+    if (
+      !sharedBefore &&
+      this.shareWaitDays(user?.firstSpotOnMapAt ?? null, now) !== null
+    ) {
       return 'wait';
     }
     const cap = this.config.get('APP_SPOT_MAP_CAP', { infer: true });

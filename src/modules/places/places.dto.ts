@@ -803,7 +803,7 @@ export class MySpotDto {
 
   @ApiProperty({
     description:
-      'Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays; or an off-map spot with its Retry left (switching it on is the Retry)',
+      'Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays unless sharedBefore; or an off-map spot with its Retry left (switching it on is the Retry)',
   })
   canPublish: boolean;
 
@@ -812,6 +812,12 @@ export class MySpotDto {
       'Off the map with its one Retry left (APP_SPOT_MAX_RETRIALS): show Retry (POST /places/{id}/retrial)',
   })
   canRetrial: boolean;
+
+  @ApiProperty({
+    description:
+      'It was on the map before (its days started). The week after my first spot (GET /me spotShareWaitDays) does not hold it back: during that week only the first spot itself can be one, so it can go back on the map',
+  })
+  sharedBefore: boolean;
 
   @ApiProperty({
     enum: ['trial_ended', 'lost_flames'],

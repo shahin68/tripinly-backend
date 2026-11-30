@@ -169,7 +169,7 @@ describe('mySpotOf', () => {
     const left = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     expect(
       mySpotOf({ ...hidden, sparkUntil: left }, { ...options, now }),
-    ).toMatchObject({ daysLeft: 7, canPublish: true });
+    ).toMatchObject({ daysLeft: 7, canPublish: true, sharedBefore: true });
     const over = new Date(now.getTime() - 1);
     expect(
       mySpotOf({ ...hidden, sparkUntil: over }, { ...options, now }),
@@ -183,6 +183,7 @@ describe('mySpotOf', () => {
     expect(mySpotOf(hidden, options)).toMatchObject({
       daysLeft: null,
       canPublish: true,
+      sharedBefore: false,
     });
   });
 });

@@ -23,6 +23,7 @@ interface MySpot {
   isPublic: boolean;
   canPublish: boolean;
   canRetrial: boolean;
+  sharedBefore: boolean;
   offReason: string | null;
   hiddenReason: string | null;
   appealStatus: string | null;
@@ -224,6 +225,41 @@ describe('Custom spots on the map (integration)', () => {
         include: { place: true },
       });
       expect(marker.place.mapState).toBe('private');
+    });
+
+    it('lets the first spot go back on the map during its week, another one not', async () => {
+      const placeId = await aliceSpot();
+      await as(alice)
+        .patch(`/v1/places/${placeId}`)
+        .send({ public: false })
+        .expect(200);
+      expect((await place(placeId)).mapState).toBe('private');
+      // Off and on again: no wait for a spot that was on the map before, its days run on.
+      expect(await mySpot(alice, placeId)).toMatchObject({
+        canPublish: true,
+        sharedBefore: true,
+      });
+      const back = await as(alice)
+        .patch(`/v1/places/${placeId}`)
+        .send({ public: true })
+        .expect(200);
+      expect(back.body.mySpot).toMatchObject({ isPublic: true });
+      expect((await place(placeId)).mapState).toBe('spark');
+      const me = await as(alice).get('/v1/me').expect(200);
+      expect(me.body.spotShareWaitDays).toBe(7);
+
+      const other = await addStop(alice, trip.days[0].id, {
+        name: 'Gelato corner',
+        location: FAR,
+      }).expect(201);
+      expect(await mySpot(alice, other.body.placeId as string)).toMatchObject({
+        sharedBefore: false,
+      });
+      const refused = await as(alice)
+        .post(`/v1/places/${other.body.placeId as string}/publish`)
+        .send({ confirmed: true })
+        .expect(403);
+      expect(refused.body.error.code).toBe('SPOT_MAP_LIMIT');
     });
 
     it('never refuses an old app: without putOnMap the spot stays private', async () => {
