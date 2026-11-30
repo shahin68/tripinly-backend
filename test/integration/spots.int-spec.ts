@@ -167,7 +167,7 @@ describe('Custom spots on the map (integration)', () => {
       expect(
         (await as(bob).get(`/v1/users/${username}`).expect(200)).body.spotCount,
       ).toBe(0);
-      // The week after the first spot starts.
+      // A new account: one spot in its first week, counted from signing up.
       const me = await as(alice).get('/v1/me').expect(200);
       expect(me.body.spotShareWaitDays).toBe(7);
     });
@@ -694,7 +694,7 @@ describe('Custom spots on the map (integration)', () => {
 
       await prisma.user.update({
         where: { id: alice.userId },
-        data: { firstSpotOnMapAt: new Date(Date.now() - 8 * DAY_MS) },
+        data: { createdAt: new Date(Date.now() - 8 * DAY_MS) },
       });
       const back = await as(alice)
         .post(`/v1/places/${placeId}/retrial`)
@@ -755,7 +755,7 @@ describe('Custom spots on the map (integration)', () => {
       const placeId = await aliceSpot();
       await prisma.user.update({
         where: { id: alice.userId },
-        data: { firstSpotOnMapAt: new Date(Date.now() - 8 * DAY_MS) },
+        data: { createdAt: new Date(Date.now() - 8 * DAY_MS) },
       });
       const toggle = (on: boolean) =>
         as(alice).patch(`/v1/places/${placeId}`).send({ public: on });

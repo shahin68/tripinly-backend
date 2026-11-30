@@ -2748,7 +2748,7 @@
     },
     "/v1/places/{id}/publish": {
       "post": {
-        "description": "A private spot of mine goes on the map, new for APP_SPOT_TRIAL_DAYS days (hot at once with enough flames). For a spot off the map this is its Retry. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the week after my first spot (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 RETRIAL_USED off the map with no Retry left; 404 for a spot not mine. Answers the spot with mySpot.",
+        "description": "A private spot of mine goes on the map, new for APP_SPOT_TRIAL_DAYS days (hot at once with enough flames). For a spot off the map this is its Retry. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 RETRIAL_USED off the map with no Retry left; 404 for a spot not mine. Answers the spot with mySpot.",
         "operationId": "Spots_publish",
         "parameters": [
           {
@@ -6345,7 +6345,7 @@
             "type": "number",
             "nullable": true,
             "example": 7,
-            "description": "The week after my first spot went on the map: its length in days (APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS), so the app greys out the new spot card's Public switch and says \"you can share more after a week\" (never a date). Null: I can share"
+            "description": "A new account shares one spot in its first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days (Shahin, 2026-11-30): once that spot is on the map, the days left until the account is that old (rounded up), so the app greys out Public on a spot never on the map and says \"you can share more after N days\" (never a date). Null: I can share"
           },
           "welcomeBack": {
             "type": "boolean",
@@ -8302,7 +8302,7 @@
           },
           "sharedBefore": {
             "type": "boolean",
-            "description": "It was on the map before (its days started). The week after my first spot (GET /me spotShareWaitDays) does not hold it back: during that week only the first spot itself can be one, so it can go back on the map"
+            "description": "It was on the map before (its days started). The first week of a new account (GET /me spotShareWaitDays) does not hold it back, so it can go back on the map"
           },
           "offReason": {
             "type": "string",

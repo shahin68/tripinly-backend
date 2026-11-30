@@ -163,7 +163,7 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_TRIP_MAX_MEMBERS`              | 50      | ≥ 2       | Most people in one trip, owner included                                                                             |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`      | 5       | 1–100000  | The flame bar: flames from which a place is a hot spot and ranks by them; a custom spot needs it to stay on the map |
 | `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90      | Days a new spot stays on the map to gather flames. **Also on the worker**                                           |
-| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90      | After a person's first spot went on the map, days until they can share the next (0 = no wait)                       |
+| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90      | A new account's first days: one spot on the map until it is this old, then no wait (0 = no wait)                       |
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000    | Hidden cap: spots one person can put on the map within the cooldown window (0 = off)                                |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168     | The rolling window of `APP_SPOT_MAP_CAP`                                                                            |
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500    | How far around a new spot the similar-spot check looks                                                              |

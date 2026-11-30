@@ -490,6 +490,7 @@ export class UsersService {
       proExpiresAt: pro.proExpiresAt,
       spotShareWaitDays: shareWaitDays(
         user.firstSpotOnMapAt,
+        user.createdAt,
         this.config.get('APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS', { infer: true }),
         new Date(),
       ),

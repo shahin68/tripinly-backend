@@ -50,16 +50,18 @@ describe('spot rules', () => {
     expect(isAlmostHot(0, 1)).toBe(false);
   });
 
-  it('runs the week after the first spot, and never when it is 0 days', () => {
-    const first = new Date('2026-11-01T00:00:00Z');
-    expect(shareWaitDays(null, 7, first)).toBeNull();
-    expect(shareWaitDays(first, 0, first)).toBeNull();
-    expect(
-      shareWaitDays(first, 7, new Date(first.getTime() + 6 * DAY_MS)),
-    ).toBe(7);
-    expect(
-      shareWaitDays(first, 7, new Date(first.getTime() + 7 * DAY_MS)),
-    ).toBeNull();
+  it("allows one spot in the account's first days, counted from signing up", () => {
+    const joined = new Date('2026-11-01T00:00:00Z');
+    const day = (n: number) => new Date(joined.getTime() + n * DAY_MS);
+    // No spot yet: the first one goes at once.
+    expect(shareWaitDays(null, joined, 7, joined)).toBeNull();
+    // First spot on day 2: the days left until the account is a week old.
+    expect(shareWaitDays(day(2), joined, 7, day(2))).toBe(5);
+    expect(shareWaitDays(day(2), joined, 7, day(6.5))).toBe(1);
+    expect(shareWaitDays(day(2), joined, 7, day(7))).toBeNull();
+    // First spot on day 8: no wait at all.
+    expect(shareWaitDays(day(8), joined, 7, day(8))).toBeNull();
+    expect(shareWaitDays(day(0), joined, 0, day(0))).toBeNull();
   });
 
   it.each<[PlaceMapState, number, string]>([

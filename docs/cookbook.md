@@ -197,7 +197,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | Variable                            | Default | Range                | What it changes                                                                                                                   |
 | ----------------------------------- | ------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90                 | How long a new spot stays on the map to gather flames. **Also on the worker** (its 15-minute check uses it)                       |
-| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | After a person's first spot goes on the map, how long until they can share the next one                                           |
+| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | A new account's first days: one spot on the map until the account is this old, then no wait                                      |
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)     | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown                     |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168                | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…". **Also on the worker** |
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                                         |
@@ -389,8 +389,9 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
 1. **The check.** Before it goes on the map we look within `APP_SPOT_NEARBY_CHECK_METERS` for spots with a similar
    name. If there are some, the app shows them ("Please check if your spot already exists"); the maker uses one or
    says theirs is new.
-2. **The limits.** A person's first spot goes on the map at once. The next one waits `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS`
-   after the first (the app greys the switch with a short note). After that the only limit is the hidden cap
+2. **The limits.** A person's first spot goes on the map at once. A new account shares only that one spot until it
+   is `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` old, counted from signing up (the app greys the switch with a short note);
+   an older account never waits. After that the only limit is the hidden cap
    (`APP_SPOT_MAP_CAP` in `APP_SPOT_MAP_COOLDOWN_HOURS`); over it the spot stays private in the trip.
 3. **New on the map.** For `APP_SPOT_TRIAL_DAYS` everyone sees it with a small flame badge and can give it flames.
    The maker's own flame never counts. The days run from its first share and never restart: switching Public off
