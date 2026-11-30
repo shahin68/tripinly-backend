@@ -593,6 +593,7 @@ Production is a second Railway environment with its own database, Redis, bucket,
 goes live (tracked in the release checklist):
 
 - Set `DEPLOY_ENV=production`; leave `DEV_AUTH_ENABLED` and `DEV_ACCOUNTS_PRO` off (the api refuses them anyway).
+- Spot limits back from staging's testing values: `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` 7 (Shahin set 0 on staging, 2026-11-30, so testers can share many spots in their first week), `APP_SPOT_MAP_CAP` 20 on the api, `APP_SPOT_PUSH_COOLDOWN_DAYS` 14 on the worker. Staging goes back to these too when it is reset after the release.
 - Domain: `APP_LINK_BASE_URL`, app links, the invite page, Resend's sending domain.
 - Apple: Developer Program, Sign in with Apple (`APPLE_*`), the APNs key in Firebase.
 - RevenueCat: real App Store and Play products, production public keys in the apps.
