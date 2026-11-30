@@ -22,6 +22,7 @@ import { photoKeys } from '../photos/photo-keys';
 import { BlocksService } from '../moderation/blocks.service';
 import { likedAmong } from '../social/liked';
 import { TripAccessService } from '../trips/trip-access.service';
+import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
 import {
   USER_SUMMARY_SELECT,
   toUserSummary,
@@ -647,6 +648,7 @@ export class PlacesService {
         leftMapFrom: true,
         hiddenReason: true,
         sparkUntil: true,
+        spotDeletedAt: true,
         createdAt: true,
         brand: {
           select: { id: true, name: true, wikidataId: true, logoHash: true },
@@ -667,25 +669,26 @@ export class PlacesService {
       commons,
       addedBy,
       tripCount,
+      topTrips,
       mySpot,
     ] = await Promise.all([
       this.personalize(userId, [toPlaceItem(place, lang, this.brands)]),
       this.placeTripPhotos(userId, place.id),
       this.placeCommonsImages(place.id),
       this.addedBy(userId, place),
-      this.prisma.trip.count({
-        where: {
-          visibility: 'public',
-          hiddenAt: null,
-          owner: {
-            status: 'active',
-            ...BlocksService.notBlockedWith(userId),
-          },
-          markers: { some: { placeId: place.id, hiddenAt: null } },
-        },
+      this.prisma.trip.count({ where: placeTripsWhere(userId, place.id) }),
+      // The covers of the first three on the "In N trips" row, in the trips sheet's order.
+      this.prisma.trip.findMany({
+        where: placeTripsWhere(userId, place.id),
+        orderBy: [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        take: TRIP_COVERS,
+        include: tripSummaryInclude(userId),
       }),
       isMine ? this.mySpot(userId, place) : null,
     ]);
+    const tripCovers = (
+      await toTripSummaries(this.prisma, this.storage, userId, topTrips)
+    ).flatMap((trip) => trip.coverThumbUrl ?? []);
     return {
       ...item,
       source: place.source,
@@ -706,10 +709,12 @@ export class PlacesService {
           : [...commons, ...tripPhotos],
       address: placeAddress(tags),
       tripCount,
+      tripCovers,
       addedBy,
       description: place.source === 'user' ? place.description : null,
       isMine,
       mySpot,
+      spotDeleted: place.spotDeletedAt !== null,
       attribution:
         place.source === 'osm' || place.osmId ? OSM_ATTRIBUTION : null,
     };
@@ -1405,5 +1410,24 @@ export function mySpotOf(
             : null,
     madeAt: place.createdAt.toISOString(),
     tripTitle: options.tripTitle,
+  };
+}
+
+/** How many trip covers place details carry for the "In N trips" row. */
+const TRIP_COVERS = 3;
+
+/**
+ * Public, visible trips with a visible stop at [placeId], not of people with a
+ * block with [userId] either way: what "In N trips" counts and lists.
+ */
+function placeTripsWhere(
+  userId: string,
+  placeId: string,
+): Prisma.TripWhereInput {
+  return {
+    visibility: 'public',
+    hiddenAt: null,
+    owner: { status: 'active', ...BlocksService.notBlockedWith(userId) },
+    markers: { some: { placeId, hiddenAt: null } },
   };
 }

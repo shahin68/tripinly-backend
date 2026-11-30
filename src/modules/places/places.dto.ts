@@ -938,6 +938,13 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
   tripCount: number;
 
   @ApiProperty({
+    type: [String],
+    description:
+      "Cover thumbnails of the first three of those trips, most liked first (the 'In N trips' row); trips without a cover are left out",
+  })
+  tripCovers: string[];
+
+  @ApiProperty({
     type: UserSummaryDto,
     nullable: true,
     description:
@@ -962,6 +969,12 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
     description: 'Only for the maker of a custom spot; null for everyone else',
   })
   mySpot: MySpotDto | null;
+
+  @ApiProperty({
+    description:
+      "The spot's maker deleted it: this is the copy that keeps other people's stops. No one can edit it or put it on the map, and it goes for good once its last stop is removed (added 2026-11-30)",
+  })
+  spotDeleted: boolean;
 
   @ApiProperty({
     type: String,

@@ -147,7 +147,7 @@ describe('Account deletion and export (integration)', () => {
       ).toBe('active');
     });
 
-    it("deletes every spot the maker made, leaving others' stops as plain stops", async () => {
+    it("deletes every spot the maker made, leaving others' stops on a copy nobody can edit", async () => {
       const alice = await onboardedUser(app, 'alice');
       const bob = await onboardedUser(app, 'bob');
       const aliceTrip = await createTrip(alice, 'Vienna');
@@ -184,7 +184,8 @@ describe('Account deletion and export (integration)', () => {
         name: 'Benchie',
         source: 'user',
         mapState: 'private',
-        createdById: bob.userId,
+        createdById: null,
+        spotDeletedAt: expect.any(Date),
         description: null,
       });
       expect(

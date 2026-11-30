@@ -21,12 +21,16 @@ import type {
 } from './notification-types';
 import { COMMENT_TYPES, SPOT_TYPES, shownActorIds } from './notification-types';
 import { StorageService } from '../../common/storage/storage.service';
+import {
+  type PlaceCover,
+  PlaceCoversService,
+} from '../places/place-covers.service';
 
 export interface RenderContext {
   actors: Map<string, UserSummaryDto>;
   trips: Map<string, { id: string; title: string }>;
-  /** Custom spots of spot notices, by place id: whether the maker can Retry it now. */
-  spots: Map<string, { canRetrial: boolean }>;
+  /** Custom spots of spot notices, by place id: whether the maker can Retry it now, and its image. */
+  spots: Map<string, { canRetrial: boolean; coverThumbUrl: string | null }>;
 }
 
 const SPOT_TYPE_SET: ReadonlySet<string> = new Set(SPOT_TYPES);
@@ -62,6 +66,7 @@ export class NotificationRenderer {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly config: ConfigService<Env, true>,
+    private readonly covers: PlaceCoversService,
   ) {}
 
   async context(rows: Notification[]): Promise<RenderContext> {
@@ -73,7 +78,9 @@ export class NotificationRenderer {
       if (row.tripId) tripIds.add(row.tripId);
       if (row.placeId && SPOT_TYPE_SET.has(row.type)) spotIds.add(row.placeId);
     }
-    const [actors, trips, spots] = await Promise.all([
+    // Every row is the same person's: the spot's image as its maker sees it on the map.
+    const recipientId = rows[0]?.recipientId;
+    const [actors, trips, spots, covers] = await Promise.all([
       actorIds.size
         ? this.prisma.user.findMany({
             where: { id: { in: [...actorIds] } },
@@ -92,6 +99,9 @@ export class NotificationRenderer {
             select: { id: true, mapState: true, retrialsUsed: true },
           })
         : [],
+      spotIds.size && recipientId
+        ? this.covers.coversOf(recipientId, [...spotIds])
+        : new Map<string, PlaceCover>(),
     ]);
     const maxRetrials = this.config.get('APP_SPOT_MAX_RETRIALS', {
       infer: true,
@@ -107,6 +117,7 @@ export class NotificationRenderer {
           {
             canRetrial:
               spot.mapState === 'off_map' && spot.retrialsUsed < maxRetrials,
+            coverThumbUrl: covers.get(spot.id)?.thumbUrl ?? null,
           },
         ]),
       ),

@@ -168,24 +168,24 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 
 All optional. A value outside its range stops the boot, so check the range first.
 
-| Variable                        | Default | Range     | App | What it changes                                               |
-| ------------------------------- | ------- | --------- | --- | ------------------------------------------------------------- |
-| `APP_PLACES_REFRESH_SECONDS`    | 300     | ≥ 10      | ✓   | How old a map square's places get before the app reloads them |
-| `APP_PHOTO_MAX_EDGE_PX`         | 2560    | 1024–4096 | ✓   | Longest photo edge the app uploads (bigger = more R2 storage) |
-| `APP_PHOTO_JPEG_QUALITY`        | 85      | 50–100    | ✓   | JPEG quality of uploads                                       |
-| `APP_PHOTO_PARALLEL_UPLOADS`    | 2       | 1–4       | ✓   | Photos uploaded at once                                       |
-| `APP_PIN_LARGE_MIN_PROMINENCE`  | 95      | 0–100     | ✓   | Prominence from which a pin is largest                        |
-| `APP_PIN_MEDIUM_MIN_PROMINENCE` | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                   |
-| `APP_MAP_MAX_PINS`              | 150     | 20–1000   | ✓   | Most place pins on the map at once                            |
-| `APP_PHOTO_PIN_MIN_PROMINENCE`  | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo      |
-| `APP_MAP_MAX_PHOTO_PINS`        | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)         |
-| `APP_PIN_DOT_BELOW_ZOOM`        | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                          |
-| `APP_AROUND_MAX_PINS`           | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring          |
-| `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches          |
-| `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                       |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a) |
-| `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                         |
-| `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's "near me"                                 |
+| Variable                        | Default | Range     | App | What it changes                                                                       |
+| ------------------------------- | ------- | --------- | --- | ------------------------------------------------------------------------------------- |
+| `APP_PLACES_REFRESH_SECONDS`    | 300     | ≥ 10      | ✓   | How old a map square's places get before the app reloads them                         |
+| `APP_PHOTO_MAX_EDGE_PX`         | 2560    | 1024–4096 | ✓   | Longest photo edge the app uploads (bigger = more R2 storage)                         |
+| `APP_PHOTO_JPEG_QUALITY`        | 85      | 50–100    | ✓   | JPEG quality of uploads                                                               |
+| `APP_PHOTO_PARALLEL_UPLOADS`    | 2       | 1–4       | ✓   | Photos uploaded at once                                                               |
+| `APP_PIN_LARGE_MIN_PROMINENCE`  | 95      | 0–100     | ✓   | Prominence from which a pin is largest                                                |
+| `APP_PIN_MEDIUM_MIN_PROMINENCE` | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                                           |
+| `APP_MAP_MAX_PINS`              | 150     | 20–1000   | ✓   | Most place pins on the map at once                                                    |
+| `APP_PHOTO_PIN_MIN_PROMINENCE`  | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                              |
+| `APP_MAP_MAX_PHOTO_PINS`        | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                 |
+| `APP_PIN_DOT_BELOW_ZOOM`        | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                  |
+| `APP_AROUND_MAX_PINS`           | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring                                  |
+| `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches                                  |
+| `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                                               |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker** |
+| `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                                                 |
+| `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's "near me"                                                         |
 
 "Showing more photos on pins" (which of these to turn, biggest effect first) is in `docs/deploy/railway-staging.md`.
 
@@ -194,22 +194,22 @@ All optional. A value outside its range stops the boot, so check the range first
 All optional with safe defaults; what each rule does is in section 8a. None is sent to the apps except
 `APP_SPOT_DESCRIPTION_MAX_CHARS` (as `spotDescriptionMaxChars`); the apps never see the numbers behind the limits.
 
-| Variable                            | Default | Range                | What it changes                                                                                               |
-| ----------------------------------- | ------- | -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90                 | How long a new spot stays on the map to gather flames. **Also on the worker** (its 15-minute check uses it)   |
-| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | After a person's first spot goes on the map, how long until they can share the next one                       |
-| `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)     | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown |
-| `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168                | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…"     |
-| `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                     |
-| `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000              | Longest spot description. App: `spotDescriptionMaxChars`                                                      |
-| `APP_SPOT_MAX_RETRIALS`             | 1       | 0–5 (0 = none)       | How many times a maker can give a spot that left the map one more round                                       |
-| `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90 (0 = all count) | Reports from accounts younger than this don't count toward hiding (they still reach the admin queue)          |
-| `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100                | Counted reports that hide a spot or photo                                                                     |
-| `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20                 | Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker    |
-| `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20                 | Hidden spots or photos (strikes) that suspend the maker                                                       |
-| `APP_MAP_STRIKE_EXPIRY_DAYS`        | 365     | 30–3650              | How long a strike counts                                                                                      |
-| `APP_APPEAL_MAX_CHARS`              | 300     | 50–1000              | Longest appeal message (spots, photos, suspended accounts)                                                    |
-| `APP_REPORT_NOTE_MAX_CHARS`         | 1000    | 50–1000              | Longest note on a report                                                                                      |
+| Variable                            | Default | Range                | What it changes                                                                                                                   |
+| ----------------------------------- | ------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90                 | How long a new spot stays on the map to gather flames. **Also on the worker** (its 15-minute check uses it)                       |
+| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | After a person's first spot goes on the map, how long until they can share the next one                                           |
+| `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)     | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown                     |
+| `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168                | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…". **Also on the worker** |
+| `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                                         |
+| `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000              | Longest spot description. App: `spotDescriptionMaxChars`                                                                          |
+| `APP_SPOT_MAX_RETRIALS`             | 1       | 0–5 (0 = none)       | How many times a maker can give a spot that left the map one more round. **Also on the worker**                                   |
+| `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90 (0 = all count) | Reports from accounts younger than this don't count toward hiding (they still reach the admin queue)                              |
+| `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100                | Counted reports that hide a spot or photo                                                                                         |
+| `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20                 | Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker                        |
+| `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20                 | Hidden spots or photos (strikes) that suspend the maker                                                                           |
+| `APP_MAP_STRIKE_EXPIRY_DAYS`        | 365     | 30–3650              | How long a strike counts                                                                                                          |
+| `APP_APPEAL_MAX_CHARS`              | 300     | 50–1000              | Longest appeal message (spots, photos, suspended accounts)                                                                        |
+| `APP_REPORT_NOTE_MAX_CHARS`         | 1000    | 50–1000              | Longest note on a report                                                                                                          |
 
 ### worker only
 
@@ -222,6 +222,9 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_NOTIFICATION_MILESTONES`          | `5,25,100,500,1000,5000`        | ascending counts, up to 20            | The like and flame counts that push, once each; other likes show only in the notification center                                                         |
 | `APP_SPOT_PUSH_COOLDOWN_DAYS`          | 14                              | 1–90                                  | A spot push ("getting hot", "hot spot", "off the map") goes out at most once per spot and kind in this time; a repeat only updates its row in the center |
 | `APP_SPOT_TRIAL_DAYS`                  | 14                              | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                         |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`         | 5                               | 1–100000                              | The same value as on the api: the 15-minute check and the flame pushes use the bar                                                                       |
+| `APP_SPOT_MAP_COOLDOWN_HOURS`          | 24                              | 1–168                                 | The same value as on the api: the 15-minute check clears old shares from the hidden cap's window                                                         |
+| `APP_SPOT_MAX_RETRIALS`                | 1                               | 0–5                                   | The same value as on the api: whether a spot notice in the center still offers Retry                                                                     |
 | `OSM_IMPORT_ENABLED`                   | `false`                         | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                        |
 | `OSM_IMPORT_CRON`                      | `0 3 2 * *`                     | cron, UTC                             | When the monthly import runs                                                                                                                             |
 | `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary` | Geofabrik paths                       | Which regions are imported                                                                                                                               |
@@ -309,7 +312,7 @@ written again on every worker start; the transit builder's is a Railway cron.
 | Wikimedia images and brand logos | daily 04:30, recheck Sundays 05:00, and on every worker start                              | worker, `PLACE_IMAGES_SYNC_ENABLED` | Copies place images and brand logos into R2 at one request a second                                   |
 | Counters rebuild                 | daily 03:40                                                                                | worker                              | Recounts likes, flames, comments, so a missed update can't drift for long                             |
 | Account sweep                    | hourly at :17                                                                              | worker                              | Keeps stuck deletions moving, deletes expired data exports (7 days) and gives up on exports stuck 6 h |
-| Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day                                     |
+| Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day   |
 | Photo cleanup                    | hourly at :17 (only with R2 set)                                                           | worker                              | Removes uploads never finished and failed photos, rows first, then files                              |
 | Public transport timetables      | daily 04:17 (`17 4 * * *`)                                                                 | `transit-builder` cron              | See below                                                                                             |
 
@@ -515,23 +518,23 @@ Notifications → Billing usage alert for R2.
 
 ## 12. Everyday tasks
 
-| Task                                  | How                                                                                                                                                                                                              |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read logs                             | Railway → the service → Deployments → active deployment → **View logs**; the search box filters (`OSM import`, `Place images`, `RevenueCat`). `railway logs` after `railway link`                                |
-| Is it up?                             | `GET /v1/health` (process up) and `GET /v1/health/ready` (database, Redis, migrations); Railway's health check uses the second                                                                                   |
-| Open a shell                          | Railway CLI: `railway login`, `railway link` (project, environment, service), `railway ssh`. On Windows install with `npm install -g @railway/cli --allow-scripts=@railway/cli`; needs an SSH key (`ssh-keygen`) |
-| Look into the database                | `postgres` → add a TCP proxy (port 5432) → DBeaver with that host and port and the `POSTGRES_*` values. Railway shows no Data tab for the PostGIS template                                                       |
-| Smoke test after a big change         | `DEV_AUTH_SECRET=<staging value> node scripts/smoke-test.mjs https://<api host>`: health, sign-in, trip, live event, photo, route; every line ✓                                                                  |
-| Reset the test accounts               | `node scripts/seed-test-accounts.mjs https://<api host>` (same secret): `tester` and `tester2` with three known trips. On Windows `cmd`: `set DEV_AUTH_SECRET=<value>` on its own line first                     |
-| Publish the legal placeholders (once) | `railway ssh -- npm run db:seed` on the api                                                                                                                                                                      |
-| Make someone an admin                 | In SQL: `UPDATE users SET role = 'admin' WHERE username = '<name>';` Admins use Swagger (`/v1/docs`) for the admin endpoints below                                                                               |
-| Review reports                        | `GET /v1/admin/reports` (oldest first), then `PATCH /v1/admin/reports/{id}` with `dismiss`, `hide_content`, `delete_content` or `suspend_user`; every action is logged                                           |
-| Strike or suspend anyone              | `POST /v1/admin/users/{id}/strike` with `{ "reason": "spam", "note": "…" }` (the third counting strike suspends), or `POST /v1/admin/users/{id}/suspend` with `{ "note": "…" }`; any time, no report needed, both logged|
-| Fix a brand                           | `POST /v1/admin/brands`, `PUT`/`DELETE /v1/admin/brands/{id}/logo`, `PUT /v1/admin/places/{id}/brand`                                                                                                            |
-| Rotate a secret                       | Project files `guides/railway-key-rotation-2026-10.md`, one section per secret (Postgres, Redis, JWT, encryption, R2, ORS, Firebase, RevenueCat)                                                                 |
-| Roll back a deploy                    | Railway → the service → Deployments → an older one → **Redeploy**. Migrations only go forward, so roll back code only when the newer migration is harmless to the old code                                       |
-| Roll back the transit package         | `docs/deploy/transit.md`, Rollback                                                                                                                                                                               |
-| A user's data or deletion             | The app does both (Settings). Export: ZIP in R2 for 7 days, emailed once Resend is live. Deletion removes everything, the RevenueCat customer included                                                           |
+| Task                                  | How                                                                                                                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Read logs                             | Railway → the service → Deployments → active deployment → **View logs**; the search box filters (`OSM import`, `Place images`, `RevenueCat`). `railway logs` after `railway link`                                        |
+| Is it up?                             | `GET /v1/health` (process up) and `GET /v1/health/ready` (database, Redis, migrations); Railway's health check uses the second                                                                                           |
+| Open a shell                          | Railway CLI: `railway login`, `railway link` (project, environment, service), `railway ssh`. On Windows install with `npm install -g @railway/cli --allow-scripts=@railway/cli`; needs an SSH key (`ssh-keygen`)         |
+| Look into the database                | `postgres` → add a TCP proxy (port 5432) → DBeaver with that host and port and the `POSTGRES_*` values. Railway shows no Data tab for the PostGIS template                                                               |
+| Smoke test after a big change         | `DEV_AUTH_SECRET=<staging value> node scripts/smoke-test.mjs https://<api host>`: health, sign-in, trip, live event, photo, route; every line ✓                                                                          |
+| Reset the test accounts               | `node scripts/seed-test-accounts.mjs https://<api host>` (same secret): `tester` and `tester2` with three known trips. On Windows `cmd`: `set DEV_AUTH_SECRET=<value>` on its own line first                             |
+| Publish the legal placeholders (once) | `railway ssh -- npm run db:seed` on the api                                                                                                                                                                              |
+| Make someone an admin                 | In SQL: `UPDATE users SET role = 'admin' WHERE username = '<name>';` Admins use Swagger (`/v1/docs`) for the admin endpoints below                                                                                       |
+| Review reports                        | `GET /v1/admin/reports` (oldest first), then `PATCH /v1/admin/reports/{id}` with `dismiss`, `hide_content`, `delete_content` or `suspend_user`; every action is logged                                                   |
+| Strike or suspend anyone              | `POST /v1/admin/users/{id}/strike` with `{ "reason": "spam", "note": "…" }` (the third counting strike suspends), or `POST /v1/admin/users/{id}/suspend` with `{ "note": "…" }`; any time, no report needed, both logged |
+| Fix a brand                           | `POST /v1/admin/brands`, `PUT`/`DELETE /v1/admin/brands/{id}/logo`, `PUT /v1/admin/places/{id}/brand`                                                                                                                    |
+| Rotate a secret                       | Project files `guides/railway-key-rotation-2026-10.md`, one section per secret (Postgres, Redis, JWT, encryption, R2, ORS, Firebase, RevenueCat)                                                                         |
+| Roll back a deploy                    | Railway → the service → Deployments → an older one → **Redeploy**. Migrations only go forward, so roll back code only when the newer migration is harmless to the old code                                               |
+| Roll back the transit package         | `docs/deploy/transit.md`, Rollback                                                                                                                                                                                       |
+| A user's data or deletion             | The app does both (Settings). Export: ZIP in R2 for 7 days, emailed once Resend is live. Deletion removes everything, the RevenueCat customer included                                                                   |
 
 ---
 

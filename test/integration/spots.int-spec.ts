@@ -10,6 +10,8 @@ import {
 } from '../utils/auth-helpers';
 import { api, type TripBody } from '../utils/api';
 import { createTestApp } from '../utils/create-test-app';
+import { readyPhoto } from '../utils/photos';
+import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 
 const SPOT = { lat: 48.2, lng: 16.37 };
 /** About 40 m from SPOT: inside the similar-spot check (50 m), outside the 30 m name match. */
@@ -39,7 +41,7 @@ describe('Custom spots on the map (integration)', () => {
   let trip: TripBody;
 
   beforeAll(async () => {
-    app = await createTestApp();
+    app = await createTestApp({ imports: [PhotoProcessingModule] });
     prisma = app.get(PrismaService);
     as = api(app).as;
   });
@@ -169,6 +171,41 @@ describe('Custom spots on the map (integration)', () => {
       expect(me.body.spotShareWaitDays).toBe(7);
     });
 
+    it("gives another trip's stop at a spot its photo, the globe only on the maker's trip", async () => {
+      const privateTrip = await createTrip(alice, 'private');
+      const { body: made } = await addStop(alice, privateTrip.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+        putOnMap: true,
+        newSpotConfirmed: true,
+      }).expect(201);
+      await readyPhoto(app, alice, made.id as string);
+      const placeId = made.placeId as string;
+      expect((await place(placeId)).mapState).toBe('spark');
+
+      const bobsTrip = await createTrip(bob, 'private');
+      const { body: bobs } = await addStop(bob, bobsTrip.days[0].id, {
+        placeId,
+      }).expect(201);
+      expect(bobs.coverThumbUrl).toEqual(expect.any(String));
+      expect(bobs.spotOnMap).toBe(false);
+      const bobsView = await as(bob)
+        .get(`/v1/trips/${bobsTrip.id}`)
+        .expect(200);
+      expect(bobsView.body.days[0].markers[0]).toMatchObject({
+        placeId,
+        coverThumbUrl: expect.any(String),
+        spotOnMap: false,
+      });
+      const alicesView = await as(alice)
+        .get(`/v1/trips/${privateTrip.id}`)
+        .expect(200);
+      expect(alicesView.body.days[0].markers[0].spotOnMap).toBe(true);
+      // Spot by shows on the spot to everyone while it is on the map.
+      const seen = await as(bob).get(`/v1/places/${placeId}`).expect(200);
+      expect(seen.body.addedBy).toMatchObject({ id: alice.userId });
+    });
+
     it('checks similar spots nearby before another one goes on the map', async () => {
       const placeId = await aliceSpot();
       const bobsTrip = await createTrip(bob, 'public');
@@ -282,7 +319,7 @@ describe('Custom spots on the map (integration)', () => {
       expect(saved.mapState).toBe('private');
     });
 
-    it('deletes my spot for everyone; my stops go, others keep theirs as plain stops', async () => {
+    it('deletes my spot for everyone; my stops go, others keep theirs on a copy nobody can edit or share', async () => {
       const placeId = await aliceSpot();
       const bobsTrip = await createTrip(bob, 'public');
       const bobsStop = await addStop(bob, bobsTrip.days[0].id, {
@@ -304,10 +341,38 @@ describe('Custom spots on the map (integration)', () => {
       });
       expect(kept.place).toMatchObject({
         name: 'Benchie',
-        createdById: bob.userId,
+        createdById: null,
         mapState: 'private',
+        spotDeletedAt: expect.any(Date),
       });
       await as(alice).delete(`/v1/places/${placeId}`).expect(404);
+
+      // Bob can't make it his: no Edit spot, no Public, the details say why.
+      const copyId = kept.placeId;
+      const details = await as(bob).get(`/v1/places/${copyId}`).expect(200);
+      expect(details.body).toMatchObject({
+        spotDeleted: true,
+        isMine: false,
+        mySpot: null,
+      });
+      await as(bob)
+        .patch(`/v1/places/${copyId}`)
+        .send({ name: 'Mine now', public: true })
+        .expect(404);
+      await as(bob)
+        .post(`/v1/places/${copyId}/publish`)
+        .send({ confirmed: true })
+        .expect(404);
+      await as(bob).delete(`/v1/places/${copyId}`).expect(404);
+      expect((await place(copyId)).mapState).toBe('private');
+
+      // It goes for good with its last stop.
+      await as(bob)
+        .delete(`/v1/markers/${bobsStop.body.id as string}`)
+        .expect(204);
+      expect(await prisma.place.findUnique({ where: { id: copyId } })).toBe(
+        null,
+      );
     });
 
     it('never refuses an old app: without putOnMap the spot stays private', async () => {
@@ -439,7 +504,17 @@ describe('Custom spots on the map (integration)', () => {
             spot: unknown;
           }[]
         ).find((item) => item.type === 'spot_left_map')?.spot;
-      expect(await rowSpot()).toEqual({ placeId, canRetrial: true });
+      expect(await rowSpot()).toEqual({
+        placeId,
+        canRetrial: true,
+        coverThumbUrl: null,
+      });
+      // The row shows the spot's image once it has one, as its pin does.
+      const stop = await prisma.marker.findFirstOrThrow({ where: { placeId } });
+      await readyPhoto(app, alice, stop.id);
+      expect(await rowSpot()).toMatchObject({
+        coverThumbUrl: expect.any(String),
+      });
       const waiting = await as(alice)
         .post(`/v1/places/${placeId}/retrial`)
         .expect(403);
@@ -456,7 +531,7 @@ describe('Custom spots on the map (integration)', () => {
         state: 'new',
         canRetrial: false,
       });
-      expect(await rowSpot()).toEqual({ placeId, canRetrial: false });
+      expect(await rowSpot()).toMatchObject({ placeId, canRetrial: false });
 
       await prisma.place.update({
         where: { id: placeId },

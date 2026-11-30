@@ -7020,7 +7020,7 @@
           },
           "spotOnMap": {
             "type": "boolean",
-            "description": "The stop's custom spot is on the public map (new or hot): the globe marks on the stop card, plan chip, Photos sheet and pin. False for OSM places"
+            "description": "The stop's custom spot is on the public map (new or hot) and its maker is on this trip: the globe marks on the stop card, plan chip, Photos sheet and pin, which the app shows to the trip's people only. False for OSM places and on other people's trips with the spot (Shahin, 2026-11-30)"
           },
           "spotHidden": {
             "type": "boolean",
@@ -8459,6 +8459,13 @@
             "type": "number",
             "description": "Public, visible trips with a visible stop here, not counting trips of people with a block with you either way"
           },
+          "tripCovers": {
+            "description": "Cover thumbnails of the first three of those trips, most liked first (the 'In N trips' row); trips without a cover are left out",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "addedBy": {
             "nullable": true,
             "description": "Who made this custom spot, credited as 'Spot by': set while it is on the map (new or hot) or in one of their public trips, never for someone with a block either way or a suspended account. Null for OSM places",
@@ -8487,6 +8494,10 @@
                 "$ref": "#/components/schemas/MySpotDto"
               }
             ]
+          },
+          "spotDeleted": {
+            "type": "boolean",
+            "description": "The spot's maker deleted it: this is the copy that keeps other people's stops. No one can edit it or put it on the map, and it goes for good once its last stop is removed (added 2026-11-30)"
           },
           "attribution": {
             "type": "string",
@@ -8519,10 +8530,12 @@
           "images",
           "address",
           "tripCount",
+          "tripCovers",
           "addedBy",
           "description",
           "isMine",
           "mySpot",
+          "spotDeleted",
           "attribution"
         ]
       },
@@ -9924,11 +9937,17 @@
           "canRetrial": {
             "type": "boolean",
             "description": "Off the map with its Retry left right now (as mySpot.canRetrial): show Retry on the row"
+          },
+          "coverThumbUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The spot's image on its row, as on its map pin; signed, valid ≥ 1 h (added 2026-11-30)"
           }
         },
         "required": [
           "placeId",
-          "canRetrial"
+          "canRetrial",
+          "coverThumbUrl"
         ]
       },
       "NotificationDto": {
