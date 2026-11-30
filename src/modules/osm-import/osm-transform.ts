@@ -8,7 +8,7 @@ import { representativePoint, type Geometry } from './geometry';
  * and docs/knowledge/10-maps-places-routing.md.
  */
 export const OSMIUM_TAG_FILTERS = [
-  'nwr/amenity=cafe,ice_cream,restaurant,food_court,fast_food,bar,pub,biergarten,nightclub,theatre,cinema,arts_centre,marketplace,ferry_terminal,bus_station,place_of_worship,doctors,clinic,dentist,hospital,pharmacy,public_bath,library',
+  'nwr/amenity=cafe,ice_cream,restaurant,food_court,fast_food,bar,pub,biergarten,nightclub,theatre,cinema,arts_centre,marketplace,ferry_terminal,bus_station,place_of_worship,doctors,clinic,dentist,hospital,pharmacy,public_bath,library,school,college,university,townhall,post_office,embassy',
   'nwr/shop=coffee,bakery,pastry,confectionery,mall,department_store,supermarket,convenience,greengrocer,clothes,shoes,boutique,jewelry,bag,watches,fashion_accessories,cosmetics,perfumery',
   'nwr/tourism=viewpoint,attraction,zoo,theme_park,aquarium,museum,gallery,artwork,hotel,hostel,guest_house,camp_site,caravan_site',
   'nwr/historic',
@@ -17,6 +17,7 @@ export const OSMIUM_TAG_FILTERS = [
   'nwr/railway=station',
   'nwr/aeroway=aerodrome',
   'nwr/craft=winery',
+  'nwr/office=government,diplomatic',
 ];
 
 type Tags = Record<string, string>;
@@ -157,6 +158,22 @@ export const CATEGORY_RULES: readonly CategoryRule[] = [
     category: 'landmark',
     // Only notable places of worship; every village chapel would flood the map.
     when: (tags) => Boolean(tags.tourism || tags.historic || tags.wikidata),
+  },
+  // Every school and public office, so search pins them (Shahin, 2026-11-30); they rank last when the map fills.
+  {
+    key: 'amenity',
+    values: ['school', 'college', 'university'],
+    category: 'education',
+  },
+  {
+    key: 'amenity',
+    values: ['townhall', 'post_office', 'embassy'],
+    category: 'public_office',
+  },
+  {
+    key: 'office',
+    values: ['government', 'diplomatic'],
+    category: 'public_office',
   },
 ];
 

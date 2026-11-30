@@ -75,6 +75,8 @@ export const PLACE_CATEGORIES = [
   'rental',
   'photo_spot',
   'romantic',
+  'education',
+  'public_office',
 ] as const;
 
 export class LocationDto {

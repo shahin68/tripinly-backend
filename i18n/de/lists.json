@@ -37,7 +37,9 @@
     "toilets": "Toiletten",
     "rental": "Verleih",
     "photo_spot": "Fotospot",
-    "romantic": "Romantischer Ort"
+    "romantic": "Romantischer Ort",
+    "education": "Bildung",
+    "public_office": "Amt & Behörde"
   },
   "reasons": {
     "spam": "Spam",

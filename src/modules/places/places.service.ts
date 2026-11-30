@@ -1320,11 +1320,12 @@ export function osmPinsFilter(enabled: boolean): Prisma.Sql {
   return enabled ? Prisma.empty : Prisma.sql`AND p.source <> 'osm'`;
 }
 
-/** Sights before parks before food and drink. */
+/** Sights before parks before food and drink, schools and public offices last. */
 export function categoryPriority(): Prisma.Sql {
   return Prisma.sql`CASE
     WHEN p.category IN ('attraction', 'museum', 'historic', 'landmark', 'viewpoint', 'zoo') THEN 0
     WHEN p.category IN ('park', 'nature', 'beach') THEN 1
+    WHEN p.category IN ('education', 'public_office') THEN 3
     ELSE 2 END`;
 }
 

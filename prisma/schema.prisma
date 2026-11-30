@@ -384,6 +384,8 @@ enum PlaceCategory {
   rental
   photo_spot
   romantic
+  education
+  public_office
 }
 
 enum PlaceSource {

@@ -56,6 +56,14 @@ describe('categoryFor', () => {
     [{ tourism: 'hotel', historic: 'building' }, 'historic'],
     [{ amenity: 'place_of_worship', wikidata: 'Q1' }, 'landmark'],
     [{ amenity: 'place_of_worship', historic: 'church' }, 'historic'],
+    [{ amenity: 'school' }, 'education'],
+    [{ amenity: 'university' }, 'education'],
+    [{ amenity: 'townhall' }, 'public_office'],
+    [{ amenity: 'post_office' }, 'public_office'],
+    [{ office: 'government' }, 'public_office'],
+    [{ office: 'diplomatic' }, 'public_office'],
+    // A school in a historic building is historic, like the hotel.
+    [{ amenity: 'school', historic: 'building' }, 'historic'],
     // First match wins: a historic restaurant is a restaurant.
     [{ amenity: 'restaurant', historic: 'building' }, 'restaurant'],
   ])('maps %j to %s', (tags, category) => {
@@ -73,6 +81,8 @@ describe('categoryFor', () => {
     [{ amenity: 'toilets' }],
     [{ aeroway: 'aerodrome' }],
     [{ historic: 'no' }],
+    [{ amenity: 'kindergarten' }],
+    [{ office: 'company' }],
   ])('skips %j', (tags) => {
     expect(categoryFor(tags)).toBeNull();
   });
