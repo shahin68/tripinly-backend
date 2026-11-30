@@ -5977,6 +5977,11 @@
             "example": 1000,
             "description": "Longest note on a report (APP_REPORT_NOTE_MAX_CHARS)"
           },
+          "spotTrialDays": {
+            "type": "number",
+            "example": 14,
+            "description": "A new spot's days on the map, also after a Retry (APP_SPOT_TRIAL_DAYS): the Retry dialog names them"
+          },
           "placeKinds": {
             "description": "Every place kind in display order, labels in the Accept-Language language. The apps keep it with the config, per language.",
             "type": "array",
@@ -6015,6 +6020,7 @@
           "spotDescriptionMaxChars",
           "appealMaxChars",
           "reportNoteMaxChars",
+          "spotTrialDays",
           "placeKinds",
           "explorePeriods",
           "reportReasons"

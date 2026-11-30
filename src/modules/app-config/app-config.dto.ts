@@ -201,6 +201,13 @@ export class AppConfigDto {
   reportNoteMaxChars!: number;
 
   @ApiProperty({
+    example: 14,
+    description:
+      "A new spot's days on the map, also after a Retry (APP_SPOT_TRIAL_DAYS): the Retry dialog names them",
+  })
+  spotTrialDays!: number;
+
+  @ApiProperty({
     type: [PlaceKindDto],
     description:
       'Every place kind in display order, labels in the Accept-Language language. The apps keep it with the config, per language.',
