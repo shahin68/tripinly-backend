@@ -20,7 +20,8 @@ export type ProcessOutcome = 'ready' | 'skipped' | 'deleted';
  * Turns an upload into safe images (photo-pipeline skill): checks the real
  * type, applies the EXIF rotation, drops all metadata (GPS included), writes
  * thumb and display WebPs and a clean original, then marks the photo ready.
- * It never becomes the cover by itself: the trip picks one. A profile photo
+ * A stop's first ready photo becomes its cover while none is picked; anyone
+ * who can edit the stop switches it later (Shahin, 2026-11-30). A profile photo
  * becomes its uploader's avatar. Safe to run twice.
  */
 @Injectable()
@@ -126,7 +127,41 @@ export class PhotoProcessingService {
         photo.tripId ?? undefined,
       ),
     );
+    if (photo.markerId)
+      await this.coverIfNone(
+        photo.markerId,
+        photoId,
+        photo.uploaderId,
+        photo.tripId,
+      );
     return 'ready';
+  }
+
+  /**
+   * The stop's first ready photo is its cover until someone picks another
+   * (Shahin, 2026-11-30): the pin shows it without a pick. One wins when two
+   * finish at once.
+   */
+  private async coverIfNone(
+    markerId: string,
+    photoId: string,
+    uploaderId: string,
+    tripId: string | null,
+  ): Promise<void> {
+    const { count } = await this.prisma.marker.updateMany({
+      where: { id: markerId, coverPhotoId: null, coverImageId: null },
+      data: { coverPhotoId: photoId },
+    });
+    if (count === 0) return;
+    this.events.emit(
+      DomainEvents.MARKER_COVER_CHANGED,
+      domainEvent(
+        DomainEvents.MARKER_COVER_CHANGED,
+        uploaderId,
+        { markerId, photoId },
+        tripId ?? undefined,
+      ),
+    );
   }
 
   /**

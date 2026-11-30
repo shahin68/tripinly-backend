@@ -48,9 +48,6 @@ export class AppConfigController {
       photoPinMinProminence: this.config.get('APP_PHOTO_PIN_MIN_PROMINENCE', {
         infer: true,
       }),
-      photoPinMinHotCount: this.config.get('APP_PHOTO_PIN_MIN_HOT_COUNT', {
-        infer: true,
-      }),
       mapMaxPhotoPins: this.config.get('APP_MAP_MAX_PHOTO_PINS', {
         infer: true,
       }),

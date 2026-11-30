@@ -97,15 +97,13 @@ export const envSchema = z
     APP_MAP_MAX_PINS: z.coerce.number().int().min(20).max(1000).default(150),
     /** Most places Around a pin sends (and the app draws) at once, spread over the ring. */
     APP_AROUND_MAX_PINS: z.coerce.number().int().min(10).max(500).default(150),
-    /** A pin shows its place's photo when the place's prominence is at least this... */
+    /** A pin shows its place's photo when it's a Tripinly place (a spot on the map, or a place with flames) or its prominence is at least this. */
     APP_PHOTO_PIN_MIN_PROMINENCE: z.coerce
       .number()
       .int()
       .min(0)
       .max(100)
       .default(90),
-    /** ...or the place's hot count is at least this. */
-    APP_PHOTO_PIN_MIN_HOT_COUNT: z.coerce.number().int().min(1).default(3),
     /** Most pins drawn with a photo at once, the best ranked first. */
     APP_MAP_MAX_PHOTO_PINS: z.coerce
       .number()

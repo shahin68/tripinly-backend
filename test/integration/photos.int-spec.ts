@@ -149,11 +149,11 @@ describe('Photos (integration)', () => {
       expect(meta.orientation).toBeUndefined();
       expect([meta.width, meta.height]).toEqual([200, 400]);
 
-      // It doesn't become the stop's cover by itself (the place has no image
-      // either), but it is the trip card's image while no stop has a cover.
+      // The stop's first photo becomes its cover by itself (Shahin,
+      // 2026-11-30), so it is the trip card's image too.
       const marker = await as(owner).get(`/v1/markers/${markerId}`).expect(200);
       expect(marker.body).toEqual(
-        expect.objectContaining({ coverPhotoId: null, photoCount: 1 }),
+        expect.objectContaining({ coverPhotoId: photo.id, photoCount: 1 }),
       );
       const list = await as(owner).get('/v1/me/trips').expect(200);
       expect(list.body.items[0].coverPhotoId).toBe(photo.id);
