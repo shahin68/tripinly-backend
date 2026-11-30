@@ -114,6 +114,15 @@ export class PhotoProcessingService {
       );
     }
 
+    // The cover first: an app reloads the stop on photo.ready, and the
+    // uploader's own app skips marker.cover_changed (its actor is them).
+    if (photo.markerId)
+      await this.coverIfNone(
+        photo.markerId,
+        photoId,
+        photo.uploaderId,
+        photo.tripId,
+      );
     const ready = await this.prisma.photo.findUniqueOrThrow({
       where: { id: photoId },
       include: PHOTO_INCLUDE,
@@ -127,13 +136,6 @@ export class PhotoProcessingService {
         photo.tripId ?? undefined,
       ),
     );
-    if (photo.markerId)
-      await this.coverIfNone(
-        photo.markerId,
-        photoId,
-        photo.uploaderId,
-        photo.tripId,
-      );
     return 'ready';
   }
 
