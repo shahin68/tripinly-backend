@@ -1486,6 +1486,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         images: [],
         address: null,
         tripCount: 0,
+        tripCovers: [],
         addedBy: null,
         description: null,
         isMine: false,
@@ -1520,10 +1521,13 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         (await as(viewer).get(`/v1/places/${id}`).expect(200)).body as {
           address: string | null;
           tripCount: number;
+          tripCovers: string[];
         };
+      // Trips without a cover leave no thumbnail on the row.
       expect(await detail(bob)).toMatchObject({
         address: 'Stephansplatz 3, Wien',
         tripCount: 2,
+        tripCovers: [],
       });
       // A block either way leaves the other's trips out.
       await as(bob).post(`/v1/users/${alice.userId}/block`).expect(204);

@@ -8459,6 +8459,13 @@
             "type": "number",
             "description": "Public, visible trips with a visible stop here, not counting trips of people with a block with you either way"
           },
+          "tripCovers": {
+            "description": "Cover thumbnails of the first three of those trips, most liked first (the 'In N trips' row); trips without a cover are left out",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "addedBy": {
             "nullable": true,
             "description": "Who made this custom spot, credited as 'Spot by': set while it is on the map (new or hot) or in one of their public trips, never for someone with a block either way or a suspended account. Null for OSM places",
@@ -8519,6 +8526,7 @@
           "images",
           "address",
           "tripCount",
+          "tripCovers",
           "addedBy",
           "description",
           "isMine",

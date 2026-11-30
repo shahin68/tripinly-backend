@@ -938,6 +938,13 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
   tripCount: number;
 
   @ApiProperty({
+    type: [String],
+    description:
+      "Cover thumbnails of the first three of those trips, most liked first (the 'In N trips' row); trips without a cover are left out",
+  })
+  tripCovers: string[];
+
+  @ApiProperty({
     type: UserSummaryDto,
     nullable: true,
     description:
