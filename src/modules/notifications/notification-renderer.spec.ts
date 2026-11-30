@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { I18nService } from 'nestjs-i18n';
 import { i18nModule } from '../../common/i18n/i18n.config';
+import { PlaceCoversService } from '../places/place-covers.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { Notification } from '../../generated/prisma/client';
@@ -64,6 +65,7 @@ describe('NotificationRenderer', () => {
         { provide: PrismaService, useValue: {} },
         { provide: StorageService, useValue: {} },
         { provide: ConfigService, useValue: {} },
+        { provide: PlaceCoversService, useValue: {} },
       ],
     }).compile();
     await moduleRef.init();
@@ -72,6 +74,7 @@ describe('NotificationRenderer', () => {
       moduleRef.get(PrismaService),
       moduleRef.get(StorageService),
       moduleRef.get(ConfigService),
+      moduleRef.get(PlaceCoversService),
     );
   });
 

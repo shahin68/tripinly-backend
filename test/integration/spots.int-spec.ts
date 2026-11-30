@@ -476,7 +476,17 @@ describe('Custom spots on the map (integration)', () => {
             spot: unknown;
           }[]
         ).find((item) => item.type === 'spot_left_map')?.spot;
-      expect(await rowSpot()).toEqual({ placeId, canRetrial: true });
+      expect(await rowSpot()).toEqual({
+        placeId,
+        canRetrial: true,
+        coverThumbUrl: null,
+      });
+      // The row shows the spot's image once it has one, as its pin does.
+      const stop = await prisma.marker.findFirstOrThrow({ where: { placeId } });
+      await readyPhoto(app, alice, stop.id);
+      expect(await rowSpot()).toMatchObject({
+        coverThumbUrl: expect.any(String),
+      });
       const waiting = await as(alice)
         .post(`/v1/places/${placeId}/retrial`)
         .expect(403);
@@ -493,7 +503,7 @@ describe('Custom spots on the map (integration)', () => {
         state: 'new',
         canRetrial: false,
       });
-      expect(await rowSpot()).toEqual({ placeId, canRetrial: false });
+      expect(await rowSpot()).toMatchObject({ placeId, canRetrial: false });
 
       await prisma.place.update({
         where: { id: placeId },

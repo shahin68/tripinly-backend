@@ -9932,11 +9932,17 @@
           "canRetrial": {
             "type": "boolean",
             "description": "Off the map with its Retry left right now (as mySpot.canRetrial): show Retry on the row"
+          },
+          "coverThumbUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The spot's image on its row, as on its map pin; signed, valid ≥ 1 h (added 2026-11-30)"
           }
         },
         "required": [
           "placeId",
-          "canRetrial"
+          "canRetrial",
+          "coverThumbUrl"
         ]
       },
       "NotificationDto": {

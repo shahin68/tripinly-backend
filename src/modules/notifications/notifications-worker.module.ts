@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { PlaceCoversModule } from '../places/place-covers.module';
 import { BlocksService } from '../moderation/blocks.service';
 import { RealtimeWorkerModule } from '../realtime/realtime-worker.module';
 import { TripAccessService } from '../trips/trip-access.service';
@@ -17,6 +18,7 @@ import { PushService } from './push.service';
 @Module({
   imports: [
     BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE }),
+    PlaceCoversModule,
     RealtimeWorkerModule,
   ],
   providers: [

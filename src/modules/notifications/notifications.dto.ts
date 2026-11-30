@@ -42,6 +42,14 @@ export class NotificationSpotDto {
       'Off the map with its Retry left right now (as mySpot.canRetrial): show Retry on the row',
   })
   canRetrial: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The spot's image on its row, as on its map pin; signed, valid ≥ 1 h (added 2026-11-30)",
+  })
+  coverThumbUrl: string | null;
 }
 
 export class NotificationDto {
@@ -319,7 +327,11 @@ function spotOf(
 ): NotificationSpotDto | null {
   const spot = row.placeId ? context.spots.get(row.placeId) : undefined;
   return row.placeId && spot
-    ? { placeId: row.placeId, canRetrial: spot.canRetrial }
+    ? {
+        placeId: row.placeId,
+        canRetrial: spot.canRetrial,
+        coverThumbUrl: spot.coverThumbUrl,
+      }
     : null;
 }
 
