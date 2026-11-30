@@ -11,7 +11,10 @@ import {
   pickedCover,
   toMarkerDto,
 } from '../markers/markers.dto';
-import type { PlaceCover } from '../places/place-covers.service';
+import type {
+  PlaceCover,
+  PlaceCoversService,
+} from '../places/place-covers.service';
 import { BlocksService } from '../moderation/blocks.service';
 import { thumbUrl, type UrlSigner } from '../photos/photo-keys';
 import { likedAmong } from '../social/liked';
@@ -24,7 +27,7 @@ import type { DestinationDto, TripDto, TripSummaryDto } from './trips.dto';
 
 type Summary = UserSummaryRow;
 
-/** Without a picked cover, the card shows the trip's first photo. */
+/** With no stop image at all, the card shows the trip's first photo. */
 export const TRIP_FIRST_PHOTO = {
   where: { status: 'ready', hiddenAt: null, marker: { hiddenAt: null } },
   orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -155,6 +158,7 @@ export function toTripDto(
       trip.photos[0],
       signer,
       hiddenUserIds,
+      placeCovers,
     ),
     days: trip.days.map((day) => ({
       id: day.id,
@@ -176,35 +180,78 @@ export function toTripDto(
   };
 }
 
-/** The first stop (by day, then position) with a picked cover: the trip's card image. */
+/** The trip's stops (in trip order) with what the card image needs: their covers and how hot their places are. */
 export const TRIP_COVER_MARKER = {
-  where: {
-    hiddenAt: null,
-    OR: [{ coverPhotoId: { not: null } }, { coverImageId: { not: null } }],
-  },
-  orderBy: [{ day: { position: 'asc' } }, { position: 'asc' }],
-  take: 1,
+  where: { hiddenAt: null },
+  orderBy: [{ day: { position: 'asc' } }, { position: 'asc' }, { id: 'asc' }],
   select: {
     id: true,
+    placeId: true,
     coverPhotoId: true,
     coverImageId: true,
     coverPhoto: MARKER_INCLUDE.coverPhoto,
     coverImage: MARKER_INCLUDE.coverImage,
+    place: { select: { popularity: true, prominence: true } },
   },
 } satisfies Prisma.Trip$markersArgs;
 
+type CoverStop = Parameters<typeof pickedCover>[0] & {
+  placeId: string;
+  place: { popularity: number; prominence: number };
+};
+
 /**
- * The trip card's image: the first of [stops] (in trip order) with a picked
- * cover that may show, else [firstPhoto] (`TRIP_FIRST_PHOTO`).
+ * [stops] (in trip order) hottest first: the most flames on the place, then the
+ * highest map rank (QRank prominence, for OSM places without flames), then the
+ * earlier stop. The trip card takes its image from the first one with an image
+ * (Shahin, 2026-11-30).
+ */
+export function hottestFirst<T extends CoverStop>(stops: readonly T[]): T[] {
+  return stops
+    .map((stop, order) => ({ stop, order }))
+    .sort(
+      (a, b) =>
+        b.stop.place.popularity - a.stop.place.popularity ||
+        b.stop.place.prominence - a.stop.place.prominence ||
+        a.order - b.order,
+    )
+    .map(({ stop }) => stop);
+}
+
+/**
+ * The places whose image the card may need: those of the hottest stops down to
+ * the first one with a picked cover, which ends the search (`tripCover`).
+ */
+export function coverCandidatePlaceIds(
+  stops: readonly CoverStop[],
+  signer: UrlSigner,
+  hiddenUserIds: ReadonlySet<string>,
+): string[] {
+  const ids: string[] = [];
+  for (const stop of hottestFirst(stops)) {
+    if (pickedCover(stop, signer, hiddenUserIds)) break;
+    ids.push(stop.placeId);
+  }
+  return ids;
+}
+
+/**
+ * The trip card's image (Shahin, 2026-11-30): the pin image of the trip's
+ * hottest stop that has one (`hottestFirst`), across the whole trip: its picked
+ * cover, else its place's image (`placeCovers`, a photo or Commons). A picked
+ * cover doesn't win over a hotter stop. With no stop image at all,
+ * [firstPhoto] (`TRIP_FIRST_PHOTO`), else none (the app's map icon).
  */
 function tripCover(
-  stops: Parameters<typeof pickedCover>[0][],
+  stops: readonly CoverStop[],
   firstPhoto: { id: string; uploaderId: string } | undefined,
   signer: UrlSigner,
   hiddenUserIds: ReadonlySet<string>,
+  placeCovers: ReadonlyMap<string, PlaceCover>,
 ): { coverPhotoId: string | null; coverThumbUrl: string | null } {
-  for (const stop of stops) {
-    const cover = pickedCover(stop, signer, hiddenUserIds);
+  for (const stop of hottestFirst(stops)) {
+    const cover =
+      pickedCover(stop, signer, hiddenUserIds) ?? placeCovers.get(stop.placeId);
     if (cover) return { coverPhotoId: cover.id, coverThumbUrl: cover.thumbUrl };
   }
   if (firstPhoto && !hiddenUserIds.has(firstPhoto.uploaderId)) {
@@ -232,6 +279,7 @@ export function toTripSummaryDto(
   signer: UrlSigner,
   hiddenUserIds: ReadonlySet<string> = new Set(),
   likedIds: ReadonlySet<string> = new Set(),
+  placeCovers: ReadonlyMap<string, PlaceCover> = new Map(),
 ): TripSummaryDto {
   return {
     id: trip.id,
@@ -241,7 +289,13 @@ export function toTripSummaryDto(
     visibility: trip.visibility,
     owner: toUserSummary(trip.owner, signer),
     role: role ?? 'viewer',
-    ...tripCover(trip.markers, trip.photos[0], signer, hiddenUserIds),
+    ...tripCover(
+      trip.markers,
+      trip.photos[0],
+      signer,
+      hiddenUserIds,
+      placeCovers,
+    ),
     dayCount: trip._count.days,
     markerCount: trip._count.markers,
     editorCount: trip._count.members,
@@ -275,10 +329,11 @@ export function tripSummaryInclude(userId: string) {
 
 type SummaryRow = TripWithCounts & { members: { role: TripRole }[] };
 
-/** Summaries for one viewer: hides covers across blocks and fills likedByMe. */
+/** Summaries for one viewer: hides covers across blocks, fills likedByMe and the card images. */
 export async function toTripSummaries(
   db: Pick<Prisma.TransactionClient, 'block' | 'like'>,
   signer: UrlSigner,
+  covers: Pick<PlaceCoversService, 'coversOf'>,
   userId: string,
   rows: SummaryRow[],
 ): Promise<TripSummaryDto[]> {
@@ -293,7 +348,19 @@ export async function toTripSummaries(
     ),
     likedAmong(db, userId, { type: 'trip', ids: rows.map((row) => row.id) }),
   ]);
+  // Only the places a card may still need: down to each trip's hottest stop with a picked cover.
+  const placeCovers = await covers.coversOf(
+    userId,
+    rows.flatMap((row) => coverCandidatePlaceIds(row.markers, signer, hidden)),
+  );
   return rows.map((row) =>
-    toTripSummaryDto(row, row.members[0]?.role ?? null, signer, hidden, liked),
+    toTripSummaryDto(
+      row,
+      row.members[0]?.role ?? null,
+      signer,
+      hidden,
+      liked,
+      placeCovers,
+    ),
   );
 }

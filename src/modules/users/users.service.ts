@@ -21,6 +21,7 @@ import { ConsentsService } from '../consents/consents.service';
 import { shareWaitDays } from '../places/spot-rules';
 import { FollowsService } from './follows.service';
 import { BlocksService } from '../moderation/blocks.service';
+import { PlaceCoversService } from '../places/place-covers.service';
 import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
 import { ageOn, MINIMUM_AGE, parseCalendarDate, toCalendarDate } from './age';
 import {
@@ -106,6 +107,7 @@ export class UsersService {
     private readonly follows: FollowsService,
     private readonly events: EventEmitter2,
     private readonly config: ConfigService<Env, true>,
+    private readonly covers: PlaceCoversService,
   ) {}
 
   async getMe(userId: string): Promise<MeDto> {
@@ -377,6 +379,7 @@ export class UsersService {
     const dtos = await toTripSummaries(
       this.prisma,
       this.storage,
+      this.covers,
       viewerId,
       rows,
     );

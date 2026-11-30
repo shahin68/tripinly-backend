@@ -410,7 +410,13 @@ export class SpotsService {
       take: limit + 1,
       include: tripSummaryInclude(userId),
     });
-    const dtos = await toTripSummaries(this.prisma, this.storage, userId, rows);
+    const dtos = await toTripSummaries(
+      this.prisma,
+      this.storage,
+      this.covers,
+      userId,
+      rows,
+    );
     const byId = new Map(dtos.map((dto) => [dto.id, dto]));
     return toPage(
       rows,
