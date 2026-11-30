@@ -284,9 +284,13 @@ export class NotificationRenderer {
         const payload = row.payload as unknown as SpotPayload;
         const spot = { ...args, place: payload.placeName };
         const from = payload.leftFrom ?? 'spark';
+        // While its Retry is left, the text says so (Shahin, 2026-11-30).
+        const retry = context.spots.get(payload.placeId)?.canRetrial
+          ? '_retry'
+          : '';
         return {
           title: this.t(`push.spot_left_map.title_${from}`, lang, spot),
-          body: this.t(`push.spot_left_map.body_${from}`, lang, spot),
+          body: this.t(`push.spot_left_map.body_${from}${retry}`, lang, spot),
         };
       }
       case 'appeal_decided': {

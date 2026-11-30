@@ -145,10 +145,12 @@
     "body": "{place} ist jetzt ein Hot Spot. Toller Fund!"
   },
   "spot_left_map": {
-    "title_spark": "{place} ist vorerst nicht auf der Karte",
-    "body_spark": "Teile deine Reise, um Flammen zu sammeln.",
-    "title_hot": "{place} hat sich abgekühlt",
-    "body_hot": "Teile deine Reise, damit er wieder heiß wird."
+    "title_spark": "{place} verlässt die Karte",
+    "body_spark": "Er verschwindet gleich von der Karte. Teile deine Reise, um Flammen zu sammeln.",
+    "body_spark_retry": "Er verschwindet gleich von der Karte. Öffne ihn für einen neuen Versuch oder teile deine Reise, um Flammen zu sammeln.",
+    "title_hot": "{place} kühlt ab",
+    "body_hot": "Er verschwindet gleich von der Karte. Teile deine Reise, damit er wieder heiß wird.",
+    "body_hot_retry": "Er verschwindet gleich von der Karte. Öffne ihn für einen neuen Versuch oder teile deine Reise, damit er wieder heiß wird."
   },
   "spot_hidden": {
     "title": "Dein Spot wurde nach Meldungen ausgeblendet",

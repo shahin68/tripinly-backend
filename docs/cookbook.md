@@ -407,8 +407,8 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    screen (up to `APP_APPEAL_MAX_CHARS`). An admin restores or upholds it on `/v1/admin/appeals`; the answer arrives as a
    row in the notification center (a suspended person gets an email).
 
-**Pushes** to the maker: "Your spot is getting hot", "Your spot is a hot spot on the map", and "<name> is off the map
-for now" or "<name> cooled down". Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
+**Pushes** to the maker: "Your spot is getting hot", "Your spot is a hot spot on the map", and "<name> is leaving the map"
+or "<name> is cooling down" (plus "Open it to retry" while the spot's one Retry is left). Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
 rest (on the map, noticed, hidden, appeal answer) are center only.
 
 **The worker's check** (`spots` queue, cron `*/15 * * * *`, starts with the worker, nothing to switch on) runs every
