@@ -1491,6 +1491,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         description: null,
         isMine: false,
         mySpot: null,
+        spotDeleted: false,
         attribution: '© OpenStreetMap contributors',
       });
     });
