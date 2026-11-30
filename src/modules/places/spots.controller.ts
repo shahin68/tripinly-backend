@@ -111,7 +111,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'Public trips that have this place',
     description:
-      'Most liked first. Not trips of people with a block with me either way, nor hidden or suspended owners. 404 for a place I cannot see.',
+      'Most liked first. Only trips with a stop here that someone other than me added. Not trips of people with a block with me either way, nor hidden or suspended owners. 404 for a place I cannot see.',
   })
   @ApiOkResponse({ type: TripSummaryPageDto })
   trips(

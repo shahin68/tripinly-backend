@@ -933,7 +933,7 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
 
   @ApiProperty({
     description:
-      'Public, visible trips with a visible stop here, not counting trips of people with a block with you either way',
+      'Public, visible trips with a visible stop here that someone other than you added, not counting trips of people with a block with you either way. 0 for a custom spot that is not on the map (new or hot)',
   })
   tripCount: number;
 

@@ -2834,7 +2834,7 @@
     },
     "/v1/places/{id}/trips": {
       "get": {
-        "description": "Most liked first. Not trips of people with a block with me either way, nor hidden or suspended owners. 404 for a place I cannot see.",
+        "description": "Most liked first. Only trips with a stop here that someone other than me added. Not trips of people with a block with me either way, nor hidden or suspended owners. 404 for a place I cannot see.",
         "operationId": "Spots_trips",
         "parameters": [
           {
@@ -8457,7 +8457,7 @@
           },
           "tripCount": {
             "type": "number",
-            "description": "Public, visible trips with a visible stop here, not counting trips of people with a block with you either way"
+            "description": "Public, visible trips with a visible stop here that someone other than you added, not counting trips of people with a block with you either way. 0 for a custom spot that is not on the map (new or hot)"
           },
           "tripCovers": {
             "description": "Cover thumbnails of the first three of those trips, most liked first (the 'In N trips' row); trips without a cover are left out",
@@ -8735,7 +8735,7 @@
           },
           "tripCount": {
             "type": "number",
-            "description": "Public, visible trips with a visible stop here (not counting trips of people with a block with you)"
+            "description": "Public, visible trips with a visible stop here that someone other than you added (not counting trips of people with a block with you)"
           }
         },
         "required": [
