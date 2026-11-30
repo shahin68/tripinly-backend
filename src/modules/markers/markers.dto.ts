@@ -426,6 +426,7 @@ export const MARKER_INCLUDE = {
       source: true,
       category: true,
       popularity: true,
+      prominence: true,
       mapState: true,
       createdById: true,
       markers: { where: PUBLIC_STOP_WHERE, select: { id: true }, take: 1 },

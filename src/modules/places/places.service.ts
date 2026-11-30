@@ -707,7 +707,13 @@ export class PlacesService {
       isMine ? this.mySpot(userId, place) : null,
     ]);
     const tripCovers = (
-      await toTripSummaries(this.prisma, this.storage, userId, topTrips)
+      await toTripSummaries(
+        this.prisma,
+        this.storage,
+        this.covers,
+        userId,
+        topTrips,
+      )
     ).flatMap((trip) => trip.coverThumbUrl ?? []);
     return {
       ...item,

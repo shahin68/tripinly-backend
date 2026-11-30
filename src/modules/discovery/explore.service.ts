@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
+import { PlaceCoversService } from '../places/place-covers.service';
 import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
 import type { TripSummaryDto } from '../trips/trips.dto';
 import type { ExplorePeriod } from './explore.dto';
@@ -50,6 +51,7 @@ export class ExploreService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly config: ConfigService<Env, true>,
+    private readonly covers: PlaceCoversService,
   ) {}
 
   async trips(
@@ -110,7 +112,13 @@ export class ExploreService {
       where: { id: { in: kept.map((row) => row.id) } },
       include: tripSummaryInclude(userId),
     });
-    const dtos = await toTripSummaries(this.prisma, this.storage, userId, rows);
+    const dtos = await toTripSummaries(
+      this.prisma,
+      this.storage,
+      this.covers,
+      userId,
+      rows,
+    );
     const byId = new Map(dtos.map((dto) => [dto.id, dto]));
     const last = kept[kept.length - 1];
     return {

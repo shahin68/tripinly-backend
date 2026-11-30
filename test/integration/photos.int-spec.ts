@@ -334,6 +334,53 @@ describe('Photos (integration)', () => {
         .expect(404);
     });
 
+    it("takes the trip card's image from its hottest stop with an image, place images too", async () => {
+      // No photos anywhere yet: the card has no image.
+      const cardOf = async () =>
+        (await as(owner).get('/v1/me/trips').expect(200)).body.items[0];
+      expect(await cardOf()).toMatchObject({ coverPhotoId: null });
+
+      // A second stop whose place only has a Commons image: no photo of the trip needed.
+      const hot = (
+        await as(owner)
+          .post(`/v1/days/${trip.days[0].id}/markers`)
+          .send({ name: 'Hofburg', location: { lat: 48.2066, lng: 16.3654 } })
+          .expect(201)
+      ).body as { id: string; placeId: string };
+      const commons = await prisma.placeImage.create({
+        data: {
+          placeId: hot.placeId,
+          origin: 'wikidata_p18',
+          commonsTitle: 'File:Hofburg.jpg',
+          status: 'ready',
+          width: 1280,
+          height: 853,
+        },
+      });
+      expect(await cardOf()).toMatchObject({ coverPhotoId: commons.id });
+
+      // The first stop gets a photo (its cover), but the other stop's place is hotter: it keeps the card.
+      const photo = await readyPhoto(app, owner, markerId);
+      await prisma.place.update({
+        where: { id: hot.placeId },
+        data: { popularity: 3 },
+      });
+      const card = await cardOf();
+      expect(card.coverPhotoId).toBe(commons.id);
+      expect(card.coverThumbUrl).toEqual(
+        expect.stringContaining(`place-images/${commons.id}/thumb.webp`),
+      );
+      const detail = await as(owner).get(`/v1/trips/${trip.id}`).expect(200);
+      expect(detail.body.coverPhotoId).toBe(commons.id);
+
+      // Equally hot: the earlier stop wins, with its photo.
+      await prisma.place.update({
+        where: { id: hot.placeId },
+        data: { popularity: 0 },
+      });
+      expect((await cardOf()).coverPhotoId).toBe(photo);
+    });
+
     it('picks any ready photo of the grid as the cover, and nothing else', async () => {
       await readyPhoto(app, owner, markerId);
       const second = await readyPhoto(app, editor, markerId);
