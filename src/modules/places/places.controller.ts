@@ -101,7 +101,7 @@ export class PlacesController {
   @ApiOperation({
     summary: 'Popular places around a point',
     description:
-      'Ranked by popularity and distance; topped up with OSM sights when fewer than 10 are in range. The location is used for this query only.',
+      'Hot spots first, then new custom spots (with or without flames), then OSM places with flames below the bar; within each, flames weighed against distance. Topped up with OSM sights by distance when fewer than 10 are in range. The location is used for this query only.',
   })
   @ApiOkResponse({ type: NearbyPageDto })
   nearby(
