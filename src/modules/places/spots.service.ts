@@ -365,6 +365,11 @@ export class SpotsService {
     await this.spots.announce(userId, changes);
     if (changes.length === 0) await this.spots.dropMapCache();
     await this.announceStops(userId, renamedStops);
+    // My Spots list on every device of mine shows the edit (Shahin, 2026-11-30).
+    this.events.emit(
+      DomainEvents.SPOT_EDITED,
+      domainEvent(DomainEvents.SPOT_EDITED, userId, { placeId }),
+    );
     if (limited) {
       throw await this.refusal(userId, placeId, limited, lang, {
         saved: true,

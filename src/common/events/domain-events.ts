@@ -39,6 +39,8 @@ export const DomainEvents = {
    * a stop there and to its maker; notifications tell the maker.
    */
   PLACE_STATE_CHANGED: 'place.state_changed',
+  /** Its maker edited a custom spot (name, kind, description); data `{ placeId }`. Realtime tells the maker's devices. */
+  SPOT_EDITED: 'spot.edited',
   /** An appeal was answered (upheld or restored); data `{ appealId }`. Notifications tell whoever sent it. */
   APPEAL_DECIDED: 'appeal.decided',
   MEMBER_ADDED: 'member.added',
