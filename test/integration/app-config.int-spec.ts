@@ -33,7 +33,6 @@ describe('App config (integration)', () => {
       pinMediumMinProminence: 60,
       mapMaxPins: 150,
       photoPinMinProminence: 90,
-      photoPinMinHotCount: 3,
       mapMaxPhotoPins: 100,
       pinDotBelowZoom: 14,
       spotDescriptionMaxChars: 200,

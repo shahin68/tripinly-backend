@@ -18,7 +18,7 @@ description: Use for Tripinly photo work — pre-signed uploads, upload confirma
    - Download original; detect real type by magic bytes; reject mismatches → `failed`.
    - Auto-rotate by EXIF orientation, then **strip all metadata** (GPS included).
    - Produce `thumb` (256 px square crop, for the map pin and lists) and `display` (max 1600 px long edge). Store as `photos/{id}/thumb.webp`, `photos/{id}/display.webp`. Replace the original with the stripped version.
-   - Save width/height; `status = ready`. It never becomes the cover by itself.
+   - Save width/height; `status = ready`. A stop's first ready photo becomes its cover while none is picked (`marker.cover_changed`).
    - Emit `photo.ready`.
 5. Photos stuck in `pending_upload` for 24 h are cleaned up by a scheduled job (row + any object).
 

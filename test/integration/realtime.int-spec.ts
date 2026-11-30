@@ -197,16 +197,23 @@ describe('Realtime (integration)', () => {
       );
       expect(ready.data.photo.id).toBe(photoId);
       expect(socket.events('photo.processing')).toHaveLength(1);
-      // A photo never becomes the cover by itself; picking one says so live.
-      expect(socket.events('marker.cover_changed')).toHaveLength(0);
-      await as(owner)
-        .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId })
-        .expect(200);
-      const cover = await socket.waitFor<{ markerId: string; photoId: string }>(
+      // The stop's first photo becomes its cover by itself, live; picking
+      // another says so live too.
+      const first = await socket.waitFor<{ markerId: string; photoId: string }>(
         'marker.cover_changed',
       );
-      expect(cover.data).toEqual({ markerId, photoId });
+      expect(first.data).toEqual({ markerId, photoId });
+      const second = await readyPhoto(app, owner, markerId);
+      expect(socket.events('marker.cover_changed')).toHaveLength(1);
+      await as(owner)
+        .put(`/v1/markers/${markerId}/cover`)
+        .send({ photoId: second })
+        .expect(200);
+      const picked = await socket.waitFor<{
+        markerId: string;
+        photoId: string;
+      }>('marker.cover_changed', (event) => event.data.photoId === second);
+      expect(picked.data).toEqual({ markerId, photoId: second });
     });
 
     it('sends every place hot count at once to every trip with a stop there', async () => {

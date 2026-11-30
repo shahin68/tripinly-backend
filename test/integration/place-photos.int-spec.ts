@@ -243,7 +243,7 @@ describe('Place photos and stop deletion (integration)', () => {
       ).toBe(0);
     });
 
-    it("puts the place's popular photos and Commons images in a stop's ranked grid, and its pin shows the place's image until a cover is picked", async () => {
+    it("puts the place's popular photos and Commons images in a stop's ranked grid, and its pin shows the place's image until it has a photo of its own", async () => {
       const fan = await onboardedUser(app, 'fan');
       const commons = await prisma.placeImage.create({
         data: {
@@ -267,16 +267,18 @@ describe('Place photos and stop deletion (integration)', () => {
       }
 
       const stop = await addStop(owner, { placeId });
-      const mine = await readyPhoto(app, owner, stop.id);
       const markerCover = async () =>
         (await as(owner).get(`/v1/markers/${stop.id}`).expect(200)).body as {
           coverPhotoId: string | null;
           coverThumbUrl: string | null;
         };
-      // No cover picked: the pin shows the place's image, its popular photo.
+      // No photo of its own yet: the pin shows the place's image, its popular photo.
       expect(await markerCover()).toMatchObject({ coverPhotoId: popular });
       const trip_ = await as(owner).get(`/v1/trips/${trip.id}`).expect(200);
       expect(trip_.body.days[0].markers[0].coverPhotoId).toBe(popular);
+      // Its first photo becomes its cover by itself (Shahin, 2026-11-30).
+      const mine = await readyPhoto(app, owner, stop.id);
+      expect(await markerCover()).toMatchObject({ coverPhotoId: mine });
 
       // A Commons image with more likes than my photo still comes after it:
       // people's photos always go first.
