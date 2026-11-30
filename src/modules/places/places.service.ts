@@ -832,12 +832,14 @@ export class PlacesService {
   ): Promise<T[]> {
     const ids = items.map((item) => item.id);
     if (ids.length === 0) return items;
-    const [covers, liked] = await Promise.all([
+    const [covers, liked, flames] = await Promise.all([
       this.covers.coversOf(userId, ids),
       likedAmong(this.prisma, userId, { type: 'place', ids }),
+      this.flamesOf(userId, ids),
     ]);
     return items.map((item) => {
       const cover = covers.get(item.id);
+      const flame = flames.get(item.id);
       return {
         ...item,
         coverPhotoId: cover?.source === 'trip' ? cover.id : null,
@@ -845,8 +847,47 @@ export class PlacesService {
         coverSource: cover?.source ?? null,
         coverThumbUrl: cover?.thumbUrl ?? null,
         hotByMe: liked.has(item.id),
+        showsHot: flame?.shows ?? false,
+        canMarkHot: flame?.can ?? false,
       };
     });
+  }
+
+  /**
+   * Who may flame each place, the same rule as PlaceMatchingService.isLikeable
+   * and a stop's canMarkHot: anyone, except a hidden spot and a private one no
+   * public trip has; never its own maker.
+   */
+  private async flamesOf(
+    userId: string,
+    ids: string[],
+  ): Promise<Map<string, { shows: boolean; can: boolean }>> {
+    const places = await this.prisma.place.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, source: true, mapState: true, createdById: true },
+    });
+    const privateIds = places
+      .filter((p) => p.source !== 'osm' && p.mapState === 'private')
+      .map((p) => p.id);
+    const publicStops =
+      privateIds.length === 0
+        ? []
+        : await this.prisma.marker.findMany({
+            where: { placeId: { in: privateIds }, ...PUBLIC_STOP_WHERE },
+            select: { placeId: true },
+            distinct: ['placeId'],
+          });
+    const withPublicStop = new Set(publicStops.map((m) => m.placeId));
+    return new Map(
+      places.map((p) => {
+        const shows =
+          p.mapState !== 'hidden' &&
+          (p.source === 'osm' ||
+            p.mapState !== 'private' ||
+            withPublicStop.has(p.id));
+        return [p.id, { shows, can: shows && p.createdById !== userId }];
+      }),
+    );
   }
 
   /** Up to 10 photos that may represent the place, most likes first, and the first one's likes. */
@@ -1327,6 +1368,8 @@ export function toPlaceItem(
     coverSource: null,
     coverThumbUrl: null,
     hotByMe: false,
+    showsHot: false,
+    canMarkHot: false,
     brand: brands.present(row.brand),
   };
 }

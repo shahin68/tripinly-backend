@@ -7014,9 +7014,13 @@
             "type": "boolean",
             "description": "I marked the place hot"
           },
+          "showsHot": {
+            "type": "boolean",
+            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
+          },
           "canMarkHot": {
             "type": "boolean",
-            "description": "False for a custom spot that is only in private trips, a hidden one, and for the spot's own maker (their flame never counts): it has no flame button"
+            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button. False with showsHot true: the count shows, greyed or plain"
           },
           "spotOnMap": {
             "type": "boolean",
@@ -7061,6 +7065,7 @@
           "photoCount",
           "hotCount",
           "hotByMe",
+          "showsHot",
           "canMarkHot",
           "spotOnMap",
           "spotHidden",
@@ -7500,6 +7505,14 @@
             "type": "boolean",
             "description": "I marked the place hot"
           },
+          "showsHot": {
+            "type": "boolean",
+            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
+          },
+          "canMarkHot": {
+            "type": "boolean",
+            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -7525,6 +7538,8 @@
           "coverSource",
           "coverThumbUrl",
           "hotByMe",
+          "showsHot",
+          "canMarkHot",
           "brand"
         ]
       },
@@ -7843,6 +7858,14 @@
             "type": "boolean",
             "description": "I marked the place hot"
           },
+          "showsHot": {
+            "type": "boolean",
+            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
+          },
+          "canMarkHot": {
+            "type": "boolean",
+            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -7879,6 +7902,8 @@
           "coverSource",
           "coverThumbUrl",
           "hotByMe",
+          "showsHot",
+          "canMarkHot",
           "brand",
           "distanceMeters",
           "city"
@@ -7976,6 +8001,14 @@
             "type": "boolean",
             "description": "I marked the place hot"
           },
+          "showsHot": {
+            "type": "boolean",
+            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
+          },
+          "canMarkHot": {
+            "type": "boolean",
+            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -8005,6 +8038,8 @@
           "coverSource",
           "coverThumbUrl",
           "hotByMe",
+          "showsHot",
+          "canMarkHot",
           "brand",
           "distanceMeters"
         ]
@@ -8397,6 +8432,14 @@
             "type": "boolean",
             "description": "I marked the place hot"
           },
+          "showsHot": {
+            "type": "boolean",
+            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
+          },
+          "canMarkHot": {
+            "type": "boolean",
+            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -8520,6 +8563,8 @@
           "coverSource",
           "coverThumbUrl",
           "hotByMe",
+          "showsHot",
+          "canMarkHot",
           "brand",
           "source",
           "isActive",
@@ -8694,6 +8739,14 @@
             "type": "boolean",
             "description": "I marked the place hot"
           },
+          "showsHot": {
+            "type": "boolean",
+            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
+          },
+          "canMarkHot": {
+            "type": "boolean",
+            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -8752,6 +8805,8 @@
           "coverSource",
           "coverThumbUrl",
           "hotByMe",
+          "showsHot",
+          "canMarkHot",
           "brand",
           "description",
           "isMine",
@@ -8889,6 +8944,14 @@
             "type": "boolean",
             "description": "I marked the place hot"
           },
+          "showsHot": {
+            "type": "boolean",
+            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
+          },
+          "canMarkHot": {
+            "type": "boolean",
+            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -8924,6 +8987,8 @@
           "coverSource",
           "coverThumbUrl",
           "hotByMe",
+          "showsHot",
+          "canMarkHot",
           "brand",
           "mySpot"
         ]

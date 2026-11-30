@@ -363,7 +363,13 @@ export class MarkerDto {
 
   @ApiProperty({
     description:
-      "False for a custom spot that is only in private trips, a hidden one, and for the spot's own maker (their flame never counts): it has no flame button",
+      'Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true',
+  })
+  showsHot: boolean;
+
+  @ApiProperty({
+    description:
+      "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button. False with showsHot true: the count shows, greyed or plain",
   })
   canMarkHot: boolean;
 
@@ -511,6 +517,11 @@ export function toMarkerDto(
 ): MarkerDto {
   const place = marker.place;
   const mine = place.createdById !== null && place.createdById === viewerId;
+  const flammable =
+    place.mapState !== 'hidden' &&
+    (place.source === 'osm' ||
+      place.mapState !== 'private' ||
+      place.markers.length > 0);
   const creatorHidden =
     marker.createdById !== null && hiddenUserIds.has(marker.createdById);
   const cover =
@@ -532,12 +543,8 @@ export function toMarkerDto(
     photoCount: marker._count.photos,
     hotCount: marker.place.popularity,
     hotByMe: likedIds.has(marker.placeId),
-    canMarkHot:
-      !mine &&
-      place.mapState !== 'hidden' &&
-      (place.source === 'osm' ||
-        place.mapState !== 'private' ||
-        place.markers.length > 0),
+    showsHot: flammable,
+    canMarkHot: flammable && !mine,
     spotOnMap:
       (place.mapState === 'spark' || place.mapState === 'hot') &&
       marker.trip.members.some((member) => member.userId === place.createdById),

@@ -387,6 +387,18 @@ export class PlaceItemDto {
   hotByMe: boolean;
 
   @ApiProperty({
+    description:
+      'Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true',
+  })
+  showsHot: boolean;
+
+  @ApiProperty({
+    description:
+      "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button",
+  })
+  canMarkHot: boolean;
+
+  @ApiProperty({
     type: () => PlaceBrandDto,
     nullable: true,
     description:
@@ -888,6 +900,8 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
   'coverSource',
   'coverThumbUrl',
   'hotByMe',
+  'showsHot',
+  'canMarkHot',
   'brand',
 ] as const) {
   @ApiProperty({ enum: ['osm', 'user'] })
