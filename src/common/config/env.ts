@@ -230,6 +230,13 @@ export const envSchema = z
       .min(10)
       .max(500)
       .default(50),
+    /** Most matches the similar-spot check answers with (the maker's own spots first). */
+    APP_SPOT_NEARBY_CHECK_MAX: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(15),
     /** Longest spot description. Served as app-config spotDescriptionMaxChars. */
     APP_SPOT_DESCRIPTION_MAX_CHARS: z.coerce
       .number()

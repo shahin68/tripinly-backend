@@ -167,6 +167,7 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000    | Hidden cap: spots one person can put on the map within the cooldown window (0 = off)                                |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168     | The rolling window of `APP_SPOT_MAP_CAP`                                                                            |
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500    | How far around a new spot the similar-spot check looks                                                              |
+| `APP_SPOT_NEARBY_CHECK_MAX`         | 15      | 1–50      | Most spots the similar-spot check lists (the maker's own first)                                                     |
 | `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000   | Longest spot description (app-config `spotDescriptionMaxChars`)                                                     |
 | `APP_SPOT_MAX_RETRIALS`             | 1       | 0–5       | Retries a maker gets after their spot left the map                                                                  |
 | `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90      | Reports from accounts younger than this don't count toward hiding                                                   |

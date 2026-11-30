@@ -201,6 +201,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)     | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown                     |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168                | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…". **Also on the worker** |
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                                         |
+| `APP_SPOT_NEARBY_CHECK_MAX`         | 15      | 1–50                 | Most spots that check lists, the maker's own first                                                                                |
 | `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000              | Longest spot description. App: `spotDescriptionMaxChars`                                                                          |
 | `APP_SPOT_MAX_RETRIALS`             | 1       | 0–5 (0 = none)       | How many times a maker can give a spot that left the map one more round. **Also on the worker**                                   |
 | `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90 (0 = all count) | Reports from accounts younger than this don't count toward hiding (they still reach the admin queue)                              |

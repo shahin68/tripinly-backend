@@ -72,7 +72,6 @@ interface SpotRow {
   hotBar: number | null;
 }
 
-const MAX_SIMILAR = 5;
 /** How similar two names must be for the check (pg_trgm word similarity, either way). */
 const SIMILAR_NAME_MIN = 0.5;
 
@@ -357,6 +356,7 @@ export class SpotStateService {
     const radius = this.config.get('APP_SPOT_NEARBY_CHECK_METERS', {
       infer: true,
     });
+    const max = this.config.get('APP_SPOT_NEARBY_CHECK_MAX', { infer: true });
     const like = (text: string) => text.replace(/[\\%_]/g, '\\$&');
     const exclude = input.excludePlaceId
       ? Prisma.sql`AND p.id <> ${input.excludePlaceId}::uuid`
@@ -374,7 +374,7 @@ export class SpotStateService {
           OR greatest(word_similarity(${q}, p."normalizedName"), word_similarity(p."normalizedName", ${q})) >= ${SIMILAR_NAME_MIN}
         )))
       ORDER BY ${mine} DESC, p.location <-> ${point}, p.id
-      LIMIT ${MAX_SIMILAR}`;
+      LIMIT ${max}`;
     return rows.map((row) => row.id);
   }
 
