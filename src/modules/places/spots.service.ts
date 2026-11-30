@@ -26,8 +26,8 @@ import { PlaceMatchingService } from './place-matching.service';
 import { OSM_ATTRIBUTION, type PlaceDetailDto } from './places.dto';
 import {
   mySpotOf,
-  notAddedBy,
   PLACE_COLUMNS,
+  placeTripsWhere,
   type PlaceRow,
   PlacesService,
   toPlaceItem,
@@ -138,7 +138,8 @@ export class SpotsService {
         SELECT m."placeId", count(DISTINCT m."tripId")::int AS trips
         FROM markers m JOIN trips t ON t.id = m."tripId"
         WHERE m."placeId" = ANY(${ids}::uuid[]) AND m."hiddenAt" IS NULL
-          AND m."createdById" IS DISTINCT FROM ${userId}::uuid
+          AND t."ownerId" <> ${userId}::uuid
+          AND NOT EXISTS (SELECT 1 FROM trip_members tm WHERE tm."tripId" = t.id AND tm."userId" = ${userId}::uuid)
           AND t.visibility = 'public' AND t."hiddenAt" IS NULL
           AND EXISTS (SELECT 1 FROM users o WHERE o.id = t."ownerId" AND o.status = 'active')
           AND NOT EXISTS (
@@ -374,8 +375,8 @@ export class SpotsService {
 
   /**
    * Public trips that have this spot, most liked first (GET /places/{id}/trips),
-   * for whoever can see the spot, through a stop someone else added (my own
-   * stops never count); not trips of people with a block either way.
+   * for whoever can see the spot, leaving out every trip I own or joined
+   * ("In N other trips"); not trips of people with a block either way.
    */
   async trips(
     userId: string,
@@ -387,10 +388,7 @@ export class SpotsService {
     const position = cursor ? decodeCursor(cursor) : undefined;
     const rows = await this.prisma.trip.findMany({
       where: {
-        visibility: 'public',
-        hiddenAt: null,
-        owner: { status: 'active', ...BlocksService.notBlockedWith(userId) },
-        markers: { some: { placeId, hiddenAt: null, ...notAddedBy(userId) } },
+        ...placeTripsWhere(userId, placeId),
         ...(position && {
           OR: [
             { likeCount: { lt: position.rank ?? 0 } },
