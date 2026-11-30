@@ -1009,6 +1009,60 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(body.nextCursor).toBeNull();
     });
 
+    it('lists hot spots, then new spots without flames too, then flamed OSM places, as the map does', async () => {
+      await insertPlace(app, {
+        name: 'Flamed near',
+        lat: 48.2052,
+        lng: 16.37,
+        popularity: 3,
+      });
+      await insertPlace(app, {
+        name: 'New spot',
+        category: 'other',
+        lat: 48.215,
+        lng: 16.37,
+        source: 'user',
+        mapState: 'spark',
+        createdById: bob.userId,
+      });
+      await insertPlace(app, {
+        name: 'Hot far',
+        lat: 48.23,
+        lng: 16.37,
+        popularity: 5,
+      });
+      await insertPlace(app, {
+        name: 'Hot spot',
+        category: 'other',
+        lat: 48.225,
+        lng: 16.37,
+        source: 'user',
+        popularity: 1,
+        mapState: 'hot',
+        createdById: bob.userId,
+      });
+      // Off the map, or only in private trips: never listed.
+      await insertPlace(app, {
+        name: 'Private spot',
+        lat: 48.2051,
+        lng: 16.37,
+        source: 'user',
+        createdById: bob.userId,
+      });
+
+      const { body } = await as(alice)
+        .get(`/v1/places/nearby?lat=${CENTRE.lat}&lng=${CENTRE.lng}&radiusKm=5`)
+        .expect(200);
+
+      // Hot: 6 / 3.8^1.2 ≈ 1.2 beats 2 / 3.2^1.2 ≈ 0.5.
+      expect(names(body.items)).toEqual([
+        'Hot far',
+        'Hot spot',
+        'New spot',
+        'Flamed near',
+      ]);
+    });
+
     it('pages through liked places without topping up', async () => {
       for (let i = 0; i < 12; i++) {
         await insertPlace(app, {

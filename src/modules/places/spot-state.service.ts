@@ -229,6 +229,13 @@ export class SpotStateService {
         wentPublicAt: row.mapState === 'private' ? now : undefined,
       },
     });
+    // Its maker's photos on their stops there become the spot's own (Shahin, 2026-11-30): they go public with it and
+    // stay with it when a stop goes; new ones on those stops go to the spot at once (PhotosService.requestUpload).
+    await tx.$executeRaw`
+      UPDATE photos ph SET "placeId" = m."placeId", "markerId" = NULL, "tripId" = NULL, position = 0
+      FROM markers m
+      WHERE ph."markerId" = m.id AND m."placeId" = ${row.id}::uuid
+        AND m."createdById" = ${userId}::uuid AND ph."uploaderId" = ${userId}::uuid`;
     await recomputePopularity(tx, [row.id]);
     return {
       kind: 'published',

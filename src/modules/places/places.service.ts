@@ -129,6 +129,8 @@ const METERS_PER_DEGREE = 111_320;
 const POPULAR_MAX_SPAN_DEGREES = 5;
 const DEFAULT_RADIUS_KM = 5;
 const NEARBY_TOP_UP_BELOW = 10;
+/** Nearby's gap between map tiers: more than any place's flames over distance, so a tier always comes first. */
+const NEARBY_TIER_STEP = 1e9;
 const SEARCH_LIMIT = 10;
 /** Spot search: the name match outranks distance, which outranks the tier (hot, new, flamed OSM, OSM). */
 const SPOTS_NAME_TIER = 1e9;
@@ -334,15 +336,19 @@ export class PlacesService {
     const radius = (query.radiusKm ?? DEFAULT_RADIUS_KM) * 1000;
     const point = Prisma.sql`ST_SetSRID(ST_MakePoint(${query.lng}, ${query.lat}), 4326)::geography`;
     const after = query.cursor ? decodeScoreCursor(query.cursor) : null;
+    // The map's order (Shahin, 2026-11-30): hot spots, then new spots (flames or not), then flamed OSM places; within
+    // each, flames over distance, so a new spot without flames ranks by how near it is.
+    const tier = mapTier(this.rankMinLikes());
 
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & { distance: number; score: number })[]
     >`
       SELECT * FROM (
         SELECT ${PLACE_COLUMNS}, ST_Distance(p.location, ${point}) AS distance,
-               p.popularity / power(1 + ST_Distance(p.location, ${point}) / 1000.0, 1.2) AS score
+               (3 - ${tier}) * ${NEARBY_TIER_STEP}::float8
+                 + (p.popularity + 1) / power(1 + ST_Distance(p.location, ${point}) / 1000.0, 1.2) AS score
         FROM places p
-        WHERE p."isActive" AND p.popularity > 0 AND ${LISTED} AND ${notBlockedMaker(userId)}
+        WHERE p."isActive" AND (p.popularity > 0 OR ${NEW_SPOT}) AND ${LISTED} AND ${notBlockedMaker(userId)}
           ${osmPinsFilter(this.osmPins())} AND ST_DWithin(p.location, ${point}, ${radius})
       ) ranked
       WHERE ${
@@ -361,7 +367,7 @@ export class PlacesService {
     const hasMore = rows.length > limit;
     const last = kept[kept.length - 1];
 
-    // Few liked places around: top the first page up with OSM sights by distance (while OSM pins are on).
+    // Few flamed or new places around: top the first page up with OSM sights by distance (while OSM pins are on).
     if (
       this.osmPins() &&
       !after &&

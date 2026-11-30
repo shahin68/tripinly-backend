@@ -191,7 +191,7 @@ Returns:
 
 ## Nearby (unchanged idea, new data)
 
-`GET /places/nearby` ranks Tripinly places by `popularity / (1 + km)^1.2`, cursor-paginated; if the first page ends with fewer than 10, it is filled up to `limit` with OSM attractions, museums, historic sites and landmarks by distance. Location not stored or logged (query strings are stripped from request logs).
+`GET /places/nearby` (the Search tab before anything is typed) lists places in the map's order (`mapTier`; Shahin, 2026-11-30): hot spots, then new custom spots, with or without flames, then OSM places with flames below the bar; within each tier by `(popularity + 1) / (1 + km)^1.2`, so a new spot without flames ranks by distance; cursor-paginated; if the first page ends with fewer than 10, it is filled up to `limit` with OSM attractions, museums, historic sites and landmarks by distance. Location not stored or logged (query strings are stripped from request logs).
 
 ## Around a pin — `GET /places/around` (Tripinly Pro, 2026-11-17)
 

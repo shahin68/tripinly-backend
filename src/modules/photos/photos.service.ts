@@ -87,8 +87,19 @@ export class PhotosService {
 
     const photo = await this.prisma.$transaction(async (tx) => {
       await lockTrip(tx, trip.id);
+      // My photo on my stop at my spot once it was put on the map (new, hot, or off it after its days) belongs to the
+      // spot, not the stop: everything on a shared spot is public, and it stays with the spot when the stop goes; only
+      // Delete spot, the dead spot's deletion or I remove it (Shahin, 2026-11-30). Locked so the spot can't go mid-upload.
+      const [spot] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT p.id FROM markers m JOIN places p ON p.id = m."placeId"
+        WHERE m.id = ${markerId}::uuid AND m."createdById" = ${userId}::uuid
+          AND p.source = 'user' AND p."createdById" = ${userId}::uuid
+          AND p."mapState" IN ('spark', 'hot', 'off_map')
+        FOR UPDATE OF p`;
       const count = await tx.photo.count({
-        where: { markerId, status: { not: 'failed' } },
+        where: spot
+          ? { placeId: spot.id, uploaderId: userId, status: { not: 'failed' } }
+          : { markerId, status: { not: 'failed' } },
       });
       if (count >= MAX_PHOTOS_PER_MARKER) {
         throw new AppException(
@@ -98,6 +109,18 @@ export class PhotosService {
             max: MAX_PHOTOS_PER_MARKER,
           },
         );
+      }
+      if (spot) {
+        return tx.photo.create({
+          data: {
+            placeId: spot.id,
+            uploaderId: userId,
+            mimeType: input.mimeType,
+            bytes: input.bytes,
+            position: 0,
+          },
+          include: PHOTO_INCLUDE,
+        });
       }
       const last = await tx.photo.aggregate({
         where: { markerId },
@@ -300,7 +323,8 @@ export class PhotosService {
         },
         include: PHOTO_INCLUDE,
       }),
-      this.placeItems(userId, placeId, { ownUploads: false }),
+      // My uploads on my stop at my spot on the map are the spot's photos (requestUpload): pending ones show here too.
+      this.placeItems(userId, placeId, { ownUploads: Boolean(role) }),
     ]);
     const hidden = await this.blocks.blockedAmong(
       userId,
@@ -308,10 +332,15 @@ export class PhotosService {
     );
     const visible = own.filter((photo) => !hidden.has(photo.uploaderId));
     const ownIds = new Set(visible.map((photo) => photo.id));
-    const pending = visible
-      .filter((photo) => photo.status !== 'ready')
-      .sort(newestFirst)
-      .map((photo) => toPhotoDto(photo, this.storage, hidden));
+    const pending = [
+      ...visible
+        .filter((photo) => photo.status !== 'ready')
+        .map((photo) => toPhotoDto(photo, this.storage, hidden)),
+      ...place.photos.filter((dto) => dto.status !== 'ready'),
+    ].sort(
+      (a, b) =>
+        b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
+    );
     const stop = visible
       .filter((photo) => photo.status === 'ready')
       .map((photo) => ({
@@ -319,7 +348,7 @@ export class PhotosService {
         ofStop: true,
       }));
     const others = place.photos
-      .filter((dto) => !ownIds.has(dto.id))
+      .filter((dto) => dto.status === 'ready' && !ownIds.has(dto.id))
       .map((dto) => ({ dto, ofStop: false }));
     const commons = place.commons.map((dto) => ({ dto, ofStop: false }));
     const ranked = [...stop, ...others, ...commons]
@@ -594,15 +623,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function withLiked(dto: PhotoDto, liked: ReadonlySet<string>): PhotoDto {
   dto.likedByMe = liked.has(dto.id);
   return dto;
-}
-
-function newestFirst(
-  a: { createdAt: Date; id: string },
-  b: { createdAt: Date; id: string },
-): number {
-  return (
-    b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id)
-  );
 }
 
 function assertUploadable(input: UploadUrlRequestDto): void {
