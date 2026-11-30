@@ -971,6 +971,12 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
   mySpot: MySpotDto | null;
 
   @ApiProperty({
+    description:
+      "The spot's maker deleted it: this is the copy that keeps other people's stops. No one can edit it or put it on the map, and it goes for good once its last stop is removed (added 2026-11-30)",
+  })
+  spotDeleted: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     example: OSM_ATTRIBUTION,

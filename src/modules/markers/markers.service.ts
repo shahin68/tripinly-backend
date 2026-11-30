@@ -410,7 +410,8 @@ export class MarkersService {
   /**
    * DELETE /places/{id}: my custom spot goes for everyone (Shahin, 2026-11-30),
    * in any state. My own stops on it go with everything on them; everyone
-   * else's stay in their trips as plain private stops (Shahin's pick). An open
+   * else's stay in their trips on a copy nobody can edit or share, which goes
+   * with its last stop (Shahin, 2026-11-30). An open
    * appeal about it ends; a strike it caused stays.
    */
   async deleteSpot(userId: string, placeId: string): Promise<void> {

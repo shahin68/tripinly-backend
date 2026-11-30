@@ -220,10 +220,10 @@ export class AccountDeletionService {
 
   /**
    * Every custom spot they made goes, hot ones too, with its photos (Shahin,
-   * 2026-11-29). Other people's stops on it stay in their trips as plain
-   * stops: each moves to a private copy of the spot (name, kind, point, brand;
-   * not the maker's description) made by whoever added the stop, or the
-   * trip's owner. Their stop photos stay with the stop. Places from Photon
+   * 2026-11-29). Other people's stops on it stay in their trips, on one
+   * private copy of the spot (name, kind, point, brand; not the maker's
+   * description) that nobody can edit or put on the map (Shahin, 2026-11-30).
+   * Their stop photos stay with the stop. Places from Photon
    * (with an OSM id) are shared by everyone and only lose their maker.
    */
   private async deleteOwnSpots(userId: string): Promise<void> {

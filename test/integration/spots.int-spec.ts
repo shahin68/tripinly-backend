@@ -319,7 +319,7 @@ describe('Custom spots on the map (integration)', () => {
       expect(saved.mapState).toBe('private');
     });
 
-    it('deletes my spot for everyone; my stops go, others keep theirs as plain stops', async () => {
+    it('deletes my spot for everyone; my stops go, others keep theirs on a copy nobody can edit or share', async () => {
       const placeId = await aliceSpot();
       const bobsTrip = await createTrip(bob, 'public');
       const bobsStop = await addStop(bob, bobsTrip.days[0].id, {
@@ -341,10 +341,38 @@ describe('Custom spots on the map (integration)', () => {
       });
       expect(kept.place).toMatchObject({
         name: 'Benchie',
-        createdById: bob.userId,
+        createdById: null,
         mapState: 'private',
+        spotDeletedAt: expect.any(Date),
       });
       await as(alice).delete(`/v1/places/${placeId}`).expect(404);
+
+      // Bob can't make it his: no Edit spot, no Public, the details say why.
+      const copyId = kept.placeId;
+      const details = await as(bob).get(`/v1/places/${copyId}`).expect(200);
+      expect(details.body).toMatchObject({
+        spotDeleted: true,
+        isMine: false,
+        mySpot: null,
+      });
+      await as(bob)
+        .patch(`/v1/places/${copyId}`)
+        .send({ name: 'Mine now', public: true })
+        .expect(404);
+      await as(bob)
+        .post(`/v1/places/${copyId}/publish`)
+        .send({ confirmed: true })
+        .expect(404);
+      await as(bob).delete(`/v1/places/${copyId}`).expect(404);
+      expect((await place(copyId)).mapState).toBe('private');
+
+      // It goes for good with its last stop.
+      await as(bob)
+        .delete(`/v1/markers/${bobsStop.body.id as string}`)
+        .expect(204);
+      expect(await prisma.place.findUnique({ where: { id: copyId } })).toBe(
+        null,
+      );
     });
 
     it('never refuses an old app: without putOnMap the spot stays private', async () => {

@@ -648,6 +648,7 @@ export class PlacesService {
         leftMapFrom: true,
         hiddenReason: true,
         sparkUntil: true,
+        spotDeletedAt: true,
         createdAt: true,
         brand: {
           select: { id: true, name: true, wikidataId: true, logoHash: true },
@@ -713,6 +714,7 @@ export class PlacesService {
       description: place.source === 'user' ? place.description : null,
       isMine,
       mySpot,
+      spotDeleted: place.spotDeletedAt !== null,
       attribution:
         place.source === 'osm' || place.osmId ? OSM_ATTRIBUTION : null,
     };

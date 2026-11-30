@@ -526,9 +526,10 @@ export class SpotStateService {
 
   /**
    * Deletes a custom spot for everyone: its pin, flames, gallery photos and
-   * description. Every stop still on it stays in its trip as a plain private
-   * stop: it moves to a private copy (name, kind, point, brand) made by whoever
-   * added the stop, or the trip's owner; their stop photos stay with the stop.
+   * description. Every stop still on it stays in its trip: they all move to
+   * one private copy (name, kind, point, brand) with no maker and
+   * `spotDeletedAt` set, so nobody can edit it or put it on the map again
+   * (Shahin, 2026-11-30); their stop photos stay with the stop.
    * Used by account deletion and by DELETE /places/{id}.
    */
   async deleteSpot(userId: string, placeId: string): Promise<void> {
@@ -551,22 +552,14 @@ export class SpotStateService {
       if (!spot) return null;
       const stops = await tx.marker.findMany({
         where: { placeId },
-        select: {
-          id: true,
-          createdById: true,
-          trip: { select: { ownerId: true } },
-        },
+        select: { id: true },
       });
-      const byPerson = new Map<string, string[]>();
-      for (const stop of stops) {
-        const who =
-          stop.createdById && stop.createdById !== userId
-            ? stop.createdById
-            : stop.trip.ownerId;
-        byPerson.set(who, [...(byPerson.get(who) ?? []), stop.id]);
-      }
+      const markerIds = stops.map((stop) => stop.id);
       const copies: string[] = [];
-      for (const [who, markerIds] of byPerson) {
+      if (markerIds.length > 0) {
+        // Everyone else's stops keep the spot as it looked, on one copy with no
+        // maker: nobody can edit it or put it on the map, its details say the
+        // maker deleted it, and it goes with its last stop (Shahin, 2026-11-30).
         const copy = await tx.place.create({
           data: {
             name: spot.name,
@@ -577,7 +570,8 @@ export class SpotStateService {
             lng: spot.lng,
             brandId: spot.brandId,
             source: 'user',
-            createdById: who,
+            createdById: null,
+            spotDeletedAt: new Date(),
           },
           select: { id: true },
         });
@@ -601,7 +595,7 @@ export class SpotStateService {
       await recomputePopularity(tx, copies);
       return {
         photoIds: photos.map((photo) => photo.id),
-        markerIds: stops.map((stop) => stop.id),
+        markerIds,
         change: {
           placeId,
           makerId: userId,

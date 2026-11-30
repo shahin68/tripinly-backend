@@ -8500,6 +8500,10 @@
             "nullable": true,
             "example": "© OpenStreetMap contributors",
             "description": "Set for OSM-derived places"
+          },
+          "spotDeleted": {
+            "type": "boolean",
+            "description": "The spot's maker deleted it: this is the copy that keeps other people's stops. No one can edit it or put it on the map, and it goes for good once its last stop is removed (added 2026-11-30)"
           }
         },
         "required": [
@@ -8531,7 +8535,8 @@
           "description",
           "isMine",
           "mySpot",
-          "attribution"
+          "attribution",
+          "spotDeleted"
         ]
       },
       "BrandsResponseDto": {
