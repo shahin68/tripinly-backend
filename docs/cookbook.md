@@ -360,6 +360,9 @@ section 10 (also in the project files, `guides/osm-import-and-brand-logos.md`). 
 (worker), `railway ssh`, then `npm run osm:import -- europe/austria`. Every retry downloads the whole extract
 (Austria about 780 MB): don't chain test runs, or Geofabrik starts refusing us.
 
+After a change to what is imported (like schools and public offices, 2026-11-30), the new places come with the next
+monthly run; run it once by hand to have them sooner.
+
 ---
 
 ## 8. Maps, places and routes

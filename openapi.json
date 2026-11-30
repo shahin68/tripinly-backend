@@ -1831,7 +1831,7 @@
             "name": "categories",
             "required": false,
             "in": "query",
-            "description": "Comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic",
+            "description": "Comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic, education, public_office",
             "schema": {
               "example": "cafe,attraction",
               "type": "string"
@@ -1893,7 +1893,7 @@
             "name": "categories",
             "required": false,
             "in": "query",
-            "description": "Comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic",
+            "description": "Comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic, education, public_office",
             "schema": {
               "example": "cafe,attraction",
               "type": "string"
@@ -2226,7 +2226,7 @@
             "name": "categories",
             "required": false,
             "in": "query",
-            "description": "Comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic. All when omitted; categoryCounts always counts every kind",
+            "description": "Comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic, education, public_office. All when omitted; categoryCounts always counts every kind",
             "schema": {
               "example": "cafe,museum",
               "type": "string"
@@ -4479,7 +4479,7 @@
             "name": "categories",
             "required": false,
             "in": "query",
-            "description": "Places along the way, comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic. All when omitted",
+            "description": "Places along the way, comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic, education, public_office. All when omitted",
             "schema": {
               "example": "cafe,attraction",
               "type": "string"
@@ -4614,7 +4614,7 @@
             "name": "categories",
             "required": false,
             "in": "query",
-            "description": "Places along the way, comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic. All when omitted",
+            "description": "Places along the way, comma-separated: cafe, restaurant, bar, attraction, museum, historic, park, nature, landmark, other, bakery, fast_food, viewpoint, beach, entertainment, shopping, stay, transport, cinema, nightlife, health, pharmacy, groceries, market, sports, spa, zoo, kids, library, camping, winery, parking, fuel, money, toilets, rental, photo_spot, romantic, education, public_office. All when omitted",
             "schema": {
               "example": "cafe,attraction",
               "type": "string"

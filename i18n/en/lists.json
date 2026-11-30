@@ -37,7 +37,9 @@
     "toilets": "Toilets",
     "rental": "Rental",
     "photo_spot": "Photo spot",
-    "romantic": "Romantic spot"
+    "romantic": "Romantic spot",
+    "education": "Education",
+    "public_office": "Public office"
   },
   "reasons": {
     "spam": "Spam",

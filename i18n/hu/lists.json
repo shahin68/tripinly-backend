@@ -37,7 +37,9 @@
     "toilets": "Mosdó",
     "rental": "Kölcsönzés",
     "photo_spot": "Fotós hely",
-    "romantic": "Romantikus hely"
+    "romantic": "Romantikus hely",
+    "education": "Oktatás",
+    "public_office": "Hivatal"
   },
   "reasons": {
     "spam": "Kéretlen tartalom (spam)",
