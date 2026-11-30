@@ -5,6 +5,9 @@ import type { Redis } from 'ioredis';
 import type { Env } from '../../common/config/env';
 import { domainEvent, DomainEvents } from '../../common/events/domain-events';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { StorageService } from '../../common/storage/storage.service';
+import type { PlaceCategory } from '../../generated/prisma/client';
+import { MARKER_INCLUDE, toMarkerDto } from '../markers/markers.dto';
 import { REDIS } from '../../common/redis/redis.module';
 import {
   Prisma,
@@ -90,6 +93,7 @@ export class SpotStateService {
     @Inject(REDIS) private readonly redis: Redis,
     private readonly events: EventEmitter2,
     private readonly photoJobs: PhotoJobsService,
+    private readonly storage: StorageService,
   ) {}
 
   /** Today's bar (APP_PLACE_RANK_MIN_HOT_COUNT). */
@@ -197,7 +201,13 @@ export class SpotStateService {
       if (similar.length > 0) return { kind: 'similar', placeIds: similar };
     }
 
-    const share = await this.takeShare(tx, userId, row.id);
+    // A spot that was on the map before (its days started) can go back during the week: only a new one waits.
+    const share = await this.takeShare(
+      tx,
+      userId,
+      row.id,
+      row.sparkUntil !== null,
+    );
     if (share === 'wait' || share === 'cooldown') return { kind: share };
 
     await tx.place.update({
@@ -471,18 +481,23 @@ export class SpotStateService {
   /**
    * Counts one share against the person's limits (`first` for their first
    * spot ever), or says which stops it: `wait` during the week after their
-   * first spot, `cooldown` at the hidden cap. Serialized per person (their row is locked), so two phones can't
+   * first spot (not for a spot that was on the map before: during the week
+   * that can only be the first spot itself), `cooldown` at the hidden cap. Serialized per person (their row is locked), so two phones can't
    * both slip past a limit.
    */
   private async takeShare(
     tx: Tx,
     userId: string,
     placeId: string,
+    sharedBefore: boolean,
   ): Promise<'wait' | 'cooldown' | 'first' | 'more'> {
     const [user] = await tx.$queryRaw<{ firstSpotOnMapAt: Date | null }[]>`
       SELECT "firstSpotOnMapAt" FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
     const now = new Date();
-    if (this.shareWaitDays(user?.firstSpotOnMapAt ?? null, now) !== null) {
+    if (
+      !sharedBefore &&
+      this.shareWaitDays(user?.firstSpotOnMapAt ?? null, now) !== null
+    ) {
       return 'wait';
     }
     const cap = this.config.get('APP_SPOT_MAP_CAP', { infer: true });
@@ -507,6 +522,114 @@ export class SpotStateService {
       return 'first';
     }
     return 'more';
+  }
+
+  /**
+   * Deletes a custom spot for everyone: its pin, flames, gallery photos and
+   * description. Every stop still on it stays in its trip as a plain private
+   * stop: it moves to a private copy (name, kind, point, brand) made by whoever
+   * added the stop, or the trip's owner; their stop photos stay with the stop.
+   * Used by account deletion and by DELETE /places/{id}.
+   */
+  async deleteSpot(userId: string, placeId: string): Promise<void> {
+    const done = await this.prisma.$transaction(async (tx) => {
+      // Serializes with new stops and photo uploads, like releaseUserPlaces.
+      const [spot] = await tx.$queryRaw<
+        {
+          name: string;
+          normalizedName: string;
+          searchText: string;
+          category: PlaceCategory;
+          lat: number;
+          lng: number;
+          brandId: string | null;
+          mapState: SpotChange['from'];
+        }[]
+      >`
+        SELECT name, "normalizedName", "searchText", category, lat, lng, "brandId", "mapState"
+        FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
+      if (!spot) return null;
+      const stops = await tx.marker.findMany({
+        where: { placeId },
+        select: {
+          id: true,
+          createdById: true,
+          trip: { select: { ownerId: true } },
+        },
+      });
+      const byPerson = new Map<string, string[]>();
+      for (const stop of stops) {
+        const who =
+          stop.createdById && stop.createdById !== userId
+            ? stop.createdById
+            : stop.trip.ownerId;
+        byPerson.set(who, [...(byPerson.get(who) ?? []), stop.id]);
+      }
+      const copies: string[] = [];
+      for (const [who, markerIds] of byPerson) {
+        const copy = await tx.place.create({
+          data: {
+            name: spot.name,
+            normalizedName: spot.normalizedName,
+            searchText: spot.searchText,
+            category: spot.category,
+            lat: spot.lat,
+            lng: spot.lng,
+            brandId: spot.brandId,
+            source: 'user',
+            createdById: who,
+          },
+          select: { id: true },
+        });
+        copies.push(copy.id);
+        await tx.marker.updateMany({
+          where: { id: { in: markerIds } },
+          data: { placeId: copy.id },
+        });
+        // Stop photos leave the spot's public gallery and stay with their stop.
+        await tx.photo.updateMany({
+          where: { markerId: { in: markerIds }, placeId },
+          data: { placeId: null },
+        });
+      }
+      const photos = await tx.photo.findMany({
+        where: { placeId },
+        select: { id: true },
+      });
+      // Its gallery photos cascade; the likes trigger removes flames on it and its photos.
+      await tx.place.delete({ where: { id: placeId } });
+      await recomputePopularity(tx, copies);
+      return {
+        photoIds: photos.map((photo) => photo.id),
+        markerIds: stops.map((stop) => stop.id),
+        change: {
+          placeId,
+          makerId: userId,
+          from: spot.mapState,
+          to: 'deleted',
+          flames: 0,
+        } satisfies SpotChange,
+      };
+    });
+    if (!done) return;
+    await this.photoJobs.deleteFiles(done.photoIds);
+    // The pin leaves every map; trip members see their stop as a plain stop.
+    await this.announce(userId, [done.change]);
+    const markers = await this.prisma.marker.findMany({
+      where: { id: { in: done.markerIds } },
+      include: MARKER_INCLUDE,
+    });
+    for (const marker of markers) {
+      this.events.emit(
+        DomainEvents.MARKER_UPDATED,
+        domainEvent(
+          DomainEvents.MARKER_UPDATED,
+          userId,
+          { marker: toMarkerDto(marker, this.storage) },
+          marker.tripId,
+        ),
+      );
+    }
   }
 
   private change(row: SpotRow, to: SpotChange['to']): SpotChange {

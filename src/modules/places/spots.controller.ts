@@ -63,7 +63,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'Put my spot on the map (Public on)',
     description:
-      'A private spot of mine goes on the map, new for APP_SPOT_TRIAL_DAYS days (hot at once with enough flames). For a spot off the map this is its Retry. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the week after my first spot; 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 RETRIAL_USED off the map with no Retry left; 404 for a spot not mine. Answers the spot with mySpot.',
+      'A private spot of mine goes on the map, new for APP_SPOT_TRIAL_DAYS days (hot at once with enough flames). For a spot off the map this is its Retry. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the week after my first spot (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 RETRIAL_USED off the map with no Retry left; 404 for a spot not mine. Answers the spot with mySpot.',
   })
   @ApiOkResponse({ type: PlaceDetailDto })
   publish(
@@ -95,7 +95,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'Edit my spot',
     description:
-      'Name, kind and description while private, new or off the map; only the description once hot; nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. `public` switches it on or off the map (see POST /places/{id}/publish). All or nothing. 404 for a spot not mine.',
+      'Name, kind and description while private, new or off the map; only the description once hot; nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. `public` switches it on or off the map (see POST /places/{id}/publish). All or nothing, except over a share limit: 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.saved true, the rest of the edit saved and the spot still private. 404 for a spot not mine.',
   })
   @ApiOkResponse({ type: PlaceDetailDto })
   update(

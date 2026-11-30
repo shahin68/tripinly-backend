@@ -228,8 +228,8 @@ export class SpotsService {
     if (input.description && input.description.length > maxDescription) {
       throw AppException.validation({ description: ['tooLong'] });
     }
-    const { changes, renamedStops, details } = await this.prisma.$transaction(
-      async (tx) => {
+    const { changes, renamedStops, details, limited } =
+      await this.prisma.$transaction(async (tx) => {
         const [place] = await tx.$queryRaw<
           {
             id: string;
@@ -285,7 +285,12 @@ export class SpotsService {
             excludePlaceId: place.id,
           });
           if (similar.length > 0) {
-            return { changes: [], renamedStops: [], details: { similar } };
+            return {
+              changes: [],
+              renamedStops: [],
+              details: { similar },
+              limited: undefined,
+            };
           }
           checked = true;
         }
@@ -337,21 +342,31 @@ export class SpotsService {
           const change = await this.spots.unpublish(tx, userId, place.id);
           if (change) changes.push(change);
         }
-        if (refused) {
-          // Nothing of this edit is kept.
+        // Over a share limit the rest of the edit is kept and the spot stays private (Shahin, 2026-11-30);
+        // any other refusal keeps nothing.
+        const limited =
+          refused?.kind === 'wait' || refused?.kind === 'cooldown'
+            ? refused
+            : undefined;
+        if (refused && !limited) {
           throw await this.refusal(userId, place.id, refused, lang);
         }
         return {
           changes,
           renamedStops: stops.map((stop) => stop.id),
           details: null,
+          limited,
         };
-      },
-    );
+      });
     if (details) throw await this.similarFound(userId, details.similar, lang);
     await this.spots.announce(userId, changes);
     if (changes.length === 0) await this.spots.dropMapCache();
     await this.announceStops(userId, renamedStops);
+    if (limited) {
+      throw await this.refusal(userId, placeId, limited, lang, {
+        saved: true,
+      });
+    }
     return this.places.get(userId, placeId, lang);
   }
 
