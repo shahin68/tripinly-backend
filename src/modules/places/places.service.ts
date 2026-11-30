@@ -69,7 +69,7 @@ import {
   notBlockedMaker,
 } from './spot-sql';
 import { placeImageKeys } from './place-image-keys';
-import { DAY_MS, editableFields, stateWord } from './spot-rules';
+import { DAY_MS, editableFields, LISTED_STATES, stateWord } from './spot-rules';
 import { SpotStateService } from './spot-state.service';
 import {
   PlaceMatchingService,
@@ -668,6 +668,12 @@ export class PlacesService {
       throw AppException.notFound();
     }
     const isMine = place.source === 'user' && place.createdById === userId;
+    // "In N trips" only for a custom spot on the map, new or hot (Shahin, 2026-11-30: a private spot, even in a public
+    // trip, has no such row); OSM and Photon places keep it.
+    const listsTrips =
+      place.source !== 'user' ||
+      place.osmId !== null ||
+      LISTED_STATES.some((state) => state === place.mapState);
     const tags = asStringRecord(place.tags);
     const [
       [item],
@@ -682,14 +688,22 @@ export class PlacesService {
       this.placeTripPhotos(userId, place.id),
       this.placeCommonsImages(place.id),
       this.addedBy(userId, place),
-      this.prisma.trip.count({ where: placeTripsWhere(userId, place.id) }),
+      listsTrips
+        ? this.prisma.trip.count({ where: placeTripsWhere(userId, place.id) })
+        : 0,
       // The covers of the first three on the "In N trips" row, in the trips sheet's order.
-      this.prisma.trip.findMany({
-        where: placeTripsWhere(userId, place.id),
-        orderBy: [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
-        take: TRIP_COVERS,
-        include: tripSummaryInclude(userId),
-      }),
+      listsTrips
+        ? this.prisma.trip.findMany({
+            where: placeTripsWhere(userId, place.id),
+            orderBy: [
+              { likeCount: 'desc' },
+              { createdAt: 'desc' },
+              { id: 'desc' },
+            ],
+            take: TRIP_COVERS,
+            include: tripSummaryInclude(userId),
+          })
+        : [],
       isMine ? this.mySpot(userId, place) : null,
     ]);
     const tripCovers = (
@@ -1423,8 +1437,10 @@ export function mySpotOf(
 const TRIP_COVERS = 3;
 
 /**
- * Public, visible trips with a visible stop at [placeId], not of people with a
- * block with [userId] either way: what "In N trips" counts and lists.
+ * Public, visible trips with a visible stop at [placeId] that someone other
+ * than [userId] added (Shahin, 2026-11-30: my own stops never make the row),
+ * not of people with a block with [userId] either way: what "In N trips"
+ * counts and lists.
  */
 function placeTripsWhere(
   userId: string,
@@ -1434,6 +1450,11 @@ function placeTripsWhere(
     visibility: 'public',
     hiddenAt: null,
     owner: { status: 'active', ...BlocksService.notBlockedWith(userId) },
-    markers: { some: { placeId, hiddenAt: null } },
+    markers: { some: { placeId, hiddenAt: null, ...notAddedBy(userId) } },
   };
+}
+
+/** A stop someone other than [userId] added (or whose adder's account is gone). */
+export function notAddedBy(userId: string): Prisma.MarkerWhereInput {
+  return { OR: [{ createdById: null }, { createdById: { not: userId } }] };
 }

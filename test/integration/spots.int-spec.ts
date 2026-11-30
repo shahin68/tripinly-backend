@@ -450,6 +450,34 @@ describe('Custom spots on the map (integration)', () => {
       ).toBe(0);
     });
 
+    it("lists other people's trips with a spot only while it is on the map, never my own", async () => {
+      const { body } = await addStop(alice, trip.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+      }).expect(201);
+      const placeId = body.placeId as string;
+      const trips = async () =>
+        (await as(alice).get(`/v1/places/${placeId}`).expect(200)).body
+          .tripCount as number;
+      expect(await trips()).toBe(0);
+
+      await as(alice)
+        .post(`/v1/places/${placeId}/publish`)
+        .send({ confirmed: true })
+        .expect(200);
+      // My own public trip doesn't count; someone else's does.
+      expect(await trips()).toBe(0);
+      const bobsTrip = await createTrip(bob, 'public');
+      await addStop(bob, bobsTrip.days[0].id, { placeId }).expect(201);
+      expect(await trips()).toBe(1);
+      const sheet = await as(alice)
+        .get(`/v1/places/${placeId}/trips`)
+        .expect(200);
+      expect((sheet.body.items as { id: string }[]).map((t) => t.id)).toEqual([
+        bobsTrip.id,
+      ]);
+    });
+
     it('never refuses an old app: without putOnMap the spot stays private', async () => {
       await aliceSpot();
       const bobsTrip = await createTrip(bob, 'public');

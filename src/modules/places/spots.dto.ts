@@ -79,7 +79,7 @@ export class SimilarSpotDto extends PlaceItemDto {
 
   @ApiProperty({
     description:
-      'Public, visible trips with a visible stop here (not counting trips of people with a block with you)',
+      'Public, visible trips with a visible stop here that someone other than you added (not counting trips of people with a block with you)',
   })
   tripCount: number;
 }
