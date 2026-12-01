@@ -359,7 +359,8 @@ the app, the tram button routes Leopold Museum → Café Sacher. Going back to t
 
 Run an import now, set one for a time, read its logs and check progress in SQL: `docs/deploy/railway-staging.md`
 section 10 (also in the project files, `guides/osm-import-and-brand-logos.md`). The short version: `railway link`
-(worker), `railway ssh`, then `npm run osm:import -- europe/austria`. Every retry downloads the whole extract
+(worker), `railway ssh --service worker`, then `nohup npm run osm:import > /tmp/osm.log 2>&1 &` and
+`tail -f /tmp/osm.log` (with `nohup … &` a dropped SSH connection doesn't stop it). Every retry downloads the whole extract
 (Austria about 780 MB): don't chain test runs, or Geofabrik starts refusing us.
 
 After a change to what is imported (like schools and public offices, 2026-11-30), the new places come with the next
