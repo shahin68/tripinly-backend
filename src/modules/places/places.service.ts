@@ -522,8 +522,9 @@ export class PlacesService {
     const scored = photon
       .filter((item) => keepPhotonResult(item, query.q, within))
       .map((item) => ({ item, score: photonScore(item, query.q, near) }));
+    // Our users' public spots are listed wherever they are (Shahin, 2026-12-01): the city only narrows OSM places.
     const inCity = within
-      ? ours.filter(({ item }) => inBox(item.location, within))
+      ? ours.filter(({ item, spot }) => spot || inBox(item.location, within))
       : ours;
     return {
       items: mergeSearchResults(inCity, scored, SEARCH_LIMIT),
@@ -1242,6 +1243,7 @@ export class PlacesService {
       const item = toPlaceItem(row, lang, this.brands);
       return {
         score: row.score,
+        spot: row.source !== 'osm',
         item: {
           source: 'place',
           id: item.id,
