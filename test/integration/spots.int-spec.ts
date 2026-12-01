@@ -191,6 +191,62 @@ describe('Custom spots on the map (integration)', () => {
       expect(me.body.spotShareWaitDays).toBe(7);
     });
 
+    it('lists my spots hot first, then new, then off the map, then private, most flames first in each', async () => {
+      const spots: [string, 'hot' | 'spark' | 'off_map' | 'private', number][] =
+        [
+          ['Quiet', 'private', 50],
+          ['Fresh', 'spark', 1],
+          ['Warm', 'hot', 10],
+          ['Gone', 'off_map', 5],
+          ['Hottest', 'hot', 20],
+          ['Newer', 'spark', 3],
+        ];
+      for (const [name, mapState, popularity] of spots) {
+        await prisma.place.create({
+          data: {
+            name,
+            normalizedName: name.toLowerCase(),
+            lat: SPOT.lat,
+            lng: SPOT.lng,
+            source: 'user',
+            createdById: alice.userId,
+            mapState,
+            popularity,
+          },
+        });
+      }
+      const names = async (session: Session, path: string) => {
+        const seen: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const { body } = await as(session)
+            .get(path)
+            .query({ limit: 2, ...(cursor && { cursor }) })
+            .expect(200);
+          seen.push(...(body.items as { name: string }[]).map((i) => i.name));
+          cursor = body.nextCursor as string | null;
+        } while (cursor);
+        return seen;
+      };
+      expect(await names(alice, '/v1/me/spots')).toEqual([
+        'Hottest',
+        'Warm',
+        'Newer',
+        'Fresh',
+        'Gone',
+        'Quiet',
+      ]);
+      const username = (
+        await prisma.user.findUniqueOrThrow({ where: { id: alice.userId } })
+      ).username!;
+      expect(await names(bob, `/v1/users/${username}/spots`)).toEqual([
+        'Hottest',
+        'Warm',
+        'Newer',
+        'Fresh',
+      ]);
+    });
+
     it("gives another trip's stop at a spot its photo, the globe only on the maker's trip", async () => {
       const privateTrip = await createTrip(alice, 'private');
       const { body: made } = await addStop(alice, privateTrip.days[0].id, {

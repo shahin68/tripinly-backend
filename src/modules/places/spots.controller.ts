@@ -126,7 +126,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'My spots (Profile, Spots)',
     description:
-      'Every spot of mine, private ones too (only in my trips, never shared or taken off the map), most flames first, each with mySpot: its state word, Retry and Appeal.',
+      'Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then off the map, then private, most flames first in each, each with mySpot: its state word, Retry and Appeal.',
   })
   @ApiOkResponse({ type: ProfileSpotPageDto })
   mine(
@@ -147,7 +147,7 @@ export class SpotsController {
   @ApiOperation({
     summary: "Someone's spots on the map",
     description:
-      'Their spots new or hot on the map, most flames first. Unknown users and users with a block either way: 404.',
+      'Their spots new or hot on the map, hot ones first, most flames first in each. Unknown users and users with a block either way: 404.',
   })
   @ApiOkResponse({ type: ProfileSpotPageDto })
   ofUser(
