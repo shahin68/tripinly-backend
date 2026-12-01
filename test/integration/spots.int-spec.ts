@@ -191,6 +191,63 @@ describe('Custom spots on the map (integration)', () => {
       expect(me.body.spotShareWaitDays).toBe(7);
     });
 
+    it("names the maker's own trip in the lists, public ones only for others, and says when there are more", async () => {
+      const placeId = await aliceSpot();
+      const username = (
+        await prisma.user.findUniqueOrThrow({ where: { id: alice.userId } })
+      ).username!;
+      const row = async (session: Session, path: string) =>
+        (await as(session).get(path).expect(200)).body.items[0] as Record<
+          string,
+          unknown
+        >;
+      const madeAt = (await place(placeId)).createdAt.toISOString();
+      expect(await row(bob, `/v1/users/${username}/spots`)).toMatchObject({
+        madeAt,
+        tripTitle: 'Vienna',
+        moreTrips: false,
+      });
+
+      // A private trip of mine holds it too: "and more" for me, nothing new for others.
+      const graz = (
+        await as(alice)
+          .post('/v1/trips')
+          .send({ title: 'Graz', visibility: 'private' })
+          .expect(201)
+      ).body as TripBody;
+      await addStop(alice, graz.days[0].id, {
+        placeId,
+      }).expect(201);
+      expect(await row(alice, '/v1/me/spots')).toMatchObject({
+        madeAt,
+        tripTitle: 'Vienna',
+        moreTrips: true,
+        mySpot: { tripTitle: 'Vienna' },
+      });
+      expect(await row(bob, `/v1/users/${username}/spots`)).toMatchObject({
+        tripTitle: 'Vienna',
+        moreTrips: false,
+      });
+
+      // Bob's own trip with it is never named; once Vienna is private, others see no trip at all.
+      const bobs = await createTrip(bob, 'public');
+      await addStop(bob, bobs.days[0].id, {
+        placeId,
+      }).expect(201);
+      await prisma.trip.update({
+        where: { id: trip.id },
+        data: { visibility: 'private' },
+      });
+      expect(await row(bob, `/v1/users/${username}/spots`)).toMatchObject({
+        tripTitle: null,
+        moreTrips: false,
+      });
+      expect(await row(alice, '/v1/me/spots')).toMatchObject({
+        tripTitle: 'Vienna',
+        moreTrips: true,
+      });
+    });
+
     it('lists my spots hot first, then new, then off the map, then private, most flames first in each', async () => {
       const spots: [string, 'hot' | 'spark' | 'off_map' | 'private', number][] =
         [

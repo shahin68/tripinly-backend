@@ -35,7 +35,7 @@ import {
 import { editableFields, type EditableField } from './spot-rules';
 import {
   LISTED,
-  makersTripTitles,
+  ownersTrips,
   notBlockedMaker,
   OTHERS_FLAMES,
 } from './spot-sql';
@@ -485,7 +485,7 @@ export class SpotsService {
       ORDER BY "listRank" DESC, p."createdAt" DESC, p.id DESC
       LIMIT ${limit + 1}`;
     const kept = rows.slice(0, limit);
-    const [items, appeals, titles] = await Promise.all([
+    const [items, appeals, trips] = await Promise.all([
       this.places.personalize(
         viewerId,
         kept.map((row) => ({
@@ -503,13 +503,13 @@ export class SpotsService {
             select: { targetId: true, status: true },
           })
         : [],
-      mine
-        ? makersTripTitles(
-            this.prisma,
-            makerId,
-            kept.map((row) => row.id),
-          )
-        : new Map<string, string>(),
+      // The maker's own trips only, public ones on someone else's profile ("in Bb and more"; Shahin, 2026-12-01).
+      ownersTrips(
+        this.prisma,
+        makerId,
+        kept.map((row) => row.id),
+        !mine,
+      ),
     ]);
     const appealOf = new Map(appeals.map((a) => [a.targetId, a.status]));
     const bar = this.spots.bar();
@@ -543,10 +543,13 @@ export class SpotsService {
                 bar,
                 maxRetrials,
                 appealStatus: appealOf.get(row.id) ?? null,
-                tripTitle: titles.get(row.id) ?? null,
+                tripTitle: trips.get(row.id)?.title ?? null,
               },
             )
           : null,
+        madeAt: row.createdAt.toISOString(),
+        tripTitle: trips.get(row.id)?.title ?? null,
+        moreTrips: trips.get(row.id)?.more ?? false,
       }),
     );
     return { ...page, attribution: OSM_ATTRIBUTION };

@@ -56,6 +56,37 @@ export function notBlockedMaker(userId: string): Prisma.Sql {
         OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = p."createdById")))`;
 }
 
+/**
+ * The maker's own trips holding each spot, per place id: the first one it was added to ("Bench · in Bb") and whether
+ * there are more ("in Bb and more"; Shahin, 2026-12-01). [publicOnly] (someone else's profile): only public trips not
+ * hidden by moderation, so a private trip never shows; none left → no entry.
+ */
+export async function ownersTrips(
+  db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  makerId: string,
+  placeIds: string[],
+  publicOnly: boolean,
+): Promise<Map<string, { title: string; more: boolean }>> {
+  if (placeIds.length === 0) return new Map();
+  const visible = publicOnly
+    ? Prisma.sql`AND t.visibility = 'public' AND t."hiddenAt" IS NULL`
+    : Prisma.empty;
+  const rows = await db.$queryRaw<
+    { placeId: string; title: string; trips: number }[]
+  >`
+    SELECT x."placeId", (array_agg(x.title ORDER BY x."firstAt", x."tripId"))[1] AS title, count(*)::int AS trips
+    FROM (
+      SELECT m."placeId", t.id AS "tripId", t.title, min(m."createdAt") AS "firstAt"
+      FROM markers m JOIN trips t ON t.id = m."tripId"
+      WHERE m."placeId" = ANY(${placeIds}::uuid[]) AND t."ownerId" = ${makerId}::uuid ${visible}
+      GROUP BY m."placeId", t.id, t.title
+    ) x
+    GROUP BY x."placeId"`;
+  return new Map(
+    rows.map((row) => [row.placeId, { title: row.title, more: row.trips > 1 }]),
+  );
+}
+
 /** The title of the maker's first trip with a stop they made on each spot ("Bench · in Me3"), per place id. */
 export async function makersTripTitles(
   db: Pick<Prisma.TransactionClient, '$queryRaw'>,

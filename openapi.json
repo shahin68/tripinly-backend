@@ -8982,6 +8982,20 @@
                 "$ref": "#/components/schemas/MySpotDto"
               }
             ]
+          },
+          "madeAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the spot was made (\"Made 5 days ago\")"
+          },
+          "tripTitle": {
+            "type": "string",
+            "nullable": true,
+            "description": "The first of the maker's own trips it was added to (\"in Bb\"): someone else's spots count only public trips not hidden by moderation, mine every trip I own; null when none"
+          },
+          "moreTrips": {
+            "type": "boolean",
+            "description": "More of those trips hold it (\"in Bb and more\"); false when tripTitle is null"
           }
         },
         "required": [
@@ -9001,7 +9015,10 @@
           "showsHot",
           "canMarkHot",
           "brand",
-          "mySpot"
+          "mySpot",
+          "madeAt",
+          "tripTitle",
+          "moreTrips"
         ]
       },
       "ProfileSpotPageDto": {

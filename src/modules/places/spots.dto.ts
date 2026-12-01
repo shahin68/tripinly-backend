@@ -169,6 +169,26 @@ export class ProfileSpotDto extends PlaceItemDto {
       'My own spots only (GET /me/spots): its state word, Retry and Appeal',
   })
   mySpot: MySpotDto | null;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When the spot was made ("Made 5 days ago")',
+  })
+  madeAt: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The first of the maker\'s own trips it was added to ("in Bb"): someone else\'s spots count only public trips not hidden by moderation, mine every trip I own; null when none',
+  })
+  tripTitle: string | null;
+
+  @ApiProperty({
+    description:
+      'More of those trips hold it ("in Bb and more"); false when tripTitle is null',
+  })
+  moreTrips: boolean;
 }
 
 export class ProfileSpotPageDto {
