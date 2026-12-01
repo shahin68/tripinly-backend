@@ -489,6 +489,31 @@ describe('Notifications (integration)', () => {
       expect(push.to(STRANGER_PHONE)).toEqual([]);
     });
 
+    it('pushes a mention to a friend who is not on the public trip', async () => {
+      const friend = await onboardedUser(app, 'friend');
+      const FRIEND_PHONE = 'friend-phone-token-00000005';
+      await device(friend, FRIEND_PHONE, 'en');
+      await as(owner).put(`/v1/users/${friend.userId}/follow`).expect(204);
+      await as(friend).put(`/v1/users/${owner.userId}/follow`).expect(204);
+      const markerId = await addMarker(owner);
+      await eventually(() => push.to(EDITOR_PHONE).length === 1);
+      push.reset();
+
+      await as(owner)
+        .post(`/v1/markers/${markerId}/comments`)
+        .send({ body: '@friend you have to see this' })
+        .expect(201);
+      // The follow push may land late too: look for the mention among them.
+      await eventually(
+        () =>
+          push
+            .to(FRIEND_PHONE)
+            .find((sent) => sent.data.type === 'comment_mention'),
+        5000,
+        'friend mention push',
+      );
+    });
+
     it('sends no comment push while that stop’s comments are open', async () => {
       const markerId = await addMarker(owner);
       await eventually(() => push.to(EDITOR_PHONE).length === 1);

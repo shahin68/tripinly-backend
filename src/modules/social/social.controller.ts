@@ -76,7 +76,7 @@ export class SocialController {
   @ApiOperation({
     summary: 'Comment on a marker',
     description:
-      "Plain text, 1–1000 characters. Members, or anyone for a public trip. Not on markers of someone I have a block with (403). 30 per minute. With parentId it's a reply (to a reply: under the same main comment; 404 when that comment is gone or hidden from me). @username mentions of the trip's owner and members are kept in mentions; other handles stay plain text. Deleting a main comment deletes its replies.",
+      "Plain text, 1–1000 characters. Members, or anyone for a public trip. Not on markers of someone I have a block with (403). 30 per minute. With parentId it's a reply (to a reply: under the same main comment; 404 when that comment is gone or hidden from me). @username mentions of the trip's owner and members, and on a public trip of my friends too, are kept in mentions; other handles stay plain text. Deleting a main comment deletes its replies.",
   })
   @ApiCreatedResponse({ type: CommentDto })
   createComment(

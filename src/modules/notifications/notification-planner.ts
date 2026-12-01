@@ -142,6 +142,8 @@ export class NotificationPlanner {
     for (const recipientId of await this.eligible(input.actorId, input.tripId, [
       ...members.map((member) => member.userId),
       ...commenters.map((comment) => comment.authorId),
+      // A friend mentioned on a public trip, who may be neither.
+      ...mentionIds,
     ])) {
       const push = pushTo === null || pushTo.has(recipientId);
       const data = {
