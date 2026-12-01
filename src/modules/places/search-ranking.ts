@@ -145,6 +145,8 @@ export function photonScore(
 export interface Scored {
   item: SearchResultDto;
   score: number;
+  /** One of our users' public spots: found wherever it is, not only in the map's city (Shahin, 2026-12-01). */
+  spot?: boolean;
 }
 
 /**

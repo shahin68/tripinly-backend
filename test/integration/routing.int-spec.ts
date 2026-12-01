@@ -234,6 +234,8 @@ describe('Routing (integration)', () => {
         category: 'cafe',
         source: 'user',
         popularity: 1,
+        mapState: 'hot',
+        createdById: owner.userId,
       });
       const config = app.get(ConfigService);
       const get = config.get.bind(config);
@@ -255,6 +257,55 @@ describe('Routing (integration)', () => {
       } finally {
         jest.restoreAllMocks();
       }
+    });
+
+    it("lists our public spots along the way, new ones too, never taken-off ones or a blocked maker's", async () => {
+      await insertPlace(app, {
+        name: 'New spot',
+        lat: 48.2008,
+        lng: 16.368,
+        category: 'cafe',
+        source: 'user',
+        mapState: 'spark',
+        createdById: owner.userId,
+      });
+      // Flamed before its maker took it off the map: it stays off.
+      await insertPlace(app, {
+        name: 'Taken off',
+        lat: 48.2009,
+        lng: 16.369,
+        category: 'cafe',
+        source: 'user',
+        popularity: 4,
+        mapState: 'off_map',
+        createdById: owner.userId,
+      });
+      const path = `/v1/routes?from=${point(FROM)}&to=${point(TO)}&mode=driving`;
+
+      const { body } = await as(stranger).get(path).expect(200);
+      const listed = (body.alongTheWay as AlongBody[]).map(
+        (along) => along.place.name,
+      );
+      expect(listed).toContain('New spot');
+      expect(listed).not.toContain('Taken off');
+      expect(body.alongTheWayCounts).toContainEqual({
+        category: 'cafe',
+        count: 2,
+      });
+
+      await prisma.block.create({
+        data: { blockerId: owner.userId, blockedId: stranger.userId },
+      });
+      const blocked = await as(stranger).get(path).expect(200);
+      expect(
+        (blocked.body.alongTheWay as AlongBody[]).map(
+          (along) => along.place.name,
+        ),
+      ).not.toContain('New spot');
+      expect(blocked.body.alongTheWayCounts).toContainEqual({
+        category: 'cafe',
+        count: 1,
+      });
     });
 
     it('caches routes by coordinates and mode', async () => {

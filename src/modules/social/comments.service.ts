@@ -151,7 +151,7 @@ export class CommentsService {
       : undefined;
     if (parent && parent.markerId !== markerId) throw AppException.notFound();
     const mainId = parent ? (parent.parentId ?? parent.id) : null;
-    const mentionIds = await this.mentionable(userId, trip.id, body);
+    const mentionIds = await this.mentionable(userId, trip, body);
 
     const comment = await this.prisma.$transaction(async (tx) => {
       // Holds off a concurrent marker delete until the comment and count are in.
@@ -301,27 +301,38 @@ export class CommentsService {
     return comment;
   }
 
-  /** The trip's people (owner and members) the body @mentions, minus me and anyone with a block with me. */
+  /**
+   * The people the body @mentions who may be: the trip's people (owner and
+   * members) and, on a public trip, my friends too (Shahin, 2026-12-01: "members
+   * and friends even if they're not in the trip"); a private trip's mention
+   * never reaches someone who can't see it. Never me, nor anyone with a block
+   * with me.
+   */
   private async mentionable(
     userId: string,
-    tripId: string,
+    trip: { id: string; visibility: string },
     body: string,
   ): Promise<string[]> {
     const usernames = mentionedUsernames(body);
     if (usernames.length === 0) return [];
-    const members = await this.prisma.tripMember.findMany({
+    const friend = {
+      followers: { some: { followerId: userId } },
+      following: { some: { followeeId: userId } },
+    };
+    const users = await this.prisma.user.findMany({
       where: {
-        tripId,
-        userId: { not: userId },
-        user: {
-          username: { in: usernames },
-          status: 'active',
-          ...BlocksService.notBlockedWith(userId),
-        },
+        id: { not: userId },
+        username: { in: usernames },
+        status: 'active',
+        ...BlocksService.notBlockedWith(userId),
+        OR: [
+          { memberships: { some: { tripId: trip.id } } },
+          ...(trip.visibility === 'public' ? [friend] : []),
+        ],
       },
-      select: { userId: true },
+      select: { id: true },
     });
-    return members.map((member) => member.userId);
+    return users.map((user) => user.id);
   }
 
   private async page(

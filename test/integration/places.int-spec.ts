@@ -805,6 +805,23 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lat: 47.4979,
         lng: 19.0402,
       });
+      // Our users' public spots are found wherever they are; one nobody can see yet is not.
+      await insertPlace(app, {
+        name: 'Zara Corner',
+        lat: 47.5,
+        lng: 19.05,
+        source: 'user',
+        mapState: 'hot',
+        popularity: 5,
+        createdById: bob.userId,
+      });
+      await insertPlace(app, {
+        name: 'Zara Hideaway',
+        lat: 47.5,
+        lng: 19.05,
+        source: 'user',
+        createdById: bob.userId,
+      });
       // The stub answers every request alike: the reverse lookup names Wien,
       // the city search gives its bounds, the search lists the rest.
       photon.features = [
@@ -818,12 +835,20 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         .get('/v1/places/search?q=zara&lat=48.2050&lng=16.3700')
         .expect(200);
 
-      expect(names(body.items).sort()).toEqual(['Wien', 'Zara', 'Zara']);
+      expect(names(body.items).sort()).toEqual([
+        'Wien',
+        'Zara',
+        'Zara',
+        'Zara Corner',
+      ]);
+      // Only our users' spot comes from another city.
       expect(
-        body.items.every(
-          (item: { location: { lat: number } }) => item.location.lat > 48,
-        ),
-      ).toBe(true);
+        body.items
+          .filter(
+            (item: { location: { lat: number } }) => item.location.lat < 48,
+          )
+          .map((item: { name: string }) => item.name),
+      ).toEqual(['Zara Corner']);
       expect(body.city).toEqual({
         west: 16.18,
         south: 48.12,

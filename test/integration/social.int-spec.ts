@@ -417,6 +417,30 @@ describe('Social (integration)', () => {
       expect((blocked as CommentBody).mentions).toEqual([]);
     });
 
+    it('mentions my friends on a public trip, never on a private one or one-way follows', async () => {
+      const outsider = await onboardedUser(app, 'outsider');
+      const mention = async (marker: string) =>
+        (
+          (
+            await as(owner)
+              .post(`/v1/markers/${marker}/comments`)
+              .send({ body: 'look @outsider' })
+              .expect(201)
+          ).body as CommentBody
+        ).mentions.map((m) => m.username);
+
+      // Following them is not enough: friends follow each other.
+      await as(owner).put(`/v1/users/${outsider.userId}/follow`).expect(204);
+      expect(await mention(markerId)).toEqual([]);
+      await as(outsider).put(`/v1/users/${owner.userId}/follow`).expect(204);
+      expect(await mention(markerId)).toEqual(['outsider']);
+
+      // A private trip's comment never names someone who can't see it.
+      const secret = await createTrip(owner, 'Secret', 'private', ['editor']);
+      const secretMarker = await addMarker(owner, secret.days[0].id, placeId);
+      expect(await mention(secretMarker)).toEqual([]);
+    });
+
     it('validates the body', async () => {
       for (const body of ['', '   ', 'x'.repeat(1001)]) {
         const response = await as(stranger)
