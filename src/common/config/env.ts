@@ -117,6 +117,8 @@ export const envSchema = z
 
     /** Most people in one trip, owner included. Owners add friends in bulk, so this is the only cap. */
     APP_TRIP_MAX_MEMBERS: z.coerce.number().int().min(2).default(50),
+    /** Most days in one trip: its date range at creation, a change of dates, or Add day (Shahin, 2026-12-01). */
+    APP_TRIP_MAX_DAYS: z.coerce.number().int().min(1).max(365).default(20),
     /**
      * Worker: every notification pushes at once; the same one again from the
      * same person (like, unlike, like) within this many seconds is dropped.

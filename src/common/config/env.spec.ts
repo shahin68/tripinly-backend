@@ -24,6 +24,7 @@ describe('validateEnv', () => {
       APP_PLACE_PHOTO_DAILY_LIMIT: 20,
       APP_EXPLORE_NEARBY_RADIUS_KM: 50,
       APP_TRIP_MAX_MEMBERS: 50,
+      APP_TRIP_MAX_DAYS: 20,
       APP_ALONG_THE_WAY_MAX_PLACES: 40,
       APP_NOTIFICATION_MILESTONES: [5, 25, 100, 500, 1000, 5000],
     });
@@ -38,6 +39,18 @@ describe('validateEnv', () => {
       expect(() =>
         validateEnv({ ...valid, APP_ALONG_THE_WAY_MAX_PLACES: wrong }),
       ).toThrow(/APP_ALONG_THE_WAY_MAX_PLACES/);
+    }
+  });
+
+  it('keeps a trip to 1 to 365 days, 20 by default', () => {
+    expect(validateEnv(valid).APP_TRIP_MAX_DAYS).toBe(20);
+    expect(
+      validateEnv({ ...valid, APP_TRIP_MAX_DAYS: '365' }).APP_TRIP_MAX_DAYS,
+    ).toBe(365);
+    for (const wrong of ['0', '366', '2.5']) {
+      expect(() => validateEnv({ ...valid, APP_TRIP_MAX_DAYS: wrong })).toThrow(
+        /APP_TRIP_MAX_DAYS/,
+      );
     }
   });
 

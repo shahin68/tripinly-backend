@@ -92,6 +92,11 @@ export class TripsService {
     return this.config.get('APP_TRIP_MAX_MEMBERS', { infer: true });
   }
 
+  /** Most days in one trip (APP_TRIP_MAX_DAYS). */
+  maxDays(): number {
+    return this.config.get('APP_TRIP_MAX_DAYS', { infer: true });
+  }
+
   async create(userId: string, input: CreateTripDto): Promise<TripDto> {
     const { startDate, endDate, dayCount } = this.resolveNewDates(input);
     const owner = await this.prisma.user.findUniqueOrThrow({
@@ -392,8 +397,8 @@ export class TripsService {
       await lockTrip(tx, tripId);
       const trip = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
       const count = await tx.tripDay.count({ where: { tripId } });
-      if (count >= TripLimits.DAYS_PER_TRIP) {
-        throw limitReached('days', TripLimits.DAYS_PER_TRIP);
+      if (count >= this.maxDays()) {
+        throw limitReached('days', this.maxDays());
       }
       const day = await tx.tripDay.create({
         data: { tripId, position: count },
@@ -503,8 +508,7 @@ export class TripsService {
     const dayCount = endDate ? daysBetween(startDate, endDate) + 1 : 1;
     if (dayCount < 1)
       throw AppException.validation({ endDate: ['beforeStartDate'] });
-    if (dayCount > TripLimits.DAYS_PER_TRIP)
-      throw limitReached('days', TripLimits.DAYS_PER_TRIP);
+    if (dayCount > this.maxDays()) throw limitReached('days', this.maxDays());
     return { startDate, endDate: addDays(startDate, dayCount - 1), dayCount };
   }
 
@@ -545,8 +549,7 @@ export class TripsService {
       target = daysBetween(startDate, endDate) + 1;
       if (target < 1)
         throw AppException.validation({ endDate: ['beforeStartDate'] });
-      if (target > TripLimits.DAYS_PER_TRIP)
-        throw limitReached('days', TripLimits.DAYS_PER_TRIP);
+      if (target > this.maxDays()) throw limitReached('days', this.maxDays());
     }
 
     if (target > dayCount) {
