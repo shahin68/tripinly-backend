@@ -144,6 +144,24 @@ describe('OSM import (integration)', () => {
     );
   });
 
+  it('keeps a tag holding a line separator in one record (Node 24 readline split it)', async () => {
+    const file = variant('line-separator', (xml) =>
+      xml.replace('Mo-Su 08:00-21:00', 'Mo-Su 08:00-21:00&#x2028;PH off'),
+    );
+
+    const result = await imports.runRegion(REGION, { sourceFile: file });
+
+    expect(result).toEqual(
+      expect.objectContaining({ status: 'succeeded', seen: 7 }),
+    );
+    const cafe = (await places()).find((p) => p.name === 'Café Central')!;
+    expect(cafe.tags).toEqual(
+      expect.objectContaining({
+        opening_hours: 'Mo-Su 08:00-21:00 PH off',
+      }),
+    );
+  });
+
   it('changes nothing when the same extract runs again', async () => {
     await imports.runRegion(REGION, { sourceFile: FIXTURE });
     const before = await places();

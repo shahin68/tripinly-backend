@@ -33,7 +33,12 @@ import {
   toPlaceItem,
 } from './places.service';
 import { editableFields, type EditableField } from './spot-rules';
-import { LISTED, makersTripTitles, notBlockedMaker } from './spot-sql';
+import {
+  LISTED,
+  makersTripTitles,
+  notBlockedMaker,
+  OTHERS_FLAMES,
+} from './spot-sql';
 import {
   type PublishResult,
   type SpotChange,
@@ -50,6 +55,8 @@ import type {
 import { BrandPolicy } from './brands';
 
 const SIMILAR_PHOTOS = 3;
+/** Spaces the list groups apart in one sortable number: no spot gets anywhere near a billion flames. */
+const SPOT_GROUP_STEP = 1_000_000_000;
 
 /**
  * A custom spot's own endpoints (02-domain-rules.md, "Custom spots on the
@@ -435,7 +442,7 @@ export class SpotsService {
 
   /**
    * A person's spots on the map (GET /users/{username}/spots), most flames
-   * first; my own (GET /me/spots) are all of mine, with their state word.
+   * first; my own (GET /me/spots) are all of mine, private ones too, with their state word.
    */
   async listOf(
     viewerId: string,
@@ -446,13 +453,18 @@ export class SpotsService {
   ): Promise<ProfileSpotPageDto> {
     const mine = viewerId === makerId;
     const position = cursor ? decodeCursor(cursor) : undefined;
+    // Hot spots first, then new on the map, then off the map, then private; most flames first in each (Shahin, 2026-12-01).
+    // My own spots count every flame from others, private ones too; others' (all on the map) their popularity.
+    const flames = mine ? OTHERS_FLAMES : Prisma.sql`p.popularity`;
+    const rank = Prisma.sql`((CASE p."mapState" WHEN 'hot' THEN 3 WHEN 'spark' THEN 2 WHEN 'private' THEN 0 ELSE 1 END)::bigint * ${SPOT_GROUP_STEP}::bigint + ${flames})`;
     const after = position
-      ? Prisma.sql`AND (p.popularity < ${position.rank ?? 0}
-          OR (p.popularity = ${position.rank ?? 0} AND p."createdAt" < ${new Date(position.at)})
-          OR (p.popularity = ${position.rank ?? 0} AND p."createdAt" = ${new Date(position.at)} AND p.id < ${position.id}::uuid))`
+      ? Prisma.sql`AND (${rank} < ${position.rank ?? 0}::bigint
+          OR (${rank} = ${position.rank ?? 0}::bigint AND p."createdAt" < ${new Date(position.at)})
+          OR (${rank} = ${position.rank ?? 0}::bigint AND p."createdAt" = ${new Date(position.at)} AND p.id < ${position.id}::uuid))`
       : Prisma.empty;
+    // Mine: every spot of mine, private ones too (Shahin, 2026-12-01: a spot taken off the map stays in the list).
     const which = mine
-      ? Prisma.sql`p."mapState" <> 'private'`
+      ? Prisma.sql`TRUE`
       : Prisma.sql`${LISTED} AND ${notBlockedMaker(viewerId)}`;
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & {
@@ -461,18 +473,25 @@ export class SpotsService {
         leftMapFrom: PlaceRow['mapState'] | null;
         hiddenReason: ReportReason | null;
         sparkUntil: Date | null;
+        hotBar: number | null;
+        flames: number;
+        listRank: bigint;
       })[]
     >`
-      SELECT ${PLACE_COLUMNS}, p."createdAt", p."retrialsUsed", p."leftMapFrom", p."hiddenReason", p."sparkUntil"
+      SELECT ${PLACE_COLUMNS}, p."createdAt", p."retrialsUsed", p."leftMapFrom", p."hiddenReason", p."sparkUntil", p."hotBar",
+        ${flames} AS flames, ${rank} AS "listRank"
       FROM places p
       WHERE p.source = 'user' AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
-      ORDER BY p.popularity DESC, p."createdAt" DESC, p.id DESC
+      ORDER BY "listRank" DESC, p."createdAt" DESC, p.id DESC
       LIMIT ${limit + 1}`;
     const kept = rows.slice(0, limit);
     const [items, appeals, titles] = await Promise.all([
       this.places.personalize(
         viewerId,
-        kept.map((row) => toPlaceItem(row, lang, this.brands)),
+        kept.map((row) => ({
+          ...toPlaceItem(row, lang, this.brands),
+          hotCount: row.flames,
+        })),
       ),
       mine
         ? this.prisma.appeal.findMany({
@@ -503,7 +522,7 @@ export class SpotsService {
       ({ row }) => ({
         at: row.createdAt.toISOString(),
         id: row.id,
-        rank: row.popularity,
+        rank: Number(row.listRank),
       }),
       ({ row, item }): ProfileSpotDto => ({
         ...item,
@@ -512,6 +531,8 @@ export class SpotsService {
               {
                 mapState: row.mapState!,
                 popularity: row.popularity,
+                flames: row.flames,
+                hotBar: row.hotBar,
                 retrialsUsed: row.retrialsUsed,
                 leftMapFrom: row.leftMapFrom ?? null,
                 hiddenReason: row.hiddenReason,

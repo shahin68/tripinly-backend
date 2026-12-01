@@ -815,7 +815,7 @@ export class MySpotDto {
 
   @ApiProperty({
     description:
-      'Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays unless sharedBefore; or an off-map spot with its Retry left (switching it on is the Retry)',
+      'Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot) or with flames at its bar (it goes back hot, no Retry), subject to GET /me spotShareWaitDays unless sharedBefore; or an off-map spot with its Retry left (switching it on is the Retry)',
   })
   canPublish: boolean;
 

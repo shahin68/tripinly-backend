@@ -354,10 +354,7 @@ export class UsersService {
         where: {
           source: 'user',
           createdById: user.id,
-          mapState:
-            user.id === viewerId
-              ? { not: 'private' }
-              : { in: ['spark', 'hot'] },
+          ...(user.id !== viewerId && { mapState: { in: ['spark', 'hot'] } }),
         },
       }),
       this.follows.stateFor(viewerId, user.id),

@@ -91,6 +91,8 @@ describe('mySpotOf', () => {
   const place = {
     mapState: 'off_map' as PlaceMapState,
     popularity: 2,
+    flames: 2,
+    hotBar: null as number | null,
     retrialsUsed: 0,
     leftMapFrom: 'spark' as PlaceMapState | null,
     hiddenReason: null,
@@ -182,6 +184,19 @@ describe('mySpotOf', () => {
         { ...options, now },
       ),
     ).toMatchObject({ daysLeft: 0, canPublish: false });
+    // At its bar it goes back hot without the Retry (Shahin, 2026-12-01: "Put back on public map").
+    expect(
+      mySpotOf(
+        { ...hidden, sparkUntil: over, retrialsUsed: 1, flames: 5 },
+        { ...options, now },
+      ),
+    ).toMatchObject({ canPublish: true });
+    expect(
+      mySpotOf(
+        { ...hidden, sparkUntil: over, retrialsUsed: 1, flames: 3, hotBar: 3 },
+        { ...options, now },
+      ),
+    ).toMatchObject({ canPublish: true });
     expect(mySpotOf(hidden, options)).toMatchObject({
       daysLeft: null,
       canPublish: true,

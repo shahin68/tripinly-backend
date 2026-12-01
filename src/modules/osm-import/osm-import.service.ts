@@ -4,7 +4,6 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline';
 import { Readable, Transform } from 'node:stream';
 import { createGunzip } from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
@@ -18,6 +17,7 @@ import type { Env } from '../../common/config/env';
 import { describeError } from '../../common/logging/describe-error';
 import { extractUrls, fromFirstThatWorks } from '../../common/osm/osm-extracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { linesOf } from '../../common/text/lines';
 import { REDIS } from '../../common/redis/redis.module';
 import { OsmImportStatus } from '../../generated/prisma/client';
 import { IN_VIEW_CACHE_VERSION_KEY } from '../places/places-cache';
@@ -330,10 +330,7 @@ export class OsmImportService {
 
   /** Streams the export into staging. Returns the number of distinct places staged. */
   private async stage(db: Client, file: string): Promise<number> {
-    const lines = createInterface({
-      input: createReadStream(file, { encoding: 'utf8' }),
-      crlfDelay: Infinity,
-    });
+    const lines = linesOf(createReadStream(file, { encoding: 'utf8' }));
     // A closed way comes out as a line and again (later) as an area; the area wins.
     let batch = new Map<string, StagedPlace>();
     for await (const raw of lines) {
@@ -378,10 +375,7 @@ export class OsmImportService {
       const csv = createGunzip();
       // pipe() doesn't pass errors on; a broken download must end the read.
       input.on('error', (error: Error) => csv.destroy(error));
-      const lines = createInterface({
-        input: input.pipe(csv),
-        crlfDelay: Infinity,
-      });
+      const lines = linesOf(input.pipe(csv));
       let batch: [string, number][] = [];
       for await (const line of lines) {
         const comma = line.indexOf(',');

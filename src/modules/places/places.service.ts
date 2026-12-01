@@ -67,9 +67,16 @@ import {
   mapTier,
   NEW_SPOT,
   notBlockedMaker,
+  OTHERS_FLAMES,
 } from './spot-sql';
 import { placeImageKeys } from './place-image-keys';
-import { DAY_MS, editableFields, LISTED_STATES, stateWord } from './spot-rules';
+import {
+  DAY_MS,
+  editableFields,
+  effectiveBar,
+  LISTED_STATES,
+  stateWord,
+} from './spot-rules';
 import { SpotStateService } from './spot-state.service';
 import {
   PlaceMatchingService,
@@ -654,6 +661,7 @@ export class PlacesService {
         leftMapFrom: true,
         hiddenReason: true,
         sparkUntil: true,
+        hotBar: true,
         spotDeletedAt: true,
         createdAt: true,
         brand: {
@@ -722,6 +730,8 @@ export class PlacesService {
     ).flatMap((trip) => trip.coverThumbUrl ?? []);
     return {
       ...item,
+      // My own spot shows all its flames, private too (Shahin, 2026-12-01: a spot taken off the map keeps them).
+      ...(mySpot && { hotCount: mySpot.flames }),
       source: place.source,
       isActive: place.isActive,
       osmType: place.osmType,
@@ -745,7 +755,7 @@ export class PlacesService {
       addedBy,
       description: place.source === 'user' ? place.description : null,
       isMine,
-      mySpot,
+      mySpot: mySpot?.dto ?? null,
       spotDeleted: place.spotDeletedAt !== null,
       attribution:
         place.source === 'osm' || place.osmId ? OSM_ATTRIBUTION : null,
@@ -793,27 +803,34 @@ export class PlacesService {
       id: string;
       mapState: PlaceMapState;
       popularity: number;
+      hotBar: number | null;
       retrialsUsed: number;
       leftMapFrom: PlaceMapState | null;
       hiddenReason: ReportReason | null;
       sparkUntil: Date | null;
       createdAt: Date;
     },
-  ): Promise<MySpotDto> {
-    const [appeal, titles] = await Promise.all([
+  ): Promise<{ dto: MySpotDto; flames: number }> {
+    const [appeal, titles, [{ flames }]] = await Promise.all([
       this.prisma.appeal.findFirst({
         where: { targetType: 'place', targetId: place.id },
         orderBy: { createdAt: 'desc' },
         select: { status: true },
       }),
       makersTripTitles(this.prisma, userId, [place.id]),
+      this.prisma.$queryRaw<{ flames: number }[]>`
+        SELECT ${OTHERS_FLAMES} AS flames FROM places p WHERE p.id = ${place.id}::uuid`,
     ]);
-    return mySpotOf(place, {
-      bar: this.spotState.bar(),
-      maxRetrials: this.config.get('APP_SPOT_MAX_RETRIALS', { infer: true }),
-      appealStatus: appeal?.status ?? null,
-      tripTitle: titles.get(place.id) ?? null,
-    });
+    const dto = mySpotOf(
+      { ...place, flames },
+      {
+        bar: this.spotState.bar(),
+        maxRetrials: this.config.get('APP_SPOT_MAX_RETRIALS', { infer: true }),
+        appealStatus: appeal?.status ?? null,
+        tripTitle: titles.get(place.id) ?? null,
+      },
+    );
+    return { dto, flames };
   }
 
   /**
@@ -1438,6 +1455,9 @@ export function mySpotOf(
   place: {
     mapState: PlaceMapState;
     popularity: number;
+    /** Others' flames whatever its state (OTHERS_FLAMES): a private spot at its bar comes back hot. */
+    flames: number;
+    hotBar: number | null;
     retrialsUsed: number;
     leftMapFrom: PlaceMapState | null;
     hiddenReason: ReportReason | null;
@@ -1464,8 +1484,14 @@ export function mySpotOf(
   return {
     state: stateWord(place.mapState, place.popularity, options.bar),
     isPublic: place.mapState === 'spark' || place.mapState === 'hot',
+    // A private spot at its bar goes back on the map hot, without the Retry (SpotStateService.publish).
     canPublish:
-      (isPrivate && (days === null || days > 0 || retryLeft)) || canRetrial,
+      (isPrivate &&
+        (days === null ||
+          days > 0 ||
+          retryLeft ||
+          place.flames >= effectiveBar(place.hotBar, options.bar))) ||
+      canRetrial,
     canRetrial,
     sharedBefore: place.sparkUntil !== null,
     offReason: off

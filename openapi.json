@@ -2892,7 +2892,7 @@
     },
     "/v1/me/spots": {
       "get": {
-        "description": "Every spot of mine that was ever shared (not those only private), most flames first, each with mySpot: its state word, Retry and Appeal.",
+        "description": "Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then off the map, then private, most flames first in each, each with mySpot: its state word, Retry and Appeal.",
         "operationId": "Spots_mine",
         "parameters": [
           {
@@ -2941,7 +2941,7 @@
     },
     "/v1/users/{username}/spots": {
       "get": {
-        "description": "Their spots new or hot on the map, most flames first. Unknown users and users with a block either way: 404.",
+        "description": "Their spots new or hot on the map, hot ones first, most flames first in each. Unknown users and users with a block either way: 404.",
         "operationId": "Spots_ofUser",
         "parameters": [
           {
@@ -6787,7 +6787,7 @@
           },
           "spotCount": {
             "type": "number",
-            "description": "Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine that was ever shared, as GET /me/spots (added 2026-11-29)"
+            "description": "Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine, private ones too, as GET /me/spots (added 2026-11-29; private ones since 2026-12-01)"
           },
           "trips": {
             "description": "Their public trips, most recently changed first",
@@ -8294,7 +8294,7 @@
           },
           "canPublish": {
             "type": "boolean",
-            "description": "Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot), subject to GET /me spotShareWaitDays unless sharedBefore; or an off-map spot with its Retry left (switching it on is the Retry)"
+            "description": "Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot) or with flames at its bar (it goes back hot, no Retry), subject to GET /me spotShareWaitDays unless sharedBefore; or an off-map spot with its Retry left (switching it on is the Retry)"
           },
           "canRetrial": {
             "type": "boolean",

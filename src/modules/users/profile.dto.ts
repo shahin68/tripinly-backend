@@ -40,7 +40,7 @@ export class ProfileDto {
 
   @ApiProperty({
     description:
-      'Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine that was ever shared, as GET /me/spots (added 2026-11-29)',
+      'Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine, private ones too, as GET /me/spots (added 2026-11-29; private ones since 2026-12-01)',
   })
   spotCount: number;
 

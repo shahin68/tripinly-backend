@@ -150,7 +150,7 @@ describe('Custom spots on the map (integration)', () => {
         madeAt: spot.createdAt.toISOString(),
         tripTitle: 'Vienna',
       });
-      // My profile counts every spot of mine ever shared, others' only those on the map.
+      // My profile counts every spot of mine, others' only those on the map.
       const username = (
         await prisma.user.findUniqueOrThrow({ where: { id: alice.userId } })
       ).username!;
@@ -167,9 +167,84 @@ describe('Custom spots on the map (integration)', () => {
       expect(
         (await as(bob).get(`/v1/users/${username}`).expect(200)).body.spotCount,
       ).toBe(0);
+      // Taken off the map (private again), it stays in my list and count, ranked like the rest (Shahin, 2026-12-01).
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { mapState: 'private' },
+      });
+      expect(
+        (await as(alice).get(`/v1/users/${username}`).expect(200)).body
+          .spotCount,
+      ).toBe(1);
+      const listed = await as(alice).get('/v1/me/spots').expect(200);
+      expect(listed.body.items).toHaveLength(1);
+      expect(listed.body.items[0]).toMatchObject({
+        id: placeId,
+        mySpot: { state: 'private', isPublic: false },
+      });
+      expect(
+        (await as(bob).get(`/v1/users/${username}/spots`).expect(200)).body
+          .items,
+      ).toHaveLength(0);
       // A new account: one spot in its first week, counted from signing up.
       const me = await as(alice).get('/v1/me').expect(200);
       expect(me.body.spotShareWaitDays).toBe(7);
+    });
+
+    it('lists my spots hot first, then new, then off the map, then private, most flames first in each', async () => {
+      const spots: [string, 'hot' | 'spark' | 'off_map' | 'private', number][] =
+        [
+          ['Quiet', 'private', 50],
+          ['Fresh', 'spark', 1],
+          ['Warm', 'hot', 10],
+          ['Gone', 'off_map', 5],
+          ['Hottest', 'hot', 20],
+          ['Newer', 'spark', 3],
+        ];
+      for (const [name, mapState, popularity] of spots) {
+        await prisma.place.create({
+          data: {
+            name,
+            normalizedName: name.toLowerCase(),
+            lat: SPOT.lat,
+            lng: SPOT.lng,
+            source: 'user',
+            createdById: alice.userId,
+            mapState,
+            popularity,
+          },
+        });
+      }
+      const names = async (session: Session, path: string) => {
+        const seen: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const { body } = await as(session)
+            .get(path)
+            .query({ limit: 2, ...(cursor && { cursor }) })
+            .expect(200);
+          seen.push(...(body.items as { name: string }[]).map((i) => i.name));
+          cursor = body.nextCursor as string | null;
+        } while (cursor);
+        return seen;
+      };
+      expect(await names(alice, '/v1/me/spots')).toEqual([
+        'Hottest',
+        'Warm',
+        'Newer',
+        'Fresh',
+        'Gone',
+        'Quiet',
+      ]);
+      const username = (
+        await prisma.user.findUniqueOrThrow({ where: { id: alice.userId } })
+      ).username!;
+      expect(await names(bob, `/v1/users/${username}/spots`)).toEqual([
+        'Hottest',
+        'Warm',
+        'Newer',
+        'Fresh',
+      ]);
     });
 
     it("gives another trip's stop at a spot its photo, the globe only on the maker's trip", async () => {
@@ -675,6 +750,40 @@ describe('Custom spots on the map (integration)', () => {
         offReason: 'lost_flames',
         canRetrial: true,
       });
+    });
+
+    it('keeps a hot spot’s flames while it is off the map, and puts it back hot once its days and Retry are used', async () => {
+      const privateTrip = await createTrip(alice, 'private');
+      const { body: made } = await addStop(alice, privateTrip.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+        putOnMap: true,
+        newSpotConfirmed: true,
+      }).expect(201);
+      const placeId = made.placeId as string;
+      for (let i = 0; i < 5; i++) {
+        const fan = await onboardedUser(app, `fan${i}`);
+        await as(fan).put(`/v1/places/${placeId}/hot`).expect(200);
+      }
+      expect((await place(placeId)).mapState).toBe('hot');
+      const toggle = (on: boolean) =>
+        as(alice).patch(`/v1/places/${placeId}`).send({ public: on });
+      await toggle(false).expect(200);
+      // Days over, Retry used: at its bar it still goes back, hot (Shahin, 2026-12-01: "Put back on public map").
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { sparkUntil: new Date(Date.now() - 1000), retrialsUsed: 1 },
+      });
+      const details = await as(alice).get(`/v1/places/${placeId}`).expect(200);
+      expect(details.body).toMatchObject({
+        hotCount: 5,
+        mySpot: { state: 'private', canPublish: true, sharedBefore: true },
+      });
+      const listed = await as(alice).get('/v1/me/spots').expect(200);
+      expect(listed.body.items[0]).toMatchObject({ id: placeId, hotCount: 5 });
+      const back = await toggle(true).expect(200);
+      expect(back.body.mySpot).toMatchObject({ state: 'hot', isPublic: true });
+      expect((await place(placeId)).retrialsUsed).toBe(1);
     });
 
     it('gives a spot off the map one Retry, counted against the share limits', async () => {
