@@ -84,9 +84,9 @@ export class PlacesController {
   @Get('spots')
   @Throttle({ default: SEARCH_RATE_LIMIT })
   @ApiOperation({
-    summary: 'Search our spots by name',
+    summary: 'Our spots: by name, around a point, or popular everywhere',
     description:
-      'Only our places (no Photon addresses or cities), from anywhere: the best name match first, then the nearest (with lat/lng), then hot spots, new spots and OSM places. For the Search tab. lat/lng only rank results and give distances; they are not stored.',
+      "The Search tab. With q: only our places (no Photon addresses or cities), from anywhere: the best name match first, then the nearest (with lat/lng), then hot spots, new spots and OSM places. Without q and with lat/lng (Near me on): the places around the point in the map's order (hot spots, new spots, flamed OSM places; flames over distance), topped up with OSM sights when fewer than 10, with distances. Without q and without lat/lng: popular spots everywhere (hot spots, new spots, flamed OSM places; most flames, then newest), no distances. city is the OSM address, else the nearest OSM place's within 2 km. lat/lng are not stored.",
   })
   @ApiOkResponse({ type: SpotPageDto })
   spots(
@@ -99,7 +99,9 @@ export class PlacesController {
 
   @Get('nearby')
   @ApiOperation({
-    summary: 'Popular places around a point',
+    deprecated: true,
+    summary:
+      'Popular places around a point (deprecated: GET /places/spots with lat/lng and no q)',
     description:
       'Hot spots first, then new custom spots (with or without flames), then OSM places with flames below the bar; within each, flames weighed against distance. Topped up with OSM sights by distance when fewer than 10 are in range. The location is used for this query only.',
   })

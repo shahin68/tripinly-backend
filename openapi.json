@@ -2032,7 +2032,7 @@
     },
     "/v1/places/spots": {
       "get": {
-        "description": "Only our places (no Photon addresses or cities), from anywhere: the best name match first, then the nearest (with lat/lng), then hot spots, new spots and OSM places. For the Search tab. lat/lng only rank results and give distances; they are not stored.",
+        "description": "The Search tab. With q: only our places (no Photon addresses or cities), from anywhere: the best name match first, then the nearest (with lat/lng), then hot spots, new spots and OSM places. Without q and with lat/lng (Near me on): the places around the point in the map's order (hot spots, new spots, flamed OSM places; flames over distance), topped up with OSM sights when fewer than 10, with distances. Without q and without lat/lng: popular spots everywhere (hot spots, new spots, flamed OSM places; most flames, then newest), no distances. city is the OSM address, else the nearest OSM place's within 2 km. lat/lng are not stored.",
         "operationId": "Places_spots",
         "parameters": [
           {
@@ -2057,9 +2057,9 @@
           },
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
-            "description": "Part of a spot name, in any language OSM has. Debounce on the client (300 ms)",
+            "description": "Part of a spot name, in any language OSM has. Debounce on the client (300 ms). Leave out (or empty) for the grid: around lat/lng, or popular everywhere without them",
             "schema": {
               "minLength": 2,
               "maxLength": 100,
@@ -2071,7 +2071,7 @@
             "name": "lat",
             "required": false,
             "in": "query",
-            "description": "With lng: nearer spots rank higher and come with distanceMeters. Not stored.",
+            "description": "With lng: nearer spots rank higher and come with distanceMeters; without q, the spots around it (5 km). Not stored.",
             "schema": {
               "example": 48.2082,
               "type": "number"
@@ -2104,7 +2104,7 @@
             "bearer": []
           }
         ],
-        "summary": "Search our spots by name",
+        "summary": "Our spots: by name, around a point, or popular everywhere",
         "tags": [
           "places"
         ]
@@ -2112,6 +2112,7 @@
     },
     "/v1/places/nearby": {
       "get": {
+        "deprecated": true,
         "description": "Hot spots first, then new custom spots (with or without flames), then OSM places with flames below the bar; within each, flames weighed against distance. Topped up with OSM sights by distance when fewer than 10 are in range. The location is used for this query only.",
         "operationId": "Places_nearby",
         "parameters": [
@@ -2182,7 +2183,7 @@
             "bearer": []
           }
         ],
-        "summary": "Popular places around a point",
+        "summary": "Popular places around a point (deprecated: GET /places/spots with lat/lng and no q)",
         "tags": [
           "places"
         ]

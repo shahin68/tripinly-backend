@@ -488,24 +488,25 @@ export class NearbyPageDto {
 }
 
 export class SpotSearchQueryDto extends PageQueryDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     minLength: 2,
     maxLength: 100,
     example: 'stephansdom',
     description:
-      'Part of a spot name, in any language OSM has. Debounce on the client (300 ms)',
+      'Part of a spot name, in any language OSM has. Debounce on the client (300 ms). Leave out (or empty) for the grid: around lat/lng, or popular everywhere without them',
   })
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
+    typeof value === 'string' ? value.trim() || undefined : value,
   )
+  @IsOptional()
   @IsString()
   @Length(2, 100)
-  q: string;
+  q?: string;
 
   @ApiPropertyOptional({
     example: 48.2082,
     description:
-      'With lng: nearer spots rank higher and come with distanceMeters. Not stored.',
+      'With lng: nearer spots rank higher and come with distanceMeters; without q, the spots around it (5 km). Not stored.',
   })
   @ValidateIf(
     (o: SpotSearchQueryDto) => o.lat !== undefined || o.lng !== undefined,
