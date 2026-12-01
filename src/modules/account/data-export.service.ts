@@ -359,8 +359,9 @@ export class DataExportService {
   }
 
   private async comments(userId: string) {
+    // A deleted comment's grey line holds nothing of theirs.
     const rows = await this.prisma.comment.findMany({
-      where: { authorId: userId },
+      where: { authorId: userId, deletion: null },
       orderBy: { createdAt: 'asc' },
     });
     return rows.map((row) => ({

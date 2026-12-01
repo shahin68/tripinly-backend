@@ -181,9 +181,12 @@ export class NotificationPlanner {
   }
 
   /**
-   * A deleted comment leaves the rows about it: a single one goes, a group
+   * A deleted comment stays as a grey line, and so do the rows about it, so
+   * they still open it (Shahin, 2026-12-01); only its text goes. A comment
+   * gone for good (account deletion) leaves them: a single one goes, a group
    * shrinks to the comments still there (their latest text and people) or
-   * goes when none is left. Likes on it go too.
+   * goes when none is left, or only deleted accounts' are. Likes on it go
+   * either way.
    */
   private async commentDeleted(commentId: string): Promise<void> {
     const rows = await this.prisma.notification.findMany({
@@ -198,21 +201,14 @@ export class NotificationPlanner {
     });
     for (const row of rows) {
       const payload = row.payload as unknown as CommentPayload;
-      const ids = (payload.commentIds ?? [payload.commentId]).filter(
-        (id) => id !== commentId,
-      );
-      const left = ids.length
-        ? await this.prisma.comment.findMany({
-            where: { id: { in: ids } },
-            orderBy: { createdAt: 'asc' },
-            select: { id: true, authorId: true, body: true },
-          })
-        : [];
+      const ids = payload.commentIds ?? [payload.commentId];
+      // A grey line's text is empty: the excerpt says it was deleted.
+      const left = await this.prisma.comment.findMany({
+        where: { id: { in: ids } },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, authorId: true, body: true },
+      });
       const latest = left.at(-1);
-      if (!latest) {
-        await this.prisma.notification.delete({ where: { id: row.id } });
-        continue;
-      }
       const actorIds = [
         ...new Set(
           left
@@ -221,11 +217,16 @@ export class NotificationPlanner {
             .reverse(),
         ),
       ];
+      // Nobody left to name: only deleted accounts' grey lines remain.
+      if (!latest || actorIds.length === 0) {
+        await this.prisma.notification.delete({ where: { id: row.id } });
+        continue;
+      }
       await this.prisma.notification.update({
         where: { id: row.id },
         data: {
           count: left.length,
-          actorId: actorIds[0] ?? null,
+          actorId: actorIds[0],
           payload: {
             ...payload,
             commentId: latest.id,

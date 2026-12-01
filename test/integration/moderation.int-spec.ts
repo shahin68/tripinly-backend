@@ -289,6 +289,26 @@ describe('Moderation (integration)', () => {
       ).toBeNull();
     });
 
+    it('leaves a removed comment as a grey line', async () => {
+      const commentId = (
+        await as(owner)
+          .post(`/v1/markers/${markerId}/comments`)
+          .send({ body: 'Buy my stuff' })
+          .expect(201)
+      ).body.id as string;
+      const reportId = (
+        await report(reporter, 'comment', commentId).expect(201)
+      ).body.id as string;
+      const { body } = await as(admin)
+        .patch(`/v1/admin/reports/${reportId}`)
+        .send({ action: 'delete_content' })
+        .expect(200);
+      expect(body).toMatchObject({ target: { exists: false } });
+      expect(
+        await prisma.comment.findUniqueOrThrow({ where: { id: commentId } }),
+      ).toMatchObject({ body: '', deletion: 'removed' });
+    });
+
     it('refuses actions that do not fit the target, and suspending an admin', async () => {
       const userReport = (
         await report(reporter, 'user', owner.userId).expect(201)

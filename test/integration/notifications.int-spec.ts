@@ -339,7 +339,7 @@ describe('Notifications (integration)', () => {
         actors: [{ id: stranger.userId }],
         deepLink: `tripinly://markers/${markerId}/comments`,
       });
-      await comment(editor, 'three');
+      const third = await comment(editor, 'three');
       await eventually(async () => (await list(owner)).items[0]?.count === 3);
       const [group] = (await list(owner)).items;
       expect(group).toMatchObject({
@@ -357,9 +357,17 @@ describe('Notifications (integration)', () => {
         'three comment pushes',
       );
 
-      // A deleted comment leaves the group.
+      // A deleted comment stays in the group as a grey line, so the entry
+      // still opens it; the latest one deleted, its text says so.
       await as(stranger).delete(`/v1/comments/${second}`).expect(204);
-      await eventually(async () => (await list(owner)).items[0]?.count === 2);
+      await as(editor).delete(`/v1/comments/${third}`).expect(204);
+      await eventually(
+        async () => (await list(owner)).items[0]?.body === 'Comment deleted',
+      );
+      expect((await list(owner)).items[0]).toMatchObject({
+        count: 3,
+        title: 'editor and stranger commented on Albertina',
+      });
 
       // Once read (tapped), the next comment starts a new entry.
       await as(owner)
@@ -370,10 +378,10 @@ describe('Notifications (integration)', () => {
       await eventually(async () => (await list(owner)).items.length === 2);
       const [fresh, old] = (await list(owner)).items;
       expect(fresh).toMatchObject({ count: 1, body: 'four', read: false });
-      expect(old).toMatchObject({ id: group.id, count: 2, read: true });
+      expect(old).toMatchObject({ id: group.id, count: 3, read: true });
     });
 
-    it('removes the notification when the comment is deleted', async () => {
+    it('keeps the notification when the comment is deleted, without its text', async () => {
       const markerId = await addMarker(owner);
       const { body } = await as(stranger)
         .post(`/v1/markers/${markerId}/comments`)
@@ -390,13 +398,15 @@ describe('Notifications (integration)', () => {
         .delete(`/v1/comments/${(body as { id: string }).id}`)
         .expect(204);
       await eventually(
-        async () =>
-          (await prisma.notification.count({
-            where: { type: 'comment_on_marker' },
-          })) === 0,
+        async () => (await list(owner)).items[0]?.body === 'Comment deleted',
         5000,
         'deletion',
       );
+      expect(
+        await prisma.notification.count({
+          where: { type: 'comment_on_marker' },
+        }),
+      ).toBe(2);
     });
 
     it('pushes a reply to its thread only; the rest of the trip gets the entry', async () => {

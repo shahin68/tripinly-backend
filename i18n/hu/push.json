@@ -24,6 +24,7 @@
     "title": "{actor} megemlített: {marker}",
     "body": "{excerpt}"
   },
+  "comment_deleted": "Törölt hozzászólás",
   "added_to_trip": {
     "title": "{actor} hozzáadott ehhez: {trip}",
     "body": "Nyisd meg, és tervezzetek együtt."

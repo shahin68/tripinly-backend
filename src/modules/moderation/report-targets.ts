@@ -2,7 +2,8 @@ import type { PrismaService } from '../../common/prisma/prisma.service';
 
 /**
  * Closes open reports whose target is gone: the user themselves, or trips,
- * markers, photos, comments and place images that no longer exist.
+ * markers, photos, comments and place images that no longer exist. A deleted
+ * comment's grey line counts as gone.
  */
 export async function closeReportsOnMissingTargets(
   prisma: PrismaService,
@@ -15,7 +16,7 @@ export async function closeReportsOnMissingTargets(
       OR (r."targetType" = 'trip' AND NOT EXISTS (SELECT 1 FROM trips x WHERE x.id = r."targetId"))
       OR (r."targetType" = 'marker' AND NOT EXISTS (SELECT 1 FROM markers x WHERE x.id = r."targetId"))
       OR (r."targetType" = 'photo' AND NOT EXISTS (SELECT 1 FROM photos x WHERE x.id = r."targetId"))
-      OR (r."targetType" = 'comment' AND NOT EXISTS (SELECT 1 FROM comments x WHERE x.id = r."targetId"))
+      OR (r."targetType" = 'comment' AND NOT EXISTS (SELECT 1 FROM comments x WHERE x.id = r."targetId" AND x.deletion IS NULL))
       OR (r."targetType" = 'place_image' AND NOT EXISTS (SELECT 1 FROM place_images x WHERE x.id = r."targetId"))
       OR (r."targetType" = 'place' AND NOT EXISTS (SELECT 1 FROM places x WHERE x.id = r."targetId"))
     )`;
@@ -84,8 +85,9 @@ export async function describeTargets(
         where: { id: { in: ids('photo') } },
         select: { id: true, uploaderId: true, tripId: true, hiddenAt: true },
       }),
+      // A grey line has nothing left to review.
       prisma.comment.findMany({
-        where: { id: { in: ids('comment') } },
+        where: { id: { in: ids('comment') }, deletion: null },
         select: {
           id: true,
           body: true,

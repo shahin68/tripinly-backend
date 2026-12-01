@@ -177,7 +177,8 @@ export class AccountDeletionService {
 
   /**
    * Their photos (covers pass on) and comments in other people's trips, and
-   * their memberships. Markers they added stay, without an author.
+   * their memberships. Markers they added stay, without an author; a main
+   * comment someone else replied to stays as a grey line without its writer.
    */
   private async deleteContentElsewhere(userId: string): Promise<void> {
     for (;;) {
@@ -190,14 +191,15 @@ export class AccountDeletionService {
       for (const photo of photos) await this.photos.remove(userId, photo);
     }
     for (;;) {
+      // Each one goes or loses its writer, so the loop ends.
       const comments = await this.prisma.comment.findMany({
         where: { authorId: userId },
-        select: { id: true, markerId: true, tripId: true },
+        select: { id: true, markerId: true, tripId: true, parentId: true },
         take: BATCH,
       });
       if (comments.length === 0) break;
       for (const comment of comments) {
-        await this.comments.remove(userId, comment);
+        await this.comments.erase(userId, comment);
       }
     }
     const memberships = await this.prisma.tripMember.findMany({

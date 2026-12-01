@@ -143,9 +143,14 @@ export class ReportsService {
       case 'comment': {
         const comment = await this.prisma.comment.findUnique({
           where: { id: input.targetId },
-          select: { markerId: true, authorId: true, hiddenAt: true },
+          select: {
+            markerId: true,
+            authorId: true,
+            hiddenAt: true,
+            deletion: true,
+          },
         });
-        if (!comment) throw AppException.notFound();
+        if (!comment || comment.deletion) throw AppException.notFound();
         await this.access.assertForMarker(userId, comment.markerId, 'view');
         if (comment.hiddenAt && comment.authorId !== userId) {
           throw AppException.notFound();

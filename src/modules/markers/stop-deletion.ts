@@ -39,7 +39,8 @@ export async function othersContent(
       (SELECT count(*) FROM photos p
         WHERE p."markerId" = ANY(${markerIds}::uuid[]) AND p."uploaderId" <> ${userId}::uuid)::int AS photos,
       (SELECT count(*) FROM comments c
-        WHERE c."markerId" = ANY(${markerIds}::uuid[]) AND c."authorId" <> ${userId}::uuid)::int AS comments,
+        WHERE c."markerId" = ANY(${markerIds}::uuid[]) AND c."authorId" <> ${userId}::uuid
+          AND c.deletion IS NULL)::int AS comments,
       (SELECT count(*) FROM likes l
         WHERE l."userId" <> ${userId}::uuid AND (
           (l."targetType" = 'photo' AND l."targetId" IN (
