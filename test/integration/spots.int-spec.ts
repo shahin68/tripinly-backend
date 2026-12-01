@@ -432,6 +432,55 @@ describe('Custom spots on the map (integration)', () => {
       expect(refused.body.error.code).toBe('SPOT_MAP_LIMIT');
     });
 
+    it('puts a spot back with no similar check, and only a new one counts against the cap', async () => {
+      const placeId = await aliceSpot();
+      // Bob's spot of the same name right there: a first share would be stopped by it.
+      const bobsTrip = await createTrip(bob, 'public');
+      await addStop(bob, bobsTrip.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+        putOnMap: true,
+        newSpotConfirmed: true,
+      }).expect(201);
+      const toggle = (on: boolean) =>
+        as(alice).patch(`/v1/places/${placeId}`).send({ public: on });
+      await toggle(false).expect(200);
+      await toggle(true).expect(200);
+      expect((await place(placeId)).mapState).toBe('spark');
+
+      // At the hidden cap a new spot stays private; a hot one goes back.
+      const fillCap = () =>
+        prisma.spotMapUse.createMany({
+          data: Array.from({ length: 20 }, () => ({
+            userId: alice.userId,
+            placeId,
+          })),
+        });
+      await toggle(false).expect(200);
+      await fillCap();
+      const refused = await toggle(true).expect(429);
+      expect(refused.body.error.code).toBe('SPOT_MAP_COOLDOWN');
+      expect((await place(placeId)).mapState).toBe('private');
+
+      await prisma.spotMapUse.deleteMany({ where: { userId: alice.userId } });
+      await toggle(true).expect(200);
+      for (let i = 0; i < 5; i++) {
+        const fan = await onboardedUser(app, `fan${i}`);
+        await as(fan).put(`/v1/places/${placeId}/hot`).expect(200);
+      }
+      expect((await place(placeId)).mapState).toBe('hot');
+      await toggle(false).expect(200);
+      await fillCap();
+      const uses = await prisma.spotMapUse.count({
+        where: { userId: alice.userId },
+      });
+      const back = await toggle(true).expect(200);
+      expect(back.body.mySpot).toMatchObject({ state: 'hot', isPublic: true });
+      expect(
+        await prisma.spotMapUse.count({ where: { userId: alice.userId } }),
+      ).toBe(uses);
+    });
+
     it('keeps the rest of an edit when Public on hits a share limit, the spot private', async () => {
       await aliceSpot();
       const other = await addStop(alice, trip.days[0].id, {

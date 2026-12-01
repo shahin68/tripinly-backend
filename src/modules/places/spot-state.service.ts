@@ -151,9 +151,9 @@ export class SpotStateService {
    * from its first share and never restart (Shahin, 2026-11-29): Public on
    * again keeps what is left (off on day 4, on again on day 7: 7 days left),
    * and once they are over it is the Retry, unless the flames make it hot. Runs the similar-spot check
-   * unless `confirmed` (Mine is new), then the limits: a new account's one spot
-   * in its first week, and the hidden cap. Returns what happened; only `published` changed
-   * anything.
+   * on a first share unless `confirmed` (Mine is new; a spot on the map before passed it then), then the limits:
+   * a new account's one spot in its first week, and the hidden cap, which a hot spot put back skips.
+   * Returns what happened; only `published` changed anything.
    */
   async publish(
     tx: Tx,
@@ -192,7 +192,9 @@ export class SpotStateService {
       return { kind: 'not_allowed' };
     }
 
-    if (!options.confirmed) {
+    // On the map before: it passed the check then, so putting it back is a plain toggle (Shahin, 2026-12-01).
+    const sharedBefore = row.sparkUntil !== null;
+    if (!options.confirmed && !sharedBefore) {
       const similar = await this.similarIds(tx, userId, {
         name: row.name,
         lat: row.lat,
@@ -203,12 +205,11 @@ export class SpotStateService {
     }
 
     // A spot that was on the map before (its days started) can go back during the week: only a new one waits.
-    const share = await this.takeShare(
-      tx,
-      userId,
-      row.id,
-      row.sparkUntil !== null,
-    );
+    // Only a new spot counts against the limits; a hot one put back doesn't (Shahin, 2026-12-01).
+    const share =
+      sharedBefore && to === 'hot'
+        ? 'more'
+        : await this.takeShare(tx, userId, row.id, sharedBefore);
     if (share === 'wait' || share === 'cooldown') return { kind: share };
 
     await tx.place.update({

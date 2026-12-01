@@ -256,9 +256,9 @@ Each time:
 
 1. `cd %USERPROFILE%` (any folder; nothing from the repo is needed).
 2. `railway link`: pick the project, the `staging` environment and the `worker` service.
-3. `railway ssh`: a Linux shell inside the worker, in `/app`. **The import command only works here, not on your PC.**
-4. `npm run osm:import -- europe/austria` for one region, or `npm run osm:import` for every region in `OSM_IMPORT_REGIONS`.
-5. Wait for `OSM import of europe/austria succeeded: seen …, inserted …, updated …, deactivated …` (a few minutes). Keep the window open; closing it stops the import. `exit` leaves the worker.
+3. `railway ssh --service worker`: a Linux shell inside the worker, in `/app` (the prompt turns into `root@…:/app#`). **The import commands only work here, not on your PC.** Without `--service worker` it opens whichever service the folder is linked to.
+4. `nohup npm run osm:import > /tmp/osm.log 2>&1 &` for every region in `OSM_IMPORT_REGIONS`, or `nohup npm run osm:import -- europe/austria > /tmp/osm.log 2>&1 &` for one. `nohup … &` keeps it running when the SSH connection drops (Railway closes idle ones); run in the plain way, the import stops with the connection.
+5. `tail -f /tmp/osm.log` to watch it, and wait for `OSM import of europe/austria succeeded: seen …, inserted …, updated …, deactivated …`. Ctrl+C or a dropped connection only stops the watching; to look again, `railway ssh --service worker` and `tail -f /tmp/osm.log`. `exit` leaves the worker.
 
 The Railway dashboard's right-click on the worker → **Copy SSH Command** gives steps 2 and 3 in one.
 

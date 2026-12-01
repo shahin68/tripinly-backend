@@ -146,7 +146,7 @@ export class UpdateSpotDto {
 
   @ApiPropertyOptional({
     description:
-      'The Public switch. true puts it on the map (a private spot; for an off-map spot it is its Retry), with the similar-spot check and the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN); false takes a new or hot spot off the map, keeping its flames',
+      'The Public switch. true puts it on the map (a private spot; for an off-map spot it is its Retry), with the similar-spot check on a first share only and the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN; a hot spot put back is not counted); false takes a new or hot spot off the map, keeping its flames',
   })
   @IsOptional()
   @IsBoolean()
