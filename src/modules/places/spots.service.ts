@@ -435,7 +435,7 @@ export class SpotsService {
 
   /**
    * A person's spots on the map (GET /users/{username}/spots), most flames
-   * first; my own (GET /me/spots) are all of mine, with their state word.
+   * first; my own (GET /me/spots) are all of mine, private ones too, with their state word.
    */
   async listOf(
     viewerId: string,
@@ -451,8 +451,9 @@ export class SpotsService {
           OR (p.popularity = ${position.rank ?? 0} AND p."createdAt" < ${new Date(position.at)})
           OR (p.popularity = ${position.rank ?? 0} AND p."createdAt" = ${new Date(position.at)} AND p.id < ${position.id}::uuid))`
       : Prisma.empty;
+    // Mine: every spot of mine, private ones too (Shahin, 2026-12-01: a spot taken off the map stays in the list).
     const which = mine
-      ? Prisma.sql`p."mapState" <> 'private'`
+      ? Prisma.sql`TRUE`
       : Prisma.sql`${LISTED} AND ${notBlockedMaker(viewerId)}`;
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & {

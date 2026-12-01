@@ -2892,7 +2892,7 @@
     },
     "/v1/me/spots": {
       "get": {
-        "description": "Every spot of mine that was ever shared (not those only private), most flames first, each with mySpot: its state word, Retry and Appeal.",
+        "description": "Every spot of mine, private ones too (only in my trips, never shared or taken off the map), most flames first, each with mySpot: its state word, Retry and Appeal.",
         "operationId": "Spots_mine",
         "parameters": [
           {
@@ -6787,7 +6787,7 @@
           },
           "spotCount": {
             "type": "number",
-            "description": "Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine that was ever shared, as GET /me/spots (added 2026-11-29)"
+            "description": "Their custom spots on the map (the Spots segment, GET /users/{username}/spots); on my own profile every spot of mine, private ones too, as GET /me/spots (added 2026-11-29; private ones since 2026-12-01)"
           },
           "trips": {
             "description": "Their public trips, most recently changed first",

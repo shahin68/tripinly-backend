@@ -150,7 +150,7 @@ describe('Custom spots on the map (integration)', () => {
         madeAt: spot.createdAt.toISOString(),
         tripTitle: 'Vienna',
       });
-      // My profile counts every spot of mine ever shared, others' only those on the map.
+      // My profile counts every spot of mine, others' only those on the map.
       const username = (
         await prisma.user.findUniqueOrThrow({ where: { id: alice.userId } })
       ).username!;
@@ -167,6 +167,25 @@ describe('Custom spots on the map (integration)', () => {
       expect(
         (await as(bob).get(`/v1/users/${username}`).expect(200)).body.spotCount,
       ).toBe(0);
+      // Taken off the map (private again), it stays in my list and count, ranked like the rest (Shahin, 2026-12-01).
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { mapState: 'private' },
+      });
+      expect(
+        (await as(alice).get(`/v1/users/${username}`).expect(200)).body
+          .spotCount,
+      ).toBe(1);
+      const listed = await as(alice).get('/v1/me/spots').expect(200);
+      expect(listed.body.items).toHaveLength(1);
+      expect(listed.body.items[0]).toMatchObject({
+        id: placeId,
+        mySpot: { state: 'private', isPublic: false },
+      });
+      expect(
+        (await as(bob).get(`/v1/users/${username}/spots`).expect(200)).body
+          .items,
+      ).toHaveLength(0);
       // A new account: one spot in its first week, counted from signing up.
       const me = await as(alice).get('/v1/me').expect(200);
       expect(me.body.spotShareWaitDays).toBe(7);

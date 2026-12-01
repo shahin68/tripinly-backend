@@ -126,7 +126,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'My spots (Profile, Spots)',
     description:
-      'Every spot of mine that was ever shared (not those only private), most flames first, each with mySpot: its state word, Retry and Appeal.',
+      'Every spot of mine, private ones too (only in my trips, never shared or taken off the map), most flames first, each with mySpot: its state word, Retry and Appeal.',
   })
   @ApiOkResponse({ type: ProfileSpotPageDto })
   mine(
