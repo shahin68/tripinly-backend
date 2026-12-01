@@ -1515,6 +1515,95 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(second.nextCursor).toBeNull();
     });
 
+    it('without q and a point lists the spots around it in the map order, with distances and the nearest city', async () => {
+      await insertPlace(app, {
+        name: 'Hot near',
+        lat: 48.2083,
+        lng: 16.3725,
+        source: 'user',
+        popularity: 2,
+        mapState: 'hot',
+        createdById: bob.userId,
+      });
+      await insertPlace(app, {
+        name: 'Flamed OSM',
+        lat: 48.209,
+        lng: 16.373,
+        popularity: 1,
+      });
+
+      const body = await spots(`?lat=${CENTRE.lat}&lng=${CENTRE.lng}`);
+
+      // The hot spot, then the flamed OSM place, then OSM sights; the new spot in Graz is out of the 5 km.
+      expect(names(body.items).slice(0, 2)).toEqual(['Hot near', 'Flamed OSM']);
+      expect(names(body.items)).not.toContain('Stephans Garden');
+      expect(names(body.items)).not.toContain('Stephans Flat');
+      expect(body.items[0].distanceMeters).toEqual(expect.any(Number));
+      // A custom spot has no address: the city of the nearest OSM place with one.
+      expect(body.items[0].city).toBe('Wien');
+      expect(photon.requests).toEqual([]);
+    });
+
+    it('without q or a point lists popular spots everywhere: hot, new, flamed OSM; most flames, then newest', async () => {
+      await insertPlace(app, {
+        name: 'Hot one',
+        lat: 48.3,
+        lng: 16.4,
+        source: 'user',
+        popularity: 1,
+        mapState: 'hot',
+        createdById: bob.userId,
+      });
+      await insertPlace(app, {
+        name: 'Hot two',
+        lat: 48.3,
+        lng: 16.41,
+        source: 'user',
+        popularity: 4,
+        mapState: 'hot',
+        createdById: bob.userId,
+      });
+      await insertPlace(app, {
+        name: 'Older new spot',
+        lat: 47.1,
+        lng: 15.4,
+        source: 'user',
+        mapState: 'spark',
+        createdById: bob.userId,
+      });
+      await prisma.$executeRaw`UPDATE places SET "createdAt" = now() - interval '2 days' WHERE name = 'Older new spot'`;
+      await insertPlace(app, {
+        name: 'Flamed OSM',
+        lat: 46.6,
+        lng: 14.3,
+        popularity: 2,
+      });
+
+      const first = await spots('?limit=3');
+      expect(names(first.items)).toEqual([
+        'Hot two',
+        'Hot one',
+        'Stephans Garden',
+      ]);
+      expect(first.items.map((item) => item.distanceMeters)).toEqual([
+        null,
+        null,
+        null,
+      ]);
+      const second = await spots(`?limit=3&cursor=${first.nextCursor ?? ''}`);
+      // Plain OSM places without flames and spots only in trips never come.
+      expect(names(second.items)).toEqual(['Older new spot', 'Flamed OSM']);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it('treats an empty q as none and keeps the blocked maker out', async () => {
+      await prisma.block.create({
+        data: { blockerId: alice.userId, blockedId: bob.userId },
+      });
+      const body = await spots('?q=%20');
+      expect(names(body.items)).toEqual([]);
+    });
+
     it('rejects a one-letter query, half a point and a bad cursor', async () => {
       const short = await as(alice).get('/v1/places/spots?q=s').expect(400);
       expect(short.body.error.details.fields).toEqual({ q: ['isLength'] });
