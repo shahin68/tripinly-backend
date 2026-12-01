@@ -11,6 +11,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { z } from 'zod';
+import { OSM_EXTRACT_FALLBACK_DEFAULT } from '../../../common/osm/osm-extracts';
 import { TRANSIT_REGIONS } from './transit-regions';
 
 /**
@@ -66,6 +67,11 @@ export const transitJobEnvSchema = z.object({
   R2_BUCKET: z.string().min(1),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   GEOFABRIK_BASE_URL: z.string().default('https://download.geofabrik.de'),
+  /** Where the streets come from when Geofabrik fails; empty turns it off. */
+  OSM_EXTRACT_FALLBACK_URL: z
+    .string()
+    .trim()
+    .default(OSM_EXTRACT_FALLBACK_DEFAULT),
   /** Scratch space; the builder needs about 2 GB, the service about 300 MB per city. */
   TRANSIT_WORK_DIR: z.string().default('/tmp/transit'),
   /** A Railway project token for this environment: the builder redeploys the transit service with it. */

@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describeError } from '../common/logging/describe-error';
+import { extractUrls, fromFirstThatWorks } from '../common/osm/osm-extracts';
 import {
   MOTIS_LOCAL_PORT,
   PACKAGE_PREFIX,
@@ -176,7 +177,7 @@ async function downloadFeed(
 }
 
 /**
- * Each city's streets cut from its Geofabrik extract with whole ways (a
+ * Each city's streets cut from its Geofabrik extract (or the mirror's) with whole ways (a
  * clipped extract has ways pointing outside it, which MOTIS refuses),
  * merged into one file.
  */
@@ -187,12 +188,26 @@ async function streets(
 ): Promise<string> {
   const extracts = [...new Set(regions.map((region) => region.osmExtract))];
   for (const extract of extracts) {
-    const url = `${env.GEOFABRIK_BASE_URL.replace(/\/+$/, '')}/${extract}-latest.osm.pbf`;
-    await withRetry(url, async () =>
-      save(
-        await fetch(url, { signal: AbortSignal.timeout(30 * 60_000) }),
-        join(work, `${extract.replace(/\//g, '_')}.osm.pbf`),
-      ),
+    // Geofabrik once, then the mirror with the usual retries (Shahin, 2026-12-01: Geofabrik refused Railway).
+    const urls = extractUrls(
+      extract,
+      env.GEOFABRIK_BASE_URL,
+      env.OSM_EXTRACT_FALLBACK_URL,
+    );
+    await fromFirstThatWorks(
+      urls,
+      (url, isLast) =>
+        withRetry(
+          url,
+          async () =>
+            save(
+              await fetch(url, { signal: AbortSignal.timeout(30 * 60_000) }),
+              join(work, `${extract.replace(/\//g, '_')}.osm.pbf`),
+            ),
+          isLast ? RETRY_WAITS_MS : [],
+        ),
+      (_failed, error, next) =>
+        log(`${describeError(error)}; trying ${next} instead`),
     );
   }
   const cut: string[] = [];

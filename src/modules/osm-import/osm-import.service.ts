@@ -16,6 +16,7 @@ import type { Redis } from 'ioredis';
 import { Client } from 'pg';
 import type { Env } from '../../common/config/env';
 import { describeError } from '../../common/logging/describe-error';
+import { extractUrls, fromFirstThatWorks } from '../../common/osm/osm-extracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { REDIS } from '../../common/redis/redis.module';
 import { OsmImportStatus } from '../../generated/prisma/client';
@@ -219,12 +220,35 @@ export class OsmImportService {
     }
   }
 
-  /** Downloads `<region>-latest.osm.pbf` and checks it against Geofabrik's .md5. */
-  private async download(
+  /**
+   * Downloads `<region>-latest.osm.pbf` from Geofabrik, or from the mirror when
+   * Geofabrik fails (Shahin, 2026-12-01: it refused Railway for a night).
+   */
+  private download(
     region: string,
     workDir: string,
   ): Promise<{ path: string; extractAt: Date | null }> {
-    const url = `${this.config.get('GEOFABRIK_BASE_URL', { infer: true })}/${region}-latest.osm.pbf`;
+    const urls = extractUrls(
+      region,
+      this.config.get('GEOFABRIK_BASE_URL', { infer: true }),
+      this.config.get('OSM_EXTRACT_FALLBACK_URL', { infer: true }),
+    );
+    return fromFirstThatWorks(
+      urls,
+      (url) => this.downloadFrom(url, region, workDir),
+      (failed, error, next) =>
+        this.logger.warn(
+          `OSM import of ${region}: ${failed} failed (${describeError(error)}), trying ${next}`,
+        ),
+    );
+  }
+
+  /** Downloads [url] and checks it against the .md5 next to it, where one is published. */
+  private async downloadFrom(
+    url: string,
+    region: string,
+    workDir: string,
+  ): Promise<{ path: string; extractAt: Date | null }> {
     const headers = { 'User-Agent': 'Tripinly-OSM-import/1.0' };
     const path = join(workDir, 'extract.osm.pbf');
 
@@ -256,7 +280,7 @@ export class OsmImportService {
     if (expected === null) {
       // osmium still refuses a broken file: every PBF block carries its own checksum.
       this.logger.warn(
-        `OSM import of ${region}: Geofabrik publishes no checksum for it, importing unchecked`,
+        `OSM import of ${region}: no checksum is published for it, importing unchecked`,
       );
     } else if (expected !== md5.digest('hex')) {
       throw new Error(`checksum mismatch for ${region}`);

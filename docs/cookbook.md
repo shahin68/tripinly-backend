@@ -231,6 +231,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary` | Geofabrik paths                       | Which regions are imported                                                                                                                               |
 | `OSM_IMPORT_TMP_DIR`                   | system temp                     | folder                                | Scratch space (a few GB per import)                                                                                                                      |
 | `GEOFABRIK_BASE_URL`, `QRANK_URL`      | Geofabrik, QRank                | URL                                   | Only for a mirror                                                                                                                                        |
+| `OSM_EXTRACT_FALLBACK_URL`             | `https://download.openstreetmap.fr/extracts` | URL or empty | Used when Geofabrik fails; empty turns it off |
 | `PLACE_IMAGES_SYNC_ENABLED`            | `false`                         | `true` / `false`                      | Copies Wikimedia images of places and brand logos into R2 (needs R2)                                                                                     |
 
 ### transit and transit-builder
@@ -242,6 +243,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `RAILWAY_API_TOKEN` 🔑 | builder | unset          | A Railway project token; without it, redeploy `transit` by hand after a build |
 | `TRANSIT_SERVICE_ID`   | builder | unset          | `${{transit.RAILWAY_SERVICE_ID}}`                                             |
 | `GEOFABRIK_BASE_URL`   | builder | Geofabrik      | Where the streets come from                                                   |
+| `OSM_EXTRACT_FALLBACK_URL` | builder | OSM France mirror | Where the streets come from when Geofabrik fails; empty turns it off |
 | `TRANSIT_WORK_DIR`     | both    | `/tmp/transit` | Scratch space (builder about 2 GB, service about 300 MB per city)             |
 | `PORT`                 | transit | 8080           | Keep 8080: the api calls that port                                            |
 
@@ -558,6 +560,7 @@ Notifications → Billing usage alert for R2.
 | transit-builder **Crashed**                                                            | A download or the build failed; the live service is unaffected                            | Section 7 (log lines); Run now to retry                                                                    |
 | No places on the map                                                                   | No import has run (`OSM_IMPORT_ENABLED` unset on the worker), or `OSM_PINS_ENABLED=false` | Set it, watch for `OSM import of … succeeded`                                                              |
 | `fetch failed: redirect count exceeded` in an OSM import                               | Geofabrik is turning us away after many downloads                                         | Stop retries, wait a few hours, run once by hand                                                           |
+| `fetch failed: ECONNREFUSED` from Geofabrik (OSM import or transit builder) | Geofabrik refuses Railway's servers | Nothing: the run takes the OSM France mirror (`OSM_EXTRACT_FALLBACK_URL`) |
 | Brand stores show round pins                                                           | No logo yet, brand not in `BRAND_LOGOS_SHOWN`, or logos off                               | `docs/deploy/railway-staging.md` section 10                                                                |
 | The worker is OOM-killed during an import                                              | Less than 4 GB memory                                                                     | worker → Settings → Resource limits                                                                        |
 | Postgres stops accepting writes                                                        | The 5 GB volume is full                                                                   | Measure (section 11); remove a region's places or move to Pro                                              |

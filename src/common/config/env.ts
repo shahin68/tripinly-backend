@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseServiceAccount } from '../../modules/notifications/push.provider';
+import { OSM_EXTRACT_FALLBACK_DEFAULT } from '../osm/osm-extracts';
 import {
   TRANSIT_REGION_IDS,
   TRANSIT_REGIONS,
@@ -424,6 +425,15 @@ export const envSchema = z
       .string()
       .regex(/^https?:\/\/\S+$/, 'must be an http(s) URL')
       .default('https://download.geofabrik.de'),
+    /**
+     * Where extracts come from when Geofabrik fails (refuses, times out, errors): a mirror with Geofabrik's paths.
+     * Empty turns the fallback off (Shahin, 2026-12-01).
+     */
+    OSM_EXTRACT_FALLBACK_URL: z
+      .string()
+      .trim()
+      .regex(/^(https?:\/\/\S+)?$/, 'must be an http(s) URL or empty')
+      .default(OSM_EXTRACT_FALLBACK_DEFAULT),
     /** QRank (Wikidata items ranked by Wikipedia page views, CC0), read by every OSM import. */
     QRANK_URL: z
       .string()
