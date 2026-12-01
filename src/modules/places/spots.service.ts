@@ -33,7 +33,12 @@ import {
   toPlaceItem,
 } from './places.service';
 import { editableFields, type EditableField } from './spot-rules';
-import { LISTED, makersTripTitles, notBlockedMaker } from './spot-sql';
+import {
+  LISTED,
+  makersTripTitles,
+  notBlockedMaker,
+  OTHERS_FLAMES,
+} from './spot-sql';
 import {
   type PublishResult,
   type SpotChange,
@@ -449,7 +454,9 @@ export class SpotsService {
     const mine = viewerId === makerId;
     const position = cursor ? decodeCursor(cursor) : undefined;
     // Hot spots first, then new on the map, then off the map, then private; most flames first in each (Shahin, 2026-12-01).
-    const rank = Prisma.sql`((CASE p."mapState" WHEN 'hot' THEN 3 WHEN 'spark' THEN 2 WHEN 'private' THEN 0 ELSE 1 END)::bigint * ${SPOT_GROUP_STEP}::bigint + p.popularity)`;
+    // My own spots count every flame from others, private ones too; others' (all on the map) their popularity.
+    const flames = mine ? OTHERS_FLAMES : Prisma.sql`p.popularity`;
+    const rank = Prisma.sql`((CASE p."mapState" WHEN 'hot' THEN 3 WHEN 'spark' THEN 2 WHEN 'private' THEN 0 ELSE 1 END)::bigint * ${SPOT_GROUP_STEP}::bigint + ${flames})`;
     const after = position
       ? Prisma.sql`AND (${rank} < ${position.rank ?? 0}::bigint
           OR (${rank} = ${position.rank ?? 0}::bigint AND p."createdAt" < ${new Date(position.at)})
@@ -466,10 +473,13 @@ export class SpotsService {
         leftMapFrom: PlaceRow['mapState'] | null;
         hiddenReason: ReportReason | null;
         sparkUntil: Date | null;
+        hotBar: number | null;
+        flames: number;
         listRank: bigint;
       })[]
     >`
-      SELECT ${PLACE_COLUMNS}, p."createdAt", p."retrialsUsed", p."leftMapFrom", p."hiddenReason", p."sparkUntil", ${rank} AS "listRank"
+      SELECT ${PLACE_COLUMNS}, p."createdAt", p."retrialsUsed", p."leftMapFrom", p."hiddenReason", p."sparkUntil", p."hotBar",
+        ${flames} AS flames, ${rank} AS "listRank"
       FROM places p
       WHERE p.source = 'user' AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
       ORDER BY "listRank" DESC, p."createdAt" DESC, p.id DESC
@@ -478,7 +488,10 @@ export class SpotsService {
     const [items, appeals, titles] = await Promise.all([
       this.places.personalize(
         viewerId,
-        kept.map((row) => toPlaceItem(row, lang, this.brands)),
+        kept.map((row) => ({
+          ...toPlaceItem(row, lang, this.brands),
+          hotCount: row.flames,
+        })),
       ),
       mine
         ? this.prisma.appeal.findMany({
@@ -518,6 +531,8 @@ export class SpotsService {
               {
                 mapState: row.mapState!,
                 popularity: row.popularity,
+                flames: row.flames,
+                hotBar: row.hotBar,
                 retrialsUsed: row.retrialsUsed,
                 leftMapFrom: row.leftMapFrom ?? null,
                 hiddenReason: row.hiddenReason,

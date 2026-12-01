@@ -14,6 +14,13 @@ export function hotSpot(bar: number): Prisma.Sql {
   return Prisma.sql`((p.source = 'osm' AND p.popularity >= ${bar}) OR p."mapState" = 'hot')`;
 }
 
+/**
+ * A custom spot's flames from others, whatever its state: what its maker sees on their own spot (a private spot's
+ * popularity stays 0 while only private trips have it) and what decides whether it comes back hot.
+ */
+export const OTHERS_FLAMES = Prisma.sql`(SELECT count(*)::int FROM likes l
+  WHERE l."targetType" = 'place' AND l."targetId" = p.id AND l."userId" IS DISTINCT FROM p."createdById")`;
+
 /** A custom spot new on the map. */
 export const NEW_SPOT = Prisma.sql`(p."mapState" = 'spark')`;
 
