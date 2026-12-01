@@ -146,14 +146,12 @@ export class CommentsService {
     ) {
       throw AppException.forbidden();
     }
-    // A reply to a reply goes under the same main comment. A grey line takes
-    // no replies of its own; replying to a reply under it is fine.
+    // A reply to a reply goes under the same main comment. A thread under a
+    // grey line stays open (the apps send the main comment's id).
     const parent = parentId
       ? await this.shownComment(userId, parentId)
       : undefined;
-    if (parent && (parent.markerId !== markerId || parent.deletion)) {
-      throw AppException.notFound();
-    }
+    if (parent && parent.markerId !== markerId) throw AppException.notFound();
     const mainId = parent ? (parent.parentId ?? parent.id) : null;
     const mentionIds = await this.mentionable(userId, trip, body);
 
@@ -371,15 +369,10 @@ export class CommentsService {
   private async shownComment(
     userId: string,
     commentId: string,
-  ): Promise<{
-    id: string;
-    markerId: string;
-    parentId: string | null;
-    deletion: CommentDeletion | null;
-  }> {
+  ): Promise<{ id: string; markerId: string; parentId: string | null }> {
     const comment = await this.prisma.comment.findFirst({
       where: { id: commentId, ...this.shownTo(userId) },
-      select: { id: true, markerId: true, parentId: true, deletion: true },
+      select: { id: true, markerId: true, parentId: true },
     });
     if (!comment) throw AppException.notFound();
     return comment;

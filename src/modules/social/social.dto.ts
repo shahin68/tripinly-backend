@@ -104,7 +104,7 @@ export class CommentDto {
     enum: ['deleted', 'removed'],
     nullable: true,
     description:
-      'Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner or moderation. It has no text, writer, likes or mentions and takes no likes, replies or reports.',
+      'Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies.',
   })
   deletion: 'deleted' | 'removed' | null;
 

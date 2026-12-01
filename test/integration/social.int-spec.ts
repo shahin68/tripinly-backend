@@ -412,12 +412,8 @@ describe('Social (integration)', () => {
         'Yes',
         '@editor agreed',
       ]);
-      // Replying under it still works; to the grey line itself it doesn't.
-      await post(editor, 'Still open', first.id);
-      await as(editor)
-        .post(`/v1/markers/${markerId}/comments`)
-        .send({ body: 'x', parentId: main.id })
-        .expect(404);
+      // Its thread stays open.
+      await post(editor, 'Still open', main.id);
 
       // A deleted reply stays too, without its mention.
       await as(owner).delete(`/v1/comments/${second.id}`).expect(204);
