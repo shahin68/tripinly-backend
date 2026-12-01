@@ -39,6 +39,7 @@ describe('App config (integration)', () => {
       appealMaxChars: 300,
       reportNoteMaxChars: 1000,
       spotTrialDays: 14,
+      tripMaxDays: 20,
       // Switched on in global-setup; TRANSIT_REGIONS defaults to vienna.
       transitAreas: [
         {

@@ -208,6 +208,13 @@ export class AppConfigDto {
   spotTrialDays!: number;
 
   @ApiProperty({
+    example: 20,
+    description:
+      'Most days in one trip (APP_TRIP_MAX_DAYS): the date picker greys out the days past it once a start is picked',
+  })
+  tripMaxDays!: number;
+
+  @ApiProperty({
     type: [PlaceKindDto],
     description:
       'Every place kind in display order, labels in the Accept-Language language. The apps keep it with the config, per language.',

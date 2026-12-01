@@ -73,6 +73,7 @@ export class AppConfigController {
         infer: true,
       }),
       spotTrialDays: this.config.get('APP_SPOT_TRIAL_DAYS', { infer: true }),
+      tripMaxDays: this.config.get('APP_TRIP_MAX_DAYS', { infer: true }),
       placeKinds: PLACE_KINDS.map((kind) => ({
         ...kind,
         label: label(`kinds.${kind.key}`),
