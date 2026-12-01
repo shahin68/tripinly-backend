@@ -10,11 +10,12 @@ import {
   toPage,
 } from '../../common/pagination/pagination';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import type { Prisma } from '../../generated/prisma/client';
+import type { CommentDeletion, Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
 import { TripAccessService } from '../trips/trip-access.service';
 import { toUserSummary, USER_SUMMARY_SELECT } from '../users/user-summary';
 import type { UrlSigner } from '../photos/photo-keys';
+import { commentCountOf, countOff, takeDownComments } from './comment-deletion';
 import { likedAmong } from './liked';
 import { mentionedUsernames } from './mentions';
 import type { CommentDto } from './social.dto';
@@ -145,11 +146,14 @@ export class CommentsService {
     ) {
       throw AppException.forbidden();
     }
-    // A reply to a reply goes under the same main comment.
+    // A reply to a reply goes under the same main comment. A grey line takes
+    // no replies of its own; replying to a reply under it is fine.
     const parent = parentId
       ? await this.shownComment(userId, parentId)
       : undefined;
-    if (parent && parent.markerId !== markerId) throw AppException.notFound();
+    if (parent && (parent.markerId !== markerId || parent.deletion)) {
+      throw AppException.notFound();
+    }
     const mainId = parent ? (parent.parentId ?? parent.id) : null;
     const mentionIds = await this.mentionable(userId, trip, body);
 
@@ -214,11 +218,15 @@ export class CommentsService {
     return dto;
   }
 
-  /** The author (even after leaving the trip) or the trip owner. */
+  /**
+   * The author (even after leaving the trip) or the trip owner. It stays as a
+   * grey line (Shahin, 2026-12-01): `deleted` by its writer, `removed` by the
+   * owner. A comment already down is not found.
+   */
   async delete(userId: string, commentId: string): Promise<void> {
-    const comment = await this.prisma.comment.findUnique({
-      where: { id: commentId },
-      select: { markerId: true, tripId: true, authorId: true },
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, deletion: null },
+      select: { id: true, markerId: true, tripId: true, authorId: true },
     });
     if (!comment) throw AppException.notFound();
     if (comment.authorId !== userId) {
@@ -229,62 +237,133 @@ export class CommentsService {
       );
       if (role !== 'owner') throw AppException.forbidden();
     }
-    await this.remove(userId, { id: commentId, ...comment });
+    const deletion = comment.authorId === userId ? 'deleted' : 'removed';
+    if (!(await this.takeDown(userId, comment, deletion))) {
+      throw AppException.notFound();
+    }
   }
 
   /**
-   * Deletes a comment without an access check (moderation, account deletion,
-   * and delete above). Returns false when it was already gone.
+   * Moderation takes a comment down without an access check; it stays as a
+   * grey line marked removed. Returns false when it was already gone or down.
    */
-  async remove(
-    actorId: string,
-    target: string | { id: string; markerId: string; tripId: string },
-  ): Promise<boolean> {
-    const comment =
-      typeof target === 'string'
-        ? await this.prisma.comment.findUnique({
-            where: { id: target },
-            select: { id: true, markerId: true, tripId: true },
-          })
-        : target;
-    if (!comment) return false;
-    const commentId = comment.id;
-
-    // Its replies go with it (the foreign key cascades).
-    const deletedIds = await this.prisma.$transaction(async (tx) => {
-      const replies = await tx.comment.findMany({
-        where: { parentId: commentId },
-        select: { id: true },
-      });
-      const { count } = await tx.comment.deleteMany({
-        where: { id: commentId },
-      });
-      if (count === 0) return [];
-      const ids = [commentId, ...replies.map((reply) => reply.id)];
-      await tx.$executeRaw`
-        UPDATE markers SET "commentCount" = greatest(0, "commentCount" - ${ids.length})
-        WHERE id = ${comment.markerId}::uuid`;
-      return ids;
+  async remove(actorId: string, commentId: string): Promise<boolean> {
+    const comment = await this.prisma.comment.findUnique({
+      where: { id: commentId },
+      select: { id: true, markerId: true, tripId: true },
     });
-    if (deletedIds.length === 0) return false;
-    for (const id of deletedIds) {
-      this.events.emit(
-        DomainEvents.COMMENT_DELETED,
-        domainEvent(
-          DomainEvents.COMMENT_DELETED,
-          actorId,
-          { commentId: id, markerId: comment.markerId },
-          comment.tripId,
-        ),
+    return !!comment && this.takeDown(actorId, comment, 'removed');
+  }
+
+  /**
+   * Account deletion: their comment goes for good with its replies, unless it
+   * is a main comment someone else replied to. That one stays as a grey line
+   * without its writer, so the replies keep their place (Shahin, 2026-12-01).
+   */
+  async erase(
+    userId: string,
+    comment: {
+      id: string;
+      markerId: string;
+      tripId: string;
+      parentId: string | null;
+    },
+  ): Promise<void> {
+    const repliedByOthers =
+      comment.parentId === null &&
+      (await this.prisma.comment.count({
+        where: { parentId: comment.id, authorId: { not: userId } },
+      })) > 0;
+    const result = await this.prisma.$transaction(async (tx) => {
+      if (repliedByOthers) {
+        const down = await takeDownComments(tx, [comment.id], 'deleted');
+        await tx.comment.update({
+          where: { id: comment.id },
+          data: { authorId: null },
+        });
+        return {
+          events: down.map((id) => ({ id, deletion: 'deleted' as const })),
+          commentCount: await commentCountOf(tx, comment.markerId),
+        };
+      }
+      const rows = await tx.comment.findMany({
+        where: { OR: [{ id: comment.id }, { parentId: comment.id }] },
+        select: { id: true, deletion: true },
+      });
+      // Its replies go with it (the foreign key cascades).
+      await tx.comment.deleteMany({ where: { id: comment.id } });
+      await countOff(
+        tx,
+        rows.filter((row) => row.deletion === null).map(() => comment.markerId),
+      );
+      return {
+        events: rows.map((row) => ({ id: row.id, deletion: null })),
+        commentCount: await commentCountOf(tx, comment.markerId),
+      };
+    });
+    for (const { id, deletion } of result.events) {
+      this.emitDeleted(
+        userId,
+        { ...comment, id },
+        deletion,
+        result.commentCount,
       );
     }
+  }
+
+  private async takeDown(
+    actorId: string,
+    comment: { id: string; markerId: string; tripId: string },
+    deletion: CommentDeletion,
+  ): Promise<boolean> {
+    const commentCount = await this.prisma.$transaction(async (tx) =>
+      (await takeDownComments(tx, [comment.id], deletion)).length
+        ? commentCountOf(tx, comment.markerId)
+        : null,
+    );
+    if (commentCount === null) return false;
+    this.emitDeleted(actorId, comment, deletion, commentCount);
     return true;
   }
-  /** Comments the viewer sees: not hidden (unless theirs), no block either way. */
+
+  /** Per comment: [deletion] null when it is gone for good, and the stop's comment count now. */
+  private emitDeleted(
+    actorId: string,
+    comment: { id: string; markerId: string; tripId: string },
+    deletion: CommentDeletion | null,
+    commentCount: number,
+  ): void {
+    this.events.emit(
+      DomainEvents.COMMENT_DELETED,
+      domainEvent(
+        DomainEvents.COMMENT_DELETED,
+        actorId,
+        {
+          commentId: comment.id,
+          markerId: comment.markerId,
+          deletion,
+          commentCount,
+        },
+        comment.tripId,
+      ),
+    );
+  }
+
+  /**
+   * Comments the viewer sees: not hidden (unless theirs), no block either way.
+   * A deleted account's grey line has no writer to block.
+   */
   private shownTo(userId: string): Prisma.CommentWhereInput {
     return {
-      OR: [{ hiddenAt: null }, { authorId: userId }],
-      author: BlocksService.notBlockedWith(userId),
+      AND: [
+        { OR: [{ hiddenAt: null }, { authorId: userId }] },
+        {
+          OR: [
+            { authorId: null },
+            { author: BlocksService.notBlockedWith(userId) },
+          ],
+        },
+      ],
     };
   }
 
@@ -292,10 +371,15 @@ export class CommentsService {
   private async shownComment(
     userId: string,
     commentId: string,
-  ): Promise<{ id: string; markerId: string; parentId: string | null }> {
+  ): Promise<{
+    id: string;
+    markerId: string;
+    parentId: string | null;
+    deletion: CommentDeletion | null;
+  }> {
     const comment = await this.prisma.comment.findFirst({
       where: { id: commentId, ...this.shownTo(userId) },
-      select: { id: true, markerId: true, parentId: true },
+      select: { id: true, markerId: true, parentId: true, deletion: true },
     });
     if (!comment) throw AppException.notFound();
     return comment;
@@ -369,6 +453,7 @@ export class CommentsService {
   }
 }
 
+/** A deleted comment shows only where it was: no text, writer, likes or mentions. */
 function toCommentDto(
   comment: CommentWithAuthor,
   viewerId: string,
@@ -377,20 +462,24 @@ function toCommentDto(
   replyCounts: ReadonlyMap<string, number>,
   signer: UrlSigner,
 ): CommentDto {
+  const up = comment.deletion === null;
   return {
     id: comment.id,
     markerId: comment.markerId,
-    body: comment.body,
-    author: toUserSummary(comment.author, signer),
-    likeCount: comment.likeCount,
-    likedByMe: likedIds.has(comment.id),
-    canDelete: viewerOwnsTrip || comment.authorId === viewerId,
+    body: up ? comment.body : '',
+    author: up && comment.author ? toUserSummary(comment.author, signer) : null,
+    deletion: comment.deletion,
+    likeCount: up ? comment.likeCount : 0,
+    likedByMe: up && likedIds.has(comment.id),
+    canDelete: up && (viewerOwnsTrip || comment.authorId === viewerId),
     parentId: comment.parentId,
     replyCount: replyCounts.get(comment.id) ?? 0,
-    mentions: comment.mentions.map(({ user }) => ({
-      userId: user.id,
-      username: user.username ?? '',
-    })),
+    mentions: up
+      ? comment.mentions.map(({ user }) => ({
+          userId: user.id,
+          username: user.username ?? '',
+        }))
+      : [],
     createdAt: comment.createdAt.toISOString(),
   };
 }

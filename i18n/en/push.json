@@ -24,6 +24,7 @@
     "title": "{actor} mentioned you on {marker}",
     "body": "{excerpt}"
   },
+  "comment_deleted": "Comment deleted",
   "added_to_trip": {
     "title": "{actor} added you to {trip}",
     "body": "Open it to plan together."

@@ -9,6 +9,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
+import { takeDownComments } from '../social/comment-deletion';
 import { closeReportsOnMissingTargets } from '../moderation/report-targets';
 import { PhotoJobsService } from '../photos/photos.queue';
 import { recomputePopularity } from '../places/popularity';
@@ -319,8 +320,8 @@ export class MarkersService {
   }
 
   /**
-   * Takes the caller's own photos, comments and likes off a stop; the stop and
-   * everyone else's content stay (B4). Anyone who can see the stop may do it.
+   * Takes the caller's own photos and likes off a stop and turns their
+   * comments into grey lines; the stop and everyone else's content stay (B4). Anyone who can see the stop may do it.
    * A cover among their photos passes to the next ready, visible photo.
    */
   async removeMine(userId: string, markerId: string): Promise<void> {
@@ -345,14 +346,21 @@ export class MarkersService {
         select: { id: true },
       });
       const photoIds = photos.map((p) => p.id);
-      const commentIds = comments.map((c) => c.id);
-      // Their photos' and comments' own likes go with them (likes trigger).
+      // Their photos' own likes go with them (likes trigger). Their comments
+      // stay as grey lines, so replies keep their place (Shahin, 2026-12-01).
       await tx.photo.deleteMany({ where: { id: { in: photoIds } } });
-      await tx.comment.deleteMany({ where: { id: { in: commentIds } } });
+      const commentIds = await takeDownComments(
+        tx,
+        comments.map((c) => c.id),
+        'deleted',
+      );
 
       const [otherPhotos, otherComments] = await Promise.all([
         tx.photo.findMany({ where: { markerId }, select: { id: true } }),
-        tx.comment.findMany({ where: { markerId }, select: { id: true } }),
+        tx.comment.findMany({
+          where: { markerId, deletion: null },
+          select: { id: true },
+        }),
       ]);
       const likes = await tx.like.findMany({
         where: {
@@ -387,7 +395,12 @@ export class MarkersService {
         marker.coverPhotoId && photoIds.includes(marker.coverPhotoId)
           ? null
           : marker.coverPhotoId;
-      return { photoIds, commentIds, coverPhotoId };
+      return {
+        photoIds,
+        commentIds,
+        coverPhotoId,
+        commentCount: otherComments.length,
+      };
     });
 
     await this.photoJobs.deleteFiles(result.photoIds);
@@ -403,7 +416,12 @@ export class MarkersService {
       });
     }
     for (const commentId of result.commentIds) {
-      emit(DomainEvents.COMMENT_DELETED, { commentId, markerId });
+      emit(DomainEvents.COMMENT_DELETED, {
+        commentId,
+        markerId,
+        deletion: 'deleted',
+        commentCount: result.commentCount,
+      });
     }
   }
 

@@ -24,6 +24,7 @@
     "title": "{actor} hat dich bei {marker} erwähnt",
     "body": "{excerpt}"
   },
+  "comment_deleted": "Kommentar gelöscht",
   "added_to_trip": {
     "title": "{actor} hat dich zu {trip} hinzugefügt",
     "body": "Öffne die Reise, um gemeinsam zu planen."

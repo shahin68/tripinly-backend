@@ -245,6 +245,16 @@ describe('Account deletion and export (integration)', () => {
         .post(`/v1/markers/${carolMarker}/comments`)
         .send({ body: 'Lovely' })
         .expect(201);
+      // One Carol replied to stays as a grey line for her reply.
+      const { body: asked } = await as(alice)
+        .post(`/v1/markers/${carolMarker}/comments`)
+        .send({ body: 'Open on Sundays?' })
+        .expect(201);
+      const askedId = (asked as { id: string }).id;
+      await as(carol)
+        .post(`/v1/markers/${carolMarker}/comments`)
+        .send({ body: 'Yes', parentId: askedId })
+        .expect(201);
       await as(alice).put(`/v1/likes/trip/${carols.id}`).expect(200);
       await as(alice).put(`/v1/places/${placeId}/hot`).expect(200);
       await as(carol).put(`/v1/places/${placeId}/hot`).expect(200);
@@ -334,6 +344,7 @@ describe('Account deletion and export (integration)', () => {
 
       // Carol's trip keeps Alice's place without an author, loses her
       // comment and photo, and the stop's pin goes back to the place's image.
+      // Her comment with Carol's reply stays as a grey line with no writer.
       expect(
         await prisma.marker.findUniqueOrThrow({ where: { id: aliceMarker } }),
       ).toMatchObject({ createdById: null });
@@ -341,8 +352,18 @@ describe('Account deletion and export (integration)', () => {
         await prisma.marker.findUniqueOrThrow({ where: { id: carolMarker } }),
       ).toMatchObject({
         coverPhotoId: null,
-        commentCount: 0,
+        commentCount: 1,
       });
+      expect(
+        await prisma.comment.findMany({
+          where: { markerId: carolMarker },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, authorId: true, body: true, deletion: true },
+        }),
+      ).toEqual([
+        { id: askedId, authorId: null, body: '', deletion: 'deleted' },
+        expect.objectContaining({ authorId: carol.userId, body: 'Yes' }),
+      ]);
       expect(await prisma.photo.count({ where: { id: alicePhoto } })).toBe(0);
       expect(
         (await prisma.trip.findUniqueOrThrow({ where: { id: carols.id } }))

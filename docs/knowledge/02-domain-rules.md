@@ -65,7 +65,7 @@ These rules are product decisions. Implement them exactly; ask the user before c
 ### Deleting a stop (decided 2026-10-16, B4–B6)
 
 - A stop's **owner** is whoever added it; the **trip owner** also counts. Only they delete the stop, and with it everything on it: photos, comments and their likes (likes on the stop's place stay with the place), other people's included. When other people's photos, comments or likes on them are on it, the server answers `STOP_HAS_OTHERS_CONTENT` (409) until the app has shown a warning and repeats with `confirm=true`.
-- Anyone else (another editor, a commenter on a public trip) can only **remove their own** photos, comments and likes on its photos and comments from it (`DELETE /markers/{id}/mine`); the stop stays.
+- Anyone else (another editor, a commenter on a public trip) can only **remove their own** photos, comments and likes on its photos and comments from it (`DELETE /markers/{id}/mine`); the stop stays, and their comments stay as grey lines (below).
 - Clearing or deleting a day deletes its stops, so it needs the same right for every stop on it (all or nothing) and the same confirmation.
 - A **user-made place** used by stops in several trips stays while any stop uses it; with the last stop (deleted, moved to another place, or its trip or day deleted) it goes, with its place photos and likes. OSM places always stay.
 
@@ -85,7 +85,8 @@ These rules are product decisions. Implement them exactly; ask the user before c
 
 - On markers only in v1. Plain text, 1–1000 chars. Flat list (no threads).
 - Members comment on any trip they're in; anyone can comment on a public trip they can see. Nobody can comment on a marker created by someone they have a block with (403), and comments from people with a block with me are left out of the list.
-- The comment author (even after leaving the trip) and the trip owner can delete a comment. Deleting removes it for good.
+- The comment author (even after leaving the trip) and the trip owner can delete a comment. **Every deleted comment stays as a grey line** (Shahin, 2026-12-01, like Instagram: keep as much of people's contribution as possible): its text, likes and mentions are deleted for good, it shows no writer, and it says "Comment deleted" (by its writer) or "Comment removed" (by the trip owner or moderation). Its replies stay under it, the notifications about it stay and still open it (their text says it was deleted), and it takes no likes, replies or reports; a reply to a reply under it is fine. Grey lines don't count in a stop's `commentCount`.
+- **Account deletion** deletes the user's comments for good, except a main comment someone else replied to: that stays as a grey line with no writer, so the replies keep their place.
 - 30 new comments per minute per user.
 
 ## Saving and joining other people's trips (decided 2026-10-16)

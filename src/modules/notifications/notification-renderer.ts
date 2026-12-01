@@ -147,9 +147,12 @@ export class NotificationRenderer {
             ...people.args,
             marker: payload.markerName,
           }),
-          body: this.t(`push.${row.type}.body`, lang, {
-            excerpt: payload.excerpt,
-          }),
+          // A deleted comment's grey line has no text (Shahin, 2026-12-01).
+          body: payload.excerpt
+            ? this.t(`push.${row.type}.body`, lang, {
+                excerpt: payload.excerpt,
+              })
+            : this.t('push.comment_deleted', lang, {}),
         };
       }
       case 'added_to_trip':

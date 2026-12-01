@@ -60,7 +60,7 @@ export class CountersService {
       UPDATE markers m SET "commentCount" = c.count
       FROM (
         SELECT m2.id, count(cm.id)::int AS count
-        FROM markers m2 LEFT JOIN comments cm ON cm."markerId" = m2.id
+        FROM markers m2 LEFT JOIN comments cm ON cm."markerId" = m2.id AND cm.deletion IS NULL
         GROUP BY m2.id
       ) c
       WHERE m.id = c.id AND m."commentCount" <> c.count`;

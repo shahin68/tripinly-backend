@@ -767,24 +767,33 @@ model Photo {
 
 // ─── Social ──────────────────────────────────────────────────────────────────
 
+/// Who took a comment down: its writer, or someone else (the trip owner, moderation).
+enum CommentDeletion {
+  deleted
+  removed
+}
+
 /// Comments on markers (flat list, plain text).
 model Comment {
   id        String    @id @default(uuid()) @db.Uuid
   markerId  String    @db.Uuid
   /// Denormalized from the marker for access checks.
   tripId    String    @db.Uuid
-  authorId  String    @db.Uuid
+  /// Null only on a deleted comment whose writer deleted their account (it stays for the replies under it).
+  authorId  String?   @db.Uuid
   /// The main comment this one replies to; null for a main comment. Replies are one level deep.
   parentId  String?   @db.Uuid
   body      String
   likeCount Int       @default(0)
   hiddenAt  DateTime?
+  /// Set when it was deleted: it stays as a grey line with no text, writer, likes or mentions (Shahin, 2026-12-01).
+  deletion  CommentDeletion?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   marker   Marker           @relation(fields: [markerId], references: [id], onDelete: Cascade)
   trip     Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  author   User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  author   User?            @relation(fields: [authorId], references: [id], onDelete: Cascade)
   parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies  Comment[]        @relation("CommentReplies")
   mentions CommentMention[]

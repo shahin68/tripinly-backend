@@ -90,11 +90,23 @@ export class CommentDto {
   @ApiProperty({ format: 'uuid' })
   markerId: string;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Empty on a deleted comment' })
   body: string;
 
-  @ApiProperty({ type: UserSummaryDto })
-  author: UserSummaryDto;
+  @ApiProperty({
+    type: UserSummaryDto,
+    nullable: true,
+    description: 'Null on a deleted comment',
+  })
+  author: UserSummaryDto | null;
+
+  @ApiProperty({
+    enum: ['deleted', 'removed'],
+    nullable: true,
+    description:
+      'Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner or moderation. It has no text, writer, likes or mentions and takes no likes, replies or reports.',
+  })
+  deletion: 'deleted' | 'removed' | null;
 
   @ApiProperty()
   likeCount: number;

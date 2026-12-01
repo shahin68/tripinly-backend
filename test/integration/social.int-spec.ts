@@ -16,7 +16,8 @@ import { insertPlace } from '../utils/places';
 interface CommentBody {
   id: string;
   body: string;
-  author: { username: string };
+  author: { username: string } | null;
+  deletion: 'deleted' | 'removed' | null;
   likeCount: number;
   likedByMe: boolean;
   canDelete: boolean;
@@ -350,7 +351,7 @@ describe('Social (integration)', () => {
       expect(marker.body.commentCount).toBe(3);
     });
 
-    it('keeps replies one level deep, oldest first, and deletes them with their main comment', async () => {
+    it('keeps replies one level deep, oldest first, and under a deleted main comment', async () => {
       const post = async (session: Session, body: string, parentId?: string) =>
         (
           await as(session)
@@ -393,12 +394,77 @@ describe('Social (integration)', () => {
         .send({ body: 'x', parentId: main.id })
         .expect(404);
 
-      await as(owner).delete(`/v1/comments/${main.id}`).expect(204);
-      expect(await prisma.comment.count()).toBe(0);
+      // Deleted, it stays as a grey line and its replies keep their place.
+      await as(stranger).delete(`/v1/comments/${main.id}`).expect(204);
+      const after = await as(editor).get(`/v1/markers/${markerId}/comments`);
+      expect(after.body.items).toEqual([
+        expect.objectContaining({
+          id: main.id,
+          body: '',
+          author: null,
+          deletion: 'deleted',
+          canDelete: false,
+          replyCount: 2,
+        }),
+      ]);
+      const kept = await as(editor).get(`/v1/comments/${main.id}/replies`);
+      expect(kept.body.items.map((c: CommentBody) => c.body)).toEqual([
+        'Yes',
+        '@editor agreed',
+      ]);
+      // Replying under it still works; to the grey line itself it doesn't.
+      await post(editor, 'Still open', first.id);
+      await as(editor)
+        .post(`/v1/markers/${markerId}/comments`)
+        .send({ body: 'x', parentId: main.id })
+        .expect(404);
+
+      // A deleted reply stays too, without its mention.
+      await as(owner).delete(`/v1/comments/${second.id}`).expect(204);
+      const replies2 = await as(stranger).get(
+        `/v1/comments/${main.id}/replies`,
+      );
+      expect(replies2.body.items[1]).toMatchObject({
+        id: second.id,
+        body: '',
+        author: null,
+        deletion: 'deleted',
+        mentions: [],
+      });
       expect(await prisma.commentMention.count()).toBe(0);
       const marker = await as(owner).get(`/v1/markers/${markerId}`);
-      expect(marker.body.commentCount).toBe(0);
-      await as(owner).get(`/v1/comments/${main.id}/replies`).expect(404);
+      expect(marker.body.commentCount).toBe(2);
+    });
+
+    it('keeps no text, likes or reports on a deleted comment', async () => {
+      const { body } = await as(stranger)
+        .post(`/v1/markers/${markerId}/comments`)
+        .send({ body: 'Rude words @owner' })
+        .expect(201);
+      const id = (body as CommentBody).id;
+      await as(editor).put(`/v1/likes/comment/${id}`).expect(200);
+      await as(owner).delete(`/v1/comments/${id}`).expect(204);
+
+      expect(
+        await prisma.comment.findUniqueOrThrow({ where: { id } }),
+      ).toMatchObject({ body: '', likeCount: 0, deletion: 'removed' });
+      expect(
+        await prisma.like.count({ where: { targetType: 'comment' } }),
+      ).toBe(0);
+      const list = await as(stranger).get(`/v1/markers/${markerId}/comments`);
+      expect(list.body.items[0]).toMatchObject({
+        id,
+        deletion: 'removed',
+        likeCount: 0,
+        likedByMe: false,
+        canDelete: false,
+      });
+      await as(editor).put(`/v1/likes/comment/${id}`).expect(404);
+      await as(editor)
+        .post('/v1/reports')
+        .send({ targetType: 'comment', targetId: id, reason: 'spam' })
+        .expect(404);
+      await as(stranger).delete(`/v1/comments/${id}`).expect(404);
     });
 
     it('mentions only the trip’s people, never myself or across a block', async () => {
@@ -507,6 +573,15 @@ describe('Social (integration)', () => {
       await as(editor).delete(`/v1/comments/${byEditor.id}`).expect(204);
       await as(owner).delete(`/v1/comments/${byEditor.id}`).expect(404);
 
+      // Removed by the owner, deleted by its writer; grey lines don't count.
+      const list = await as(stranger).get(`/v1/markers/${markerId}/comments`);
+      const deletions = Object.fromEntries(
+        list.body.items.map((c: CommentBody) => [c.id, c.deletion]),
+      );
+      expect(deletions).toEqual({
+        [byStranger.id]: 'removed',
+        [byEditor.id]: 'deleted',
+      });
       const marker = await as(owner).get(`/v1/markers/${markerId}`);
       expect(marker.body.commentCount).toBe(0);
     });

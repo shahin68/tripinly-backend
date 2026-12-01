@@ -206,9 +206,15 @@ export class LikesService {
       case 'comment': {
         const comment = await this.prisma.comment.findUnique({
           where: { id: targetId },
-          select: { markerId: true, hiddenAt: true, authorId: true },
+          select: {
+            markerId: true,
+            hiddenAt: true,
+            authorId: true,
+            deletion: true,
+          },
         });
-        if (!comment) throw AppException.notFound();
+        // A deleted comment's grey line takes no likes.
+        if (!comment || comment.deletion) throw AppException.notFound();
         const { trip } = await this.access.assertForMarker(
           userId,
           comment.markerId,
@@ -246,11 +252,14 @@ export class LikesService {
   /** Content hidden by moderation or posted by someone with a block with the caller reads as missing. */
   private async assertShown(
     userId: string,
-    authorId: string,
+    authorId: string | null,
     hiddenAt: Date | null,
   ): Promise<void> {
     if (authorId === userId) return;
-    if (hiddenAt || (await this.blocks.isBlockedEither(userId, authorId))) {
+    if (
+      hiddenAt ||
+      (authorId && (await this.blocks.isBlockedEither(userId, authorId)))
+    ) {
       throw AppException.notFound();
     }
   }
@@ -262,8 +271,11 @@ async function lockTarget(
   targetId: string,
 ): Promise<void> {
   const table = targetType === 'place' ? 'places' : COUNTED_TABLES[targetType];
+  // A comment taken down meanwhile is a grey line now.
   const rows = await tx.$queryRaw<unknown[]>`
-    SELECT 1 FROM ${Prisma.raw(table)} WHERE id = ${targetId}::uuid FOR UPDATE`;
+    SELECT 1 FROM ${Prisma.raw(table)} WHERE id = ${targetId}::uuid
+    ${targetType === 'comment' ? Prisma.sql`AND deletion IS NULL` : Prisma.empty}
+    FOR UPDATE`;
   if (rows.length === 0) throw AppException.notFound();
 }
 

@@ -522,6 +522,12 @@ describe('Place photos and stop deletion (integration)', () => {
           where: { id: ownersComment },
         }),
       ).toMatchObject({ likeCount: 0 });
+      // The editor's comment stays as a grey line.
+      expect(
+        await prisma.comment.findFirstOrThrow({
+          where: { markerId: stop.id, authorId: editor.userId },
+        }),
+      ).toMatchObject({ body: '', deletion: 'deleted' });
       // Only the like on the place is left: it's the place's, not the stop's.
       expect(
         await prisma.like.findMany({
