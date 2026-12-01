@@ -5982,6 +5982,11 @@
             "example": 14,
             "description": "A new spot's days on the map, also after a Retry (APP_SPOT_TRIAL_DAYS): the Retry dialog names them"
           },
+          "tripMaxDays": {
+            "type": "number",
+            "example": 20,
+            "description": "Most days in one trip (APP_TRIP_MAX_DAYS): the date picker greys out the days past it once a start is picked"
+          },
           "placeKinds": {
             "description": "Every place kind in display order, labels in the Accept-Language language. The apps keep it with the config, per language.",
             "type": "array",
@@ -6021,6 +6026,7 @@
           "appealMaxChars",
           "reportNoteMaxChars",
           "spotTrialDays",
+          "tripMaxDays",
           "placeKinds",
           "explorePeriods",
           "reportReasons"

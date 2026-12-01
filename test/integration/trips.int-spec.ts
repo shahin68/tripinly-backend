@@ -456,6 +456,41 @@ describe('Trips, days and members (integration)', () => {
         max: 20,
       });
     });
+
+    it('follows APP_TRIP_MAX_DAYS for new dates, changed dates and Add day', async () => {
+      const config = app.get(ConfigService);
+      const get = config.get.bind(config);
+      const spy = jest
+        .spyOn(config, 'get')
+        .mockImplementation((key: string, options?: unknown) =>
+          key === 'APP_TRIP_MAX_DAYS' ? 3 : get(key, options as never),
+        );
+      try {
+        const tooLong = await as(owner)
+          .post('/v1/trips')
+          .send({
+            title: 'Vienna',
+            startDate: '2026-12-01',
+            endDate: '2026-12-04',
+          })
+          .expect(422);
+        expect(tooLong.body.error).toMatchObject({
+          code: 'LIMIT_REACHED',
+          details: { resource: 'days', max: 3 },
+        });
+        const trip = await createTrip({
+          startDate: '2026-12-01',
+          endDate: '2026-12-03',
+        });
+        await as(owner)
+          .patch(`/v1/trips/${trip.id}`)
+          .send({ endDate: '2026-12-04' })
+          .expect(422);
+        await as(owner).post(`/v1/trips/${trip.id}/days`).expect(422);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   describe('members', () => {
