@@ -642,7 +642,7 @@ describe('Notifications (integration)', () => {
         type: 'trip_made_public',
         trip: { id: trip.id },
         title: 'Vienna is public now',
-        body: "owner made it public. Anyone on Tripinly can see it and its plans now.",
+        body: 'owner made it public. Anyone on Tripinly can see it and its plans now.',
       });
       await sleep(300);
       expect(push.to(OWNER_PHONE)).toEqual([]);
