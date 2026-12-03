@@ -24,19 +24,15 @@ export type KindPosition = { sort: number; id: string } | 'start' | 'done';
 
 /**
  * The cursor for the whole scroll (R1, Shahin 2026-12-03): the frozen time
- * every score is counted at, each kind's position (the last item a page USED,
- * never the last one fetched, so nothing is skipped), each kind's top value
- * for scaling, and a hash of the filters so a cursor can't continue another
- * list.
+ * every count is taken at, each kind's position (the last item a page USED,
+ * never the last one fetched, so nothing is skipped), and a hash of the
+ * filters so a cursor can't continue another list.
  */
 export interface ExploreCursor {
   asOf: string;
   filters: string;
   trip?: KindPosition;
   spot?: KindPosition;
-  /** Each kind's top value on the first page it answered: its 0-1 scale. */
-  topTrip?: number;
-  topSpot?: number;
 }
 
 export interface MixInput {
@@ -46,8 +42,6 @@ export interface MixInput {
   limit: number;
   /** Each kind gets this many places on a page while it has them (O6); 0 with a search phrase. */
   minPerKind: number;
-  topTrip: number;
-  topSpot: number;
 }
 
 export interface Mixed {
@@ -57,16 +51,13 @@ export interface Mixed {
   usedSpots: number;
 }
 
-/** A value on its kind's 0-1 scale (log, so one viral trip doesn't flatten the rest). */
-export function scaled(value: number, top: number): number {
-  if (top <= 0) return value > 0 ? 1 : 0;
-  return Math.min(1, Math.log1p(Math.max(0, value)) / Math.log1p(top));
-}
-
 /**
  * Builds one page from the two ranked lists (O6, Shahin 2026-12-03): each kind
  * gets `minPerKind` places while it has items, the rest go to the best of
- * either, and the page is ordered by name match, then scaled likes. Items are
+ * either. The page is ordered by name match, then the plain count, likes and
+ * flames alike (Shahin 2026-12-03: "it doesn't matter if it's likes or
+ * flames"), so a trip with 30 likes sits next to a spot with 28 flames; equal
+ * counts take turns between the kinds, so even zeros come out mixed. Items are
  * only ever taken from the top of each list, so the next page continues right
  * after the last one used and nothing is skipped or doubled. A failed list
  * (null) gives nothing and keeps its place.
@@ -74,15 +65,14 @@ export function scaled(value: number, top: number): number {
 export function mixPage(input: MixInput): Mixed {
   const trips = input.trips ?? [];
   const spots = input.spots ?? [];
-  const key = (kind: ExploreKind, item: Ranked) => ({
-    tier: item.tier,
-    score: scaled(item.value, kind === 'trip' ? input.topTrip : input.topSpot),
-  });
-  const better = (a: Ranked, b: Ranked) => {
-    const ka = key('trip', a);
-    const kb = key('spot', b);
-    return ka.tier !== kb.tier ? ka.tier > kb.tier : ka.score >= kb.score;
-  };
+  let lastWasTrip = false;
+  /** The trip goes first: a better name match, a higher count, or its turn on a tie. */
+  const tripFirst = (trip: Ranked, spot: Ranked) =>
+    trip.tier !== spot.tier
+      ? trip.tier > spot.tier
+      : trip.value !== spot.value
+        ? trip.value > spot.value
+        : !lastWasTrip;
   const wantTrips = Math.min(input.minPerKind, trips.length);
   const wantSpots = Math.min(input.minPerKind, spots.length);
   let t = 0;
@@ -96,21 +86,21 @@ export function mixPage(input: MixInput): Mixed {
     else if (s >= spots.length) takeTrip = true;
     else if (left <= spotsOwed) takeTrip = false;
     else if (left <= tripsOwed) takeTrip = true;
-    else takeTrip = better(trips[t], spots[s]);
+    else takeTrip = tripFirst(trips[t], spots[s]);
+    lastWasTrip = takeTrip;
     if (takeTrip) t++;
     else s++;
   }
-  // Merged back by (name match, scaled likes), each kind keeping its own order
+  // Merged back by (name match, count), each kind keeping its own order
   // (Upcoming lists trips soonest first, not by likes).
   const merged: Mixed['page'] = [];
   let i = 0;
   let j = 0;
+  lastWasTrip = false;
   while (i < t || j < s) {
-    if (j >= s || (i < t && better(trips[i], spots[j]))) {
-      merged.push({ kind: 'trip', item: trips[i++] });
-    } else {
-      merged.push({ kind: 'spot', item: spots[j++] });
-    }
+    lastWasTrip = j >= s || (i < t && tripFirst(trips[i], spots[j]));
+    if (lastWasTrip) merged.push({ kind: 'trip', item: trips[i++] });
+    else merged.push({ kind: 'spot', item: spots[j++] });
   }
   return { page: merged, usedTrips: t, usedSpots: s };
 }
@@ -159,13 +149,6 @@ function isPosition(value: unknown): value is KindPosition | undefined {
   );
 }
 
-function isTop(value: unknown): boolean {
-  return (
-    value === undefined ||
-    (typeof value === 'number' && Number.isFinite(value) && value >= 0)
-  );
-}
-
 /**
  * Reads a cursor sent back by the app. A broken one, or one made for other
  * filters, is a 400 (`fields.cursor = ["invalidCursor"]`), never a wrong page.
@@ -185,11 +168,14 @@ export function decodeExploreCursor(
       !Number.isNaN(Date.parse(parsed.asOf)) &&
       parsed.filters === filters &&
       isPosition(parsed.trip) &&
-      isPosition(parsed.spot) &&
-      isTop(parsed.topTrip) &&
-      isTop(parsed.topSpot)
+      isPosition(parsed.spot)
     ) {
-      return parsed as ExploreCursor;
+      return {
+        asOf: parsed.asOf,
+        filters: parsed.filters,
+        trip: parsed.trip,
+        spot: parsed.spot,
+      };
     }
   } catch {
     // fall through

@@ -999,15 +999,15 @@ describe('Social (integration)', () => {
         popularity: 1,
       });
 
-      // limit 4: at least two of each (APP_EXPLORE_MIN_PER_KIND, at most half a page), each kind on its own 0-1 scale.
+      // limit 4: at least two of each (APP_EXPLORE_MIN_PER_KIND, at most half a page), ordered by the plain count.
       const first = await explore(stranger, 'limit=4');
       expect(
         first.items.map((item) => item.trip?.title ?? item.spot?.name),
-      ).toEqual(['Big', 'Flamed', 'Mid', 'Warm']);
+      ).toEqual(['Big', 'Mid', 'Flamed', 'Warm']);
       expect(first.items.map((item) => item.type)).toEqual([
         'trip',
-        'spot',
         'trip',
+        'spot',
         'spot',
       ]);
       const second = await explore(

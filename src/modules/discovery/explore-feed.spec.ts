@@ -8,7 +8,6 @@ import {
   filtersHash,
   mixPage,
   nextPosition,
-  scaled,
 } from './explore-feed';
 
 const id = (n: number) =>
@@ -22,26 +21,29 @@ const item = (n: number, value: number, tier = 0): Ranked => ({
 const ids = (page: { kind: string; item: Ranked }[]) =>
   page.map((entry) => `${entry.kind[0]}${Number(entry.item.id.slice(-4))}`);
 
-describe('scaled', () => {
-  it('puts each kind on its own 0-1 scale, log so one viral item does not flatten the rest', () => {
-    expect(scaled(100, 100)).toBe(1);
-    expect(scaled(0, 100)).toBe(0);
-    expect(scaled(10, 100)).toBeCloseTo(Math.log1p(10) / Math.log1p(100));
-    expect(scaled(200, 100)).toBe(1);
-    expect(scaled(0, 0)).toBe(0);
-    expect(scaled(3, 0)).toBe(1);
-  });
-});
-
 describe('mixPage', () => {
-  const base = { limit: 4, minPerKind: 2, topTrip: 100, topSpot: 5 };
+  const base = { limit: 4, minPerKind: 2 };
 
-  it('gives each kind its share, the rest to the best, ordered by scaled value', () => {
+  it('gives each kind its share, the rest to the best, ordered by count', () => {
     const trips = [item(1, 100), item(2, 50), item(3, 10), item(4, 0)];
     const spots = [item(11, 5), item(12, 1)];
     const mixed = mixPage({ ...base, trips, spots });
-    expect(ids(mixed.page)).toEqual(['t1', 's11', 't2', 's12']);
+    expect(ids(mixed.page)).toEqual(['t1', 't2', 's11', 's12']);
     expect(mixed).toMatchObject({ usedTrips: 2, usedSpots: 2 });
+  });
+
+  it('compares likes and flames as plain counts, so the kinds mix by number', () => {
+    const trips = [item(1, 30), item(2, 3)];
+    const spots = [item(11, 28), item(12, 6)];
+    const mixed = mixPage({ ...base, minPerKind: 0, trips, spots });
+    expect(ids(mixed.page)).toEqual(['t1', 's11', 's12', 't2']);
+  });
+
+  it('lets equal counts take turns between the kinds', () => {
+    const trips = [item(1, 0), item(2, 0), item(3, 0)];
+    const spots = [item(11, 0), item(12, 0), item(13, 0)];
+    const mixed = mixPage({ limit: 6, minPerKind: 2, trips, spots });
+    expect(ids(mixed.page)).toEqual(['t1', 's11', 't2', 's12', 't3', 's13']);
   });
 
   it('fills the page with the other kind when one runs short', () => {
@@ -110,8 +112,6 @@ describe('mixPage', () => {
         spots,
         limit: 6,
         minPerKind: 2,
-        topTrip: 500,
-        topSpot: 500,
       });
       seen.push(...mixed.page.map((entry) => entry.item.id));
       trip = nextPosition(trip, trips, mixed.usedTrips);
@@ -147,14 +147,21 @@ describe('explore cursor', () => {
     filters,
     trip: { sort: 12.5, id: id(1) },
     spot: 'done',
-    topTrip: 40,
-    topSpot: 7,
   };
 
   it('round-trips', () => {
     expect(decodeExploreCursor(encodeExploreCursor(cursor), filters)).toEqual(
       cursor,
     );
+  });
+
+  it('still reads a cursor from before plain counts, without its old scale', () => {
+    const old = encodeExploreCursor({
+      ...cursor,
+      topTrip: 40,
+      topSpot: 7,
+    } as ExploreCursor);
+    expect(decodeExploreCursor(old, filters)).toEqual(cursor);
   });
 
   it('refuses a broken cursor or one made for other filters', () => {
@@ -166,7 +173,6 @@ describe('explore cursor', () => {
       encodeExploreCursor({ ...cursor, filters: other }),
       encodeExploreCursor({ ...cursor, asOf: 'never' }),
       encodeExploreCursor({ ...cursor, trip: { sort: 1, id: 'x' } }),
-      encodeExploreCursor({ ...cursor, topSpot: -1 }),
     ]) {
       expect(() => decodeExploreCursor(value, filters)).toThrow(AppException);
     }
