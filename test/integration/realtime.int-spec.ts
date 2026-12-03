@@ -69,7 +69,12 @@ describe('Realtime (integration)', () => {
     return (
       await as(owner)
         .post('/v1/trips')
-        .send({ title, visibility, memberUsernames: ['editor'] })
+        .send({
+          startDate: '2026-10-09',
+          title,
+          visibility,
+          memberUsernames: ['editor'],
+        })
         .expect(201)
     ).body as TripBody;
   }

@@ -809,12 +809,45 @@ describe('Social (integration)', () => {
   });
 
   describe('explore', () => {
+    interface ExploreItem {
+      type: 'trip' | 'spot';
+      trip: { id: string; title: string; role: string } | null;
+      spot: { id: string; name: string } | null;
+    }
+    const explore = async (session: Session, query = '') =>
+      (await as(session).get(`/v1/explore?${query}`).expect(200)).body as {
+        items: ExploreItem[];
+        nextCursor: string | null;
+        attribution: string;
+      };
+    const titles = async (query: string, session = stranger) =>
+      (await explore(session, `kind=trips&${query}`)).items.map(
+        (item) => item.trip!.title,
+      );
+    /** Today in UTC plus [days], as the server counts it. */
+    const day = (days: number) =>
+      new Date(
+        Date.UTC(
+          new Date().getUTCFullYear(),
+          new Date().getUTCMonth(),
+          new Date().getUTCDate() + days,
+        ),
+      );
+    const setDates = (id: string, from: number, to: number) =>
+      prisma.trip.update({
+        where: { id },
+        data: { startDate: day(from), endDate: day(to) },
+      });
+    const publicTrip = async (title: string, place = placeId) => {
+      const created = await createTrip(editor, title, 'public');
+      await addMarker(editor, created.days[0].id, place);
+      return created;
+    };
+
     it('ranks public trips (mine too) by likes only, newest on ties', async () => {
-      const second = await createTrip(editor, 'Budapest', 'public');
-      await addMarker(editor, second.days[0].id, placeId);
-      const third = await createTrip(editor, 'Graz', 'public');
-      await addMarker(editor, third.days[0].id, placeId);
-      // Not listed: empty, private. Listed: my own, as owner.
+      const second = await publicTrip('Budapest');
+      const third = await publicTrip('Graz');
+      // Not listed: without stops, private. Listed: my own, as owner.
       await createTrip(editor, 'Empty', 'public');
       const secret = await createTrip(editor, 'Secret', 'private');
       await addMarker(editor, secret.days[0].id, placeId);
@@ -825,94 +858,195 @@ describe('Social (integration)', () => {
       await as(owner).put(`/v1/likes/trip/${third.id}`).expect(200);
       await as(stranger).put(`/v1/trips/${trip.id}/save`).expect(204);
 
-      const all = await as(stranger).get('/v1/explore/trips').expect(200);
+      const all = await explore(stranger, 'kind=trips');
       // Graz: 2 likes; the rest none (a save doesn't count), newest first.
-      expect(all.body.items.map((t: { title: string }) => t.title)).toEqual([
+      expect(all.items.map((item) => item.trip!.title)).toEqual([
         'Graz',
         'Mine',
         'Budapest',
         'Vienna',
       ]);
-      expect(all.body.items[1]).toMatchObject({
+      expect(
+        all.items.every((item) => item.type === 'trip' && !item.spot),
+      ).toBe(true);
+      expect(all.items[1].trip).toMatchObject({
         role: 'owner',
         savedByMe: false,
       });
-      expect(all.body.items[0]).toMatchObject({
+      expect(all.items[0].trip).toMatchObject({
         likedByMe: true,
         likeCount: 2,
         role: 'viewer',
       });
+      expect(all.attribution).toBe('© OpenStreetMap contributors');
 
-      const page1 = await as(stranger)
-        .get('/v1/explore/trips?limit=2')
-        .expect(200);
-      const page2 = await as(stranger)
-        .get(`/v1/explore/trips?limit=2&cursor=${page1.body.nextCursor}`)
-        .expect(200);
+      // Pages continue the ranking frozen at the first page: a like given meanwhile moves nothing.
+      const page1 = await explore(stranger, 'kind=trips&limit=2');
+      await as(owner).put(`/v1/likes/trip/${second.id}`).expect(200);
+      await as(stranger).put(`/v1/likes/trip/${trip.id}`).expect(200);
+      const page2 = await explore(
+        stranger,
+        `kind=trips&limit=2&cursor=${page1.nextCursor}`,
+      );
       expect(
-        [...page1.body.items, ...page2.body.items].map(
-          (t: { title: string }) => t.title,
-        ),
+        [...page1.items, ...page2.items].map((item) => item.trip!.title),
       ).toEqual(['Graz', 'Mine', 'Budapest', 'Vienna']);
-      expect(page2.body.nextCursor).toBeNull();
-
-      // includeMine=false leaves out what the caller owns (Budapest, Graz) or edits (Vienna).
-      const others = await as(editor)
-        .get('/v1/explore/trips?includeMine=false')
-        .expect(200);
-      expect(others.body.items.map((t: { title: string }) => t.title)).toEqual([
-        'Mine',
-      ]);
-      await as(editor).get('/v1/explore/trips?includeMine=maybe').expect(400);
+      expect(page2.nextCursor).toBeNull();
 
       await as(stranger).post(`/v1/users/${editor.userId}/block`).expect(204);
-      const afterBlock = await as(stranger).get('/v1/explore/trips');
-      expect(
-        afterBlock.body.items.map((t: { title: string }) => t.title),
-      ).toEqual(['Mine', 'Vienna']);
+      expect(await titles('')).toEqual(['Vienna', 'Mine']);
 
-      await as(stranger).get('/v1/explore/trips?cursor=nope').expect(400);
+      await as(stranger).get('/v1/explore?cursor=nope').expect(400);
     });
-    it('filters by period and nearby', async () => {
-      const budapest = await createTrip(editor, 'Budapest', 'public');
+
+    it('filters by time, never shows a running trip, and by place', async () => {
       const pest = await insertPlace(app, {
         name: 'Parliament',
         lat: 47.507,
         lng: 19.0456,
       });
-      await addMarker(editor, budapest.days[0].id, pest);
-      // Vienna was created 40 days ago and liked twice, Budapest this week and liked once.
+      const budapest = await publicTrip('Budapest', pest);
+      const endedYesterday = await publicTrip('Ended yesterday', pest);
+      const startsTomorrow = await publicTrip('Starts tomorrow', pest);
+      const soon = await publicTrip('Soon', pest);
+      const later = await publicTrip('Later', pest);
+      const laterLiked = await publicTrip('Later liked', pest);
+      const undated = await publicTrip('Undated', pest);
+      // Vienna ended 40 days ago and has 2 likes, Budapest 3 days ago with 1.
+      await setDates(trip.id, -42, -40);
+      await setDates(budapest.id, -5, -3);
+      // Running: from the day before the start to the day after the end.
+      await setDates(endedYesterday.id, -3, -1);
+      await setDates(startsTomorrow.id, 1, 3);
+      await setDates(soon.id, 2, 3);
+      await setDates(later.id, 5, 6);
+      await setDates(laterLiked.id, 5, 7);
+      await prisma.trip.update({
+        where: { id: undated.id },
+        data: { startDate: null, endDate: null },
+      });
       await as(stranger).put(`/v1/likes/trip/${trip.id}`).expect(200);
       await as(editor).put(`/v1/likes/trip/${trip.id}`).expect(200);
-      await prisma.trip.update({
-        where: { id: trip.id },
-        data: { createdAt: new Date(Date.now() - 40 * 86_400_000) },
-      });
       await as(stranger).put(`/v1/likes/trip/${budapest.id}`).expect(200);
-      const titles = async (query: string) =>
-        (
-          (await as(stranger).get(`/v1/explore/trips?${query}`).expect(200))
-            .body.items as { title: string }[]
-        ).map((t) => t.title);
+      await as(stranger).put(`/v1/likes/trip/${laterLiked.id}`).expect(200);
 
-      expect(await titles('period=all')).toEqual(['Vienna', 'Budapest']);
-      // Week, month and year keep the trips created in that window, ranked by likes.
+      // All: finished and upcoming, most liked first.
+      expect(await titles('period=all')).toEqual([
+        'Vienna',
+        'Later liked',
+        'Budapest',
+        'Later',
+        'Soon',
+      ]);
+      // Week, month and year: trips that ended in that window.
       expect(await titles('period=week')).toEqual(['Budapest']);
       expect(await titles('period=month')).toEqual(['Budapest']);
       expect(await titles('period=year')).toEqual(['Vienna', 'Budapest']);
+      // Upcoming: soonest first, then most liked.
+      expect(await titles('period=upcoming')).toEqual([
+        'Soon',
+        'Later liked',
+        'Later',
+      ]);
 
-      // Nearby: a stop within the radius (50 km), with any period.
+      // Near me: a stop within the radius (50 km), with any period.
       const near = `lat=${ALBERTINA.lat}&lng=${ALBERTINA.lng}`;
       expect(await titles(near)).toEqual(['Vienna']);
       expect(await titles(`${near}&period=year`)).toEqual(['Vienna']);
       expect(await titles(`${near}&period=week`)).toEqual([]);
-      expect(await titles('lat=47.5&lng=19.05')).toEqual(['Budapest']);
+      expect(await titles('lat=47.5&lng=19.05&period=week')).toEqual([
+        'Budapest',
+      ]);
+      // A picked place: a stop inside its bounds.
+      expect(await titles('bbox=16.18,48.12,16.58,48.32')).toEqual(['Vienna']);
 
-      await as(stranger).get('/v1/explore/trips?period=day').expect(400);
-      // Seasons are gone (Shahin 2026-11-23).
-      await as(stranger).get('/v1/explore/trips?period=season').expect(400);
-      await as(stranger).get('/v1/explore/trips?lat=48.2').expect(400);
-      await as(stranger).get('/v1/explore/trips?lat=200&lng=16').expect(400);
+      // The period only applies to trips.
+      expect(
+        (await explore(stranger, 'kind=all&period=week')).items.map(
+          (item) => item.trip?.title,
+        ),
+      ).toContain('Vienna');
+
+      await as(stranger).get('/v1/explore?period=day').expect(400);
+      await as(stranger).get('/v1/explore?period=season').expect(400);
+      await as(stranger).get('/v1/explore?kind=people').expect(400);
+      await as(stranger).get('/v1/explore?lat=48.2').expect(400);
+      await as(stranger).get('/v1/explore?lat=200&lng=16').expect(400);
+      await as(stranger).get('/v1/explore?bbox=16,48,17').expect(400);
+    });
+
+    it('mixes trips and spots under All, each kind with its share of a page', async () => {
+      const big = await publicTrip('Big');
+      const mid = await publicTrip('Mid');
+      const small = await publicTrip('Small');
+      for (const [id, likeCount] of [
+        [big.id, 100],
+        [mid.id, 50],
+        [small.id, 10],
+      ] as const) {
+        await prisma.trip.update({ where: { id }, data: { likeCount } });
+      }
+      await insertPlace(app, {
+        name: 'Flamed',
+        lat: 48.3,
+        lng: 16.4,
+        popularity: 5,
+      });
+      await insertPlace(app, {
+        name: 'Warm',
+        lat: 48.3,
+        lng: 16.5,
+        popularity: 1,
+      });
+
+      // limit 4: at least two of each (APP_EXPLORE_MIN_PER_KIND, at most half a page), each kind on its own 0-1 scale.
+      const first = await explore(stranger, 'limit=4');
+      expect(
+        first.items.map((item) => item.trip?.title ?? item.spot?.name),
+      ).toEqual(['Big', 'Flamed', 'Mid', 'Warm']);
+      expect(first.items.map((item) => item.type)).toEqual([
+        'trip',
+        'spot',
+        'trip',
+        'spot',
+      ]);
+      const second = await explore(
+        stranger,
+        `limit=4&cursor=${first.nextCursor}`,
+      );
+      expect(second.items.map((item) => item.trip?.title)).toEqual([
+        'Small',
+        'Vienna',
+      ]);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it('searches titles and names, the best name match first, inside the filters', async () => {
+      await publicTrip('Sperl');
+      const liked = await publicTrip('Coffee at Sperl');
+      await prisma.trip.update({
+        where: { id: liked.id },
+        data: { likeCount: 40 },
+      });
+      await insertPlace(app, {
+        name: 'Café Sperl',
+        lat: 48.2,
+        lng: 16.36,
+        popularity: 9,
+      });
+
+      const all = await explore(stranger, 'q=sperl');
+      expect(
+        all.items.map((item) => item.trip?.title ?? item.spot?.name),
+      ).toEqual(['Sperl', 'Coffee at Sperl', 'Café Sperl']);
+      // Kind narrows a search: trips only.
+      expect(await titles('q=SPERL')).toEqual(['Sperl', 'Coffee at Sperl']);
+      expect(await titles('q=nothing')).toEqual([]);
+    });
+
+    it('asks builds with the old Explore list to update', async () => {
+      const { body } = await as(stranger).get('/v1/explore/trips').expect(410);
+      expect(body.error.code).toBe('APP_UPDATE_REQUIRED');
     });
   });
 
@@ -1020,11 +1154,13 @@ describe('Social (integration)', () => {
       expect(popular.body.items).toEqual([
         expect.objectContaining({ id: placeId, coverPhotoId: photoId }),
       ]);
-      const nearby = await as(stranger)
-        .get(`/v1/places/nearby?lat=${ALBERTINA.lat}&lng=${ALBERTINA.lng}`)
+      const explore = await as(stranger)
+        .get(`/v1/explore?kind=spots&lat=${ALBERTINA.lat}&lng=${ALBERTINA.lng}`)
         .expect(200);
       expect(
-        (nearby.body.items as { id: string }[]).find((p) => p.id === placeId),
+        (explore.body.items as { spot: { id: string } }[]).find(
+          (item) => item.spot.id === placeId,
+        )?.spot,
       ).toMatchObject({ coverPhotoId: photoId });
     });
 

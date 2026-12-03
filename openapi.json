@@ -2032,71 +2032,13 @@
     },
     "/v1/places/spots": {
       "get": {
-        "description": "The Search tab. With q: only our places (no Photon addresses or cities), from anywhere: the best name match first, then the nearest (with lat/lng), then hot spots, new spots and OSM places. Without q and with lat/lng (Near me on): the places around the point in the map's order (hot spots, new spots, flamed OSM places; flames over distance), topped up with OSM sights when fewer than 10, with distances. Without q and without lat/lng: popular spots everywhere (hot spots, new spots, flamed OSM places; most flames, then newest), no distances. city is the OSM address, else the nearest OSM place's within 2 km. lat/lng are not stored.",
+        "deprecated": true,
+        "description": "410 APP_UPDATE_REQUIRED for app builds from before the one Explore tab (Shahin 2026-12-03).",
         "operationId": "Places_spots",
-        "parameters": [
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "nextCursor from the previous page",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 50,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "description": "Part of a spot name, in any language OSM has. Debounce on the client (300 ms). Leave out (or empty) for the grid: around lat/lng, or popular everywhere without them",
-            "schema": {
-              "minLength": 2,
-              "maxLength": 100,
-              "example": "stephansdom",
-              "type": "string"
-            }
-          },
-          {
-            "name": "lat",
-            "required": false,
-            "in": "query",
-            "description": "With lng: nearer spots rank higher and come with distanceMeters; without q, the spots around it (5 km). Not stored.",
-            "schema": {
-              "example": 48.2082,
-              "type": "number"
-            }
-          },
-          {
-            "name": "lng",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "example": 16.3738,
-              "type": "number"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpotPageDto"
-                }
-              }
-            }
+            "description": ""
           }
         },
         "security": [
@@ -2104,7 +2046,7 @@
             "bearer": []
           }
         ],
-        "summary": "Our spots: by name, around a point, or popular everywhere",
+        "summary": "Gone: the old Search tab (now GET /explore)",
         "tags": [
           "places"
         ]
@@ -2113,69 +2055,12 @@
     "/v1/places/nearby": {
       "get": {
         "deprecated": true,
-        "description": "Hot spots first, then new custom spots (with or without flames), then OSM places with flames below the bar; within each, flames weighed against distance. Topped up with OSM sights by distance when fewer than 10 are in range. The location is used for this query only.",
+        "description": "410 APP_UPDATE_REQUIRED for app builds from before the one Explore tab (Shahin 2026-12-03).",
         "operationId": "Places_nearby",
-        "parameters": [
-          {
-            "name": "lat",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": 48.2082,
-              "type": "number"
-            }
-          },
-          {
-            "name": "lng",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": 16.3738,
-              "type": "number"
-            }
-          },
-          {
-            "name": "radiusKm",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0.1,
-              "maximum": 50,
-              "default": 5,
-              "type": "number"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "nextCursor from the previous page",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 50,
-              "default": 20,
-              "type": "number"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NearbyPageDto"
-                }
-              }
-            }
+            "description": ""
           }
         },
         "security": [
@@ -2183,7 +2068,7 @@
             "bearer": []
           }
         ],
-        "summary": "Popular places around a point (deprecated: GET /places/spots with lat/lng and no q)",
+        "summary": "Gone: the old Nearby list (now GET /explore with lat/lng)",
         "tags": [
           "places"
         ]
@@ -4349,16 +4234,90 @@
         ]
       }
     },
-    "/v1/explore/trips": {
+    "/v1/explore": {
       "get": {
-        "description": "Ranked by likes only (saves never count), newest on ties; period week/month/year keeps the trips created in the last 7/30/365 days, lat+lng keeps trips with a stop nearby. Includes trips the caller owns or edits (role owner or editor) unless includeMine=false: offer no Save on those. Only trips with at least one marker. Pass nextCursor (with the same filters) to continue the same ranking.",
-        "operationId": "Explore_trips",
+        "description": "One list for the Explore tab (Shahin 2026-12-03). kind all mixes trips and spots (each page holds at least APP_EXPLORE_MIN_PER_KIND of each while there are, the rest by scaled likes and flames; with a search phrase the best name match wins), trips or spots alone. Trips: public, dated, with a stop, the caller's own included (role owner or editor: offer no Save), never while running (a day before the start to a day after the end). Where: lat+lng (Near me, within APP_EXPLORE_NEARBY_RADIUS_KM) or bbox (a picked place), never both (400 fields.bbox = [\"notWithLocation\"]). The ranking is frozen at the first page: pass nextCursor with the same filters. 503 SERVICE_UNAVAILABLE only when every kind asked for fails.",
+        "operationId": "Explore_feed",
         "parameters": [
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "description": "all: trips and spots mixed (each page holds at least APP_EXPLORE_MIN_PER_KIND of each while there are, the rest by score), trips, or spots",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "all",
+                "trips",
+                "spots"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "Trips only, used while kind=trips (ignored otherwise). all: finished and upcoming trips, most liked first. year/month/week: trips that ended in the last 365/30/7 days, most liked first. upcoming: not started yet, soonest first, then most liked. A trip from a day before its start to a day after its end is running and never shows. The apps take the list with labels and icons from app-config `explorePeriods`",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "all",
+                "year",
+                "month",
+                "week",
+                "upcoming"
+              ]
+            }
+          },
+          {
+            "name": "lat",
+            "required": false,
+            "in": "query",
+            "description": "Near me, with lng: trips with a stop and spots within APP_EXPLORE_NEARBY_RADIUS_KM (default 50); spots come with distanceMeters. Not stored. Not with bbox",
+            "schema": {
+              "example": 48.2082,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": false,
+            "in": "query",
+            "description": "Near me, with lat",
+            "schema": {
+              "example": 16.3738,
+              "type": "number"
+            }
+          },
+          {
+            "name": "bbox",
+            "required": false,
+            "in": "query",
+            "description": "A picked place, minLng,minLat,maxLng,maxLat (the `bounds` of a city, region or country from GET /places/search): trips with a stop and spots inside it. Not with lat/lng",
+            "schema": {
+              "example": "16.18,48.12,16.58,48.32",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search phrase, inside the filters as set: trip titles and spot names, the best name match first (exact, starts with, contains), then most liked. Debounce on the client (300 ms). People are searched with GET /users/search",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "sperl",
+              "type": "string"
+            }
+          },
           {
             "name": "cursor",
             "required": false,
             "in": "query",
-            "description": "nextCursor from the previous page",
+            "description": "nextCursor of the previous page, sent with the same filters (another filter gives 400 fields.cursor = [\"invalidCursor\"])",
             "schema": {
               "type": "string"
             }
@@ -4370,53 +4329,7 @@
             "schema": {
               "minimum": 1,
               "maximum": 50,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "includeMine",
-            "required": false,
-            "in": "query",
-            "description": "false leaves out trips the caller owns or edits",
-            "schema": {
-              "default": true,
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "period",
-            "required": false,
-            "in": "query",
-            "description": "Every trip (all) or only trips created in the last 7, 30 or 365 days (week, month, year); always ranked by likes, newest first on ties. The apps take the list with its labels from app-config `explorePeriods`",
-            "schema": {
-              "default": "all",
-              "type": "string",
-              "enum": [
-                "week",
-                "month",
-                "year",
-                "all"
-              ]
-            }
-          },
-          {
-            "name": "lat",
-            "required": false,
-            "in": "query",
-            "description": "Nearby filter, with lng",
-            "schema": {
-              "example": 48.2082,
-              "type": "number"
-            }
-          },
-          {
-            "name": "lng",
-            "required": false,
-            "in": "query",
-            "description": "Nearby filter, with lat",
-            "schema": {
-              "example": 16.3738,
+              "default": 30,
               "type": "number"
             }
           }
@@ -4427,7 +4340,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TripSummaryPageDto"
+                  "$ref": "#/components/schemas/ExplorePageDto"
                 }
               }
             }
@@ -4438,7 +4351,29 @@
             "bearer": []
           }
         ],
-        "summary": "Public trips, mine included, ranked by likes",
+        "summary": "Explore: public trips and spots in one list",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/v1/explore/trips": {
+      "get": {
+        "deprecated": true,
+        "description": "410 APP_UPDATE_REQUIRED for app builds from before the one Explore tab (Shahin 2026-12-03).",
+        "operationId": "Explore_trips",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gone: the old Explore trips list (now GET /explore)",
         "tags": [
           "discovery"
         ]
@@ -5737,6 +5672,7 @@
               "RETRIAL_USED",
               "ALREADY_APPEALED",
               "APPEAL_TOKEN_INVALID",
+              "APP_UPDATE_REQUIRED",
               "SERVICE_UNAVAILABLE",
               "INTERNAL_ERROR"
             ],
@@ -5847,7 +5783,7 @@
           "key": {
             "type": "string",
             "example": "month",
-            "description": "Sent back as `period` to GET /explore/trips"
+            "description": "Sent back as `period` to GET /explore with kind=trips"
           },
           "label": {
             "type": "string",
@@ -6912,12 +6848,12 @@
           "startDate": {
             "type": "string",
             "example": "2026-10-09",
-            "description": "Without dates the trip has one \"Day 1\""
+            "description": "Required (Shahin 2026-12-03: Explore places every trip by its dates)"
           },
           "endDate": {
             "type": "string",
             "example": "2026-10-11",
-            "description": "Needs startDate; one day is created per date (max 20)"
+            "description": "One day is created per date (at most APP_TRIP_MAX_DAYS); without it the trip has one day"
           },
           "visibility": {
             "type": "string",
@@ -6945,7 +6881,8 @@
           }
         },
         "required": [
-          "title"
+          "title",
+          "startDate"
         ]
       },
       "TripMemberDto": {
@@ -7255,9 +7192,8 @@
           },
           "startDate": {
             "type": "string",
-            "nullable": true,
             "example": "2026-10-09",
-            "description": "null removes the dates (days stay, shown as \"Day n\")"
+            "description": "Moves the trip. Dates can no longer be removed (null gives 400, Shahin 2026-12-03)"
           },
           "endDate": {
             "type": "string",
@@ -7652,6 +7588,33 @@
           "attribution"
         ]
       },
+      "SearchCityDto": {
+        "type": "object",
+        "properties": {
+          "west": {
+            "type": "number",
+            "example": 16.18
+          },
+          "south": {
+            "type": "number",
+            "example": 48.12
+          },
+          "east": {
+            "type": "number",
+            "example": 16.58
+          },
+          "north": {
+            "type": "number",
+            "example": 48.32
+          }
+        },
+        "required": [
+          "west",
+          "south",
+          "east",
+          "north"
+        ]
+      },
       "SearchResultDto": {
         "type": "object",
         "properties": {
@@ -7728,6 +7691,16 @@
                 "$ref": "#/components/schemas/PlaceBrandDto"
               }
             ]
+          },
+          "bounds": {
+            "nullable": true,
+            "description": "A city's, region's or country's box from Photon, sent as Explore's `bbox` when the place is picked (Shahin 2026-12-03); null for our places and for points",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SearchCityDto"
+              }
+            ]
           }
         },
         "required": [
@@ -7743,34 +7716,8 @@
           "address",
           "osmType",
           "osmId",
-          "brand"
-        ]
-      },
-      "SearchCityDto": {
-        "type": "object",
-        "properties": {
-          "west": {
-            "type": "number",
-            "example": 16.18
-          },
-          "south": {
-            "type": "number",
-            "example": 48.12
-          },
-          "east": {
-            "type": "number",
-            "example": 16.58
-          },
-          "north": {
-            "type": "number",
-            "example": 48.32
-          }
-        },
-        "required": [
-          "west",
-          "south",
-          "east",
-          "north"
+          "brand",
+          "bounds"
         ]
       },
       "SearchResponseDto": {
@@ -7801,149 +7748,6 @@
         "required": [
           "items",
           "city",
-          "attribution"
-        ]
-      },
-      "SpotDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "description": "Localized from OSM name:<lang> when available"
-          },
-          "category": {
-            "type": "string",
-            "example": "cafe",
-            "description": "A place kind key from app-config `placeKinds`; can be one the app does not know yet (shown as Spot)"
-          },
-          "location": {
-            "$ref": "#/components/schemas/LocationDto"
-          },
-          "isTripinly": {
-            "type": "boolean",
-            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
-          },
-          "isNew": {
-            "type": "boolean",
-            "description": "A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says \"New spot. Flames keep it on the map.\""
-          },
-          "hotCount": {
-            "type": "number",
-            "description": "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0"
-          },
-          "prominence": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 100,
-            "description": "How well known the place is, 0–100, from QRank (Wikimedia page views) and OSM tags; 0 when unknown. Size map pins by it (thresholds in GET /v1/app-config)"
-          },
-          "coverPhotoId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Id of the cover when it is a Tripinly photo (a place photo or a trip photo), or null (a Commons cover has only coverImageId)"
-          },
-          "coverImageId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Id of the cover image, a Tripinly photo or a Commons image (stable; cache the image by it and coverSource), or null"
-          },
-          "coverSource": {
-            "type": "string",
-            "enum": [
-              "trip",
-              "commons"
-            ],
-            "nullable": true,
-            "description": "`trip`: a Tripinly photo (a place photo or a trip photo); `commons`: a Wikimedia Commons image (credit it on tap from GET /places/{id}); null without a cover"
-          },
-          "coverThumbUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
-          },
-          "hotByMe": {
-            "type": "boolean",
-            "description": "I marked the place hot"
-          },
-          "showsHot": {
-            "type": "boolean",
-            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
-          },
-          "canMarkHot": {
-            "type": "boolean",
-            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
-          },
-          "brand": {
-            "nullable": true,
-            "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PlaceBrandDto"
-              }
-            ]
-          },
-          "distanceMeters": {
-            "type": "number",
-            "nullable": true,
-            "description": "From lat/lng, in metres; null without them"
-          },
-          "city": {
-            "type": "string",
-            "nullable": true,
-            "example": "Wien",
-            "description": "The city from OpenStreetMap's address (addr:city), shown instead of a distance without location; null when OSM has none"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "category",
-          "location",
-          "isTripinly",
-          "isNew",
-          "hotCount",
-          "prominence",
-          "coverPhotoId",
-          "coverImageId",
-          "coverSource",
-          "coverThumbUrl",
-          "hotByMe",
-          "showsHot",
-          "canMarkHot",
-          "brand",
-          "distanceMeters",
-          "city"
-        ]
-      },
-      "SpotPageDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "description": "Hot spots first, then the rest, each by how well the name matches, how well known and (with lat/lng) how near",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SpotDto"
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true
-          },
-          "attribution": {
-            "type": "string",
-            "example": "© OpenStreetMap contributors"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
           "attribution"
         ]
       },
@@ -8055,31 +7859,6 @@
           "canMarkHot",
           "brand",
           "distanceMeters"
-        ]
-      },
-      "NearbyPageDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "description": "Tripinly places by popularity and distance. When fewer than 10 are in range, the first page is topped up with OSM sights by distance.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NearbyPlaceDto"
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true
-          },
-          "attribution": {
-            "type": "string",
-            "example": "© OpenStreetMap contributors"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
-          "attribution"
         ]
       },
       "CategoryCountDto": {
@@ -9695,6 +9474,186 @@
           "placeId",
           "hot",
           "hotCount"
+        ]
+      },
+      "SpotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Localized from OSM name:<lang> when available"
+          },
+          "category": {
+            "type": "string",
+            "example": "cafe",
+            "description": "A place kind key from app-config `placeKinds`; can be one the app does not know yet (shown as Spot)"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "isTripinly": {
+            "type": "boolean",
+            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "A custom spot new on the map (its first APP_SPOT_TRIAL_DAYS days): its pin gets the small flame badge, the only badge on the map, and its card says \"New spot. Flames keep it on the map.\""
+          },
+          "hotCount": {
+            "type": "number",
+            "description": "How many people marked the place hot (a stop's flame marks its place). A custom spot's own maker doesn't count, and a hidden spot shows 0"
+          },
+          "prominence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "How well known the place is, 0–100, from QRank (Wikimedia page views) and OSM tags; 0 when unknown. Size map pins by it (thresholds in GET /v1/app-config)"
+          },
+          "coverPhotoId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id of the cover when it is a Tripinly photo (a place photo or a trip photo), or null (a Commons cover has only coverImageId)"
+          },
+          "coverImageId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id of the cover image, a Tripinly photo or a Commons image (stable; cache the image by it and coverSource), or null"
+          },
+          "coverSource": {
+            "type": "string",
+            "enum": [
+              "trip",
+              "commons"
+            ],
+            "nullable": true,
+            "description": "`trip`: a Tripinly photo (a place photo or a trip photo); `commons`: a Wikimedia Commons image (credit it on tap from GET /places/{id}); null without a cover"
+          },
+          "coverThumbUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Thumbnail of the cover, also drawn in the map pin: the place's photo, or a photo on a stop here in a public trip, with the most likes (no likes needed; ties: the first uploaded); else the place's first Wikimedia Commons image; signed, valid ≥ 1 h"
+          },
+          "hotByMe": {
+            "type": "boolean",
+            "description": "I marked the place hot"
+          },
+          "showsHot": {
+            "type": "boolean",
+            "description": "Anyone may flame the place: false only for a custom spot that is only in private trips and a hidden one. The app shows the flame and its count (0 too) whenever this is true"
+          },
+          "canMarkHot": {
+            "type": "boolean",
+            "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
+          },
+          "brand": {
+            "nullable": true,
+            "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlaceBrandDto"
+              }
+            ]
+          },
+          "distanceMeters": {
+            "type": "number",
+            "nullable": true,
+            "description": "From lat/lng, in metres; null without them"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "example": "Wien",
+            "description": "The city from OpenStreetMap's address (addr:city), shown instead of a distance without location; null when OSM has none"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "location",
+          "isTripinly",
+          "isNew",
+          "hotCount",
+          "prominence",
+          "coverPhotoId",
+          "coverImageId",
+          "coverSource",
+          "coverThumbUrl",
+          "hotByMe",
+          "showsHot",
+          "canMarkHot",
+          "brand",
+          "distanceMeters",
+          "city"
+        ]
+      },
+      "ExploreItemDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "trip",
+              "spot"
+            ],
+            "description": "Which field is set. Apps skip a type they do not know, so later kinds can be added"
+          },
+          "trip": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TripSummaryDto"
+              }
+            ]
+          },
+          "spot": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SpotDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "trip",
+          "spot"
+        ]
+      },
+      "ExplorePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Best first. When one kind is down, the page holds the other and that kind joins again on a later page; only when every kind asked for fails is the answer an error",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExploreItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Continues this list with the ranking frozen at the first page, so nothing shows twice or is skipped (apps still drop ids they already show)"
+          },
+          "attribution": {
+            "type": "string",
+            "example": "© OpenStreetMap contributors"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "attribution"
         ]
       },
       "TransitLineDto": {

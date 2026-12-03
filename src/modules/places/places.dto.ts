@@ -669,6 +669,14 @@ export class SearchResultDto {
       "Our place's brand (as on in-view places); null for Photon results",
   })
   brand: PlaceBrandDto | null;
+
+  @ApiProperty({
+    type: () => SearchCityDto,
+    nullable: true,
+    description:
+      "A city's, region's or country's box from Photon, sent as Explore's `bbox` when the place is picked (Shahin 2026-12-03); null for our places and for points",
+  })
+  bounds: SearchCityDto | null;
 }
 
 export class SearchResponseDto {

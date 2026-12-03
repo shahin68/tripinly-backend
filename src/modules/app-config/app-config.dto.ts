@@ -54,7 +54,7 @@ export class PlaceKindDto {
 export class ExplorePeriodItemDto {
   @ApiProperty({
     example: 'month',
-    description: 'Sent back as `period` to GET /explore/trips',
+    description: 'Sent back as `period` to GET /explore with kind=trips',
   })
   key!: string;
 

@@ -410,7 +410,7 @@ describe('Markers and place matching (integration)', () => {
 
       const otherTrip = await as(owner)
         .post('/v1/trips')
-        .send({ title: 'Other' })
+        .send({ startDate: '2026-10-09', title: 'Other' })
         .expect(201);
       const wrong = await as(owner)
         .patch(`/v1/markers/${a.body.id}`)

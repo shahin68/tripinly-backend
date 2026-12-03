@@ -304,6 +304,13 @@ export const envSchema = z
     APP_PLACE_PHOTO_DAILY_LIMIT: z.coerce.number().int().min(1).default(20),
     /** Explore's Nearby filter: trips with a stop within this many km of the user. */
     APP_EXPLORE_NEARBY_RADIUS_KM: z.coerce.number().min(1).max(500).default(50),
+    /** Explore under All: each page of 30 holds at least this many trips and this many spots while there are (Shahin 2026-12-03). */
+    APP_EXPLORE_MIN_PER_KIND: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(15)
+      .default(10),
     // Routing: openrouteservice. Without a key, routes are straight lines
     // (degraded) and best route uses straight-line distance.
     ORS_API_KEY: optionalString,

@@ -28,6 +28,11 @@ export class AppException extends Error {
     return new AppException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, details);
   }
 
+  /** An endpoint only older app builds call; they show the message and ask for an update (410). */
+  static appUpdateRequired(): AppException {
+    return new AppException(ErrorCode.APP_UPDATE_REQUIRED, HttpStatus.GONE);
+  }
+
   static validation(fields: Record<string, string[]>): AppException {
     return new AppException(
       ErrorCode.VALIDATION_FAILED,

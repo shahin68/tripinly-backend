@@ -57,14 +57,19 @@ export const PLACE_KINDS: readonly {
   { key: 'toilets', icon: 38, forSpots: true, forFilters: true },
 ];
 
-/** Explore's periods, in menu order; `icon` as in PLACE_KINDS. Near me is the apps' own toggle, combined with any. */
+/**
+ * Explore's Time menu, in menu order; `icon` as in PLACE_KINDS (Shahin 2026-12-03):
+ * All time (default), This year, This month, This week (one calendar icon), Upcoming.
+ * The apps show it only while Kind is Trips.
+ */
 export const EXPLORE_PERIOD_ITEMS: readonly {
   key: ExplorePeriod;
   icon: number;
   isDefault: boolean;
 }[] = [
-  { key: 'week', icon: 60, isDefault: false },
-  { key: 'month', icon: 60, isDefault: true },
+  { key: 'all', icon: 61, isDefault: true },
   { key: 'year', icon: 60, isDefault: false },
-  { key: 'all', icon: 61, isDefault: false },
+  { key: 'month', icon: 60, isDefault: false },
+  { key: 'week', icon: 60, isDefault: false },
+  { key: 'upcoming', icon: 62, isDefault: false },
 ];

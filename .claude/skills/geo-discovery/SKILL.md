@@ -54,19 +54,24 @@ Localized `name`: pick `names["name:<Accept-Language>"]` if present, else `name`
 
 Parallel: pg_trgm similarity on our places (active only, boosted by popularity and proximity to `lat/lng`) + Photon (`${PHOTON_BASE_URL}/api?q=&lat=&lon=&lang=&limit=8`, 2 s timeout). Merge ours first, drop Photon items whose OSM id already exists in our results. Photon failure → return ours only (never fail the request). Don't log `q` with coordinates.
 
-## Nearby — `GET /places/nearby`
+## Nearby and Search spots
 
-- Radius default 5 km, max 50 km. Coordinates used only for the query: **not stored, not logged, not in error details**.
-- Rank Tripinly places by `popularity / (1 + distance_km)^1.2`; if fewer than 10, top up with OSM attractions/museums/historic by distance.
-- Exclude hidden content and blocked users' previews. Cursor-paginate by score, id.
+`GET /places/nearby` and `GET /places/spots` are gone (410 `APP_UPDATE_REQUIRED`, 2026-12-03): Near me and the spots list are `GET /explore` (below).
 
 ## Popular spots — `GET /places/popular`
 
 Tripinly places only (popularity > 0) in the bbox, ordered by popularity, limit 20, excluding places used in `excludeTripId` (caller must be able to view that trip).
 
-## Explore — `GET /explore/trips`
+## Explore — `GET /explore` (one list, 2026-12-03)
 
-Public, not hidden, at least one visible marker, owner active and not blocked either way; the caller's own trips unless `includeMine=false`. Ranked by likes only, never saves: `likeCount` for `period=all` and `season` (start or end month in the current meteorological season), likes rows of the last 7/30/365 days for `week`/`month`/`year`. `lat`+`lng` adds `ST_DWithin` on the trip's markers with `APP_EXPLORE_NEARBY_RADIUS_KM`; never store or log the point. Ties by `createdAt` desc; the cursor carries the reference time.
+`ExploreService.feed` runs each kind on its own and mixes them with the pure functions in `discovery/explore-feed.ts`:
+
+- **Trips** (`rankTrips`): public, not hidden, dated, owner active, at least one visible marker, no block either way, the caller's own included. Never running (`startDate - 1 <= today <= endDate + 1`, today = the cursor's `asOf` day in UTC). `period` (only with `kind=trips`): all = finished or upcoming; year/month/week = finished and ended within 365/30/7 days; upcoming = soonest start first. Place: any marker `ST_DWithin` the point or inside the bbox; the share of stops inside adds up to half a like.
+- **Spots** (`PlacesService.exploreSpots`): without a phrase, active listed places with flames or a new custom spot; with one, any listed place matching by name (`nameMatch`).
+- **Rank:** each row returns `{ id, sort, tier, value }`; `tier` is the name match (3 exact, 2 starts with, 1 contains, 0 without a phrase), `value` likes or flames frozen at `asOf` (count minus likes rows since `asOf`, via `likes_targetType_createdAt_idx`), and rows made after `asOf` stay out. Keyset on `(sort, id)` descending, limit + 1 rows per kind.
+- **Mix** (`mixPage`): under All each kind gets `APP_EXPLORE_MIN_PER_KIND` (at most half a page, 0 with a phrase), the rest by `(tier, log-scaled value)` with each kind's own top from its first page; each kind keeps its own order. A failed kind (null) keeps its position; all live kinds failing is a 503.
+- **Cursor:** `asOf`, a hash of the filters (Near me hashes as just "near", so a moving point keeps its cursor), each kind's position (`{sort,id}`, `start` or `done`) and top. Another filter's cursor is 400 `invalidCursor`.
+- Never store or log the point.
 
 ## Performance
 
@@ -77,4 +82,4 @@ Public, not hidden, at least one visible marker, owner active and not blocked ei
 
 ## Tests
 
-Matching (placeId, OSM ids, proximity+name, new), Google-ID rejection, in-view ordering and zoom rules, clustering, bbox limit, search merge and Photon outage, nearby top-up, private/hidden/blocked exclusion from popularity and previews.
+Matching (placeId, OSM ids, proximity+name, new), Google-ID rejection, in-view ordering and zoom rules, clustering, bbox limit, search merge and Photon outage, Explore mixing and frozen cursor, private/hidden/blocked exclusion from popularity and previews.

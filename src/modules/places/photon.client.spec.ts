@@ -13,6 +13,7 @@ describe('Photon result mapping', () => {
           name: 'Wien',
           type: 'city',
           country: 'Österreich',
+          extent: [16.18, 48.32, 16.58, 48.12],
         },
       }),
     ).toEqual({
@@ -29,6 +30,8 @@ describe('Photon result mapping', () => {
       osmType: 'relation',
       osmId: '109166',
       brand: null,
+      // An area's box, for Explore's picked place.
+      bounds: { west: 16.18, south: 48.12, east: 16.58, north: 48.32 },
     });
   });
 
@@ -47,6 +50,7 @@ describe('Photon result mapping', () => {
     });
     expect(result?.name).toBe('Stephansplatz 1');
     expect(result?.address).toBe('Wien, Österreich');
+    expect(result?.bounds).toBeNull();
   });
 
   it('drops unusable features', () => {

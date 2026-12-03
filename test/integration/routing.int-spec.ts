@@ -84,7 +84,11 @@ describe('Routing (integration)', () => {
     trip = (
       await as(owner)
         .post('/v1/trips')
-        .send({ title: 'Vienna', visibility: 'public' })
+        .send({
+          startDate: '2026-10-09',
+          title: 'Vienna',
+          visibility: 'public',
+        })
         .expect(201)
     ).body as TripBody;
   });
@@ -363,7 +367,11 @@ describe('Routing (integration)', () => {
       const secret = (
         await as(owner)
           .post('/v1/trips')
-          .send({ title: 'Secret', visibility: 'private' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Secret',
+            visibility: 'private',
+          })
           .expect(201)
       ).body as TripBody;
       await as(stranger)
@@ -449,7 +457,11 @@ describe('Routing (integration)', () => {
       const secret = (
         await as(owner)
           .post('/v1/trips')
-          .send({ title: 'Secret', visibility: 'private' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Secret',
+            visibility: 'private',
+          })
           .expect(201)
       ).body as TripBody;
       await as(stranger).get(`/v1/days/${secret.days[0].id}/route`).expect(404);

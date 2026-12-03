@@ -22,7 +22,7 @@ describe('App config (integration)', () => {
     const { placeKinds, explorePeriods, reportReasons, ...values } =
       res.body as Record<string, unknown>;
     expect(placeKinds).toHaveLength(PLACE_CATEGORIES.length);
-    expect(explorePeriods).toHaveLength(4);
+    expect(explorePeriods).toHaveLength(5);
     expect(reportReasons).toHaveLength(REPORT_REASONS.length);
     expect(values).toEqual({
       placesRefreshSeconds: 300,
@@ -87,22 +87,24 @@ describe('App config (integration)', () => {
       label: 'Café',
       forFilters: true,
     });
-    // No seasons (Shahin 2026-11-23); This month is the default.
+    // Explore's Time menu (Shahin 2026-12-03): All time is the default, Upcoming last.
     expect(en.explorePeriods.map((period) => period.key)).toEqual([
-      'week',
-      'month',
-      'year',
       'all',
+      'year',
+      'month',
+      'week',
+      'upcoming',
     ]);
     expect(
       en.explorePeriods.filter((period) => period.isDefault),
-    ).toMatchObject([{ key: 'month', label: 'This month' }]);
+    ).toMatchObject([{ key: 'all', label: 'All time' }]);
     expect(en.reportReasons.map((reason) => reason.key)).toEqual([
       ...REPORT_REASONS,
     ]);
 
     const de = await config('de-AT');
-    expect(de.explorePeriods[0].label).toBe('Diese Woche');
+    expect(de.explorePeriods[0].label).toBe('Alle Zeiten');
+    expect(de.explorePeriods[4].label).toBe('Demnächst');
     // Every label is translated in every language: none falls back to its key.
     for (const language of ['en', 'de', 'hu']) {
       const lists = await config(language);

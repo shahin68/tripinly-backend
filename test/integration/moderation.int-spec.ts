@@ -83,7 +83,10 @@ describe('Moderation (integration)', () => {
     visibility: 'public' | 'private',
   ): Promise<TripBody> {
     return (
-      await as(owner).post('/v1/trips').send({ title, visibility }).expect(201)
+      await as(owner)
+        .post('/v1/trips')
+        .send({ startDate: '2026-10-09', title, visibility })
+        .expect(201)
     ).body as TripBody;
   }
 
@@ -225,10 +228,12 @@ describe('Moderation (integration)', () => {
 
     it('suspends the author: signed out at once, kept out, gone from Explore', async () => {
       const exploreBefore = await as(other)
-        .get('/v1/explore/trips')
+        .get('/v1/explore?kind=trips')
         .expect(200);
       expect(
-        (exploreBefore.body.items as { id: string }[]).map((t) => t.id),
+        (exploreBefore.body.items as { trip: { id: string } }[]).map(
+          (item) => item.trip.id,
+        ),
       ).toContain(trip.id);
       const commentId = (
         await as(owner)
@@ -259,9 +264,11 @@ describe('Moderation (integration)', () => {
         .send({ refreshToken: owner.refreshToken })
         .expect(403);
       expect(refresh.body.error.code).toBe('ACCOUNT_SUSPENDED');
-      const explore = await as(other).get('/v1/explore/trips').expect(200);
+      const explore = await as(other).get('/v1/explore?kind=trips').expect(200);
       expect(
-        (explore.body.items as { id: string }[]).map((t) => t.id),
+        (explore.body.items as { trip: { id: string } }[]).map(
+          (item) => item.trip.id,
+        ),
       ).not.toContain(trip.id);
       expect(await prisma.adminAuditLog.findFirst()).toMatchObject({
         action: 'suspend_user',

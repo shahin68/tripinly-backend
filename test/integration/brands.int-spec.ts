@@ -187,7 +187,11 @@ describe('Brands (integration)', () => {
     const trip = (
       await as(alice)
         .post('/v1/trips')
-        .send({ title: 'Vienna', visibility: 'public' })
+        .send({
+          startDate: '2026-10-09',
+          title: 'Vienna',
+          visibility: 'public',
+        })
         .expect(201)
     ).body as TripBody;
     const day = trip.days[0].id;

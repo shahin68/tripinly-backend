@@ -64,6 +64,8 @@ export const ErrorCode = {
   ALREADY_APPEALED: 'ALREADY_APPEALED',
   /** The appeal token is missing, expired or not for a suspended account (401). */
   APPEAL_TOKEN_INVALID: 'APPEAL_TOKEN_INVALID',
+  /** This app version is too old for the endpoint (the old Explore and Search tabs); the app asks to update (410). */
+  APP_UPDATE_REQUIRED: 'APP_UPDATE_REQUIRED',
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;

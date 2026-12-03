@@ -566,7 +566,15 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         name: 'Wien',
         type: 'city',
         country: 'Österreich',
+        extent: [16.18, 48.32, 16.58, 48.12],
       },
+    };
+    /** Wien's box: what Explore takes as `bbox` when the city is picked. */
+    const PHOTON_CITY_BOUNDS = {
+      west: 16.18,
+      south: 48.12,
+      east: 16.58,
+      north: 48.32,
     };
 
     it('merges our places (any language) with Photon, dropping duplicates', async () => {
@@ -619,6 +627,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           osmType: 'node',
           osmId: '4242',
           brand: null,
+          bounds: null,
         },
         expect.objectContaining({
           source: 'photon',
@@ -626,6 +635,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           name: 'Wien',
           osmType: 'relation',
           osmId: '109166',
+          bounds: PHOTON_CITY_BOUNDS,
         }),
       ]);
       const sent = photon.requests.find(
@@ -981,161 +991,16 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
     });
   });
 
-  describe('GET /v1/places/nearby', () => {
-    it('ranks liked places by popularity and distance, topped up with OSM sights', async () => {
-      await insertPlace(app, {
-        name: 'Popular far',
-        lat: 48.225,
-        lng: 16.37,
-        popularity: 50,
-      });
-      await insertPlace(app, {
-        name: 'Popular near',
-        lat: 48.2055,
-        lng: 16.37,
-        popularity: 10,
-      });
-      await insertPlace(app, {
-        name: 'Sight',
-        category: 'historic',
-        lat: 48.206,
-        lng: 16.371,
-      });
-      await insertPlace(app, {
-        name: 'Far sight',
-        category: 'museum',
-        lat: 48.21,
-        lng: 16.37,
-      });
-      await insertPlace(app, {
-        name: 'Cafe',
-        category: 'cafe',
-        lat: 48.2051,
-        lng: 16.3701,
-      });
-      await insertPlace(app, {
-        name: 'Out of range',
-        lat: 48.4,
-        lng: 16.37,
-        popularity: 99,
-      });
-
-      const { body } = await as(alice)
-        .get(`/v1/places/nearby?lat=${CENTRE.lat}&lng=${CENTRE.lng}&radiusKm=5`)
-        .expect(200);
-
-      // 50 / (1 + 2.2)^1.2 ≈ 12.4 beats 10 / (1 + 0.06)^1.2 ≈ 9.3.
-      expect(names(body.items)).toEqual([
-        'Popular far',
-        'Popular near',
-        'Sight',
-        'Far sight',
-      ]);
-      expect(body.items[1].distanceMeters).toBeGreaterThan(40);
-      expect(body.items[1].distanceMeters).toBeLessThan(70);
-      expect(body.nextCursor).toBeNull();
-    });
-
-    it('lists hot spots, then new spots without flames too, then flamed OSM places, as the map does', async () => {
-      await insertPlace(app, {
-        name: 'Flamed near',
-        lat: 48.2052,
-        lng: 16.37,
-        popularity: 3,
-      });
-      await insertPlace(app, {
-        name: 'New spot',
-        category: 'other',
-        lat: 48.215,
-        lng: 16.37,
-        source: 'user',
-        mapState: 'spark',
-        createdById: bob.userId,
-      });
-      await insertPlace(app, {
-        name: 'Hot far',
-        lat: 48.23,
-        lng: 16.37,
-        popularity: 5,
-      });
-      await insertPlace(app, {
-        name: 'Hot spot',
-        category: 'other',
-        lat: 48.225,
-        lng: 16.37,
-        source: 'user',
-        popularity: 1,
-        mapState: 'hot',
-        createdById: bob.userId,
-      });
-      // Off the map, or only in private trips: never listed.
-      await insertPlace(app, {
-        name: 'Private spot',
-        lat: 48.2051,
-        lng: 16.37,
-        source: 'user',
-        createdById: bob.userId,
-      });
-
-      const { body } = await as(alice)
-        .get(`/v1/places/nearby?lat=${CENTRE.lat}&lng=${CENTRE.lng}&radiusKm=5`)
-        .expect(200);
-
-      // Hot: 6 / 3.8^1.2 ≈ 1.2 beats 2 / 3.2^1.2 ≈ 0.5.
-      expect(names(body.items)).toEqual([
-        'Hot far',
-        'Hot spot',
-        'New spot',
-        'Flamed near',
-      ]);
-    });
-
-    it('pages through liked places without topping up', async () => {
-      for (let i = 0; i < 12; i++) {
-        await insertPlace(app, {
-          name: `Liked ${i}`,
-          lat: 48.205 + i * 0.001,
-          lng: 16.37,
-          popularity: 5,
-        });
+  describe('old Search and Nearby lists', () => {
+    it('ask builds from before the one Explore tab to update (Shahin 2026-12-03)', async () => {
+      for (const path of [
+        '/v1/places/nearby?lat=48&lng=16',
+        '/v1/places/spots',
+      ]) {
+        const { body } = await as(alice).get(path).expect(410);
+        expect(body.error.code).toBe('APP_UPDATE_REQUIRED');
+        expect(body.error.message).toEqual(expect.any(String));
       }
-      await insertPlace(app, {
-        name: 'Sight',
-        category: 'historic',
-        lat: 48.2051,
-        lng: 16.3701,
-      });
-
-      const seen: string[] = [];
-      let cursor: string | null = null;
-      do {
-        const query: string = cursor ? `&cursor=${cursor}` : '';
-        const page = await as(alice)
-          .get(
-            `/v1/places/nearby?lat=${CENTRE.lat}&lng=${CENTRE.lng}&limit=5${query}`,
-          )
-          .expect(200);
-        seen.push(...names(page.body.items as PlaceBody[]));
-        cursor = page.body.nextCursor as string | null;
-      } while (cursor);
-
-      expect(seen).toHaveLength(12);
-      expect(new Set(seen).size).toBe(12);
-      expect(seen[0]).toBe('Liked 0');
-      expect(seen).not.toContain('Sight');
-    });
-
-    it('rejects bad coordinates, radius and cursors', async () => {
-      const { body } = await as(alice)
-        .get('/v1/places/nearby?lat=95&lng=16&radiusKm=80')
-        .expect(400);
-      expect(Object.keys(body.error.details.fields).sort()).toEqual([
-        'lat',
-        'radiusKm',
-      ]);
-      await as(alice)
-        .get('/v1/places/nearby?lat=48&lng=16&cursor=nope')
-        .expect(400);
     });
   });
 
@@ -1406,17 +1271,19 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(photon.requests).toHaveLength(0);
     });
 
-    it('keeps Nearby, Popular and Around to our users places', async () => {
+    it('keeps Explore, Popular and Around to our users places', async () => {
       await prisma.entitlement.create({
         data: { userId: alice.userId, feature: 'routes', source: 'manual' },
       });
       await osmPinsOff();
       const point = `lat=${CENTRE.lat}&lng=${CENTRE.lng}`;
 
-      const nearby = await as(alice)
-        .get(`/v1/places/nearby?${point}`)
+      const explore = await as(alice)
+        .get(`/v1/explore?kind=spots&${point}`)
         .expect(200);
-      expect(names(nearby.body.items)).toEqual(['Users sight']);
+      expect(
+        names(explore.body.items.map((item: { spot: PlaceBody }) => item.spot)),
+      ).toEqual(['Users sight']);
 
       const popular = await as(alice)
         .get(`/v1/places/popular?bbox=${VIEW}`)
@@ -1433,7 +1300,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
     });
   });
 
-  describe('GET /v1/places/spots', () => {
+  describe('GET /v1/explore?kind=spots', () => {
     interface SpotPage {
       items: (PlaceBody & {
         distanceMeters: number | null;
@@ -1442,9 +1309,15 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       nextCursor: string | null;
       attribution: string;
     }
-    const spots = async (query: string) =>
-      (await as(alice).get(`/v1/places/spots${query}`).expect(200))
-        .body as SpotPage;
+    const spots = async (query: string) => {
+      const { body } = await as(alice)
+        .get(`/v1/explore?kind=spots${query.replace('?', '&')}`)
+        .expect(200);
+      return {
+        ...body,
+        items: body.items.map((item: { spot: unknown }) => item.spot),
+      } as SpotPage;
+    };
 
     beforeEach(async () => {
       await insertPlace(app, {
@@ -1460,7 +1333,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         prominence: 90,
         tags: { 'addr:city': 'Wien' },
       });
-      // A new custom spot far away ranks first without a point, last with one (Shahin, 2026-11-29).
+      // A new custom spot in Graz, out of Near me's 50 km around Vienna.
       await insertPlace(app, {
         name: 'Stephans Garden',
         lat: 47.07,
@@ -1479,7 +1352,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       });
     });
 
-    it('finds only our spots by name, hot spots first, with the city and no Photon', async () => {
+    it('finds only our spots by name, the best name match first, then most flames, with the city and no Photon', async () => {
       const body = await spots('?q=stephans');
       expect(names(body.items)).toEqual([
         'Stephans Garden',
@@ -1498,24 +1371,31 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(photon.requests).toEqual([]);
     });
 
-    it('gives distances from a point and pages by cursor', async () => {
+    it('keeps Near me to the radius, with distances, and pages by cursor', async () => {
       const first = await spots(
-        `?q=stephans&lat=${CENTRE.lat}&lng=${CENTRE.lng}&limit=2`,
+        `?q=stephans&lat=${CENTRE.lat}&lng=${CENTRE.lng}&limit=1`,
       );
-      expect(names(first.items).sort()).toEqual([
+      expect(first.items).toHaveLength(1);
+      expect(first.items[0].distanceMeters).toEqual(expect.any(Number));
+      expect(first.items[0].distanceMeters).toBeLessThan(1000);
+      const second = await spots(
+        `?q=stephans&lat=${CENTRE.lat}&lng=${CENTRE.lng}&limit=1&cursor=${first.nextCursor ?? ''}`,
+      );
+      expect(second.nextCursor).toBeNull();
+      // Stephans Garden in Graz is out of the 50 km.
+      expect(names([...first.items, ...second.items]).sort()).toEqual([
         'Stephansdom',
         'Stephansplatz Bar',
       ]);
-      expect(first.items[1].distanceMeters).toEqual(expect.any(Number));
-      expect(first.items[1].distanceMeters).toBeLessThan(1000);
-      const second = await spots(
-        `?q=stephans&lat=${CENTRE.lat}&lng=${CENTRE.lng}&limit=2&cursor=${first.nextCursor ?? ''}`,
-      );
-      expect(names(second.items)).toEqual(['Stephans Garden']);
-      expect(second.nextCursor).toBeNull();
     });
 
-    it('without q and a point lists the spots around it in the map order, with distances and the nearest city', async () => {
+    it('keeps a picked place to its bounds', async () => {
+      const graz = await spots('?q=stephans&bbox=15.3,47.0,15.6,47.2');
+      expect(names(graz.items)).toEqual(['Stephans Garden']);
+      expect(graz.items[0].distanceMeters).toBeNull();
+    });
+
+    it('without q, near a point: flamed and new spots only, most flames first, with distances and the nearest city', async () => {
       await insertPlace(app, {
         name: 'Hot near',
         lat: 48.2083,
@@ -1534,17 +1414,15 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
 
       const body = await spots(`?lat=${CENTRE.lat}&lng=${CENTRE.lng}`);
 
-      // The hot spot, then the flamed OSM place, then OSM sights; the new spot in Graz is out of the 5 km.
-      expect(names(body.items).slice(0, 2)).toEqual(['Hot near', 'Flamed OSM']);
-      expect(names(body.items)).not.toContain('Stephans Garden');
-      expect(names(body.items)).not.toContain('Stephans Flat');
+      // Plain OSM places without flames, spots only in private trips and spots out of the radius never come.
+      expect(names(body.items)).toEqual(['Hot near', 'Flamed OSM']);
       expect(body.items[0].distanceMeters).toEqual(expect.any(Number));
       // A custom spot has no address: the city of the nearest OSM place with one.
       expect(body.items[0].city).toBe('Wien');
       expect(photon.requests).toEqual([]);
     });
 
-    it('without q or a point lists popular spots everywhere: hot, new, flamed OSM; most flames, then newest', async () => {
+    it('without q or a place lists spots everywhere: most flames, then newest', async () => {
       await insertPlace(app, {
         name: 'Hot one',
         lat: 48.3,
@@ -1582,17 +1460,32 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       const first = await spots('?limit=3');
       expect(names(first.items)).toEqual([
         'Hot two',
-        'Hot one',
         'Stephans Garden',
+        'Flamed OSM',
       ]);
       expect(first.items.map((item) => item.distanceMeters)).toEqual([
         null,
         null,
         null,
       ]);
+      // A flame given while scrolling doesn't move the list (frozen at the first page).
+      // Two flames for Hot one, as the hot endpoint stores them.
+      const hotOne = await prisma.place.findFirstOrThrow({
+        where: { name: 'Hot one' },
+      });
+      await prisma.like.createMany({
+        data: [alice, bob].map((session) => ({
+          userId: session.userId,
+          targetType: 'place' as const,
+          targetId: hotOne.id,
+        })),
+      });
+      await prisma.place.update({
+        where: { id: hotOne.id },
+        data: { popularity: 3 },
+      });
       const second = await spots(`?limit=3&cursor=${first.nextCursor ?? ''}`);
-      // Plain OSM places without flames and spots only in trips never come.
-      expect(names(second.items)).toEqual(['Older new spot', 'Flamed OSM']);
+      expect(names(second.items)).toEqual(['Hot one', 'Older new spot']);
       expect(second.nextCursor).toBeNull();
     });
 
@@ -1604,11 +1497,26 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(names(body.items)).toEqual([]);
     });
 
-    it('rejects a one-letter query, half a point and a bad cursor', async () => {
-      const short = await as(alice).get('/v1/places/spots?q=s').expect(400);
+    it('rejects a one-letter query, half a point, a point with bounds and a bad cursor', async () => {
+      const short = await as(alice).get('/v1/explore?q=s').expect(400);
       expect(short.body.error.details.fields).toEqual({ q: ['isLength'] });
-      await as(alice).get('/v1/places/spots?q=st&lat=48.2').expect(400);
-      await as(alice).get('/v1/places/spots?q=st&cursor=nope').expect(400);
+      await as(alice).get('/v1/explore?q=st&lat=48.2').expect(400);
+      const both = await as(alice)
+        .get('/v1/explore?lat=48.2&lng=16.3&bbox=16,48,17,49')
+        .expect(400);
+      expect(both.body.error.details.fields).toEqual({
+        bbox: ['notWithLocation'],
+      });
+      await as(alice).get('/v1/explore?q=st&cursor=nope').expect(400);
+      // A cursor made for other filters.
+      const page = await spots('?q=stephans&limit=1');
+      expect(page.nextCursor).toEqual(expect.any(String));
+      const other = await as(alice)
+        .get(`/v1/explore?q=stephans&limit=1&cursor=${page.nextCursor}`)
+        .expect(400);
+      expect(other.body.error.details.fields).toEqual({
+        cursor: ['invalidCursor'],
+      });
     });
   });
 
