@@ -631,7 +631,7 @@ describe('Notifications (integration)', () => {
       );
       expect(message).toMatchObject({
         title: 'Vienna most már nyilvános',
-        body: 'owner nyilvánossá tette. A Tripinlyn bárki láthatja, akkor is, amikor ott vagytok.',
+        body: 'owner nyilvánossá tette. Mostantól a Tripinlyn bárki láthatja, és a terveit is.',
         data: {
           type: 'trip_made_public',
           deepLink: `tripinly://trips/${trip.id}`,
@@ -642,7 +642,7 @@ describe('Notifications (integration)', () => {
         type: 'trip_made_public',
         trip: { id: trip.id },
         title: 'Vienna is public now',
-        body: "owner made it public. Anyone on Tripinly can see it, even while you're there.",
+        body: "owner made it public. Anyone on Tripinly can see it and its plans now.",
       });
       await sleep(300);
       expect(push.to(OWNER_PHONE)).toEqual([]);

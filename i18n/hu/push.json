@@ -170,6 +170,6 @@
   },
   "trip_made_public": {
     "title": "{trip} most már nyilvános",
-    "body": "{actor} nyilvánossá tette. A Tripinlyn bárki láthatja, akkor is, amikor ott vagytok."
+    "body": "{actor} nyilvánossá tette. Mostantól a Tripinlyn bárki láthatja, és a terveit is."
   }
 }
