@@ -28,7 +28,7 @@ import {
 
 export interface RenderContext {
   actors: Map<string, UserSummaryDto>;
-  trips: Map<string, { id: string; title: string }>;
+  trips: Map<string, { id: string; title: string; visibility: string }>;
   /** Custom spots of spot notices, by place id: whether the maker can Retry it now, and its image. */
   spots: Map<string, { canRetrial: boolean; coverThumbUrl: string | null }>;
 }
@@ -90,7 +90,7 @@ export class NotificationRenderer {
       tripIds.size
         ? this.prisma.trip.findMany({
             where: { id: { in: [...tripIds] } },
-            select: { id: true, title: true },
+            select: { id: true, title: true, visibility: true },
           })
         : [],
       spotIds.size
@@ -155,10 +155,20 @@ export class NotificationRenderer {
             : this.t('push.comment_deleted', lang, {}),
         };
       }
+      // Added to a public trip without asking: it says what public means (Shahin, 2026-12-03).
       case 'added_to_trip':
         return {
           title: this.t('push.added_to_trip.title', lang, args),
-          body: this.t('push.added_to_trip.body', lang, args),
+          body: this.t(
+            `push.added_to_trip.${trip?.visibility === 'public' ? 'body_public' : 'body'}`,
+            lang,
+            args,
+          ),
+        };
+      case 'trip_made_public':
+        return {
+          title: this.t('push.trip_made_public.title', lang, args),
+          body: this.t('push.trip_made_public.body', lang, args),
         };
       case 'join_accepted':
         return {

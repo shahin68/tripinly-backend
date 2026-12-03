@@ -89,6 +89,8 @@ export class NotificationPlanner {
         return this.spotChanged(input);
       case 'appeal_decided':
         return this.appealDecided(input.appealId);
+      case 'trip_made_public':
+        return this.tripMadePublic(input);
     }
   }
 
@@ -678,6 +680,43 @@ export class NotificationPlanner {
       actorId: input.actorId,
       payload: payload as unknown as Prisma.InputJsonObject,
     });
+  }
+
+  /**
+   * "Rome is public now": to the trip's members (not the owner who did it), in
+   * one row per trip that a later switch back to public updates; it pushes
+   * only while no unread one is there, so switching back and forth doesn't
+   * push again (Shahin, 2026-12-03).
+   */
+  private async tripMadePublic(
+    input: Extract<PlanInput, { kind: 'trip_made_public' }>,
+  ): Promise<void> {
+    const members = await this.prisma.tripMember.findMany({
+      where: { tripId: input.tripId },
+      select: { userId: true },
+    });
+    const recipients = await this.eligible(
+      input.actorId,
+      input.tripId,
+      members.map((member) => member.userId),
+    );
+    for (const recipientId of recipients) {
+      const groupKey = `public:${input.tripId}:${recipientId}`;
+      const unread = await this.prisma.notification.count({
+        where: { groupKey, readAt: null },
+      });
+      await this.grouped(
+        {
+          recipientId,
+          type: 'trip_made_public',
+          actorId: input.actorId,
+          tripId: input.tripId,
+          payload: {},
+        },
+        groupKey,
+        { push: unread > 0 ? 'never' : 'always' },
+      );
+    }
   }
 
   /** The creator's newest stop at a spot, on a trip they can still see. */

@@ -890,6 +890,7 @@ enum NotificationType {
   spot_left_map
   spot_hidden
   appeal_decided
+  trip_made_public
 }
 
 /// In-app notifications (docs/knowledge/05-realtime-and-notifications.md).

@@ -92,6 +92,12 @@ export type PlanInput =
     }
   | { kind: 'appeal_decided'; appealId: string }
   | {
+      /** The owner made a trip public: its members hear it (Shahin, 2026-12-03). */
+      kind: 'trip_made_public';
+      actorId: string;
+      tripId: string;
+    }
+  | {
       /** The owner declined a join request, or removed a member. */
       kind: 'join_declined' | 'removed_from_trip';
       actorId: string;

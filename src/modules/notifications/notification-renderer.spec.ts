@@ -53,7 +53,9 @@ describe('NotificationRenderer', () => {
         },
       ],
     ]),
-    trips: new Map([[TRIP, { id: TRIP, title: 'Vienna' }]]),
+    trips: new Map([
+      [TRIP, { id: TRIP, title: 'Vienna', visibility: 'private' }],
+    ]),
     spots: new Map(),
   };
 
@@ -99,6 +101,37 @@ describe('NotificationRenderer', () => {
     expect(renderer.text(mixed, context, 'hu').body).toBe(
       'Jonas 2 módosítást végzett',
     );
+  });
+
+  it('says what public means when added to a public trip, and when a trip goes public', () => {
+    const publicTrip = {
+      ...context,
+      trips: new Map([
+        [TRIP, { id: TRIP, title: 'Vienna', visibility: 'public' }],
+      ]),
+    };
+    const added = row({ type: 'added_to_trip' });
+    expect(renderer.text(added, context, 'en').body).toBe(
+      'Open it to plan together.',
+    );
+    expect(renderer.text(added, publicTrip, 'en').body).toBe(
+      'This trip is public, so anyone on Tripinly can see it and the photos you add.',
+    );
+    const madePublic = row({ type: 'trip_made_public' });
+    expect(renderer.text(madePublic, publicTrip, 'en')).toEqual({
+      title: 'Vienna is public now',
+      body: "Jonas made it public. Anyone on Tripinly can see it, even while you're there.",
+    });
+    expect(renderer.deepLink(madePublic, publicTrip)).toBe(
+      `tripinly://trips/${TRIP}`,
+    );
+    // No ":" in these notes, in any language (Shahin, 2026-12-03).
+    for (const lang of ['en', 'de', 'hu']) {
+      expect(renderer.text(madePublic, publicTrip, lang).body).not.toContain(
+        ':',
+      );
+      expect(renderer.text(added, publicTrip, lang).body).not.toContain(':');
+    }
   });
 
   it('keeps the old wording for likes from before 2026-11-01', () => {
