@@ -27,7 +27,8 @@
   "comment_deleted": "Comment deleted",
   "added_to_trip": {
     "title": "{actor} added you to {trip}",
-    "body": "Open it to plan together."
+    "body": "Open it to plan together.",
+    "body_public": "This trip is public, so anyone on Tripinly can see it and the photos you add."
   },
   "join_requested": {
     "title": "{actor} wants to join {trip}",
@@ -166,5 +167,9 @@
     "photo_upheld": "Your photo stays hidden.",
     "user_restored": "Your account is active again.",
     "user_upheld": "Your account stays suspended."
+  },
+  "trip_made_public": {
+    "title": "{trip} is public now",
+    "body": "{actor} made it public. Anyone on Tripinly can see it, even while you're there."
   }
 }

@@ -162,9 +162,22 @@ export class NotificationsListener {
   }
 
   @OnDomainEvents(...(Object.keys(TRIP_CHANGES) as DomainEventName[]))
-  onTripChanged(event: DomainEvent): Promise<void> {
+  async onTripChanged(event: DomainEvent): Promise<void> {
     const change = TRIP_CHANGES[event.event];
-    if (!change || !event.tripId) return Promise.resolve();
+    if (!change || !event.tripId) return;
+    if (event.event === DomainEvents.TRIP_UPDATED) {
+      const changed = (event.data ?? {}) as { visibility?: string };
+      // Made public: the members hear it in its own notice (Shahin, 2026-12-03); made private says nothing.
+      if (changed.visibility === 'public') {
+        await this.enqueue({
+          kind: 'trip_made_public',
+          actorId: event.actorId,
+          tripId: event.tripId,
+        });
+      }
+      // Only the visibility changed: no "changes" notice besides.
+      if (Object.keys(changed).every((key) => key === 'visibility')) return;
+    }
     return this.enqueue({
       kind: 'trip_changed',
       actorId: event.actorId,

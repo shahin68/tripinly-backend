@@ -178,7 +178,8 @@ describe('Notifications (integration)', () => {
       actor: { username: 'owner' },
       trip: { id: trip.id, title: 'Vienna' },
       title: 'owner hat dich zu Vienna hinzugefügt',
-      body: 'Öffne die Reise, um gemeinsam zu planen.',
+      // Vienna is public: the notice says what that means (Shahin, 2026-12-03).
+      body: 'Diese Reise ist öffentlich, also kann jede Person auf Tripinly sie und deine Fotos sehen.',
       deepLink: `tripinly://trips/${trip.id}`,
       read: false,
       count: 1,
@@ -600,6 +601,97 @@ describe('Notifications (integration)', () => {
       );
       expect(push.to(OWNER_PHONE)).toEqual([]);
       expect((await list(owner)).items[0].type).toBe('comment_on_marker');
+    });
+  });
+
+  describe('trip made public', () => {
+    beforeEach(async () => {
+      await as(owner)
+        .patch(`/v1/trips/${trip.id}`)
+        .send({ visibility: 'private' })
+        .expect(200);
+      await sleep(300);
+      push.reset();
+    });
+
+    function makePublic() {
+      return as(owner)
+        .patch(`/v1/trips/${trip.id}`)
+        .send({ visibility: 'public' })
+        .expect(200);
+    }
+
+    it('tells the members once, not the owner, and not as a change', async () => {
+      await makePublic();
+      const [message] = await eventually(
+        () =>
+          push.to(EDITOR_PHONE).length ? push.to(EDITOR_PHONE) : undefined,
+        5000,
+        'public push',
+      );
+      expect(message).toMatchObject({
+        title: 'Vienna most már nyilvános',
+        body: 'owner nyilvánossá tette. A Tripinlyn bárki láthatja, akkor is, amikor ott vagytok.',
+        data: {
+          type: 'trip_made_public',
+          deepLink: `tripinly://trips/${trip.id}`,
+          channel: 'added_to_trips',
+        },
+      });
+      expect((await list(editor)).items[0]).toMatchObject({
+        type: 'trip_made_public',
+        trip: { id: trip.id },
+        title: 'Vienna is public now',
+        body: "owner made it public. Anyone on Tripinly can see it, even while you're there.",
+      });
+      await sleep(300);
+      expect(push.to(OWNER_PHONE)).toEqual([]);
+      // Only the visibility changed: no "Changes in Vienna" besides, either way.
+      expect(
+        await prisma.notification.count({
+          where: { type: 'trip_changed_by_collaborator' },
+        }),
+      ).toBe(0);
+    });
+
+    it('pushes again only once the last one is read; private says nothing', async () => {
+      await makePublic();
+      await eventually(() => push.to(EDITOR_PHONE).length === 1);
+      await as(owner)
+        .patch(`/v1/trips/${trip.id}`)
+        .send({ visibility: 'private' })
+        .expect(200);
+      await makePublic();
+      await sleep(500);
+      // Still unread: the same row, no second push.
+      expect(push.to(EDITOR_PHONE)).toHaveLength(1);
+      const rows = await prisma.notification.findMany({
+        where: { recipientId: editor.userId, type: 'trip_made_public' },
+      });
+      expect(rows).toHaveLength(1);
+
+      await as(editor)
+        .post('/v1/notifications/read')
+        .send({ all: true })
+        .expect(204);
+      await as(owner)
+        .patch(`/v1/trips/${trip.id}`)
+        .send({ visibility: 'private' })
+        .expect(200);
+      await makePublic();
+      await eventually(() => push.to(EDITOR_PHONE).length === 2);
+      expect(
+        await prisma.notification.count({
+          where: { recipientId: editor.userId },
+        }),
+      ).toBe(3);
+    });
+
+    it('skips members with a block with the owner', async () => {
+      await as(editor).post(`/v1/users/${owner.userId}/block`).expect(204);
+      await makePublic();
+      await sleep(500);
+      expect(push.to(EDITOR_PHONE)).toEqual([]);
     });
   });
 

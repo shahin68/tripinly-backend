@@ -27,7 +27,8 @@
   "comment_deleted": "Kommentar gelöscht",
   "added_to_trip": {
     "title": "{actor} hat dich zu {trip} hinzugefügt",
-    "body": "Öffne die Reise, um gemeinsam zu planen."
+    "body": "Öffne die Reise, um gemeinsam zu planen.",
+    "body_public": "Diese Reise ist öffentlich, also kann jede Person auf Tripinly sie und deine Fotos sehen."
   },
   "join_requested": {
     "title": "{actor} möchte bei {trip} mitmachen",
@@ -166,5 +167,9 @@
     "photo_upheld": "Dein Foto bleibt ausgeblendet.",
     "user_restored": "Dein Konto ist wieder aktiv.",
     "user_upheld": "Dein Konto bleibt gesperrt."
+  },
+  "trip_made_public": {
+    "title": "{trip} ist jetzt öffentlich",
+    "body": "{actor} hat sie öffentlich gemacht. Jede Person auf Tripinly kann sie sehen, auch während ihr dort seid."
   }
 }

@@ -29,6 +29,7 @@ export const NOTIFICATION_TYPES = [
   'spot_left_map',
   'spot_hidden',
   'appeal_decided',
+  'trip_made_public',
 ] as const satisfies readonly NotificationType[];
 
 /**
@@ -114,6 +115,8 @@ export const SETTING_FOR_TYPE = {
   spot_left_map: 'likesGrouped',
   spot_hidden: 'likesGrouped',
   appeal_decided: 'likesGrouped',
+  // Told like being added: it's about the trips I'm in.
+  trip_made_public: 'addedToTrip',
 } as const satisfies Record<
   NotificationType,
   keyof Omit<NotificationSettings, 'userId' | 'updatedAt'>

@@ -10098,7 +10098,8 @@
               "spot_hot",
               "spot_left_map",
               "spot_hidden",
-              "appeal_decided"
+              "appeal_decided",
+              "trip_made_public"
             ]
           },
           "actor": {
