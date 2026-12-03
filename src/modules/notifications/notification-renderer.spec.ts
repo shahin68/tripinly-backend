@@ -120,7 +120,7 @@ describe('NotificationRenderer', () => {
     const madePublic = row({ type: 'trip_made_public' });
     expect(renderer.text(madePublic, publicTrip, 'en')).toEqual({
       title: 'Vienna is public now',
-      body: "Jonas made it public. Anyone on Tripinly can see it, even while you're there.",
+      body: 'Jonas made it public. Anyone on Tripinly can see it and its plans now.',
     });
     expect(renderer.deepLink(madePublic, publicTrip)).toBe(
       `tripinly://trips/${TRIP}`,

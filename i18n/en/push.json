@@ -170,6 +170,6 @@
   },
   "trip_made_public": {
     "title": "{trip} is public now",
-    "body": "{actor} made it public. Anyone on Tripinly can see it, even while you're there."
+    "body": "{actor} made it public. Anyone on Tripinly can see it and its plans now."
   }
 }
