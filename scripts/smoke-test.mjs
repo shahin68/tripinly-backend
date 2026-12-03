@@ -131,6 +131,7 @@ await step('realtime connection', async () => {
 await step('trip, marker and live event', async () => {
   trip = await call('POST', '/trips', {
     title: 'Smoke test',
+    startDate: new Date().toISOString().slice(0, 10),
     visibility: 'private',
   });
   if (socket?.connected) {

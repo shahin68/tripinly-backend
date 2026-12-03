@@ -41,6 +41,7 @@
   "RETRIAL_USED": "This spot can't go back on the map again.",
   "ALREADY_APPEALED": "You've already appealed. We'll let you know.",
   "APPEAL_TOKEN_INVALID": "Please sign in again to appeal.",
+  "APP_UPDATE_REQUIRED": "Please update Tripinly to keep using Explore.",
   "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Please try again later.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again."
 }

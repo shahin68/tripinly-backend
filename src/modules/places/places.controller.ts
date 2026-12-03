@@ -9,21 +9,18 @@ import { Throttle } from '@nestjs/throttler';
 import { I18nLang } from 'nestjs-i18n';
 import { type AuthUser, CurrentUser } from '../../common/auth/auth.decorators';
 import { IdParamDto } from '../../common/dto/id-param.dto';
+import { AppException } from '../../common/errors/app.exception';
 import { SEARCH_RATE_LIMIT } from '../../common/throttling/throttling.module';
 import {
   AroundQueryDto,
   AroundResponseDto,
   InViewQueryDto,
   InViewResponseDto,
-  NearbyPageDto,
-  NearbyQueryDto,
   PlaceDetailDto,
   PopularQueryDto,
   PopularResponseDto,
   SearchQueryDto,
   SearchResponseDto,
-  SpotPageDto,
-  SpotSearchQueryDto,
   TilesQueryDto,
   TilesResponseDto,
 } from './places.dto';
@@ -82,36 +79,25 @@ export class PlacesController {
   }
 
   @Get('spots')
-  @Throttle({ default: SEARCH_RATE_LIMIT })
   @ApiOperation({
-    summary: 'Our spots: by name, around a point, or popular everywhere',
+    deprecated: true,
+    summary: 'Gone: the old Search tab (now GET /explore)',
     description:
-      "The Search tab. With q: only our places (no Photon addresses or cities), from anywhere: the best name match first, then the nearest (with lat/lng), then hot spots, new spots and OSM places. Without q and with lat/lng (Near me on): the places around the point in the map's order (hot spots, new spots, flamed OSM places; flames over distance), topped up with OSM sights when fewer than 10, with distances. Without q and without lat/lng: popular spots everywhere (hot spots, new spots, flamed OSM places; most flames, then newest), no distances. city is the OSM address, else the nearest OSM place's within 2 km. lat/lng are not stored.",
+      '410 APP_UPDATE_REQUIRED for app builds from before the one Explore tab (Shahin 2026-12-03).',
   })
-  @ApiOkResponse({ type: SpotPageDto })
-  spots(
-    @CurrentUser() user: AuthUser,
-    @Query() query: SpotSearchQueryDto,
-    @I18nLang() lang: string,
-  ): Promise<SpotPageDto> {
-    return this.places.spots(user.id, query, lang);
+  spots(): never {
+    throw AppException.appUpdateRequired();
   }
 
   @Get('nearby')
   @ApiOperation({
     deprecated: true,
-    summary:
-      'Popular places around a point (deprecated: GET /places/spots with lat/lng and no q)',
+    summary: 'Gone: the old Nearby list (now GET /explore with lat/lng)',
     description:
-      'Hot spots first, then new custom spots (with or without flames), then OSM places with flames below the bar; within each, flames weighed against distance. Topped up with OSM sights by distance when fewer than 10 are in range. The location is used for this query only.',
+      '410 APP_UPDATE_REQUIRED for app builds from before the one Explore tab (Shahin 2026-12-03).',
   })
-  @ApiOkResponse({ type: NearbyPageDto })
-  nearby(
-    @CurrentUser() user: AuthUser,
-    @Query() query: NearbyQueryDto,
-    @I18nLang() lang: string,
-  ): Promise<NearbyPageDto> {
-    return this.places.nearby(user.id, query, lang);
+  nearby(): never {
+    throw AppException.appUpdateRequired();
   }
 
   @Get('around')

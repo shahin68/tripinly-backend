@@ -43,7 +43,10 @@ describe('Idempotency-Key (integration)', () => {
     title = 'Vienna',
   ) => {
     const req = as(session).post('/v1/trips');
-    return (key ? req.set('Idempotency-Key', key) : req).send({ title });
+    return (key ? req.set('Idempotency-Key', key) : req).send({
+      title,
+      startDate: '2026-10-09',
+    });
   };
 
   const tripCount = (session: Session) =>

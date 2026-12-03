@@ -1,166 +1,356 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../common/config/env';
 import { AppException } from '../../common/errors/app.exception';
-import {
-  DEFAULT_PAGE_SIZE,
-  type Page,
-} from '../../common/pagination/pagination';
+import { ErrorCode } from '../../common/errors/error-codes';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
+import { parseBbox } from '../places/bbox';
 import { PlaceCoversService } from '../places/place-covers.service';
+import { OSM_ATTRIBUTION } from '../places/places.dto';
+import {
+  type ExplorePlace,
+  type ExploreSpotRow,
+  PlacesService,
+} from '../places/places.service';
 import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
-import type { TripSummaryDto } from '../trips/trips.dto';
-import type { ExplorePeriod } from './explore.dto';
+import {
+  type ExploreCursor,
+  type KindPosition,
+  type Ranked,
+  decodeExploreCursor,
+  encodeExploreCursor,
+  filtersHash,
+  mixPage,
+  nextPosition,
+} from './explore-feed';
+import {
+  EXPLORE_PAGE_SIZE,
+  type ExploreItemDto,
+  type ExplorePageDto,
+  type ExplorePeriod,
+  type ExploreQueryDto,
+} from './explore.dto';
 
-/** Filters on Explore; [near] is used for this query only, never stored or logged. */
-export interface ExploreFilter {
-  includeMine: boolean;
-  period: ExplorePeriod;
-  near?: { lat: number; lng: number };
-}
-
-/** How far back each period reaches: only trips created since then show. */
+/** How far back week, month and year reach: trips that ended since then. */
 const PERIOD_DAYS: Partial<Record<ExplorePeriod, number>> = {
   week: 7,
   month: 30,
   year: 365,
 };
 
-/** Where a page of Explore ends. `ref` fixes "now" for the whole scroll so scores don't shift between pages. */
-interface ExploreCursor {
-  ref: string;
-  score: number;
-  createdAt: string;
-  id: string;
-}
+/** A name tier outranks any like count; Upcoming's days outrank likes within a tier. */
+const TRIP_TIER_STEP = 1e9;
+const UPCOMING_TIER_STEP = 1e12;
+const UPCOMING_DAY_STEP = 1e7;
+
+type TripRow = Ranked;
 
 /**
- * Explore: public, visible trips with at least one marker, the viewer's own
- * included (Shahin 2026-10-16: a popular trip shows to its owner too; `role`
- * tells the app not to offer Save; `includeMine` false leaves them out), owner without a block with the viewer.
- * Ranked by likes only (saves never count, Shahin 2026-10-16), newest first on ties. `week`,
- * `month` and `year` keep the trips created in the last 7, 30 or 365 days (Shahin 2026-10-18);
- * `all` keeps every trip (season removed, Shahin 2026-11-23). `near` keeps trips with a stop within
- * `APP_EXPLORE_NEARBY_RADIUS_KM`.
+ * Explore, one list (Shahin 2026-12-03): public trips and spots, mixed under
+ * All. Each kind is ranked on its own and the page mixes them (see
+ * explore-feed.ts). Trips: public, not hidden, an active owner, at least one
+ * stop, dated, no block either way; the caller's own included (`role` tells the
+ * app not to offer Save). A running trip, from the day before its start to the
+ * day after its end, never shows. Likes and flames count as of the first page,
+ * so the list doesn't shift while it is scrolled. A point or a picked place is
+ * used for this query only: never stored or logged.
  */
 @Injectable()
 export class ExploreService {
+  private readonly logger = new Logger(ExploreService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly config: ConfigService<Env, true>,
     private readonly covers: PlaceCoversService,
+    private readonly places: PlacesService,
   ) {}
 
-  async trips(
+  async feed(
     userId: string,
-    filter: ExploreFilter,
-    cursor?: string,
-    limit = DEFAULT_PAGE_SIZE,
-  ): Promise<Page<TripSummaryDto>> {
-    const after = cursor ? decodeExploreCursor(cursor) : null;
-    const ref = after ? new Date(after.ref) : new Date();
-    const days = PERIOD_DAYS[filter.period];
-    // Week, month and year keep the trips created in that window (Shahin 2026-10-18), ranked by their likes.
-    const createdSince =
-      days === undefined
-        ? Prisma.sql`true`
-        : Prisma.sql`t."createdAt" > ${ref.toISOString()}::timestamp - make_interval(days => ${days}::int)`;
-    const near = filter.near
-      ? Prisma.sql`EXISTS (
-          SELECT 1 FROM markers nm WHERE nm."tripId" = t.id AND nm."hiddenAt" IS NULL
-            AND ST_DWithin(nm.location,
-              ST_SetSRID(ST_MakePoint(${filter.near.lng}, ${filter.near.lat}), 4326)::geography,
-              ${this.config.get('APP_EXPLORE_NEARBY_RADIUS_KM', { infer: true }) * 1000}))`
+    query: ExploreQueryDto,
+    lang: string,
+  ): Promise<ExplorePageDto> {
+    const kind = query.kind ?? 'all';
+    const period = kind === 'trips' ? (query.period ?? 'all') : 'all';
+    const limit = query.limit ?? EXPLORE_PAGE_SIZE;
+    const place = this.placeOf(query);
+    const filters = filtersHash({
+      kind,
+      period,
+      q: query.q ?? null,
+      // The point may move a little between pages: only that it is Near me counts.
+      place: place?.near ? 'near' : (query.bbox ?? null),
+    });
+    const cursor: ExploreCursor = query.cursor
+      ? decodeExploreCursor(query.cursor, filters)
+      : { asOf: new Date().toISOString(), filters };
+    const asOf = new Date(cursor.asOf);
+    const tripAt: KindPosition | undefined =
+      kind === 'spots' ? undefined : (cursor.trip ?? 'start');
+    const spotAt: KindPosition | undefined =
+      kind === 'trips' ? undefined : (cursor.spot ?? 'start');
+
+    const [trips, spots] = await Promise.all([
+      this.settle('trips', tripAt, () =>
+        this.rankTrips(userId, {
+          asOf,
+          period,
+          place,
+          q: query.q,
+          after: positionOf(tripAt),
+          limit,
+        }),
+      ),
+      this.settle('spots', spotAt, () =>
+        this.places.exploreSpots(userId, {
+          asOf,
+          place,
+          q: query.q,
+          after: positionOf(spotAt),
+          limit,
+        }),
+      ),
+    ]);
+    // Only when every kind still to come failed is the answer an error.
+    const live = [
+      [tripAt, trips],
+      [spotAt, spots],
+    ].filter(([at]) => at !== undefined && at !== 'done');
+    if (live.length > 0 && live.every(([, rows]) => rows === null)) {
+      throw new AppException(
+        ErrorCode.SERVICE_UNAVAILABLE,
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
+    const topTrip = cursor.topTrip ?? topOf(trips);
+    const topSpot = cursor.topSpot ?? topOf(spots);
+    const minPerKind = query.q
+      ? 0
+      : Math.min(
+          this.config.get('APP_EXPLORE_MIN_PER_KIND', { infer: true }),
+          Math.floor(limit / 2),
+        );
+    const mixed = mixPage({
+      trips,
+      spots: spots as Ranked[] | null,
+      limit,
+      minPerKind,
+      topTrip: topTrip ?? 0,
+      topSpot: topSpot ?? 0,
+    });
+
+    const next: ExploreCursor = {
+      asOf: cursor.asOf,
+      filters,
+      trip: tripAt && nextPosition(tripAt, trips, mixed.usedTrips),
+      spot: spotAt && nextPosition(spotAt, spots, mixed.usedSpots),
+      topTrip,
+      topSpot,
+    };
+    const more = [next.trip, next.spot].some(
+      (at) => at !== undefined && at !== 'done',
+    );
+    return {
+      items: await this.items(userId, mixed.page, lang),
+      nextCursor: more ? encodeExploreCursor(next) : null,
+      attribution: OSM_ATTRIBUTION,
+    };
+  }
+
+  /** Near me (lat/lng) or a picked place (bbox); never both. */
+  private placeOf(query: ExploreQueryDto): ExplorePlace | null {
+    const near = query.lat !== undefined && query.lng !== undefined;
+    if (near && query.bbox) {
+      throw AppException.validation({ bbox: ['notWithLocation'] });
+    }
+    if (near) {
+      return {
+        near: {
+          lat: query.lat!,
+          lng: query.lng!,
+          meters:
+            this.config.get('APP_EXPLORE_NEARBY_RADIUS_KM', { infer: true }) *
+            1000,
+        },
+      };
+    }
+    return query.bbox ? { bbox: parseBbox(query.bbox) } : null;
+  }
+
+  /** Runs one kind's query; a failure is logged and gives null (the kind keeps its place). */
+  private async settle<T>(
+    name: string,
+    at: KindPosition | undefined,
+    run: () => Promise<T[]>,
+  ): Promise<T[] | null> {
+    if (at === undefined) return null;
+    if (at === 'done') return [];
+    try {
+      return await run();
+    } catch (error) {
+      this.logger.error(
+        `Explore ${name} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Trips ranked for one page plus one. `sort` (higher first, then the higher
+   * id): name match, then for Upcoming the soonest start, then frozen likes,
+   * then the share of stops inside the place (up to half a like), then the
+   * newest.
+   */
+  private rankTrips(
+    userId: string,
+    filter: {
+      asOf: Date;
+      period: ExplorePeriod;
+      place: ExplorePlace | null;
+      q?: string;
+      after: { sort: number; id: string } | null;
+      limit: number;
+    },
+  ): Promise<TripRow[]> {
+    const { asOf, period, place, after, limit } = filter;
+    const today = Prisma.sql`${asOf.toISOString().slice(0, 10)}::date`;
+    const end = Prisma.sql`COALESCE(t."endDate", t."startDate")`;
+    const finished = Prisma.sql`${end} + 1 < ${today}`;
+    const upcoming = Prisma.sql`t."startDate" - 1 > ${today}`;
+    const days = PERIOD_DAYS[period];
+    const when =
+      period === 'upcoming'
+        ? upcoming
+        : days !== undefined
+          ? Prisma.sql`${finished} AND ${end} >= ${today} - ${days}::int`
+          : Prisma.sql`(${finished} OR ${upcoming})`;
+
+    const inPlace = (m: string) => {
+      const marker = Prisma.raw(m);
+      if (place?.near) {
+        return Prisma.sql`ST_DWithin(${marker}.location,
+          ST_SetSRID(ST_MakePoint(${place.near.lng}, ${place.near.lat}), 4326)::geography,
+          ${place.near.meters})`;
+      }
+      if (place?.bbox) {
+        const b = place.bbox;
+        return Prisma.sql`${marker}.location && ST_MakeEnvelope(${b.minLng}, ${b.minLat}, ${b.maxLng}, ${b.maxLat}, 4326)::geography`;
+      }
+      return Prisma.sql`true`;
+    };
+    const share = place
+      ? Prisma.sql`(SELECT count(*) FILTER (WHERE ${inPlace('sm')})::float8 / count(*)
+          FROM markers sm WHERE sm."tripId" = t.id AND sm."hiddenAt" IS NULL)`
+      : Prisma.sql`0::float8`;
+
+    const q = filter.q?.toLowerCase();
+    const like = q?.replace(/[\\%_]/g, '\\$&');
+    const tier = q
+      ? Prisma.sql`(CASE WHEN lower(t.title) = ${q} THEN 3
+          WHEN lower(t.title) LIKE ${like + '%'} THEN 2 ELSE 1 END)`
+      : Prisma.sql`0`;
+    // ILIKE so trips_title_trgm_idx can serve it.
+    const named = q
+      ? Prisma.sql`t.title ILIKE ${'%' + like + '%'}`
       : Prisma.sql`true`;
-    const ranked = await this.prisma.$queryRaw<
-      { id: string; score: number; createdAt: Date }[]
-    >`
-      SELECT id, score, "createdAt" FROM (
-        SELECT t.id, t."createdAt",
-               t."likeCount"::float8 AS score
-        FROM trips t
-        WHERE t.visibility = 'public' AND t."hiddenAt" IS NULL
-          -- Suspended (or deleting) owners' trips leave discovery.
-          AND EXISTS (SELECT 1 FROM users u WHERE u.id = t."ownerId" AND u.status = 'active')
-          AND EXISTS (SELECT 1 FROM markers m WHERE m."tripId" = t.id AND m."hiddenAt" IS NULL)
-          AND ${createdSince}
-          AND ${near}
-          AND ${
-            filter.includeMine
-              ? Prisma.sql`true`
-              : Prisma.sql`t."ownerId" <> ${userId}::uuid AND NOT EXISTS (
-                  SELECT 1 FROM trip_members tm WHERE tm."tripId" = t.id AND tm."userId" = ${userId}::uuid)`
-          }
-          AND NOT EXISTS (
-            SELECT 1 FROM blocks b
-            WHERE (b."blockerId" = ${userId}::uuid AND b."blockedId" = t."ownerId")
-               OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = t."ownerId"))
+    const sort =
+      period === 'upcoming'
+        ? Prisma.sql`r.tier * ${UPCOMING_TIER_STEP}::float8
+            - (r."startDate" - ${today}) * ${UPCOMING_DAY_STEP}::float8
+            + r.value + r.share / 2 + extract(epoch FROM r."createdAt") / 1e12`
+        : Prisma.sql`r.tier * ${TRIP_TIER_STEP}::float8
+            + r.value + r.share / 2 + extract(epoch FROM r."createdAt") / 1e12`;
+
+    return this.prisma.$queryRaw<TripRow[]>`
+      WITH recent AS (
+        SELECT l."targetId" AS id, count(*)::int AS n FROM likes l
+        WHERE l."targetType" = 'trip' AND l."createdAt" > ${asOf}
+        GROUP BY l."targetId")
+      SELECT id, sort, tier, value FROM (
+        SELECT r.id, r.tier, r.value, ${sort} AS sort FROM (
+          SELECT t.id, t."startDate", t."createdAt",
+                 ${tier} AS tier,
+                 greatest(t."likeCount" - COALESCE(rl.n, 0), 0)::float8 AS value,
+                 ${share} AS share
+          FROM trips t LEFT JOIN recent rl ON rl.id = t.id
+          WHERE t.visibility = 'public' AND t."hiddenAt" IS NULL
+            AND t."startDate" IS NOT NULL
+            AND t."createdAt" <= ${asOf}
+            AND ${when}
+            AND ${named}
+            -- Suspended (or deleting) owners' trips leave discovery.
+            AND EXISTS (SELECT 1 FROM users u WHERE u.id = t."ownerId" AND u.status = 'active')
+            AND EXISTS (SELECT 1 FROM markers m WHERE m."tripId" = t.id AND m."hiddenAt" IS NULL
+                          AND ${inPlace('m')})
+            AND NOT EXISTS (
+              SELECT 1 FROM blocks b
+              WHERE (b."blockerId" = ${userId}::uuid AND b."blockedId" = t."ownerId")
+                 OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = t."ownerId"))
+        ) r
       ) ranked
       WHERE ${
         after
-          ? Prisma.sql`(score, "createdAt", id) < (${after.score}::float8, ${after.createdAt}::timestamp, ${after.id}::uuid)`
+          ? Prisma.sql`(ranked.sort < ${after.sort}::float8 OR (ranked.sort = ${after.sort}::float8 AND ranked.id < ${after.id}::uuid))`
           : Prisma.sql`true`
       }
-      ORDER BY score DESC, "createdAt" DESC, id DESC
+      ORDER BY ranked.sort DESC, ranked.id DESC
       LIMIT ${limit + 1}`;
+  }
 
-    const kept = ranked.slice(0, limit);
-    const rows = await this.prisma.trip.findMany({
-      where: { id: { in: kept.map((row) => row.id) } },
-      include: tripSummaryInclude(userId),
-    });
-    const dtos = await toTripSummaries(
+  /** The page's rows as items, in page order. */
+  private async items(
+    userId: string,
+    page: { kind: 'trip' | 'spot'; item: Ranked }[],
+    lang: string,
+  ): Promise<ExploreItemDto[]> {
+    const tripIds = page.filter((e) => e.kind === 'trip').map((e) => e.item.id);
+    const spotRows = page
+      .filter((e) => e.kind === 'spot')
+      .map((e) => e.item as ExploreSpotRow);
+    const [tripRows, spotDtos] = await Promise.all([
+      tripIds.length
+        ? this.prisma.trip.findMany({
+            where: { id: { in: tripIds } },
+            include: tripSummaryInclude(userId),
+          })
+        : [],
+      spotRows.length
+        ? this.places.exploreSpotItems(userId, spotRows, lang)
+        : [],
+    ]);
+    const tripDtos = await toTripSummaries(
       this.prisma,
       this.storage,
       this.covers,
       userId,
-      rows,
+      tripRows,
     );
-    const byId = new Map(dtos.map((dto) => [dto.id, dto]));
-    const last = kept[kept.length - 1];
-    return {
-      items: kept.flatMap((row) => byId.get(row.id) ?? []),
-      nextCursor:
-        ranked.length > limit
-          ? encodeExploreCursor({
-              ref: ref.toISOString(),
-              score: last.score,
-              createdAt: last.createdAt.toISOString(),
-              id: last.id,
-            })
-          : null,
-    };
+    const trips = new Map(tripDtos.map((dto) => [dto.id, dto]));
+    const spots = new Map(spotDtos.map((dto) => [dto.id, dto]));
+    return page.flatMap(({ kind, item }): ExploreItemDto[] => {
+      if (kind === 'trip') {
+        const trip = trips.get(item.id);
+        return trip ? [{ type: 'trip', trip, spot: null }] : [];
+      }
+      const spot = spots.get(item.id);
+      return spot ? [{ type: 'spot', trip: null, spot }] : [];
+    });
   }
 }
 
-function encodeExploreCursor(cursor: ExploreCursor): string {
-  return Buffer.from(
-    JSON.stringify([cursor.ref, cursor.score, cursor.createdAt, cursor.id]),
-  ).toString('base64url');
+function positionOf(
+  at: KindPosition | undefined,
+): { sort: number; id: string } | null {
+  return at && typeof at === 'object' ? at : null;
 }
 
-function decodeExploreCursor(value: string): ExploreCursor {
-  try {
-    const [ref, score, createdAt, id] = JSON.parse(
-      Buffer.from(value, 'base64url').toString(),
-    ) as unknown[];
-    if (
-      typeof ref === 'string' &&
-      !Number.isNaN(Date.parse(ref)) &&
-      typeof score === 'number' &&
-      Number.isFinite(score) &&
-      typeof createdAt === 'string' &&
-      !Number.isNaN(Date.parse(createdAt)) &&
-      typeof id === 'string' &&
-      /^[0-9a-f-]{36}$/i.test(id)
-    ) {
-      return { ref, score, createdAt, id };
-    }
-  } catch {
-    // fall through
-  }
-  throw AppException.validation({ cursor: ['invalidCursor'] });
+/** A kind's top value on the first page it answered: its 0-1 scale. */
+function topOf(rows: Ranked[] | null): number | undefined {
+  if (!rows || rows.length === 0) return undefined;
+  return Math.max(...rows.map((row) => row.value));
 }

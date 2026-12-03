@@ -139,7 +139,11 @@ describe('Place photos and stop deletion (integration)', () => {
       const privateTrip = (
         await as(owner)
           .post('/v1/trips')
-          .send({ title: 'Secret', visibility: 'private' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Secret',
+            visibility: 'private',
+          })
           .expect(201)
       ).body as TripBody;
       const stop = await addStop(owner, { placeId }, privateTrip.days[0].id);
@@ -257,7 +261,11 @@ describe('Place photos and stop deletion (integration)', () => {
       const theirs = (
         await as(stranger)
           .post('/v1/trips')
-          .send({ title: 'Theirs', visibility: 'public' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Theirs',
+            visibility: 'public',
+          })
           .expect(201)
       ).body as TripBody;
       const theirStop = await addStop(stranger, { placeId }, theirs.days[0].id);
@@ -373,7 +381,11 @@ describe('Place photos and stop deletion (integration)', () => {
       const privateTrip = (
         await as(owner)
           .post('/v1/trips')
-          .send({ title: 'Secret', visibility: 'private' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Secret',
+            visibility: 'private',
+          })
           .expect(201)
       ).body as TripBody;
       const secret = await addStop(
@@ -400,7 +412,11 @@ describe('Place photos and stop deletion (integration)', () => {
       const other = (
         await as(stranger)
           .post('/v1/trips')
-          .send({ title: 'Mine', visibility: 'public' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Mine',
+            visibility: 'public',
+          })
           .expect(201)
       ).body as TripBody;
       // A private spot isn't matched by name for others; they add it from the public trip.

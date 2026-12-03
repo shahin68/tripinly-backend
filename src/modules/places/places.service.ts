@@ -4,7 +4,6 @@ import type { Redis } from 'ioredis';
 import type { Env } from '../../common/config/env';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { REDIS } from '../../common/redis/redis.module';
 import { StorageService } from '../../common/storage/storage.service';
@@ -94,9 +93,7 @@ import {
   type InViewQueryDto,
   type InViewResponseDto,
   type MySpotDto,
-  type NearbyPageDto,
   type NearbyPlaceDto,
-  type NearbyQueryDto,
   OSM_ATTRIBUTION,
   type PlaceClusterDto,
   type PlaceImageDto,
@@ -108,8 +105,6 @@ import {
   type SearchResponseDto,
   type SearchResultDto,
   type SpotDto,
-  type SpotPageDto,
-  type SpotSearchQueryDto,
   type TilesQueryDto,
   type TilesResponseDto,
 } from './places.dto';
@@ -134,16 +129,9 @@ const AROUND_CELLS_PER_RADIUS = 4;
 const METERS_PER_DEGREE = 111_320;
 /** Popular spots have no zoom; this keeps the query to a region. */
 const POPULAR_MAX_SPAN_DEGREES = 5;
-const DEFAULT_RADIUS_KM = 5;
-const NEARBY_TOP_UP_BELOW = 10;
-/** Nearby's gap between map tiers: more than any place's flames over distance, so a tier always comes first. */
-const NEARBY_TIER_STEP = 1e9;
 /** How far a spot without an OSM address looks for the nearest OSM place's city. */
 const CITY_RADIUS_METERS = 2000;
 const SEARCH_LIMIT = 10;
-/** Spot search: the name match outranks distance, which outranks the tier (hot, new, flamed OSM, OSM). */
-const SPOTS_NAME_TIER = 1e9;
-const SPOTS_MAX_DISTANCE = 1e8;
 /** Our best matches before those outside the map's city are left out. */
 const OURS_CANDIDATES = 40;
 /** What a trip can head to: Photon's area layers, never addresses, streets or farms. */
@@ -161,15 +149,6 @@ const SAME_DESTINATION_METERS = 30_000;
 /** A tapped point takes the name of one of our public places this close. */
 const PLACE_AT_RADIUS_METERS = 25;
 const PLACE_PHOTO_LIMIT = 10;
-/** Sights that top up Nearby; cafés and bars are too many to be useful there. */
-const SIGHT_CATEGORIES: PlaceCategory[] = [
-  'attraction',
-  'museum',
-  'historic',
-  'landmark',
-  'viewpoint',
-  'zoo',
-];
 
 export interface PlaceRow {
   id: string;
@@ -336,154 +315,86 @@ export class PlacesService {
     };
   }
 
-  /** Deprecated (2026-12-01): the app asks GET /places/spots without q instead. Removed once no build calls it. */
-  async nearby(
-    userId: string,
-    query: NearbyQueryDto,
-    lang: string,
-  ): Promise<NearbyPageDto> {
-    const { items, nextCursor, attribution } = await this.aroundPoint(
-      userId,
-      { lat: query.lat, lng: query.lng },
-      query,
-      lang,
-    );
-    return {
-      items: items.map(({ city: _city, ...item }) => ({
-        ...item,
-        distanceMeters: item.distanceMeters ?? 0,
-      })),
-      nextCursor,
-      attribution,
-    };
-  }
-
-  /**
-   * Places around a point, in the map's order (Shahin, 2026-11-30): hot spots,
-   * then new spots (flames or not), then flamed OSM places; within each, flames
-   * over distance, so a new spot without flames ranks by how near it is. A
-   * first page with fewer than 10 is topped up with OSM sights by distance
-   * (while OSM pins are on). The point is used for this query only.
-   */
-  private async aroundPoint(
-    userId: string,
-    near: { lat: number; lng: number },
-    query: { radiusKm?: number; cursor?: string; limit?: number },
-    lang: string,
-  ): Promise<SpotPageDto> {
-    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
-    const radius = (query.radiusKm ?? DEFAULT_RADIUS_KM) * 1000;
-    const point = Prisma.sql`ST_SetSRID(ST_MakePoint(${near.lng}, ${near.lat}), 4326)::geography`;
-    const after = query.cursor ? decodeScoreCursor(query.cursor) : null;
-    const tier = mapTier(this.rankMinLikes());
-
-    const rows = await this.prisma.$queryRaw<SpotRow[]>`
-      SELECT page.*, ${cityOf('page')} AS city FROM (
-        SELECT * FROM (
-          SELECT ${PLACE_COLUMNS}, p.tags, ST_Distance(p.location, ${point}) AS distance,
-                 (3 - ${tier}) * ${NEARBY_TIER_STEP}::float8
-                   + (p.popularity + 1) / power(1 + ST_Distance(p.location, ${point}) / 1000.0, 1.2) AS score
-          FROM places p
-          WHERE p."isActive" AND (p.popularity > 0 OR ${NEW_SPOT}) AND ${LISTED} AND ${notBlockedMaker(userId)}
-            ${osmPinsFilter(this.osmPins())} AND ST_DWithin(p.location, ${point}, ${radius})
-        ) ranked
-        WHERE ${
-          after
-            ? Prisma.sql`(ranked.score < ${after.score} OR (ranked.score = ${after.score} AND ranked.id < ${after.id}::uuid))`
-            : Prisma.sql`true`
-        }
-        ORDER BY ranked.score DESC, ranked.id DESC
-        LIMIT ${limit + 1}
-      ) page
-      ORDER BY page.score DESC, page.id DESC`;
-
-    const kept = rows.slice(0, limit);
-    const items = kept.map((row) => this.toSpot(row, lang));
-    const hasMore = rows.length > limit;
-    const last = kept[kept.length - 1];
-
-    if (
-      this.osmPins() &&
-      !after &&
-      !hasMore &&
-      items.length < NEARBY_TOP_UP_BELOW
-    ) {
-      const sights = await this.prisma.$queryRaw<SpotRow[]>`
-        SELECT page.*, ${cityOf('page')} AS city FROM (
-          SELECT ${PLACE_COLUMNS}, p.tags, ST_Distance(p.location, ${point}) AS distance
-          FROM places p
-          WHERE p."isActive" AND p.source = 'osm' AND p.popularity = 0
-            AND p.category = ANY(${SIGHT_CATEGORIES}::"PlaceCategory"[])
-            AND ST_DWithin(p.location, ${point}, ${radius})
-          ORDER BY p.location <-> ${point}
-          LIMIT ${limit - items.length}
-        ) page
-        ORDER BY page.distance`;
-      items.push(...sights.map((row) => this.toSpot(row, lang)));
-    }
-
-    return {
-      items: await this.personalize(userId, items),
-      nextCursor: hasMore ? encodeScoreCursor(last.score, last.id) : null,
-      attribution: OSM_ATTRIBUTION,
-    };
-  }
-
-  /**
-   * Popular spots from everywhere, for the Search tab while Near me is off
-   * (Shahin, 2026-12-01): the map's tiers without distance, so hot spots, then
-   * new spots, then flamed OSM places; within each the most flames, then the
-   * newest. No OSM top-up: without a point there is no "around".
-   */
-  private async popularEverywhere(
-    userId: string,
-    query: { cursor?: string; limit?: number },
-    lang: string,
-  ): Promise<SpotPageDto> {
-    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
-    const after = query.cursor ? decodeScoreCursor(query.cursor) : null;
-    const tier = mapTier(this.rankMinLikes());
-    // Flames are whole numbers; the creation time adds less than one, so it only orders equal flames.
-    const rows = await this.prisma.$queryRaw<SpotRow[]>`
-      SELECT page.*, ${cityOf('page')} AS city FROM (
-        SELECT * FROM (
-          SELECT ${PLACE_COLUMNS}, p.tags, NULL::float8 AS distance,
-                 (3 - ${tier}) * ${NEARBY_TIER_STEP}::float8 + p.popularity
-                   + extract(epoch FROM p."createdAt") / 1e10 AS score
-          FROM places p
-          WHERE p."isActive" AND (p.popularity > 0 OR ${NEW_SPOT}) AND ${LISTED} AND ${notBlockedMaker(userId)}
-            ${osmPinsFilter(this.osmPins())}
-        ) ranked
-        WHERE ${
-          after
-            ? Prisma.sql`(ranked.score < ${after.score} OR (ranked.score = ${after.score} AND ranked.id < ${after.id}::uuid))`
-            : Prisma.sql`true`
-        }
-        ORDER BY ranked.score DESC, ranked.id DESC
-        LIMIT ${limit + 1}
-      ) page
-      ORDER BY page.score DESC, page.id DESC`;
-    const kept = rows.slice(0, limit);
-    const last = kept[kept.length - 1];
-    return {
-      items: await this.personalize(
-        userId,
-        kept.map((row) => this.toSpot(row, lang)),
-      ),
-      nextCursor:
-        rows.length > limit && last
-          ? encodeScoreCursor(last.score, last.id)
-          : null,
-      attribution: OSM_ATTRIBUTION,
-    };
-  }
-
   private toSpot(row: SpotRow, lang: string): SpotDto {
     return {
       ...toPlaceItem(row, lang, this.brands),
       distanceMeters: row.distance === null ? null : Math.round(row.distance),
       city: row.city,
     };
+  }
+
+  /**
+   * Explore's spots (Shahin 2026-12-03), ranked for one page plus one: hot
+   * spots, new spots and flamed OSM places, most flames first, newest on ties;
+   * with a phrase any listed place whose name matches, the best name match
+   * first (exact, starts with, contains), then most flames, then the best known.
+   * Flames are counted as of `asOf` (R1): places made and flames given later
+   * don't move the list while it is scrolled. `place` keeps the spots near the
+   * caller (Near me) or inside a picked place's bounds. Coordinates are used
+   * for this query only.
+   */
+  async exploreSpots(
+    userId: string,
+    filter: ExploreSpotFilter,
+  ): Promise<ExploreSpotRow[]> {
+    const { asOf, place, after, limit } = filter;
+    const match = filter.q ? this.nameMatch(filter.q, undefined) : null;
+    if (filter.q && !match) return [];
+    const point =
+      place?.near &&
+      Prisma.sql`ST_SetSRID(ST_MakePoint(${place.near.lng}, ${place.near.lat}), 4326)::geography`;
+    const where = match
+      ? match.where
+      : Prisma.sql`p."isActive" AND (p.popularity > 0 OR ${NEW_SPOT}) AND ${LISTED}
+          ${osmPinsFilter(this.osmPins())}`;
+    const inPlace = point
+      ? Prisma.sql`AND ST_DWithin(p.location, ${point}, ${place.near!.meters})`
+      : place?.bbox
+        ? Prisma.sql`AND ${inBbox(place.bbox)}`
+        : Prisma.empty;
+    const tier = match ? match.nameTier : Prisma.sql`0`;
+    // Flames are whole numbers: the tie-breaks below add less than one.
+    const sort = match
+      ? Prisma.sql`p.tier * ${EXPLORE_TIER_STEP}::float8 + p.value + p.prominence / 1000.0`
+      : Prisma.sql`p.value + extract(epoch FROM p."createdAt") / 1e11`;
+    return this.prisma.$queryRaw<ExploreSpotRow[]>`
+      WITH recent AS (
+        SELECT l."targetId" AS id, count(*)::int AS n FROM likes l
+        WHERE l."targetType" = 'place' AND l."createdAt" > ${asOf}
+        GROUP BY l."targetId")
+      SELECT page.*, ${cityOf('page')} AS city FROM (
+        SELECT * FROM (
+          SELECT *, ${sort} AS sort FROM (
+            SELECT ${PLACE_COLUMNS}, p.tags, p."createdAt",
+                   ${point ? Prisma.sql`ST_Distance(p.location, ${point})` : Prisma.sql`NULL::float8`} AS distance,
+                   ${tier} AS tier,
+                   greatest(p.popularity - COALESCE(r.n, 0), 0)::float8 AS value
+            FROM places p LEFT JOIN recent r ON r.id = p.id
+            WHERE ${where} ${inPlace} AND p."createdAt" <= ${asOf}
+              AND ${notBlockedMaker(userId)}
+          ) p
+        ) ranked
+        WHERE ${
+          after
+            ? Prisma.sql`(ranked.sort < ${after.sort}::float8 OR (ranked.sort = ${after.sort}::float8 AND ranked.id < ${after.id}::uuid))`
+            : Prisma.sql`true`
+        }
+        ORDER BY ranked.sort DESC, ranked.id DESC
+        LIMIT ${limit + 1}
+      ) page
+      ORDER BY page.sort DESC, page.id DESC`;
+  }
+
+  /** Explore's spot rows as SpotDto, with covers and this viewer's flames. */
+  async exploreSpotItems(
+    userId: string,
+    rows: ExploreSpotRow[],
+    lang: string,
+  ): Promise<SpotDto[]> {
+    return this.personalize(
+      userId,
+      rows.map((row) => this.toSpot(row, lang)),
+    );
   }
 
   /**
@@ -614,75 +525,6 @@ export class PlacesService {
         east: city.maxLng,
         north: city.maxLat,
       },
-      attribution: OSM_ATTRIBUTION,
-    };
-  }
-
-  /**
-   * Spot search on the Search tab: only our places, from anywhere, no Photon
-   * (Shahin, 2026-11-23). The best name match first (exact, then name start,
-   * then a word start), then the nearest with a point, then hot spots, new
-   * spots, flamed OSM places and the rest, then the best known (Shahin,
-   * 2026-11-29). Only listed places match, never someone's with a block with
-   * the caller. The point is used for this query only.
-   */
-  async spots(
-    userId: string,
-    query: SpotSearchQueryDto,
-    lang: string,
-  ): Promise<SpotPageDto> {
-    const near =
-      query.lat !== undefined && query.lng !== undefined
-        ? { lat: query.lat, lng: query.lng }
-        : undefined;
-    // Without search text the Search tab's grid (Shahin, 2026-12-01): around the point with Near me on, else popular everywhere.
-    if (!query.q) {
-      return near
-        ? this.aroundPoint(userId, near, query, lang)
-        : this.popularEverywhere(userId, query, lang);
-    }
-    const match = this.nameMatch(query.q, near);
-    if (!match)
-      return { items: [], nextCursor: null, attribution: OSM_ATTRIBUTION };
-    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
-    const after = query.cursor ? decodeScoreCursor(query.cursor) : null;
-    const distance = near
-      ? Prisma.sql`ST_Distance(p.location, ST_SetSRID(ST_MakePoint(${near.lng}, ${near.lat}), 4326)::geography)`
-      : Prisma.sql`NULL::float8`;
-    const tier = mapTier(this.rankMinLikes());
-    const rank = near
-      ? Prisma.sql`${match.nameTier} * ${SPOTS_NAME_TIER}::float8
-          - least(${distance}, ${SPOTS_MAX_DISTANCE}::float8)
-          + (3 - ${tier}) * 0.1 + p.prominence / 100000.0`
-      : Prisma.sql`${match.nameTier} * ${SPOTS_NAME_TIER}::float8
-          + (3 - ${tier}) * 1000000.0 + p.prominence * 1000.0 + ln(1 + p.popularity)`;
-    const rows = await this.prisma.$queryRaw<SpotRow[]>`
-      SELECT page.*, ${cityOf('page')} AS city FROM (
-        SELECT * FROM (
-          SELECT ${PLACE_COLUMNS}, p.tags, ${distance} AS distance, ${rank} AS score
-          FROM places p
-          WHERE ${match.where} AND ${notBlockedMaker(userId)}
-        ) ranked
-        WHERE ${
-          after
-            ? Prisma.sql`(ranked.score < ${after.score} OR (ranked.score = ${after.score} AND ranked.id > ${after.id}::uuid))`
-            : Prisma.sql`true`
-        }
-        ORDER BY ranked.score DESC, ranked.id
-        LIMIT ${limit + 1}
-      ) page
-      ORDER BY page.score DESC, page.id`;
-    const kept = rows.slice(0, limit);
-    const last = kept[kept.length - 1];
-    return {
-      items: await this.personalize(
-        userId,
-        kept.map((row) => this.toSpot(row, lang)),
-      ),
-      nextCursor:
-        rows.length > limit && last
-          ? encodeScoreCursor(last.score, last.id)
-          : null,
       attribution: OSM_ATTRIBUTION,
     };
   }
@@ -1339,6 +1181,7 @@ export class PlacesService {
           osmType: row.osmType,
           osmId: row.osmId?.toString() ?? null,
           brand: item.brand,
+          bounds: null,
         },
       };
     });
@@ -1416,13 +1259,36 @@ function mapCell(size: number): Prisma.Sql {
  * While OSM pins are off (OSM_PINS_ENABLED=false) only our users' places are listed:
  * this leaves OpenStreetMap places out of a query over `places p`.
  */
-/** A row of the spots grid: a place with its tags, distance (null without a point), rank and city. */
+/** A spot as listed: a place with its tags, distance (null without a point) and city. */
 type SpotRow = PlaceRow & {
   tags: Prisma.JsonValue;
   distance: number | null;
-  score: number;
   city: string | null;
 };
+
+/** An Explore spot with its rank (see `Ranked` in explore-feed.ts). */
+export type ExploreSpotRow = SpotRow & {
+  sort: number;
+  tier: number;
+  value: number;
+};
+
+/** Where Explore looks: near a point (Near me) or inside a picked place's bounds. */
+export interface ExplorePlace {
+  near?: { lat: number; lng: number; meters: number };
+  bbox?: Bbox;
+}
+
+export interface ExploreSpotFilter {
+  asOf: Date;
+  place: ExplorePlace | null;
+  q?: string;
+  after: { sort: number; id: string } | null;
+  limit: number;
+}
+
+/** A name tier outranks any flame count. */
+const EXPLORE_TIER_STEP = 1e9;
 
 /**
  * The city shown under a spot without a distance: its OSM address, else the
@@ -1509,29 +1375,6 @@ export function toPlaceItem(
     canMarkHot: false,
     brand: brands.present(row.brand),
   };
-}
-
-function encodeScoreCursor(score: number, id: string): string {
-  return Buffer.from(JSON.stringify([score, id])).toString('base64url');
-}
-
-function decodeScoreCursor(cursor: string): { score: number; id: string } {
-  try {
-    const [score, id] = JSON.parse(
-      Buffer.from(cursor, 'base64url').toString(),
-    ) as unknown[];
-    if (
-      typeof score === 'number' &&
-      Number.isFinite(score) &&
-      typeof id === 'string' &&
-      /^[0-9a-f-]{36}$/i.test(id)
-    ) {
-      return { score, id };
-    }
-  } catch {
-    // fall through
-  }
-  throw AppException.validation({ cursor: ['invalidCursor'] });
 }
 
 /**

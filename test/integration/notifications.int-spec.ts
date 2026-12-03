@@ -109,6 +109,7 @@ describe('Notifications (integration)', () => {
       await as(owner)
         .post('/v1/trips')
         .send({
+          startDate: '2026-10-09',
           title: 'Vienna',
           visibility: 'public',
           memberUsernames: ['editor'],
@@ -1145,7 +1146,11 @@ describe('Notifications (integration)', () => {
         .expect(200, NO_NEWS);
       const { body: secret } = await as(owner)
         .post('/v1/trips')
-        .send({ title: 'Secret', visibility: 'private' })
+        .send({
+          startDate: '2026-10-09',
+          title: 'Secret',
+          visibility: 'private',
+        })
         .expect(201);
       await as(stranger)
         .get(`/v1/trips/${(secret as TripBody).id}/new-activity`)

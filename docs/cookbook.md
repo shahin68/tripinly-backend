@@ -186,7 +186,8 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_TRIP_MAX_DAYS`             | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day               |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker** |
 | `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                                                 |
-| `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's "near me"                                                         |
+| `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                          |
+| `APP_EXPLORE_MIN_PER_KIND`      | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are    |
 
 "Showing more photos on pins" (which of these to turn, biggest effect first) is in `docs/deploy/railway-staging.md`.
 

@@ -71,7 +71,11 @@ describe('Profile photos (integration)', () => {
     const trip = (
       await as(jonas)
         .post('/v1/trips')
-        .send({ title: 'Vienna', visibility: 'public' })
+        .send({
+          startDate: '2026-10-09',
+          title: 'Vienna',
+          visibility: 'public',
+        })
         .expect(201)
     ).body as TripBody & { owner: Summary };
     expect(trip.owner.avatarPhotoId).toBe(photoId);

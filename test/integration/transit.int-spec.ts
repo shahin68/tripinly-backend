@@ -228,7 +228,11 @@ describe('Public transport routes (integration)', () => {
       const trip = (
         await as(owner)
           .post('/v1/trips')
-          .send({ title: 'Vienna', visibility: 'public' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Vienna',
+            visibility: 'public',
+          })
           .expect(201)
       ).body as TripBody;
       const dayId = trip.days[0].id;
@@ -275,7 +279,11 @@ describe('Public transport routes (integration)', () => {
       const trip = (
         await as(owner)
           .post('/v1/trips')
-          .send({ title: 'Vienna', visibility: 'public' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Vienna',
+            visibility: 'public',
+          })
           .expect(201)
       ).body as TripBody;
       const dayId = trip.days[0].id;

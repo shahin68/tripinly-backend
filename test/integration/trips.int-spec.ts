@@ -43,7 +43,7 @@ describe('Trips, days and members (integration)', () => {
   ): Promise<TripBody> {
     const response = await as(session)
       .post('/v1/trips')
-      .send({ title: 'Vienna weekend', ...body })
+      .send({ title: 'Vienna weekend', startDate: '2026-10-09', ...body })
       .expect(201);
     return response.body as TripBody;
   }
@@ -98,19 +98,23 @@ describe('Trips, days and members (integration)', () => {
       expect((await createTrip()).visibility).toBe('public');
     });
 
-    it('starts a new account with private trips and a single undated day', async () => {
+    it('starts a new account with private trips, one day without an end date', async () => {
       const newcomer = await onboardedUser(app, 'newcomer', 'private');
       const me = await as(newcomer).get('/v1/me').expect(200);
       expect(me.body.defaultTripVisibility).toBe('private');
       const trip = await createTrip({}, newcomer);
       expect(trip).toMatchObject({
-        startDate: null,
-        endDate: null,
+        startDate: '2026-10-09',
+        endDate: '2026-10-09',
         destination: null,
         visibility: 'private',
       });
       expect(trip.days).toEqual([
-        expect.objectContaining({ position: 0, date: null, markers: [] }),
+        expect.objectContaining({
+          position: 0,
+          date: '2026-10-09',
+          markers: [],
+        }),
       ]);
     });
 
@@ -131,11 +135,12 @@ describe('Trips, days and members (integration)', () => {
 
     it('validates dates, members and limits', async () => {
       const cases: [Record<string, unknown>, number, string, unknown?][] = [
+        // Every trip has dates (Shahin 2026-12-03).
         [
-          { endDate: '2026-10-11' },
+          { startDate: undefined, endDate: '2026-10-11' },
           400,
           'VALIDATION_FAILED',
-          { endDate: ['requiresStartDate'] },
+          { startDate: ['matches'] },
         ],
         [
           { startDate: '2026-10-11', endDate: '2026-10-09' },
@@ -176,7 +181,7 @@ describe('Trips, days and members (integration)', () => {
       for (const [body, status, code, fields] of cases) {
         const response = await as(owner)
           .post('/v1/trips')
-          .send({ title: 'T', ...body })
+          .send({ title: 'T', startDate: '2026-10-09', ...body })
           .expect(status);
         expect(response.body.error.code).toBe(code);
         if (fields) expect(response.body.error.details.fields).toEqual(fields);
@@ -188,7 +193,11 @@ describe('Trips, days and members (integration)', () => {
       await as(editor).post(`/v1/users/${owner.userId}/block`).expect(204);
       const hidden = await as(owner)
         .post('/v1/trips')
-        .send({ title: 'T', memberUsernames: ['editor'] })
+        .send({
+          title: 'T',
+          startDate: '2026-10-09',
+          memberUsernames: ['editor'],
+        })
         .expect(400);
       expect(hidden.body.error.details.fields).toEqual({
         'memberUsernames.0': ['notFound'],
@@ -198,7 +207,11 @@ describe('Trips, days and members (integration)', () => {
       await as(owner).post(`/v1/users/${editor.userId}/block`).expect(204);
       const blocked = await as(owner)
         .post('/v1/trips')
-        .send({ title: 'T', memberUsernames: ['editor'] })
+        .send({
+          title: 'T',
+          startDate: '2026-10-09',
+          memberUsernames: ['editor'],
+        })
         .expect(400);
       expect(blocked.body.error.details.fields).toEqual({
         'memberUsernames.0': ['blocked'],
@@ -215,7 +228,7 @@ describe('Trips, days and members (integration)', () => {
       });
       const response = await as(owner)
         .post('/v1/trips')
-        .send({ title: 'One more' })
+        .send({ title: 'One more', startDate: '2026-10-09' })
         .expect(422);
       expect(response.body.error).toMatchObject({
         code: 'LIMIT_REACHED',
@@ -227,12 +240,12 @@ describe('Trips, days and members (integration)', () => {
       const newbie = await devSignIn(app, 'newbie');
       const response = await as(newbie)
         .post('/v1/trips')
-        .send({ title: 'T' })
+        .send({ title: 'T', startDate: '2026-10-09' })
         .expect(403);
       expect(response.body.error.code).toBe('ONBOARDING_INCOMPLETE');
       await api(app)
         .anonymous.post('/v1/trips')
-        .send({ title: 'T' })
+        .send({ title: 'T', startDate: '2026-10-09' })
         .expect(401);
     });
   });
@@ -365,17 +378,14 @@ describe('Trips, days and members (integration)', () => {
         .expect(200);
       expect(shorter.body.days).toHaveLength(4);
 
+      // Dates can't be removed (Shahin 2026-12-03).
       const undated = await as(owner)
         .patch(`/v1/trips/${trip.id}`)
         .send({ startDate: null })
-        .expect(200);
-      expect(undated.body).toMatchObject({ startDate: null, endDate: null });
-      expect(undated.body.days.map((d: { date: null }) => d.date)).toEqual([
-        null,
-        null,
-        null,
-        null,
-      ]);
+        .expect(400);
+      expect(undated.body.error.details.fields).toEqual({
+        startDate: ['matches'],
+      });
     });
 
     it('sets, changes and removes the destination', async () => {
@@ -638,7 +648,11 @@ describe('Trips, days and members (integration)', () => {
           .expect(422);
         await as(owner)
           .post('/v1/trips')
-          .send({ title: 'T', memberUsernames: ['editor', 'stranger'] })
+          .send({
+            title: 'T',
+            startDate: '2026-10-09',
+            memberUsernames: ['editor', 'stranger'],
+          })
           .expect(422);
       } finally {
         spy.mockRestore();

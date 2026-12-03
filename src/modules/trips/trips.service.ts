@@ -489,22 +489,17 @@ export class TripsService {
     );
   }
 
+  /** Every trip has dates (Shahin 2026-12-03); without an end date it has one day. */
   private resolveNewDates(input: CreateTripDto): {
-    startDate: Date | null;
-    endDate: Date | null;
+    startDate: Date;
+    endDate: Date;
     dayCount: number;
   } {
-    const startDate = input.startDate
-      ? parseCalendarDate(input.startDate)
-      : null;
+    const startDate = parseCalendarDate(input.startDate);
     const endDate = input.endDate ? parseCalendarDate(input.endDate) : null;
-    if (input.startDate && !startDate)
-      throw AppException.validation({ startDate: ['isDate'] });
+    if (!startDate) throw AppException.validation({ startDate: ['isDate'] });
     if (input.endDate && !endDate)
       throw AppException.validation({ endDate: ['isDate'] });
-    if (endDate && !startDate)
-      throw AppException.validation({ endDate: ['requiresStartDate'] });
-    if (!startDate) return { startDate: null, endDate: null, dayCount: 1 };
     const dayCount = endDate ? daysBetween(startDate, endDate) + 1 : 1;
     if (dayCount < 1)
       throw AppException.validation({ endDate: ['beforeStartDate'] });
@@ -513,8 +508,9 @@ export class TripsService {
   }
 
   /**
-   * Applies new dates: removing the start date clears both dates; otherwise the
-   * trip gets one day per date, adding empty days or removing trailing empty ones.
+   * Applies new dates: the trip gets one day per date, adding empty days or
+   * removing trailing empty ones. Dates can't be removed (Shahin 2026-12-03); a
+   * trip made before that without dates gets them here.
    */
   private async resizeForDates(
     tx: Tx,
@@ -526,12 +522,6 @@ export class TripsService {
     endDate: Date | null;
     dayCount: number;
   }> {
-    if (input.startDate === null) {
-      if (input.endDate !== undefined) {
-        throw AppException.validation({ endDate: ['requiresStartDate'] });
-      }
-      return { startDate: null, endDate: null, dayCount };
-    }
     const startDate =
       input.startDate !== undefined
         ? parseCalendarDate(input.startDate)

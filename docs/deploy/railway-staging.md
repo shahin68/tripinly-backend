@@ -179,7 +179,8 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_APPEAL_MAX_CHARS`              | 300     | 50–1000   | Longest appeal message (app-config `appealMaxChars`)                                                                |
 | `APP_REPORT_NOTE_MAX_CHARS`         | 1000    | 50–1000   | Longest note on a report (app-config `reportNoteMaxChars`)                                                          |
 | `APP_PLACE_PHOTO_DAILY_LIMIT`       | 20      | ≥ 1       | Place photos one person may add a day                                                                               |
-| `APP_EXPLORE_NEARBY_RADIUS_KM`      | 50      | 1–500     | Radius of Explore's nearby trips                                                                                    |
+| `APP_EXPLORE_NEARBY_RADIUS_KM`      | 50      | 1–500     | Radius of Explore's Near me, trips and spots                                                                        |
+| `APP_EXPLORE_MIN_PER_KIND`          | 10      | 0–15      | Explore under All: at least this many trips and spots on each page while there are (2026-12-03)                     |
 
 On the **worker**: `APP_SPOT_TRIAL_DAYS` (same value as the api; its 15-minute spot check ends the days) and `APP_SPOT_PUSH_COOLDOWN_DAYS` (default 14, 1–90: a spot push goes out at most once per spot and kind in that many days; a repeat only updates its notification row). `APP_PLACE_PHOTO_PIN_MIN_LIKES` is gone (2026-11-29): delete it from the api service.
 

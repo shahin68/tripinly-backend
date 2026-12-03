@@ -52,17 +52,18 @@ export class CreateTripDto {
   @Length(1, 100)
   title: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     example: '2026-10-09',
-    description: 'Without dates the trip has one "Day 1"',
+    description:
+      'Required (Shahin 2026-12-03: Explore places every trip by its dates)',
   })
-  @IsOptional()
   @Matches(DATE)
-  startDate?: string;
+  startDate: string;
 
   @ApiPropertyOptional({
     example: '2026-10-11',
-    description: 'Needs startDate; one day is created per date (max 20)',
+    description:
+      'One day is created per date (at most APP_TRIP_MAX_DAYS); without it the trip has one day',
   })
   @IsOptional()
   @Matches(DATE)
@@ -110,16 +111,13 @@ export class UpdateTripDto {
   title?: string;
 
   @ApiPropertyOptional({
-    type: String,
-    nullable: true,
     example: '2026-10-09',
-    description: 'null removes the dates (days stay, shown as "Day n")',
+    description:
+      'Moves the trip. Dates can no longer be removed (null gives 400, Shahin 2026-12-03)',
   })
-  @ValidateIf(
-    (o: UpdateTripDto) => o.startDate !== null && o.startDate !== undefined,
-  )
+  @ValidateIf((o: UpdateTripDto) => o.startDate !== undefined)
   @Matches(DATE)
-  startDate?: string | null;
+  startDate?: string;
 
   @ApiPropertyOptional({
     type: String,

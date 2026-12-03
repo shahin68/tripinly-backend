@@ -195,6 +195,30 @@ export function extentOf(feature: PhotonFeature | undefined): Bbox | null {
   return { minLng: west, minLat: south, maxLng: east, maxLat: north };
 }
 
+/** Photon types that are areas a person picks as a place to explore. */
+const AREA_TYPES = new Set([
+  'country',
+  'state',
+  'county',
+  'city',
+  'district',
+  'locality',
+]);
+
+/** An area's box (west, south, east, north) for Explore's picked place, or null. */
+function boundsOf(feature: PhotonFeature): SearchResultDto['bounds'] {
+  if (!AREA_TYPES.has(String(feature.properties?.type))) return null;
+  const box = extentOf(feature);
+  return box
+    ? {
+        west: box.minLng,
+        south: box.minLat,
+        east: box.maxLng,
+        north: box.maxLat,
+      }
+    : null;
+}
+
 /** The failure's kind (and HTTP status), never the query or coordinates. */
 function describe(error: unknown): string {
   if (error instanceof PhotonHttpError) return error.message;
@@ -257,5 +281,6 @@ export function toResult(feature: PhotonFeature): SearchResultDto | null {
     osmType: osmType && osmId ? osmType : null,
     osmId: osmType && osmId ? osmId : null,
     brand: null,
+    bounds: boundsOf(feature),
   };
 }

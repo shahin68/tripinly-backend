@@ -250,6 +250,8 @@ model Trip {
 
   @@index([ownerId])
   @@index([visibility, likeCount(sort: Desc)], map: "trips_explore_idx", where: raw("((visibility = 'public'::\"TripVisibility\") AND (\"hiddenAt\" IS NULL))"))
+  /// Explore's search phrase on trip titles (ILIKE).
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "trips_title_trgm_idx", type: Gin)
   @@map("trips")
 }
 
@@ -841,6 +843,8 @@ model Like {
 
   @@unique([userId, targetType, targetId])
   @@index([targetType, targetId])
+  /// Explore counts the likes given since its first page (frozen ranking).
+  @@index([targetType, createdAt])
   @@map("likes")
 }
 

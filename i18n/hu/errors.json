@@ -41,6 +41,7 @@
   "RETRIAL_USED": "Ez a hely nem kerülhet újra a térképre.",
   "ALREADY_APPEALED": "Már fellebbeztél. Értesíteni fogunk.",
   "APPEAL_TOKEN_INVALID": "A fellebbezéshez jelentkezz be újra.",
+  "APP_UPDATE_REQUIRED": "Frissítsd a Tripinlyt, hogy tovább használhasd a Felfedezés lapot.",
   "SERVICE_UNAVAILABLE": "A szolgáltatás átmenetileg nem érhető el. Kérjük, próbáld újra később.",
   "INTERNAL_ERROR": "Hiba történt nálunk. Kérjük, próbáld újra."
 }

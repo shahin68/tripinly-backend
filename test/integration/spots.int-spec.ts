@@ -71,7 +71,7 @@ describe('Custom spots on the map (integration)', () => {
     return (
       await as(session)
         .post('/v1/trips')
-        .send({ title: 'Vienna', visibility })
+        .send({ startDate: '2026-10-09', title: 'Vienna', visibility })
         .expect(201)
     ).body as TripBody;
   }
@@ -212,7 +212,11 @@ describe('Custom spots on the map (integration)', () => {
       const graz = (
         await as(alice)
           .post('/v1/trips')
-          .send({ title: 'Graz', visibility: 'private' })
+          .send({
+            startDate: '2026-10-09',
+            title: 'Graz',
+            visibility: 'private',
+          })
           .expect(201)
       ).body as TripBody;
       await addStop(alice, graz.days[0].id, {

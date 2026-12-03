@@ -101,6 +101,7 @@ describe('Account deletion and export (integration)', () => {
       await as(session)
         .post('/v1/trips')
         .send({
+          startDate: '2026-10-09',
           title,
           visibility: options.visibility ?? 'public',
           memberUsernames: options.members ?? [],

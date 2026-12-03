@@ -25,6 +25,7 @@ const result = (
   osmType: null,
   osmId: null,
   brand: null,
+  bounds: null,
   ...extra,
 });
 
