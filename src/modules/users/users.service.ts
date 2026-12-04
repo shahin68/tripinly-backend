@@ -354,7 +354,9 @@ export class UsersService {
         where: {
           source: 'user',
           createdById: user.id,
-          ...(user.id !== viewerId && { mapState: { in: ['spark', 'hot'] } }),
+          ...(user.id !== viewerId && {
+            mapState: { in: ['spark', 'hot', 'public'] },
+          }),
         },
       }),
       this.follows.stateFor(viewerId, user.id),

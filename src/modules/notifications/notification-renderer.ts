@@ -280,21 +280,13 @@ export class NotificationRenderer {
       case 'spot_noticed':
       case 'spot_almost_hot':
       case 'spot_hot':
+      case 'spot_days_over':
       case 'spot_hidden': {
         const payload = row.payload as unknown as SpotPayload;
         const spot = { ...args, place: payload.placeName };
         return {
           title: this.t(`push.${row.type}.title`, lang, spot),
           body: this.t(`push.${row.type}.body`, lang, spot),
-        };
-      }
-      case 'spot_left_map': {
-        const payload = row.payload as unknown as SpotPayload;
-        const spot = { ...args, place: payload.placeName };
-        const from = payload.leftFrom ?? 'spark';
-        return {
-          title: this.t(`push.spot_left_map.title_${from}`, lang, spot),
-          body: this.t(`push.spot_left_map.body_${from}`, lang, spot),
         };
       }
       case 'appeal_decided': {
@@ -362,7 +354,7 @@ export class NotificationRenderer {
       case 'spot_noticed':
       case 'spot_almost_hot':
       case 'spot_hot':
-      case 'spot_left_map':
+      case 'spot_days_over':
       case 'spot_hidden':
         return `tripinly://places/${(row.payload as unknown as SpotPayload).placeId}`;
       case 'appeal_decided': {

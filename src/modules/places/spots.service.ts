@@ -24,7 +24,10 @@ import { normalizePlaceName } from './normalize-name';
 import { BEST_PHOTO_FIRST, PlaceCoversService } from './place-covers.service';
 import { PlaceMatchingService } from './place-matching.service';
 import { OSM_ATTRIBUTION, type PlaceDetailDto } from './places.dto';
+import { type BboxQueryDto } from './places.dto';
+import { parseBbox } from './bbox';
 import {
+  inBbox,
   mySpotOf,
   PLACE_COLUMNS,
   placeTripsWhere,
@@ -46,6 +49,7 @@ import {
   SpotStateService,
 } from './spot-state.service';
 import type {
+  MySpotPinsDto,
   ProfileSpotDto,
   ProfileSpotPageDto,
   SimilarSpotDto,
@@ -191,7 +195,7 @@ export class SpotsService {
   /**
    * Public on (POST /places/{id}/publish): the similar-spot check unless
    * confirmed, then the share limits. Only a private spot; after its days it
-   * comes back hot at its bar, else off the map.
+   * comes back hot at its bar, else public (on the map, ranked by flames).
    */
   async publish(
     userId: string,
@@ -426,6 +430,34 @@ export class SpotsService {
   }
 
   /**
+   * My spots in the map view for the My spots switch (Shahin, 2026-12-04): every spot of mine in any state, private
+   * ones too, the most flamed first, at most APP_MAP_MAX_PINS; the app draws them past the pin cap. Only ever to me,
+   * so never cached (in-view's cache is shared by everyone). The view is used for the query only.
+   */
+  async pinsInView(
+    userId: string,
+    query: BboxQueryDto,
+    lang: string,
+  ): Promise<MySpotPinsDto> {
+    const bbox = parseBbox(query.bbox);
+    const rows = await this.prisma.$queryRaw<(PlaceRow & { flames: number })[]>`
+      SELECT ${PLACE_COLUMNS}, ${OTHERS_FLAMES} AS flames
+      FROM places p
+      WHERE p.source = 'user' AND p."createdById" = ${userId}::uuid AND ${inBbox(bbox)}
+      ORDER BY flames DESC, p."createdAt" DESC, p.id
+      LIMIT ${this.config.get('APP_MAP_MAX_PINS', { infer: true })}`;
+    return {
+      places: await this.places.personalize(
+        userId,
+        rows.map((row) => ({
+          ...toPlaceItem(row, lang, this.brands),
+          hotCount: row.flames,
+        })),
+      ),
+    };
+  }
+
+  /**
    * A person's spots on the map (GET /users/{username}/spots), most flames
    * first; my own (GET /me/spots) are all of mine, private ones too, with their state word.
    */
@@ -438,7 +470,7 @@ export class SpotsService {
   ): Promise<ProfileSpotPageDto> {
     const mine = viewerId === makerId;
     const position = cursor ? decodeCursor(cursor) : undefined;
-    // Hot spots first, then new on the map, then off the map, then private; most flames first in each (Shahin, 2026-12-01).
+    // Hot spots first, then new on the map, then public (and hidden), then private; most flames first in each (Shahin, 2026-12-01).
     // My own spots count every flame from others, private ones too; others' (all on the map) their popularity.
     const flames = mine ? OTHERS_FLAMES : Prisma.sql`p.popularity`;
     const rank = Prisma.sql`((CASE p."mapState" WHEN 'hot' THEN 3 WHEN 'spark' THEN 2 WHEN 'private' THEN 0 ELSE 1 END)::bigint * ${SPOT_GROUP_STEP}::bigint + ${flames})`;
@@ -454,7 +486,6 @@ export class SpotsService {
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & {
         createdAt: Date;
-        leftMapFrom: PlaceRow['mapState'] | null;
         hiddenReason: ReportReason | null;
         sparkUntil: Date | null;
         hotBar: number | null;
@@ -462,7 +493,7 @@ export class SpotsService {
         listRank: bigint;
       })[]
     >`
-      SELECT ${PLACE_COLUMNS}, p."createdAt", p."leftMapFrom", p."hiddenReason", p."sparkUntil", p."hotBar",
+      SELECT ${PLACE_COLUMNS}, p."createdAt", p."hiddenReason", p."sparkUntil", p."hotBar",
         ${flames} AS flames, ${rank} AS "listRank"
       FROM places p
       WHERE p.source = 'user' AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
@@ -522,7 +553,6 @@ export class SpotsService {
                 popularity: row.popularity,
                 flames: row.flames,
                 hotBar: row.hotBar,
-                leftMapFrom: row.leftMapFrom ?? null,
                 hiddenReason: row.hiddenReason,
                 sparkUntil: row.sparkUntil,
                 createdAt: row.createdAt,

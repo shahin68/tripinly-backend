@@ -23,8 +23,9 @@ import { DEFAULT_PAGE_SIZE } from '../../common/pagination/pagination';
 import { SEARCH_RATE_LIMIT } from '../../common/throttling/throttling.module';
 import { TripSummaryPageDto } from '../trips/trips.dto';
 import { UsernameParamDto } from '../users/users.dto';
-import { PlaceDetailDto } from './places.dto';
+import { BboxQueryDto, PlaceDetailDto } from './places.dto';
 import {
+  MySpotPinsDto,
   ProfileSpotPageDto,
   PublishSpotDto,
   SimilarSpotsBodyDto,
@@ -63,7 +64,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'Put my spot on the map (Public on)',
     description:
-      'A private spot of mine goes public: new on the map for what is left of its APP_SPOT_TRIAL_DAYS days (counted from its first share, never restarting), hot at once with enough flames; with its days over, hot with enough flames, else off the map until it has them. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 404 for a spot not mine. Answers the spot with mySpot.',
+      'A private spot of mine goes public: new on the map for what is left of its APP_SPOT_TRIAL_DAYS days (counted from its first share, never restarting), hot at once with enough flames; with its days over, hot with enough flames, else public (on the map, ranked by flames; 2026-12-04). 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 404 for a spot not mine. Answers the spot with mySpot.',
   })
   @ApiOkResponse({ type: PlaceDetailDto })
   publish(
@@ -79,7 +80,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'Edit my spot',
     description:
-      'Name, kind and description while private, new or off the map; only the description once hot; nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. `public` switches it on or off the map (see POST /places/{id}/publish). All or nothing, except over a share limit: 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.saved true, the rest of the edit saved and the spot still private. 404 for a spot not mine.',
+      'Name, kind and description while private, new or public; only the description once hot; nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. `public` switches it on or off the map (see POST /places/{id}/publish). All or nothing, except over a share limit: 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.saved true, the rest of the edit saved and the spot still private. 404 for a spot not mine.',
   })
   @ApiOkResponse({ type: PlaceDetailDto })
   update(
@@ -110,7 +111,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'My spots (Profile, Spots)',
     description:
-      'Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then off the map, then private, most flames first in each, each with mySpot: its state word and Appeal.',
+      'Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then public, then private, most flames first in each, each with mySpot: its state word and Appeal.',
   })
   @ApiOkResponse({ type: ProfileSpotPageDto })
   mine(
@@ -127,11 +128,26 @@ export class SpotsController {
     );
   }
 
+  @Get('me/spots/in-view')
+  @ApiOperation({
+    summary: 'My spots in the map view (My spots on)',
+    description:
+      'Every spot of mine in the view, any state, private ones too, the most flamed first, at most APP_MAP_MAX_PINS. The app draws them on top of in-view, past the pin cap, only for me (Shahin, 2026-12-04). Not cached; the view is used for the query only.',
+  })
+  @ApiOkResponse({ type: MySpotPinsDto })
+  mineInView(
+    @CurrentUser() user: AuthUser,
+    @Query() query: BboxQueryDto,
+    @I18nLang() lang: string,
+  ): Promise<MySpotPinsDto> {
+    return this.spots.pinsInView(user.id, query, lang);
+  }
+
   @Get('users/:username/spots')
   @ApiOperation({
     summary: "Someone's spots on the map",
     description:
-      'Their spots new or hot on the map, hot ones first, most flames first in each. Unknown users and users with a block either way: 404.',
+      'Their spots on the map (new, hot or public), hot ones first, then new, then public, most flames first in each. Unknown users and users with a block either way: 404.',
   })
   @ApiOkResponse({ type: ProfileSpotPageDto })
   ofUser(

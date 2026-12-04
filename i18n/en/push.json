@@ -132,7 +132,7 @@
   },
   "spot_on_map": {
     "title": "Your spot is on the map",
-    "body": "{place} is on the map. Flames keep it there."
+    "body": "{place} is on the map. Flames help it show first."
   },
   "spot_noticed": {
     "title": "Your spot is getting noticed",
@@ -146,11 +146,9 @@
     "title": "Your spot is a hot spot on the map",
     "body": "{place} is a hot spot now. Nice find!"
   },
-  "spot_left_map": {
-    "title_spark": "{place} is leaving the map",
-    "body_spark": "It leaves the map shortly. Share your trip to gather flames.",
-    "title_hot": "{place} is cooling down",
-    "body_hot": "It leaves the map shortly. Share your trip to make it hot again."
+  "spot_days_over": {
+    "title": "{place} is no longer new on the map",
+    "body": "It stays public. On the map, spots with more flames show first: share your trip to gather them."
   },
   "spot_hidden": {
     "title": "Your spot was hidden after reports",

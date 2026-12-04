@@ -76,8 +76,8 @@ const SIMILAR_NAME_MIN = 0.5;
  * Owns every change of a custom spot's map state (02-domain-rules.md, "Custom
  * spots on the map"); the rules themselves are in spot-rules.ts. Changes run
  * inside the caller's transaction and are announced after it commits
- * (`announce`): realtime, the maker's notices, the map cache, and deleting
- * spots that left the map with no trip.
+ * (`announce`): realtime, the maker's notices and the map cache. It never
+ * deletes a spot: only Delete spot does (Shahin, 2026-12-04).
  */
 @Injectable()
 export class SpotStateService {
@@ -114,7 +114,8 @@ export class SpotStateService {
   /**
    * After flames on these places changed (and popularity was recomputed in
    * the same transaction): spots at their bar become hot; a hot spot below it
-   * is new again while its days last, else it leaves the map at once.
+   * is new again while its days last, else public: still on the map, ranked by
+   * its flames (Shahin, 2026-12-04).
    */
   async afterFlames(tx: Tx, placeIds: Iterable<string>): Promise<SpotChange[]> {
     const ids = [...new Set(placeIds)];
@@ -122,7 +123,7 @@ export class SpotStateService {
     const rows = await tx.$queryRaw<(SpotRow & { sparkUntil: Date | null })[]>`
       SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "sparkUntil" FROM places
       WHERE id = ANY(${ids}::uuid[]) AND source = 'user'
-        AND "mapState" IN ('spark', 'hot', 'off_map')
+        AND "mapState" IN ('spark', 'hot', 'public')
       FOR UPDATE`;
     const changes: SpotChange[] = [];
     const now = Date.now();
@@ -136,7 +137,7 @@ export class SpotStateService {
       if (to === row.mapState) continue;
       await tx.place.update({
         where: { id: row.id },
-        data: { mapState: to, leftMapFrom: leftFrom(row.mapState, to) },
+        data: { mapState: to },
       });
       changes.push(this.change(row, to));
     }
@@ -193,7 +194,7 @@ export class SpotStateService {
     }
 
     // A spot that was on the map before (its days started) can go back during the week: only a new one waits.
-    // Only a spot going on new counts against the limits; one going back hot or off the map doesn't (Shahin, 2026-12-01).
+    // Only a spot going on new counts against the limits; one going back hot or public doesn't (Shahin, 2026-12-01).
     const share =
       sharedBefore && to !== 'spark'
         ? 'more'
@@ -214,8 +215,6 @@ export class SpotStateService {
                     DAY_MS,
               )
             : undefined,
-        // Off the map because its days are over (offReason trial_ended).
-        leftMapFrom: to === 'off_map' ? 'spark' : null,
         wentPublicAt: now,
       },
     });
@@ -238,8 +237,7 @@ export class SpotStateService {
   }
 
   /**
-   * The maker turns Public off (any time: new, hot, or off the map waiting for flames, so it won't come back on its
-   * own): private again; its flames stay stored for a later share, and its days keep running (sparkUntil stays).
+   * The maker turns Public off (any time: new, hot or public): private again, off the map; its flames stay stored for a later share, and its days keep running (sparkUntil stays).
    */
   async unpublish(
     tx: Tx,
@@ -251,10 +249,10 @@ export class SpotStateService {
       WHERE id = ${placeId}::uuid AND source = 'user'
       FOR UPDATE`;
     if (!row || row.createdById !== userId) return null;
-    if (!['spark', 'hot', 'off_map'].includes(row.mapState)) return null;
+    if (!['spark', 'hot', 'public'].includes(row.mapState)) return null;
     await tx.place.update({
       where: { id: row.id },
-      data: { mapState: 'private', leftMapFrom: null },
+      data: { mapState: 'private' },
     });
     await recomputePopularity(tx, [row.id]);
     const [after] = await tx.$queryRaw<{ popularity: number }[]>`
@@ -373,7 +371,7 @@ export class SpotStateService {
 
   /**
    * The every-15-minutes check (worker): new spots whose days are over become
-   * hot or leave the map, every spot follows today's bar, and old rows of the
+   * hot or public (still on the map), every spot follows today's bar, and old rows of the
    * hidden cap go. It never deletes a spot.
    */
   async check(now = new Date()): Promise<{ changed: number }> {
@@ -392,14 +390,14 @@ export class SpotStateService {
         await tx.place.update({
           where: { id: row.id },
           // sparkUntil stays: the spot's days are over for good, whatever Public does later.
-          data: { mapState: to, leftMapFrom: leftFrom(row.mapState, to) },
+          data: { mapState: to },
         });
         out.push(this.change(row, to));
       }
       // Today's bar for every spot that counts (a lower bar can make some hot, a higher one is capped by their own).
       const counted = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM places
-        WHERE source = 'user' AND "mapState" IN ('spark', 'hot', 'off_map')
+        WHERE source = 'user' AND "mapState" IN ('spark', 'hot', 'public')
           AND (("mapState" = 'hot' AND popularity < least(coalesce("hotBar", ${bar}), ${bar}))
             OR ("mapState" <> 'hot' AND popularity >= least(coalesce("hotBar", ${bar}), ${bar})))`;
       out.push(
@@ -429,8 +427,8 @@ export class SpotStateService {
 
   /**
    * After the transaction committed: tells realtime and notifications, drops
-   * the shared map cache. A spot that left the map stays, with or without a
-   * trip: only Delete spot removes it (Shahin, 2026-12-04).
+   * the shared map cache. A spot stays, with or without a trip: only Delete
+   * spot removes it (Shahin, 2026-12-04).
    */
   async announce(actorId: string | null, changes: SpotChange[]): Promise<void> {
     if (changes.length === 0) return;
@@ -623,12 +621,4 @@ export class SpotStateService {
       flames: row.popularity,
     };
   }
-}
-
-/** Which way a spot left the map (offReason), or unchanged. */
-function leftFrom(
-  from: PlaceMapState,
-  to: PlaceMapState,
-): PlaceMapState | undefined {
-  return to === 'off_map' ? from : undefined;
 }

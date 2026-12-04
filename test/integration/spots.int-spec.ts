@@ -26,7 +26,6 @@ interface MySpot {
   isPublic: boolean;
   canPublish: boolean;
   sharedBefore: boolean;
-  offReason: string | null;
   hiddenReason: string | null;
   appealStatus: string | null;
 }
@@ -157,15 +156,16 @@ describe('Custom spots on the map (integration)', () => {
       expect(mine.body).toMatchObject({ spotCount: 1, friendCount: 0 });
       await prisma.place.update({
         where: { id: placeId },
-        data: { mapState: 'off_map' },
+        data: { mapState: 'public' },
       });
+      // Past its days it stays public: others count it too (Shahin, 2026-12-04).
       expect(
         (await as(alice).get(`/v1/users/${username}`).expect(200)).body
           .spotCount,
       ).toBe(1);
       expect(
         (await as(bob).get(`/v1/users/${username}`).expect(200)).body.spotCount,
-      ).toBe(0);
+      ).toBe(1);
       // Taken off the map (private again), it stays in my list and count, ranked like the rest (Shahin, 2026-12-01).
       await prisma.place.update({
         where: { id: placeId },
@@ -258,13 +258,13 @@ describe('Custom spots on the map (integration)', () => {
       expect(await mySpot(alice, placeId)).toMatchObject({ myTripCount: 2 });
     });
 
-    it('lists my spots hot first, then new, then off the map, then private, most flames first in each', async () => {
-      const spots: [string, 'hot' | 'spark' | 'off_map' | 'private', number][] =
+    it('lists my spots hot first, then new, then public, then private, most flames first in each', async () => {
+      const spots: [string, 'hot' | 'spark' | 'public' | 'private', number][] =
         [
           ['Quiet', 'private', 50],
           ['Fresh', 'spark', 1],
           ['Warm', 'hot', 10],
-          ['Gone', 'off_map', 5],
+          ['Gone', 'public', 5],
           ['Hottest', 'hot', 20],
           ['Newer', 'spark', 3],
         ];
@@ -306,11 +306,13 @@ describe('Custom spots on the map (integration)', () => {
       const username = (
         await prisma.user.findUniqueOrThrow({ where: { id: alice.userId } })
       ).username!;
+      // Public after its days, it stays on their profile too (Shahin, 2026-12-04).
       expect(await names(bob, `/v1/users/${username}/spots`)).toEqual([
         'Hottest',
         'Warm',
         'Newer',
         'Fresh',
+        'Gone',
       ]);
     });
 
@@ -791,7 +793,7 @@ describe('Custom spots on the map (integration)', () => {
       const offMap = await aliceSpot();
       await prisma.place.update({
         where: { id: offMap },
-        data: { mapState: 'off_map' },
+        data: { mapState: 'public' },
       });
       const privateTrip = await createTrip(alice, 'private');
       const { body: privateStop } = await addStop(
@@ -812,11 +814,15 @@ describe('Custom spots on the map (integration)', () => {
         [offMap, privateStop.placeId as string].sort(),
       );
       expect(matches.every((m) => m.isMine)).toBe(true);
-      // Mine off the map or private: no "Spot by".
-      expect(
-        (similar.body.matches as { addedBy: unknown }[]).map((m) => m.addedBy),
-      ).toEqual([null, null]);
-      // Someone else sees neither: one is off the map, the other private, and the names differ.
+      // "Spot by" only on the one on the map (public after its days); none on the private one.
+      const addedBy = new Map(
+        (similar.body.matches as { id: string; addedBy: unknown }[]).map(
+          (m) => [m.id, m.addedBy],
+        ),
+      );
+      expect(addedBy.get(offMap)).toMatchObject({ id: alice.userId });
+      expect(addedBy.get(privateStop.placeId as string)).toBeNull();
+      // Someone else sees neither: the names differ (Benchie), and the other is private.
       const bobs = await as(bob)
         .post('/v1/places/similar')
         .send({ name: 'Sunset view', location: SPOT })
@@ -841,7 +847,7 @@ describe('Custom spots on the map (integration)', () => {
   });
 
   describe('flames and days', () => {
-    it("goes hot at the bar without its maker's flame, stays on in its days, and after them leaves and comes back with the flames", async () => {
+    it("goes hot at the bar without its maker's flame, stays on in its days, and after them stays public, hot again with the flames", async () => {
       const placeId = await aliceSpot();
       await as(alice).put(`/v1/places/${placeId}/hot`).expect(200);
       const flamers: Session[] = [];
@@ -862,7 +868,7 @@ describe('Custom spots on the map (integration)', () => {
       expect((await place(placeId)).mapState).toBe('spark');
       expect((await mySpot(alice, placeId)).state).toBe('almost');
 
-      // After them, flames decide: off below the bar, back on at it.
+      // After them it stays public below the bar, hot again at it (Shahin, 2026-12-04).
       await prisma.place.update({
         where: { id: placeId },
         data: { sparkUntil: new Date(Date.now() - 1000) },
@@ -870,12 +876,9 @@ describe('Custom spots on the map (integration)', () => {
       await as(flamers[4]).put(`/v1/places/${placeId}/hot`).expect(200);
       expect((await place(placeId)).mapState).toBe('hot');
       await as(flamers[4]).delete(`/v1/places/${placeId}/hot`).expect(200);
-      const off = await place(placeId);
-      expect(off.mapState).toBe('off_map');
-      expect(off.leftMapFrom).toBe('hot');
+      expect((await place(placeId)).mapState).toBe('public');
       expect(await mySpot(alice, placeId)).toMatchObject({
-        state: 'off',
-        offReason: 'lost_flames',
+        state: 'public',
         isPublic: true,
       });
       await as(flamers[4]).put(`/v1/places/${placeId}/hot`).expect(200);
@@ -915,19 +918,19 @@ describe('Custom spots on the map (integration)', () => {
       expect(back.body.mySpot).toMatchObject({ state: 'hot', isPublic: true });
     });
 
-    it('shows a spot off the map on its notice row with its image, and has no Retry any more', async () => {
+    it('shows a spot past its days on its notice row with its image, and has no Retry any more', async () => {
       const placeId = await aliceSpot();
       await prisma.place.update({
         where: { id: placeId },
-        data: { mapState: 'off_map', leftMapFrom: 'spark', sparkUntil: null },
+        data: { mapState: 'public', sparkUntil: null },
       });
       await prisma.notification.create({
         data: {
           recipientId: alice.userId,
-          type: 'spot_left_map',
+          type: 'spot_days_over',
           placeId,
           groupKey: `spot:${placeId}`,
-          payload: { placeId, placeName: 'Benchie', leftFrom: 'spark' },
+          payload: { placeId, placeName: 'Benchie' },
         },
       });
       const rowSpot = async () =>
@@ -936,7 +939,7 @@ describe('Custom spots on the map (integration)', () => {
             type: string;
             spot: unknown;
           }[]
-        ).find((item) => item.type === 'spot_left_map')?.spot;
+        ).find((item) => item.type === 'spot_days_over')?.spot;
       expect(await rowSpot()).toEqual({ placeId, coverThumbUrl: null });
       // The row shows the spot's image once it has one, as its pin does.
       const stop = await prisma.marker.findFirstOrThrow({ where: { placeId } });
@@ -955,15 +958,13 @@ describe('Custom spots on the map (integration)', () => {
         data: { sparkUntil: new Date(Date.now() - 1000) },
       });
       await app.get(SpotStateService).check();
-      const off = await place(placeId);
-      expect(off.mapState).toBe('off_map');
-      expect(off.leftMapFrom).toBe('spark');
+      expect((await place(placeId)).mapState).toBe('public');
 
       const stop = await prisma.marker.findFirstOrThrow({ where: { placeId } });
       await as(alice).delete(`/v1/markers/${stop.id}`).expect(204);
       await app.get(SpotStateService).check();
       // Shahin, 2026-12-04: "Only a delete action should delete a spot".
-      expect((await place(placeId)).mapState).toBe('off_map');
+      expect((await place(placeId)).mapState).toBe('public');
       const { body } = await as(alice).get('/v1/me/spots').expect(200);
       expect(body.items.map((item: { id: string }) => item.id)).toContain(
         placeId,
@@ -999,7 +1000,7 @@ describe('Custom spots on the map (integration)', () => {
         .expect(404);
     });
 
-    it('keeps a spot’s days through Public off and on; once they are over, flames decide', async () => {
+    it('keeps a spot’s days through Public off and on; once they are over it goes back public', async () => {
       const placeId = await aliceSpot();
       await prisma.user.update({
         where: { id: alice.userId },
@@ -1023,7 +1024,7 @@ describe('Custom spots on the map (integration)', () => {
       expect(on.body.mySpot).toMatchObject({ state: 'new', daysLeft: 7 });
       expect((await place(placeId)).sparkUntil).toEqual(until);
 
-      // Off until its days are over: Public on then makes it public, but off the map without the flames (Shahin, 2026-12-04).
+      // Off until its days are over: Public on makes it public, ranked by flames on the map (Shahin, 2026-12-04).
       await toggle(false).expect(200);
       await prisma.place.update({
         where: { id: placeId },
@@ -1036,20 +1037,19 @@ describe('Custom spots on the map (integration)', () => {
       });
       const back = await toggle(true).expect(200);
       expect(back.body.mySpot).toMatchObject({
-        state: 'off',
+        state: 'public',
         isPublic: true,
-        offReason: 'trial_ended',
       });
       expect((await place(placeId)).sparkUntil!.getTime()).toBeLessThan(
         Date.now(),
       );
-      // The maker did it: no "leaving the map" notice.
+      // The maker did it: no "days over" notice.
       expect(
         await prisma.notification.count({
-          where: { recipientId: alice.userId, type: 'spot_left_map' },
+          where: { recipientId: alice.userId, type: 'spot_days_over' },
         }),
       ).toBe(0);
-      // Off the map it can still be made private, so it won't come back on its own.
+      // Public, it can still be made private.
       const privateAgain = await toggle(false).expect(200);
       expect(privateAgain.body.mySpot).toMatchObject({
         state: 'private',

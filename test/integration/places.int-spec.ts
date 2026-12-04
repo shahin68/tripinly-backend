@@ -511,6 +511,71 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       });
     });
 
+    it('gives new spots at most a third of the pins below zoom 14, all at street level, and fills with public spots by flames', async () => {
+      const spot = (
+        name: string,
+        mapState: 'spark' | 'hot' | 'public' | 'private',
+        popularity: number,
+        lng: number,
+      ) =>
+        insertPlace(app, {
+          name,
+          lat: 48.205,
+          lng,
+          source: 'user',
+          mapState,
+          popularity,
+          createdById: alice.userId,
+        });
+      for (let i = 0; i < 5; i++) {
+        await spot(`New ${i}`, 'spark', i, 16.371 + i * 0.001);
+      }
+      await spot('Hot', 'hot', 9, 16.377);
+      await spot('Flamed public', 'public', 2, 16.378);
+      await spot('Quiet public', 'public', 0, 16.379);
+      await spot('Secret', 'private', 7, 16.38);
+      await insertPlace(app, {
+        name: 'Stephansdom',
+        lat: 48.2085,
+        lng: 16.3735,
+        prominence: 90,
+      });
+      const bbox = '16.36,48.19,16.40,48.22';
+
+      // limit 10, APP_MAP_NEW_SPOT_SHARE 33: three new spots, the most flamed (Shahin, 2026-12-04).
+      const overview = await as(bob)
+        .get(`/v1/places/in-view?bbox=${bbox}&zoom=11&limit=10`)
+        .expect(200);
+      expect(names(overview.body.places)).toEqual([
+        'Hot',
+        'New 4',
+        'New 3',
+        'New 2',
+        'Flamed public',
+        'Stephansdom',
+        'Quiet public',
+      ]);
+
+      // Zooming in opens the cap: every new spot in view.
+      const street = await as(bob)
+        .get(`/v1/places/in-view?bbox=${bbox}&zoom=15&limit=10`)
+        .expect(200);
+      const shown = names(street.body.places);
+      expect(shown.slice(0, 7)).toEqual([
+        'Hot',
+        'New 4',
+        'New 3',
+        'New 2',
+        'New 1',
+        'New 0',
+        'Flamed public',
+      ]);
+      expect(shown).toEqual(
+        expect.arrayContaining(['Stephansdom', 'Quiet public']),
+      );
+      expect(shown).not.toContain('Secret');
+    });
+
     it('rejects a bbox too large for the zoom, and malformed ones', async () => {
       const large = await as(alice)
         .get('/v1/places/in-view?bbox=16.0,48.0,16.5,48.3&zoom=15')
@@ -552,6 +617,65 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
     it('requires sign-in', async () => {
       await api(app)
         .anonymous.get(`/v1/places/in-view?bbox=${VIEW}&zoom=15`)
+        .expect(401);
+    });
+  });
+
+  describe('GET /v1/me/spots/in-view', () => {
+    it('shows me every spot of mine in the view, private ones too, and nobody else’s', async () => {
+      const mine = async (
+        name: string,
+        mapState: 'spark' | 'public' | 'private' | 'hidden',
+        lng = 16.37,
+      ) =>
+        insertPlace(app, {
+          name,
+          lat: 48.205,
+          lng,
+          source: 'user',
+          mapState,
+          createdById: alice.userId,
+        });
+      await mine('Fresh', 'spark');
+      await mine('Settled', 'public');
+      await mine('Secret', 'private');
+      await mine('Hidden', 'hidden');
+      await mine('Far away', 'public', 17.5);
+      await insertPlace(app, {
+        name: 'Bob’s',
+        lat: 48.205,
+        lng: 16.371,
+        source: 'user',
+        mapState: 'spark',
+        createdById: bob.userId,
+      });
+      await insertPlace(app, { name: 'OSM', lat: 48.205, lng: 16.372 });
+      const url = `/v1/me/spots/in-view?bbox=${VIEW}`;
+
+      const { body } = await as(alice).get(url).expect(200);
+      expect(names(body.places).sort()).toEqual([
+        'Fresh',
+        'Hidden',
+        'Secret',
+        'Settled',
+      ]);
+      expect(body.places[0]).toMatchObject({ hotCount: 0 });
+      // Only ever mine: Bob sees his own.
+      expect(names((await as(bob).get(url).expect(200)).body.places)).toEqual([
+        'Bob’s',
+      ]);
+    });
+
+    it('rejects a bad view and requires sign-in', async () => {
+      const inverted = await as(alice)
+        .get('/v1/me/spots/in-view?bbox=16.38,48.20,16.36,48.21')
+        .expect(400);
+      expect(inverted.body.error.details.fields).toEqual({
+        bbox: ['invalidBbox'],
+      });
+      await as(alice).get('/v1/me/spots/in-view').expect(400);
+      await api(app)
+        .anonymous.get(`/v1/me/spots/in-view?bbox=${VIEW}`)
         .expect(401);
     });
   });

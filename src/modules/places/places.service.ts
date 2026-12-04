@@ -69,7 +69,13 @@ import {
   OTHERS_FLAMES,
 } from './spot-sql';
 import { placeImageKeys } from './place-image-keys';
-import { DAY_MS, editableFields, LISTED_STATES, stateWord } from './spot-rules';
+import {
+  DAY_MS,
+  editableFields,
+  isListed,
+  LISTED_STATES,
+  stateWord,
+} from './spot-rules';
 import { SpotStateService } from './spot-state.service';
 import {
   PlaceMatchingService,
@@ -167,7 +173,7 @@ export const PLACE_COLUMNS = Prisma.sql`p.id, p.name, p.names, p.category, p.lat
 
 /**
  * Map, search and discovery reads over our places (geo-discovery skill).
- * Only OSM places and custom spots new or hot on the map are ever listed
+ * Only OSM places and custom spots public on the map (new, hot or public) are ever listed
  * (spot-sql.ts LISTED): a spot only in trips must not surface, and nobody sees
  * the spots of someone with a block with them. Coordinates from the caller are
  * used for the query only.
@@ -575,7 +581,6 @@ export class PlacesService {
         createdById: true,
         mapState: true,
         description: true,
-        leftMapFrom: true,
         hiddenReason: true,
         sparkUntil: true,
         hotBar: true,
@@ -593,7 +598,7 @@ export class PlacesService {
       throw AppException.notFound();
     }
     const isMine = place.source === 'user' && place.createdById === userId;
-    // "In N trips" only for a custom spot on the map, new or hot (Shahin, 2026-11-30: a private spot, even in a public
+    // "In N trips" only for a custom spot on the map, new, hot or public (Shahin, 2026-11-30: a private spot, even in a public
     // trip, has no such row); OSM and Photon places keep it.
     const listsTrips =
       place.source !== 'user' ||
@@ -691,7 +696,7 @@ export class PlacesService {
   ): Promise<UserSummaryDto | null> {
     const creatorId = place.createdById;
     if (!creatorId) return null;
-    const listed = place.mapState === 'spark' || place.mapState === 'hot';
+    const listed = isListed(place.mapState);
     const [maker, stop, blocked] = await Promise.all([
       this.prisma.user.findFirst({
         where: { id: creatorId, status: 'active' },
@@ -721,7 +726,6 @@ export class PlacesService {
       mapState: PlaceMapState;
       popularity: number;
       hotBar: number | null;
-      leftMapFrom: PlaceMapState | null;
       hiddenReason: ReportReason | null;
       sparkUntil: Date | null;
       createdAt: Date;
@@ -902,7 +906,7 @@ export class PlacesService {
   }
 
   /**
-   * Zoom ≥ 14: Tripinly places by popularity, then OSM places spread over the view.
+   * Zoom ≥ 14: hot spots and every new spot in view, then public spots and OSM places spread over the view.
    * The spreading cells are fixed on the map, not on the view, so panning keeps the
    * same picks for the same streets.
    */
@@ -938,8 +942,9 @@ export class PlacesService {
   }
 
   /**
-   * Zoom < 14: Tripinly places, clustered per map tile when there are more than `limit`;
-   * from zoom 10, well-known OSM places fill up to `limit`.
+   * Zoom < 14: hot spots and new spots (at most APP_MAP_NEW_SPOT_SHARE per cent of `limit`, the most flamed first),
+   * clustered per map tile when there are more than `limit`; from zoom 10, public spots and well-known OSM
+   * places fill up to `limit`, the most flamed first (Shahin, 2026-12-04: zooming in opens the cap).
    */
   private async inViewOverview(
     bbox: Bbox,
@@ -949,10 +954,20 @@ export class PlacesService {
     lang: string,
   ): Promise<InViewResponseDto> {
     const minLikes = this.rankMinLikes();
-    const rows = await this.prisma.$queryRaw<PlaceRow[]>`
-      SELECT ${PLACE_COLUMNS} FROM places p
+    const newCap = Math.floor(
+      (limit * this.config.get('APP_MAP_NEW_SPOT_SHARE', { infer: true })) /
+        100,
+    );
+    // Hot and new spots in view, each new one with its rank by flames among the new ones.
+    const ranked = Prisma.sql`(
+      SELECT p.*, row_number() OVER (PARTITION BY ${NEW_SPOT} ORDER BY p.popularity DESC, p.id) AS new_rank
+      FROM places p
       WHERE p."isActive" AND ${LISTED} AND (${hotSpot(minLikes)} OR ${NEW_SPOT})
-        ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${inCategories(categories)}
+        ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${inCategories(categories)})`;
+    const shown = Prisma.sql`(NOT ${NEW_SPOT} OR p.new_rank <= ${newCap})`;
+    const rows = await this.prisma.$queryRaw<PlaceRow[]>`
+      SELECT ${PLACE_COLUMNS} FROM ${ranked} p
+      WHERE ${shown}
       ORDER BY ${mapTier(minLikes)}, p.popularity DESC, p.id
       LIMIT ${limit + 1}`;
     if (rows.length <= limit) {
@@ -987,9 +1002,8 @@ export class PlacesService {
                 'prominence', p.prominence, 'brand', ${BRAND_JSON},
                 'source', p.source, 'mapState', p."mapState")
               ORDER BY ${mapTier(minLikes)}, p.popularity DESC, p.id))[1] AS top
-      FROM places p
-      WHERE p."isActive" AND ${LISTED} AND (${hotSpot(minLikes)} OR ${NEW_SPOT})
-        ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${inCategories(categories)}
+      FROM ${ranked} p
+      WHERE ${shown}
       GROUP BY ${mapCell(tileSize(zoom))}
       ORDER BY count(*) DESC`;
 
@@ -1041,14 +1055,15 @@ export class PlacesService {
   }
 
   /**
-   * OSM places with fewer than `minLikes` flames (custom spots come before them), flamed ones first.
+   * Public spots past their new days (Shahin, 2026-12-04: still on the map, ranked by flames) and OSM places with
+   * fewer than `minLikes` flames (hot and new spots come before them), the most flamed first.
    * Well-known places (prominence ≥ OSM_NOTABLE_MIN_PROMINENCE) come first, the
    * best known first, so a place shown at one zoom stays at every closer zoom:
    * a map square's top places are also the top places of the smaller squares
    * inside it. The rest are spread over cells fixed on the map (so panning keeps
    * the same picks): each cell's best place first, sights before parks before
-   * food, the best known first. `notableOnly` keeps the well-known places only
-   * (10-maps-places-routing.md).
+   * food, the best known first. `notableOnly` keeps the well-known places and
+   * public spots only (10-maps-places-routing.md).
    */
   private async osmFill(
     bbox: Bbox,
@@ -1060,7 +1075,7 @@ export class PlacesService {
   ): Promise<PlaceRow[]> {
     if (limit <= 0) return [];
     const notable = notableOnly
-      ? Prisma.sql`AND p.prominence >= ${OSM_NOTABLE_MIN_PROMINENCE}`
+      ? Prisma.sql`AND (p.prominence >= ${OSM_NOTABLE_MIN_PROMINENCE} OR p."mapState" = 'public')`
       : Prisma.empty;
     return this.prisma.$queryRaw<PlaceRow[]>`
       SELECT id, name, names, category, lat, lng, popularity, prominence, brand, source, "mapState" FROM (
@@ -1071,12 +1086,13 @@ export class PlacesService {
                ) AS rank_in_cell,
                ${categoryPriority()} AS priority
         FROM places p
-        WHERE p."isActive" AND p.source = 'osm'
-          ${osmPinsFilter(this.osmPins())} AND p.popularity < ${minLikes}
-          AND ${inBbox(bbox)} ${inCategories(categories)} ${notable}
+        WHERE p."isActive" AND ${LISTED}
+          AND ((p.source = 'osm' AND p.popularity < ${minLikes}) OR p."mapState" = 'public')
+          ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${inCategories(categories)} ${notable}
       ) spread
       ORDER BY
         (popularity > 0) DESC,
+        popularity DESC,
         CASE WHEN prominence >= ${OSM_NOTABLE_MIN_PROMINENCE} THEN prominence END DESC NULLS LAST,
         CASE WHEN prominence >= ${OSM_NOTABLE_MIN_PROMINENCE} THEN id END,
         rank_in_cell, priority, prominence DESC, id
@@ -1226,7 +1242,7 @@ function searchTextWords(): Prisma.Sql {
   return Prisma.sql`(' ' || regexp_replace(p."searchText", ${SQL_WORD_SEPARATORS}, ' ', 'g'))`;
 }
 
-function inBbox(bbox: Bbox): Prisma.Sql {
+export function inBbox(bbox: Bbox): Prisma.Sql {
   return Prisma.sql`p.location && ST_MakeEnvelope(${bbox.minLng}, ${bbox.minLat}, ${bbox.maxLng}, ${bbox.maxLat}, 4326)::geography`;
 }
 
@@ -1352,9 +1368,7 @@ export function toPlaceItem(
     category: row.category,
     location: { lat: row.lat, lng: row.lng },
     isTripinly:
-      row.source === 'user'
-        ? row.mapState === 'spark' || row.mapState === 'hot'
-        : row.popularity > 0,
+      row.source === 'user' ? isListed(row.mapState) : row.popularity > 0,
     isNew: row.mapState === 'spark',
     hotCount: row.popularity,
     prominence: row.prominence,
@@ -1400,7 +1414,6 @@ export function mySpotOf(
     /** Others' flames whatever its state (OTHERS_FLAMES): a private spot at its bar comes back hot. */
     flames: number;
     hotBar: number | null;
-    leftMapFrom: PlaceMapState | null;
     hiddenReason: ReportReason | null;
     sparkUntil: Date | null;
     createdAt: Date;
@@ -1413,7 +1426,6 @@ export function mySpotOf(
     now?: Date;
   },
 ): MySpotDto {
-  const off = place.mapState === 'off_map';
   const now = options.now ?? new Date();
   // Days on the map run from the first share and never restart (sparkUntil kept while private).
   const days = place.sparkUntil
@@ -1422,16 +1434,11 @@ export function mySpotOf(
   const isPrivate = place.mapState === 'private';
   return {
     state: stateWord(place.mapState, place.popularity, options.bar),
-    // Off the map it is still public: it comes back on its own with the flames (Shahin, 2026-12-04).
-    isPublic: place.mapState === 'spark' || place.mapState === 'hot' || off,
-    // Any private spot can be public again: new while its days last, then hot or off the map by its flames.
+    // New, hot or public after its days: on the map, ranked (Shahin, 2026-12-04).
+    isPublic: LISTED_STATES.some((state) => state === place.mapState),
+    // Any private spot can be public again: new while its days last, then hot or public by its flames.
     canPublish: isPrivate,
     sharedBefore: place.sparkUntil !== null,
-    offReason: off
-      ? place.leftMapFrom === 'hot'
-        ? 'lost_flames'
-        : 'trial_ended'
-      : null,
     editableFields: editableFields(place.mapState),
     hiddenReason: place.mapState === 'hidden' ? place.hiddenReason : null,
     appealStatus: options.appealStatus,

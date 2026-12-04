@@ -49,7 +49,7 @@ export const toCategoryList = ({ value }: { value: unknown }) =>
         .filter(Boolean)
     : value;
 
-class BboxQueryDto {
+export class BboxQueryDto {
   @ApiProperty({
     example: '16.35,48.19,16.39,48.22',
     description: 'minLng,minLat,maxLng,maxLat of the visible map area',
@@ -325,7 +325,7 @@ export class PlaceItemDto {
 
   @ApiProperty({
     description:
-      'A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style',
+      'A Tripinly place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Tripinly pin style',
   })
   isTripinly: boolean;
 
@@ -810,21 +810,21 @@ export class PlaceTagsDto {
 /** The maker's own view of their custom spot (02-domain-rules.md, "Custom spots on the map"). */
 export class MySpotDto {
   @ApiProperty({
-    enum: ['private', 'new', 'noticed', 'almost', 'hot', 'off', 'hidden'],
+    enum: ['private', 'new', 'noticed', 'almost', 'hot', 'public', 'hidden'],
     description:
-      "The spot's state as a word, never a number: private (never shared, or Public off), new (on the map, no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot, off (left the map), hidden (after reports)",
+      "The spot's state as a word, never a number: private (never shared, or Public off), new (promoted on the map for its days; no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot, public (after its days, below its bar: still on the map, ranked by flames among all places; was off, 2026-12-04), hidden (after reports)",
   })
   state: SpotStateWord;
 
   @ApiProperty({
     description:
-      'Public is on: the spot is on the map (new or hot), or off it until it has enough flames again (it comes back on its own). Edit spot shows the switch on',
+      'Public is on: the spot is on the map, new, hot or public (2026-12-04). Edit spot shows the switch on',
   })
   isPublic: boolean;
 
   @ApiProperty({
     description:
-      'Public can be switched on: any private spot. With days left it goes on the map new (or hot with enough flames); with its days over (daysLeft 0) it goes back hot with enough flames, else public but off the map until it has them. Subject to GET /me spotShareWaitDays unless sharedBefore',
+      'Public can be switched on: any private spot. With days left it goes on the map new (or hot with enough flames); with its days over (daysLeft 0) it goes back hot with enough flames, else public. Subject to GET /me spotShareWaitDays unless sharedBefore',
   })
   canPublish: boolean;
 
@@ -835,18 +835,10 @@ export class MySpotDto {
   sharedBefore: boolean;
 
   @ApiProperty({
-    enum: ['trial_ended', 'lost_flames'],
-    nullable: true,
-    description:
-      'Off the map: "Off the map. It didn’t get enough flames." (trial_ended) or "Off the map. It no longer has enough flames." (lost_flames); null otherwise',
-  })
-  offReason: 'trial_ended' | 'lost_flames' | null;
-
-  @ApiProperty({
     enum: ['name', 'category', 'description'],
     isArray: true,
     description:
-      'What Edit spot may change: everything while private, new or off the map; only the description once hot; nothing while hidden',
+      'What Edit spot may change: everything while private, new or public; only the description once hot; nothing while hidden',
   })
   editableFields: EditableField[];
 
@@ -870,7 +862,7 @@ export class MySpotDto {
     type: Number,
     nullable: true,
     description:
-      'Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 ("New on the map · 9 days left"); private after Public off, what is left, 0 once they are over (Public on then puts it back hot with enough flames, else off the map until it has them); null otherwise (never shared, hot, off the map, hidden)',
+      'Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 ("New on the map · 9 days left"); private after Public off, what is left, 0 once they are over (Public on then puts it back hot with enough flames, else public); null otherwise (never shared, hot, public, hidden)',
   })
   daysLeft: number | null;
 
@@ -977,7 +969,7 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
     type: UserSummaryDto,
     nullable: true,
     description:
-      "Who made this custom spot, credited as 'Spot by': set while it is on the map (new or hot) or in one of their public trips, never for someone with a block either way or a suspended account. Null for OSM places",
+      "Who made this custom spot, credited as 'Spot by': set while it is on the map (new, hot or public) or in one of their public trips, never for someone with a block either way or a suspended account. Null for OSM places",
   })
   addedBy: UserSummaryDto | null;
 

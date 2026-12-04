@@ -281,7 +281,7 @@ describe('Routing (integration)', () => {
         category: 'cafe',
         source: 'user',
         popularity: 4,
-        mapState: 'off_map',
+        mapState: 'private',
         createdById: owner.userId,
       });
       const path = `/v1/routes?from=${point(FROM)}&to=${point(TO)}&mode=driving`;

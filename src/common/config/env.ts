@@ -96,6 +96,11 @@ export const envSchema = z
       .default(40),
     /** Most place pins the app draws on the map at once, the best known and most liked first. */
     APP_MAP_MAX_PINS: z.coerce.number().int().min(20).max(1000).default(150),
+    /**
+     * Share of the map pins (per cent of APP_MAP_MAX_PINS) new spots may take below zoom 14, the most flamed first; hot
+     * spots and the rest fill the others. At street level (zoom 14+) every new spot in view shows (Shahin, 2026-12-04).
+     */
+    APP_MAP_NEW_SPOT_SHARE: z.coerce.number().int().min(0).max(100).default(33),
     /** Most places Around a pin sends (and the app draws) at once, spread over the ring. */
     APP_AROUND_MAX_PINS: z.coerce.number().int().min(10).max(500).default(150),
     /** A pin shows its place's photo when it's a Tripinly place (a spot on the map, or a place with flames) or its prominence is at least this. */

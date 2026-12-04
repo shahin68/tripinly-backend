@@ -30,6 +30,7 @@ import {
   USER_SUMMARY_SELECT,
   UserSummaryDto,
 } from '../users/user-summary';
+import { isListed } from '../places/spot-rules';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -377,7 +378,7 @@ export class MarkerDto {
 
   @ApiProperty({
     description:
-      "The stop's custom spot is on the public map (new or hot) and its maker is on this trip: the globe marks on the stop card, plan chip, Photos sheet and pin, which the app shows to the trip's people only. False for OSM places and on other people's trips with the spot (Shahin, 2026-11-30)",
+      "The stop's custom spot is on the public map (new, hot or public) and its maker is on this trip: the globe marks on the stop card, plan chip, Photos sheet and pin, which the app shows to the trip's people only. False for OSM places and on other people's trips with the spot (Shahin, 2026-11-30)",
   })
   spotOnMap: boolean;
 
@@ -549,7 +550,7 @@ export function toMarkerDto(
     showsHot: flammable,
     canMarkHot: flammable && !mine,
     spotOnMap:
-      (place.mapState === 'spark' || place.mapState === 'hot') &&
+      isListed(place.mapState) &&
       marker.trip.members.some((member) => member.userId === place.createdById),
     spotHidden: mine && place.mapState === 'hidden',
     commentCount: marker.commentCount,

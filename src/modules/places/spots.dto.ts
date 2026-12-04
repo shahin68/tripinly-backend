@@ -52,7 +52,7 @@ export class SimilarSpotDto extends PlaceItemDto {
 
   @ApiProperty({
     description:
-      'One of the caller\'s own spots, in any state (private, off the map or hidden too) and whatever its name: "You already have this spot". Listed first',
+      'One of the caller\'s own spots, in any state (private or hidden too) and whatever its name: "You already have this spot". Listed first',
   })
   isMine: boolean;
 
@@ -66,7 +66,7 @@ export class SimilarSpotDto extends PlaceItemDto {
     type: UserSummaryDto,
     nullable: true,
     description:
-      "Who made this spot, credited as 'Spot by': set for a spot on the map (new or hot) while the maker's account is active; null for OSM places and for one of mine off the map",
+      "Who made this spot, credited as 'Spot by': set for a spot on the map (new, hot or public) while the maker's account is active; null for OSM places and for a private one",
   })
   addedBy: UserSummaryDto | null;
 
@@ -88,7 +88,7 @@ export class SimilarSpotsDto {
   @ApiProperty({
     type: [SimilarSpotDto],
     description:
-      "Within APP_SPOT_NEARBY_CHECK_METERS, at most APP_SPOT_NEARBY_CHECK_MAX (default 15): your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's spot off the map, nor one by someone with a block with you. Empty: no sheet, make the spot",
+      "Within APP_SPOT_NEARBY_CHECK_METERS, at most APP_SPOT_NEARBY_CHECK_MAX (default 15): your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's private spot, nor one by someone with a block with you. Empty: no sheet, make the spot",
   })
   matches: SimilarSpotDto[];
 
@@ -112,7 +112,7 @@ export class UpdateSpotDto {
     minLength: 1,
     maxLength: 120,
     description:
-      'While private, new or off the map. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it',
+      'While private, new or public. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it',
   })
   @IsOptional()
   @Transform(trim)
@@ -124,7 +124,7 @@ export class UpdateSpotDto {
     type: String,
     example: 'viewpoint',
     description:
-      'A key from app-config `placeKinds`; while private, new or off the map',
+      'A key from app-config `placeKinds`; while private, new or public',
   })
   @IsOptional()
   @IsIn(PLACE_CATEGORIES)
@@ -202,3 +202,13 @@ export class ProfileSpotPageDto {
 }
 
 export class SpotListQueryDto extends PageQueryDto {}
+
+/** My spots in the map view (My spots on): every state, private ones too, only ever to me. */
+export class MySpotPinsDto {
+  @ApiProperty({
+    type: [PlaceItemDto],
+    description:
+      'My spots in the view, most flames first, at most APP_MAP_MAX_PINS. hotCount counts flames from others, also on a private spot.',
+  })
+  places: PlaceItemDto[];
+}
