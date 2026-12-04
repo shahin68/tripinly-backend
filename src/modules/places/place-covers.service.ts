@@ -127,7 +127,7 @@ export class PlaceCoversService {
         JOIN trips t ON t.id = m."tripId"
         WHERE m."placeId" = ANY(${placeIds}::uuid[]) AND ${ready}
           AND m."hiddenAt" IS NULL AND t.visibility <> 'public' AND t."hiddenAt" IS NULL
-          AND sp.source = 'user' AND sp."mapState" IN ('spark', 'hot')
+          AND sp.source = 'user' AND sp."mapState" IN ('spark', 'hot', 'public')
           AND m."createdById" = sp."createdById"
           AND ${notBlockedWith(userId, Prisma.sql`ph."uploaderId"`)}
           AND ${notBlockedWith(userId, Prisma.sql`t."ownerId"`)}

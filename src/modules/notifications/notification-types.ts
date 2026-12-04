@@ -26,7 +26,7 @@ export const NOTIFICATION_TYPES = [
   'spot_noticed',
   'spot_almost_hot',
   'spot_hot',
-  'spot_left_map',
+  'spot_days_over',
   'spot_hidden',
   'appeal_decided',
   'trip_made_public',
@@ -41,7 +41,7 @@ export const SPOT_TYPES = [
   'spot_noticed',
   'spot_almost_hot',
   'spot_hot',
-  'spot_left_map',
+  'spot_days_over',
   'spot_hidden',
 ] as const satisfies readonly NotificationType[];
 export type SpotNoticeType = (typeof SPOT_TYPES)[number];
@@ -50,7 +50,7 @@ export type SpotNoticeType = (typeof SPOT_TYPES)[number];
 export const SPOT_PUSHED: ReadonlySet<NotificationType> = new Set([
   'spot_almost_hot',
   'spot_hot',
-  'spot_left_map',
+  'spot_days_over',
 ]);
 
 /** A new comment on a stop, a reply, or a mention in either: payload CommentPayload. */
@@ -112,7 +112,7 @@ export const SETTING_FOR_TYPE = {
   spot_noticed: 'likesGrouped',
   spot_almost_hot: 'likesGrouped',
   spot_hot: 'likesGrouped',
-  spot_left_map: 'likesGrouped',
+  spot_days_over: 'likesGrouped',
   spot_hidden: 'likesGrouped',
   appeal_decided: 'likesGrouped',
   // Told like being added: it's about the trips I'm in.
@@ -176,8 +176,6 @@ export interface PlaceHotPayload {
 export interface SpotPayload {
   placeId: string;
   placeName: string;
-  /** spot_left_map: it left as a new spot (`spark`, its days ended) or a hot one (`hot`, it lost flames). */
-  leftFrom?: 'spark' | 'hot';
   /** spot_hidden: why. */
   reason?: ReportReason;
 }

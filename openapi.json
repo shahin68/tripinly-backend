@@ -2260,7 +2260,7 @@
         ]
       },
       "patch": {
-        "description": "Name, kind and description while private, new or off the map; only the description once hot; nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. `public` switches it on or off the map (see POST /places/{id}/publish). All or nothing, except over a share limit: 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.saved true, the rest of the edit saved and the spot still private. 404 for a spot not mine.",
+        "description": "Name, kind and description while private, new or public; only the description once hot; nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. `public` switches it on or off the map (see POST /places/{id}/publish). All or nothing, except over a share limit: 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.saved true, the rest of the edit saved and the spot still private. 404 for a spot not mine.",
         "operationId": "Spots_update",
         "parameters": [
           {
@@ -2306,7 +2306,7 @@
         ]
       },
       "delete": {
-        "description": "My custom spot in any state (new, hot, private, off the map, hidden): it leaves every map with its flames, gallery photos and description. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+        "description": "My custom spot in any state (new, hot, public, private, hidden): it leaves every map with its flames, gallery photos and description. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
         "operationId": "Markers_deleteSpot",
         "parameters": [
           {
@@ -2634,7 +2634,7 @@
     },
     "/v1/places/{id}/publish": {
       "post": {
-        "description": "A private spot of mine goes public: new on the map for what is left of its APP_SPOT_TRIAL_DAYS days (counted from its first share, never restarting), hot at once with enough flames; with its days over, hot with enough flames, else off the map until it has them. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 404 for a spot not mine. Answers the spot with mySpot.",
+        "description": "A private spot of mine goes public: new on the map for what is left of its APP_SPOT_TRIAL_DAYS days (counted from its first share, never restarting), hot at once with enough flames; with its days over, hot with enough flames, else public (on the map, ranked by flames; 2026-12-04). 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 404 for a spot not mine. Answers the spot with mySpot.",
         "operationId": "Spots_publish",
         "parameters": [
           {
@@ -2740,7 +2740,7 @@
     },
     "/v1/me/spots": {
       "get": {
-        "description": "Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then off the map, then private, most flames first in each, each with mySpot: its state word and Appeal.",
+        "description": "Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then public, then hidden, then private, most flames first in each, each with mySpot: its state word and Appeal.",
         "operationId": "Spots_mine",
         "parameters": [
           {
@@ -2787,9 +2787,48 @@
         ]
       }
     },
+    "/v1/me/spots/in-view": {
+      "get": {
+        "description": "Every spot of mine in the view, any state, private ones too, the most flamed first, at most APP_MAP_MAX_PINS. The app draws them on top of in-view, past the pin cap, only for me (Shahin, 2026-12-04). Not cached; the view is used for the query only.",
+        "operationId": "Spots_mineInView",
+        "parameters": [
+          {
+            "name": "bbox",
+            "required": true,
+            "in": "query",
+            "description": "minLng,minLat,maxLng,maxLat of the visible map area",
+            "schema": {
+              "example": "16.35,48.19,16.39,48.22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySpotPinsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "My spots in the map view (My spots on)",
+        "tags": [
+          "places"
+        ]
+      }
+    },
     "/v1/users/{username}/spots": {
       "get": {
-        "description": "Their spots new or hot on the map, hot ones first, most flames first in each. Unknown users and users with a block either way: 404.",
+        "description": "Their spots on the map (new, hot or public), hot ones first, then new, then public, most flames first in each. Unknown users and users with a block either way: 404.",
         "operationId": "Spots_ofUser",
         "parameters": [
           {
@@ -6929,7 +6968,7 @@
           },
           "spotOnMap": {
             "type": "boolean",
-            "description": "The stop's custom spot is on the public map (new or hot) and its maker is on this trip: the globe marks on the stop card, plan chip, Photos sheet and pin, which the app shows to the trip's people only. False for OSM places and on other people's trips with the spot (Shahin, 2026-11-30)"
+            "description": "The stop's custom spot is on the public map (new, hot or public) and its maker is on this trip: the globe marks on the stop card, plan chip, Photos sheet and pin, which the app shows to the trip's people only. False for OSM places and on other people's trips with the spot (Shahin, 2026-11-30)"
           },
           "spotHidden": {
             "type": "boolean",
@@ -7363,7 +7402,7 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Tripinly pin style"
           },
           "isNew": {
             "type": "boolean",
@@ -7727,7 +7766,7 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Tripinly pin style"
           },
           "isNew": {
             "type": "boolean",
@@ -8024,35 +8063,26 @@
               "noticed",
               "almost",
               "hot",
-              "off",
+              "public",
               "hidden"
             ],
-            "description": "The spot's state as a word, never a number: private (never shared, or Public off), new (on the map, no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot, off (left the map), hidden (after reports)"
+            "description": "The spot's state as a word, never a number: private (never shared, or Public off), new (promoted on the map for its days; no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot, public (after its days, below its bar: still on the map, ranked by flames among all places; was off, 2026-12-04), hidden (after reports)"
           },
           "isPublic": {
             "type": "boolean",
-            "description": "Public is on: the spot is on the map (new or hot), or off it until it has enough flames again (it comes back on its own). Edit spot shows the switch on"
+            "description": "Public is on: the spot is on the map, new, hot or public (2026-12-04). Edit spot shows the switch on"
           },
           "canPublish": {
             "type": "boolean",
-            "description": "Public can be switched on: any private spot. With days left it goes on the map new (or hot with enough flames); with its days over (daysLeft 0) it goes back hot with enough flames, else public but off the map until it has them. Subject to GET /me spotShareWaitDays unless sharedBefore"
+            "description": "Public can be switched on: any private spot. With days left it goes on the map new (or hot with enough flames); with its days over (daysLeft 0) it goes back hot with enough flames, else public. Subject to GET /me spotShareWaitDays unless sharedBefore"
           },
           "sharedBefore": {
             "type": "boolean",
             "description": "It was on the map before (its days started). The first week of a new account (GET /me spotShareWaitDays) does not hold it back, so it can go back on the map"
           },
-          "offReason": {
-            "type": "string",
-            "enum": [
-              "trial_ended",
-              "lost_flames"
-            ],
-            "nullable": true,
-            "description": "Off the map: \"Off the map. It didn’t get enough flames.\" (trial_ended) or \"Off the map. It no longer has enough flames.\" (lost_flames); null otherwise"
-          },
           "editableFields": {
             "type": "array",
-            "description": "What Edit spot may change: everything while private, new or off the map; only the description once hot; nothing while hidden",
+            "description": "What Edit spot may change: everything while private, new or public; only the description once hot; nothing while hidden",
             "items": {
               "type": "string",
               "enum": [
@@ -8080,7 +8110,7 @@
           "daysLeft": {
             "type": "number",
             "nullable": true,
-            "description": "Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 (\"New on the map · 9 days left\"); private after Public off, what is left, 0 once they are over (Public on then puts it back hot with enough flames, else off the map until it has them); null otherwise (never shared, hot, off the map, hidden)"
+            "description": "Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 (\"New on the map · 9 days left\"); private after Public off, what is left, 0 once they are over (Public on then puts it back hot with enough flames, else public); null otherwise (never shared, hot, public, hidden)"
           },
           "madeAt": {
             "type": "string",
@@ -8102,7 +8132,6 @@
           "isPublic",
           "canPublish",
           "sharedBefore",
-          "offReason",
           "editableFields",
           "hiddenReason",
           "appealStatus",
@@ -8133,7 +8162,7 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Tripinly pin style"
           },
           "isNew": {
             "type": "boolean",
@@ -8262,7 +8291,7 @@
           },
           "addedBy": {
             "nullable": true,
-            "description": "Who made this custom spot, credited as 'Spot by': set while it is on the map (new or hot) or in one of their public trips, never for someone with a block either way or a suspended account. Null for OSM places",
+            "description": "Who made this custom spot, credited as 'Spot by': set while it is on the map (new, hot or public) or in one of their public trips, never for someone with a block either way or a suspended account. Null for OSM places",
             "type": "object",
             "allOf": [
               {
@@ -8445,7 +8474,7 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Tripinly pin style"
           },
           "isNew": {
             "type": "boolean",
@@ -8515,7 +8544,7 @@
           },
           "isMine": {
             "type": "boolean",
-            "description": "One of the caller's own spots, in any state (private, off the map or hidden too) and whatever its name: \"You already have this spot\". Listed first"
+            "description": "One of the caller's own spots, in any state (private or hidden too) and whatever its name: \"You already have this spot\". Listed first"
           },
           "isSpot": {
             "type": "boolean",
@@ -8523,7 +8552,7 @@
           },
           "addedBy": {
             "nullable": true,
-            "description": "Who made this spot, credited as 'Spot by': set for a spot on the map (new or hot) while the maker's account is active; null for OSM places and for one of mine off the map",
+            "description": "Who made this spot, credited as 'Spot by': set for a spot on the map (new, hot or public) while the maker's account is active; null for OSM places and for a private one",
             "type": "object",
             "allOf": [
               {
@@ -8572,7 +8601,7 @@
         "type": "object",
         "properties": {
           "matches": {
-            "description": "Within APP_SPOT_NEARBY_CHECK_METERS, at most APP_SPOT_NEARBY_CHECK_MAX (default 15): your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's spot off the map, nor one by someone with a block with you. Empty: no sheet, make the spot",
+            "description": "Within APP_SPOT_NEARBY_CHECK_METERS, at most APP_SPOT_NEARBY_CHECK_MAX (default 15): your own spots in any state and with any name first (isMine), then OSM places and spots on the map with a similar name, nearest first. Never someone else's private spot, nor one by someone with a block with you. Empty: no sheet, make the spot",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SimilarSpotDto"
@@ -8605,12 +8634,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "description": "While private, new or off the map. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it"
+            "description": "While private, new or public. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it"
           },
           "category": {
             "type": "string",
             "example": "viewpoint",
-            "description": "A key from app-config `placeKinds`; while private, new or off the map"
+            "description": "A key from app-config `placeKinds`; while private, new or public"
           },
           "description": {
             "type": "string",
@@ -8650,7 +8679,7 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Tripinly pin style"
           },
           "isNew": {
             "type": "boolean",
@@ -8737,6 +8766,10 @@
           "moreTrips": {
             "type": "boolean",
             "description": "More of those trips hold it (\"in Bb and more\"); false when tripTitle is null"
+          },
+          "isHot": {
+            "type": "boolean",
+            "description": "A hot spot (at its bar): the line on anyone's profile says \"Hot spot\"; false for new and public ones (isNew tells new apart)"
           }
         },
         "required": [
@@ -8759,7 +8792,8 @@
           "mySpot",
           "madeAt",
           "tripTitle",
-          "moreTrips"
+          "moreTrips",
+          "isHot"
         ]
       },
       "ProfileSpotPageDto": {
@@ -8784,6 +8818,21 @@
           "items",
           "nextCursor",
           "attribution"
+        ]
+      },
+      "MySpotPinsDto": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "description": "My spots in the view, most flames first, at most APP_MAP_MAX_PINS. hotCount counts flames from others, also on a private spot.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaceItemDto"
+            }
+          }
+        },
+        "required": [
+          "places"
         ]
       },
       "CreateMarkerDto": {
@@ -9452,7 +9501,7 @@
           },
           "isTripinly": {
             "type": "boolean",
-            "description": "A Tripinly place: a custom spot on the map (new or hot), or an OSM place with flames. Show the Tripinly pin style"
+            "description": "A Tripinly place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Tripinly pin style"
           },
           "isNew": {
             "type": "boolean",
@@ -10005,7 +10054,7 @@
               "spot_noticed",
               "spot_almost_hot",
               "spot_hot",
-              "spot_left_map",
+              "spot_days_over",
               "spot_hidden",
               "appeal_decided",
               "trip_made_public"

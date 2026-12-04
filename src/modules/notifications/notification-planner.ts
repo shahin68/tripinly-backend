@@ -516,7 +516,7 @@ export class NotificationPlanner {
     if (
       place.source === 'user' &&
       input.actorId &&
-      (place.mapState === 'spark' || place.mapState === 'off_map')
+      (place.mapState === 'spark' || place.mapState === 'public')
     ) {
       const bar = effectiveBar(
         place.hotBar,
@@ -531,9 +531,10 @@ export class NotificationPlanner {
   }
 
   /**
-   * A custom spot's move on the map, to its maker: on the map, hot, off the
-   * map (as a new spot or a hot one), hidden after reports. Going private, a restore (the appeal's answer says it) and a
-   * deleted spot tell nobody.
+   * A custom spot's move on the map, to its maker: on the map, hot, its 14
+   * promoted days over (it stays public, ranked by flames), hidden after
+   * reports. Going private, a hot spot settling back to public, a restore (the
+   * appeal's answer says it) and a deleted spot tell nobody.
    */
   private async spotChanged(
     input: Extract<PlanInput, { kind: 'spot_changed' }>,
@@ -542,9 +543,6 @@ export class NotificationPlanner {
     if (!type) return;
     return this.spotNotice(input.makerId, input.placeId, type, {
       ...(type === 'spot_hidden' && { reason: input.reason }),
-      ...(type === 'spot_left_map' && {
-        leftFrom: input.from === 'hot' ? 'hot' : 'spark',
-      }),
     });
   }
 
@@ -558,7 +556,7 @@ export class NotificationPlanner {
     recipientId: string,
     placeId: string,
     type: SpotNoticeType,
-    extra: Pick<SpotPayload, 'leftFrom' | 'reason'> = {},
+    extra: Pick<SpotPayload, 'reason'> = {},
   ): Promise<void> {
     const [place, recipient] = await Promise.all([
       this.prisma.place.findUnique({
@@ -999,16 +997,16 @@ function likesKey(targetType: string, targetId: string): string {
 
 /**
  * The maker's notice for a move of their spot, or none: hidden after reports;
- * nothing for a restore (the appeal's answer says it); hot; off the map (not
- * when the maker made it public again with too few flames, they did that
- * themselves); on the map from private. Nothing for being turned private,
+ * nothing for a restore (the appeal's answer says it); hot; a new spot's
+ * days over, still public (2026-12-04; a hot spot losing flames stays on the
+ * map and tells nobody); on the map from private. Nothing for being turned private,
  * deleted, or a hot spot new again in its first days.
  */
 export function spotNoticeFor(from: string, to: string): SpotNoticeType | null {
   if (to === 'hidden') return 'spot_hidden';
   if (from === 'hidden') return null;
   if (to === 'hot') return 'spot_hot';
-  if (to === 'off_map') return from === 'private' ? null : 'spot_left_map';
+  if (to === 'public') return from === 'spark' ? 'spot_days_over' : null;
   if (to === 'spark' && from === 'private') return 'spot_on_map';
   return null;
 }

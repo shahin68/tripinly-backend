@@ -132,7 +132,7 @@
   },
   "spot_on_map": {
     "title": "A helyed felkerült a térképre",
-    "body": "{place} a térképen van. A lángok tartják ott."
+    "body": "{place} a térképen van. A lángokkal előrébb kerül."
   },
   "spot_noticed": {
     "title": "A helyedet észrevették",
@@ -146,11 +146,9 @@
     "title": "A helyed hot spot lett a térképen",
     "body": "{place} mostantól hot spot. Remek felfedezés!"
   },
-  "spot_left_map": {
-    "title_spark": "{place} lekerül a térképről",
-    "body_spark": "Hamarosan eltűnik a térképről. Oszd meg az utad, hogy lángokat gyűjts.",
-    "title_hot": "{place} kihűl",
-    "body_hot": "Hamarosan eltűnik a térképről. Oszd meg az utad, hogy újra hot spot legyen."
+  "spot_days_over": {
+    "title": "{place} már nem új a térképen",
+    "body": "Nyilvános marad. A térképen a több lánggal rendelkező helyek látszanak először: oszd meg az utad, hogy lángokat gyűjts."
   },
   "spot_hidden": {
     "title": "A helyedet bejelentések után elrejtettük",

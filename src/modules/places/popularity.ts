@@ -12,7 +12,7 @@ export const PUBLIC_STOP_WHERE = {
  * A place's popularity is its flames (E1). An OSM place counts all of them. A
  * custom spot never counts its maker's own flame, counts nothing while hidden
  * (the flames stay stored, so a restore is exact), and otherwise counts while it
- * is new, hot or off the map, or while a visible stop of a public, visible
+ * is new, hot or public, or while a visible stop of a public, visible
  * trip has it; a spot only in private trips stays out of every public list.
  */
 const POPULARITY_OF = (placeId: Prisma.Sql) => Prisma.sql`
@@ -20,7 +20,7 @@ const POPULARITY_OF = (placeId: Prisma.Sql) => Prisma.sql`
     WHEN p.source = 'osm' THEN
       (SELECT count(*) FROM likes l WHERE l."targetType" = 'place' AND l."targetId" = p.id)
     WHEN p."mapState" = 'hidden' THEN 0
-    WHEN p."mapState" IN ('spark', 'hot', 'off_map') OR EXISTS (
+    WHEN p."mapState" IN ('spark', 'hot', 'public') OR EXISTS (
       SELECT 1 FROM markers m JOIN trips t ON t.id = m."tripId"
       WHERE m."placeId" = p.id AND m."hiddenAt" IS NULL
         AND t.visibility = 'public' AND t."hiddenAt" IS NULL)

@@ -34,7 +34,7 @@ export const DomainEvents = {
   /** A place marked or unmarked hot; realtime sends it at once (see 05-realtime). */
   PLACE_HOT_CHANGED: 'place.hot_changed',
   /**
-   * A custom spot moved on the public map (new, hot, off the map, private,
+   * A custom spot moved on the public map (new, hot, public, private,
    * hidden, or deleted); data SpotChange. Realtime sends it to every trip with
    * a stop there and to its maker; notifications tell the maker.
    */

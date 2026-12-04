@@ -6,18 +6,22 @@ import type { PlaceMapState } from '../../generated/prisma/client';
  * unit-tested as a table. SpotStateService applies them.
  */
 
-/** States in which a spot is listed: on the map, in search and on profiles. */
+/**
+ * States in which a spot is public: listed on the map (ranked: hot first, then
+ * new, then public ones among all places by flames), in search and on
+ * profiles, and its flames count (Shahin, 2026-12-04: nothing leaves the map by
+ * itself).
+ */
 export const LISTED_STATES = [
   'spark',
   'hot',
+  'public',
 ] as const satisfies PlaceMapState[];
 
-/** States in which a spot's flames count (and it can come back), wherever its stops are. */
-export const COUNTED_STATES = [
-  'spark',
-  'hot',
-  'off_map',
-] as const satisfies PlaceMapState[];
+/** A spot in a listed state: on the public map. */
+export function isListed(state: string | null | undefined): boolean {
+  return LISTED_STATES.some((listed) => listed === state);
+}
 
 /** The bar a spot needs: the lower of the bar it was made with and today's, so a change never makes it harder. */
 export function effectiveBar(hotBar: number | null, todaysBar: number): number {
@@ -27,9 +31,8 @@ export function effectiveBar(hotBar: number | null, todaysBar: number): number {
 /**
  * Where a flame change (or a bar change) takes a spot (Shahin, 2026-12-04): at
  * the bar it is hot; below it, a spot in its first days on the map
- * ([inDays]) stays on as new, and after them it leaves the map, coming back
- * on its own once it has the flames again. Private and hidden spots don't
- * move.
+ * ([inDays]) is new again, and after them it is public, still on the map,
+ * ranked by its flames. Private and hidden spots don't move.
  */
 export function stateAfterFlames(
   state: PlaceMapState,
@@ -37,15 +40,15 @@ export function stateAfterFlames(
   bar: number,
   inDays: boolean,
 ): PlaceMapState {
-  if (state !== 'spark' && state !== 'hot' && state !== 'off_map') return state;
+  if (state !== 'spark' && state !== 'hot' && state !== 'public') return state;
   if (flames >= bar) return 'hot';
-  if (state === 'hot') return inDays ? 'spark' : 'off_map';
+  if (state === 'hot') return inDays ? 'spark' : 'public';
   return state;
 }
 
-/** Where a new spot goes when its days are over. */
+/** Where a new spot goes when its days are over: hot, or public, still on the map. */
 export function stateAfterTrial(flames: number, bar: number): PlaceMapState {
-  return flames >= bar ? 'hot' : 'off_map';
+  return flames >= bar ? 'hot' : 'public';
 }
 
 /** Where a spot goes when it is put on the map (first time or again) while it has days left: new, or hot at once with enough flames. */
@@ -77,7 +80,7 @@ export function shareWaitDays(
 
 /** The word for a spot's state on its maker's profile. */
 export type SpotStateWord =
-  'private' | 'new' | 'noticed' | 'almost' | 'hot' | 'off' | 'hidden';
+  'private' | 'new' | 'noticed' | 'almost' | 'hot' | 'public' | 'hidden';
 
 export function stateWord(
   state: PlaceMapState,
@@ -89,8 +92,8 @@ export function stateWord(
       return 'private';
     case 'hot':
       return 'hot';
-    case 'off_map':
-      return 'off';
+    case 'public':
+      return 'public';
     case 'hidden':
       return 'hidden';
     case 'spark':
@@ -99,14 +102,14 @@ export function stateWord(
   }
 }
 
-/** Fields a maker may change in Edit spot: everything while private, new or off the map; once hot only the description. */
+/** Fields a maker may change in Edit spot: everything while private, new or public; once hot only the description. */
 export type EditableField = 'name' | 'category' | 'description';
 
 export function editableFields(state: PlaceMapState): EditableField[] {
   switch (state) {
     case 'private':
     case 'spark':
-    case 'off_map':
+    case 'public':
       return ['name', 'category', 'description'];
     case 'hot':
       return ['description'];

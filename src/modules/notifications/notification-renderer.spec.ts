@@ -359,21 +359,9 @@ describe('NotificationRenderer', () => {
       title: 'Your spot is getting hot',
       body: 'Benchie is one flame away from being a hot spot.',
     });
-    expect(
-      renderer.text(
-        spot('spot_left_map', { leftFrom: 'spark' }),
-        context,
-        'en',
-      ),
-    ).toEqual({
-      title: 'Benchie is leaving the map',
-      body: 'It leaves the map shortly. Share your trip to gather flames.',
-    });
-    expect(
-      renderer.text(spot('spot_left_map', { leftFrom: 'hot' }), context, 'en'),
-    ).toEqual({
-      title: 'Benchie is cooling down',
-      body: 'It leaves the map shortly. Share your trip to make it hot again.',
+    expect(renderer.text(spot('spot_days_over', {}), context, 'en')).toEqual({
+      title: 'Benchie is no longer new on the map',
+      body: 'It stays public. On the map, spots with more flames show first: share your trip to gather them.',
     });
     expect(renderer.deepLink(spot('spot_hidden', {}), context)).toBe(
       'tripinly://places/p',
@@ -385,13 +373,9 @@ describe('NotificationRenderer', () => {
         'spot_almost_hot',
         'spot_hot',
         'spot_hidden',
-        'spot_left_map',
+        'spot_days_over',
       ] as const) {
-        const text = renderer.text(
-          spot(type, { leftFrom: 'hot' }),
-          context,
-          lang,
-        );
+        const text = renderer.text(spot(type, {}), context, lang);
         expect(text.title).not.toContain('push.');
         expect(text.body).not.toContain('push.');
       }

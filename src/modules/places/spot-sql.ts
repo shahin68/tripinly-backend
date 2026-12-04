@@ -2,11 +2,11 @@ import { Prisma } from '../../generated/prisma/client';
 
 /**
  * SQL over `places p` for what the public sees (02-domain-rules.md, "Custom
- * spots on the map"): OSM places, and custom spots while they are new or hot
- * on the map and their maker's account is active. A spot only in trips, off the
- * map or hidden is never listed, whatever its flames.
+ * spots on the map"): OSM places, and custom spots while they are new, hot or public
+ * on the map and their maker's account is active. A private spot (only in trips)
+ * or a hidden one is never listed, whatever its flames.
  */
-export const LISTED = Prisma.sql`(p.source = 'osm' OR (p."mapState" IN ('spark', 'hot')
+export const LISTED = Prisma.sql`(p.source = 'osm' OR (p."mapState" IN ('spark', 'hot', 'public')
   AND EXISTS (SELECT 1 FROM users maker WHERE maker.id = p."createdById" AND maker.status = 'active')))`;
 
 /** A hot spot: an OSM place at the bar, or a custom spot whose state is hot (its own bar decided it). */

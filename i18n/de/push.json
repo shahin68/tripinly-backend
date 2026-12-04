@@ -132,7 +132,7 @@
   },
   "spot_on_map": {
     "title": "Dein Spot ist auf der Karte",
-    "body": "{place} ist auf der Karte. Flammen halten ihn dort."
+    "body": "{place} ist auf der Karte. Mit Flammen erscheint er zuerst."
   },
   "spot_noticed": {
     "title": "Dein Spot wird entdeckt",
@@ -146,11 +146,9 @@
     "title": "Dein Spot ist ein Hot Spot auf der Karte",
     "body": "{place} ist jetzt ein Hot Spot. Toller Fund!"
   },
-  "spot_left_map": {
-    "title_spark": "{place} verlässt die Karte",
-    "body_spark": "Er verschwindet gleich von der Karte. Teile deine Reise, um Flammen zu sammeln.",
-    "title_hot": "{place} kühlt ab",
-    "body_hot": "Er verschwindet gleich von der Karte. Teile deine Reise, damit er wieder heiß wird."
+  "spot_days_over": {
+    "title": "{place} ist nicht mehr neu auf der Karte",
+    "body": "Er bleibt öffentlich. Auf der Karte erscheinen Spots mit mehr Flammen zuerst: Teile deine Reise, um welche zu sammeln."
   },
   "spot_hidden": {
     "title": "Dein Spot wurde nach Meldungen ausgeblendet",

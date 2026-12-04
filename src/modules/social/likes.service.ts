@@ -122,7 +122,7 @@ export class LikesService {
         let spotChanges: SpotChange[] = [];
         if (changed && target.placeId) {
           await recomputePopularity(tx, [target.placeId]);
-          // A custom spot at its bar becomes hot; a hot one below it leaves the map at once.
+          // A custom spot at its bar becomes hot; a hot one below it is new again in its days, else public.
           spotChanges = await this.spots.afterFlames(tx, [target.placeId]);
         }
         return {

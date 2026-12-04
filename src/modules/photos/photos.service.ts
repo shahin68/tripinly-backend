@@ -94,7 +94,7 @@ export class PhotosService {
         SELECT p.id FROM markers m JOIN places p ON p.id = m."placeId"
         WHERE m.id = ${markerId}::uuid AND m."createdById" = ${userId}::uuid
           AND p.source = 'user' AND p."createdById" = ${userId}::uuid
-          AND p."mapState" IN ('spark', 'hot', 'off_map')
+          AND p."mapState" IN ('spark', 'hot', 'public')
         FOR UPDATE OF p`;
       const count = await tx.photo.count({
         where: spot

@@ -177,6 +177,7 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_PIN_LARGE_MIN_PROMINENCE`  | 95      | 0–100     | ✓   | Prominence from which a pin is largest                                                |
 | `APP_PIN_MEDIUM_MIN_PROMINENCE` | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                                           |
 | `APP_MAP_MAX_PINS`              | 150     | 20–1000   | ✓   | Most place pins on the map at once                                                    |
+| `APP_MAP_NEW_SPOT_SHARE`        | 33      | 0–100     |     | Per cent of the pins new spots may take below zoom 14 (closer: all show)              |
 | `APP_PHOTO_PIN_MIN_PROMINENCE`  | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                              |
 | `APP_MAP_MAX_PHOTO_PINS`        | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                 |
 | `APP_PIN_DOT_BELOW_ZOOM`        | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                  |
@@ -222,7 +223,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `REVENUECAT_API_KEY` 🔑                | unset                           | the same key as on the api            | Account deletion deletes the RevenueCat customer                                                                                                         |
 | `NOTIFICATION_REPEAT_COOLDOWN_SECONDS` | 5                               | 0–300                                 | The same notification again from the same person within this time is dropped (0 = off)                                                                   |
 | `APP_NOTIFICATION_MILESTONES`          | `5,25,100,500,1000,5000`        | ascending counts, up to 20            | The like and flame counts that push, once each; other likes show only in the notification center                                                         |
-| `APP_SPOT_PUSH_COOLDOWN_DAYS`          | 14                              | 1–90                                  | A spot push ("getting hot", "hot spot", "off the map") goes out at most once per spot and kind in this time; a repeat only updates its row in the center |
+| `APP_SPOT_PUSH_COOLDOWN_DAYS`          | 14                              | 1–90                                  | A spot push ("getting hot", "hot spot", "no longer new") goes out at most once per spot and kind in this time; a repeat only updates its row in the center |
 | `APP_SPOT_TRIAL_DAYS`                  | 14                              | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                         |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`         | 5                               | 1–100000                              | The same value as on the api: the 15-minute check and the flame pushes use the bar                                                                       |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`          | 24                              | 1–168                                 | The same value as on the api: the 15-minute check clears old shares from the hidden cap's window                                                         |
@@ -405,10 +406,11 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    applies to spots shared after it.
 4. **The bar.** When it reaches the bar (`APP_PLACE_RANK_MIN_HOT_COUNT`, or the bar it was made with if that was
    lower) it becomes a **hot spot**. Within its days a hot spot below the bar is new again.
-5. **After its days, flames decide.** At the bar it is on the map; below it, it is off the map, still public and still
-   collecting flames, and comes back by itself at the bar (it can flicker off and on). It stays in every trip that has
-   it, and with no trip left it stays too: only Delete spot removes a spot. There is no Retry (removed 2026-12-04). The maker can take it off
-   (back to private) any time, and Public on after its days makes it public again: hot at the bar, else off the map.
+5. **After its days it stays public** (2026-12-04). At the bar it is a hot spot; below it, it is public: still on the
+   map, ranked by flames among all places into the pin cap. Below zoom 14 new spots take at most `APP_MAP_NEW_SPOT_SHARE`
+   per cent of the pins; zooming in shows more. Nothing leaves the map by itself. It stays in every trip that has
+   it, and with no trip left it stays too: only Delete spot removes a spot. There is no Retry. The maker can take it off
+   (back to private) any time, and Public on after its days makes it public again: hot at the bar, else public.
 6. **Reports.** Reports count only from accounts older than `APP_REPORT_MIN_ACCOUNT_DAYS`. At
    `APP_MAP_REPORTS_TO_HIDE` counted reports (or `APP_MAP_SEVERE_REPORTS_TO_HIDE` severe ones) a spot or photo is
    hidden and its maker gets a strike. `APP_MAP_STRIKES_TO_SUSPEND` strikes within `APP_MAP_STRIKE_EXPIRY_DAYS`, or a
@@ -417,8 +419,8 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    screen (up to `APP_APPEAL_MAX_CHARS`). An admin restores or upholds it on `/v1/admin/appeals`; the answer arrives as a
    row in the notification center (a suspended person gets an email).
 
-**Pushes** to the maker: "Your spot is getting hot", "Your spot is a hot spot on the map", and "<name> is leaving the map"
-or "<name> is cooling down" (only after its days). Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
+**Pushes** to the maker: "Your spot is getting hot", "Your spot is a hot spot on the map", and "<name> is no longer new
+on the map" (when its days end below the bar; it stays public). Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
 rest (on the map, noticed, hidden, appeal answer) are center only.
 
 **The worker's check** (`spots` queue, cron `*/15 * * * *`, starts with the worker, nothing to switch on) runs every

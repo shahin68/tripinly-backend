@@ -406,12 +406,12 @@ enum OsmType {
 enum PlaceMapState {
   /// Only in its trips (never shared, or taken off the map by its maker).
   private
-  /// New on the map for APP_SPOT_TRIAL_DAYS ("spark" is only the code name).
+  /// New on the map for APP_SPOT_TRIAL_DAYS ("spark" is only the code name): promoted whatever its flames.
   spark
-  /// Reached its bar; stays while it keeps it.
+  /// At its bar: ranked first on the map.
   hot
-  /// Left the map below the bar; stays in its trips, deleted once none has it.
-  off_map
+  /// On the map after its days, below its bar: listed, ranked by flames among all places (2026-12-04; was off_map).
+  public
   /// Hidden after reports until its review or appeal is over.
   hidden
 }
@@ -463,8 +463,6 @@ model Place {
   description      String?
   /// When it first went on the public map.
   wentPublicAt     DateTime?
-  /// Off the map: whether it left as a new spot (spark, its days ended) or a hot one (lost its flames).
-  leftMapFrom      PlaceMapState?
   /// Hidden after reports: when, why, and the state an appeal restores.
   hiddenAt         DateTime?
   hiddenReason     ReportReason?
@@ -492,7 +490,7 @@ model Place {
   @@index([category])
   @@index([brandId])
   @@index([mapState, sparkUntil])
-  @@index([location], map: "places_location_listed_spots_idx", type: Gist, where: raw("(\"mapState\" = ANY (ARRAY['spark'::\"PlaceMapState\", 'hot'::\"PlaceMapState\"]))"))
+  @@index([location], map: "places_location_listed_spots_idx", type: Gist, where: raw("(\"mapState\" = ANY (ARRAY['spark'::\"PlaceMapState\", 'hot'::\"PlaceMapState\", 'public'::\"PlaceMapState\"]))"))
   @@map("places")
 }
 
@@ -889,7 +887,7 @@ enum NotificationType {
   spot_noticed
   spot_almost_hot
   spot_hot
-  spot_left_map
+  spot_days_over
   spot_hidden
   appeal_decided
   trip_made_public

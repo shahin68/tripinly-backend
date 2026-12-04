@@ -10,6 +10,7 @@ import {
 import { RealtimePublisher } from './realtime.publisher';
 import type { SpotChange } from '../places/spot-state.service';
 import { type RealtimeMessage, UserEvents } from './realtime.rooms';
+import { isListed } from '../places/spot-rules';
 
 /** Trip-room events that go out with the service's data as is. */
 const PASS_THROUGH = [
@@ -120,7 +121,7 @@ export class RealtimeListener {
   onPlaceStateChanged(event: DomainEvent<SpotChange>): Promise<void> {
     return this.safely(event, async () => {
       const { placeId, makerId, to, flames } = event.data;
-      const onMap = to === 'spark' || to === 'hot';
+      const onMap = isListed(to);
       const stops = await this.prisma.marker.findMany({
         where: { placeId, hiddenAt: null },
         select: { tripId: true },
@@ -204,7 +205,7 @@ export class RealtimeListener {
         at: event.at,
         data: {
           placeId,
-          onMap: place.mapState === 'spark' || place.mapState === 'hot',
+          onMap: isListed(place.mapState),
           isNew: place.mapState === 'spark',
           mapState: place.mapState,
         },

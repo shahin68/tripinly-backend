@@ -11,6 +11,7 @@ import { TripAccessService } from '../trips/trip-access.service';
 import { normalizePlaceName } from './normalize-name';
 import { PUBLIC_STOP_WHERE } from './popularity';
 import { LISTED, notBlockedMaker } from './spot-sql';
+import { isListed } from './spot-rules';
 
 type Tx = Prisma.TransactionClient;
 
@@ -134,14 +135,14 @@ export class PlaceMatchingService {
   }
 
   /**
-   * OSM places are public, and so are custom spots on the map (new or hot)
+   * OSM places are public, and so are custom spots on the map (new, hot or public)
    * except to someone with a block with their maker. A maker always sees their
-   * own. Any other custom spot (private, off the map, hidden) only to people
+   * own. Any other custom spot (private, hidden) only to people
    * who can see a stop at it.
    */
   async isVisible(db: Tx, userId: string, place: PlaceRef): Promise<boolean> {
     if (place.source === 'osm' || place.createdById === userId) return true;
-    if (place.mapState === 'spark' || place.mapState === 'hot') {
+    if (isListed(place.mapState)) {
       if (!place.createdById) return true;
       const blocked = await BlocksService.blockedAmong(db, userId, [
         place.createdById,
