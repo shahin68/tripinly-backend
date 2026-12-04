@@ -17,10 +17,8 @@ export class SpotsProcessor extends WorkerHost {
     switch (job.name) {
       case SpotJobs.CHECK: {
         const result = await this.spots.check();
-        if (result.changed > 0 || result.deleted > 0) {
-          this.logger.log(
-            `Spot check: ${result.changed} changed, ${result.deleted} deleted`,
-          );
+        if (result.changed > 0) {
+          this.logger.log(`Spot check: ${result.changed} changed`);
         }
         return result;
       }

@@ -29,8 +29,8 @@ import {
 export interface RenderContext {
   actors: Map<string, UserSummaryDto>;
   trips: Map<string, { id: string; title: string; visibility: string }>;
-  /** Custom spots of spot notices, by place id: whether the maker can Retry it now, and its image. */
-  spots: Map<string, { canRetrial: boolean; coverThumbUrl: string | null }>;
+  /** Custom spots of spot notices, by place id: its image. */
+  spots: Map<string, { coverThumbUrl: string | null }>;
 }
 
 const SPOT_TYPE_SET: ReadonlySet<string> = new Set(SPOT_TYPES);
@@ -96,16 +96,13 @@ export class NotificationRenderer {
       spotIds.size
         ? this.prisma.place.findMany({
             where: { id: { in: [...spotIds] } },
-            select: { id: true, mapState: true, retrialsUsed: true },
+            select: { id: true },
           })
         : [],
       spotIds.size && recipientId
         ? this.covers.coversOf(recipientId, [...spotIds])
         : new Map<string, PlaceCover>(),
     ]);
-    const maxRetrials = this.config.get('APP_SPOT_MAX_RETRIALS', {
-      infer: true,
-    });
     return {
       actors: new Map(
         actors.map((user) => [user.id, toUserSummary(user, this.storage)]),
@@ -115,8 +112,6 @@ export class NotificationRenderer {
         spots.map((spot) => [
           spot.id,
           {
-            canRetrial:
-              spot.mapState === 'off_map' && spot.retrialsUsed < maxRetrials,
             coverThumbUrl: covers.get(spot.id)?.thumbUrl ?? null,
           },
         ]),
@@ -297,13 +292,9 @@ export class NotificationRenderer {
         const payload = row.payload as unknown as SpotPayload;
         const spot = { ...args, place: payload.placeName };
         const from = payload.leftFrom ?? 'spark';
-        // While its Retry is left, the text says so (Shahin, 2026-11-30).
-        const retry = context.spots.get(payload.placeId)?.canRetrial
-          ? '_retry'
-          : '';
         return {
           title: this.t(`push.spot_left_map.title_${from}`, lang, spot),
-          body: this.t(`push.spot_left_map.body_${from}${retry}`, lang, spot),
+          body: this.t(`push.spot_left_map.body_${from}`, lang, spot),
         };
       }
       case 'appeal_decided': {

@@ -63,7 +63,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'Put my spot on the map (Public on)',
     description:
-      'A private spot of mine goes on the map, new for APP_SPOT_TRIAL_DAYS days (hot at once with enough flames). For a spot off the map this is its Retry. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 RETRIAL_USED off the map with no Retry left; 404 for a spot not mine. Answers the spot with mySpot.',
+      'A private spot of mine goes public: new on the map for what is left of its APP_SPOT_TRIAL_DAYS days (counted from its first share, never restarting), hot at once with enough flames; with its days over, hot with enough flames, else off the map until it has them. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 404 for a spot not mine. Answers the spot with mySpot.',
   })
   @ApiOkResponse({ type: PlaceDetailDto })
   publish(
@@ -73,22 +73,6 @@ export class SpotsController {
     @I18nLang() lang: string,
   ): Promise<PlaceDetailDto> {
     return this.spots.publish(user.id, id, body.confirmed ?? false, lang);
-  }
-
-  @Post('places/:id/retrial')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Retry: my spot back on the map, once',
-    description:
-      'Only for my spot off the map with its Retry left (mySpot.canRetrial): new on the map again for APP_SPOT_TRIAL_DAYS days, flames kept, no similar-spot check, counts toward the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN). 409 RETRIAL_USED when it was used or the spot is not off the map. Sends no "on the map" notice.',
-  })
-  @ApiOkResponse({ type: PlaceDetailDto })
-  retrial(
-    @CurrentUser() user: AuthUser,
-    @Param() { id }: IdParamDto,
-    @I18nLang() lang: string,
-  ): Promise<PlaceDetailDto> {
-    return this.spots.retrial(user.id, id, lang);
   }
 
   @Patch('places/:id')
@@ -126,7 +110,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'My spots (Profile, Spots)',
     description:
-      'Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then off the map, then private, most flames first in each, each with mySpot: its state word, Retry and Appeal.',
+      'Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then off the map, then private, most flames first in each, each with mySpot: its state word and Appeal.',
   })
   @ApiOkResponse({ type: ProfileSpotPageDto })
   mine(

@@ -60,7 +60,7 @@ const SPOT_GROUP_STEP = 1_000_000_000;
 
 /**
  * A custom spot's own endpoints (02-domain-rules.md, "Custom spots on the
- * map"): the similar-spot check, Public on and off, Retry, Edit spot, the
+ * map"): the similar-spot check, Public on and off, Edit spot, the
  * trips that have it and the Profile's Spots. Moves on the map go through
  * SpotStateService.
  */
@@ -189,8 +189,8 @@ export class SpotsService {
 
   /**
    * Public on (POST /places/{id}/publish): the similar-spot check unless
-   * confirmed, then the share limits. For a spot off the map this is its
-   * Retry.
+   * confirmed, then the share limits. Only a private spot; after its days it
+   * comes back hot at its bar, else off the map.
    */
   async publish(
     userId: string,
@@ -200,22 +200,6 @@ export class SpotsService {
   ): Promise<PlaceDetailDto> {
     const result = await this.prisma.$transaction((tx) =>
       this.spots.publish(tx, userId, placeId, { confirmed }),
-    );
-    await this.settle(userId, placeId, result, lang);
-    return this.places.get(userId, placeId, lang);
-  }
-
-  /** Retry (POST /places/{id}/retrial): once per spot, no similar-spot check, counts toward the limits. */
-  async retrial(
-    userId: string,
-    placeId: string,
-    lang: string,
-  ): Promise<PlaceDetailDto> {
-    const result = await this.prisma.$transaction((tx) =>
-      this.spots.publish(tx, userId, placeId, {
-        confirmed: true,
-        retrial: true,
-      }),
     );
     await this.settle(userId, placeId, result, lang);
     return this.places.get(userId, placeId, lang);
@@ -469,7 +453,6 @@ export class SpotsService {
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & {
         createdAt: Date;
-        retrialsUsed: number;
         leftMapFrom: PlaceRow['mapState'] | null;
         hiddenReason: ReportReason | null;
         sparkUntil: Date | null;
@@ -478,7 +461,7 @@ export class SpotsService {
         listRank: bigint;
       })[]
     >`
-      SELECT ${PLACE_COLUMNS}, p."createdAt", p."retrialsUsed", p."leftMapFrom", p."hiddenReason", p."sparkUntil", p."hotBar",
+      SELECT ${PLACE_COLUMNS}, p."createdAt", p."leftMapFrom", p."hiddenReason", p."sparkUntil", p."hotBar",
         ${flames} AS flames, ${rank} AS "listRank"
       FROM places p
       WHERE p.source = 'user' AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
@@ -513,9 +496,6 @@ export class SpotsService {
     ]);
     const appealOf = new Map(appeals.map((a) => [a.targetId, a.status]));
     const bar = this.spots.bar();
-    const maxRetrials = this.config.get('APP_SPOT_MAX_RETRIALS', {
-      infer: true,
-    });
     const page = toPage(
       rows.map((row, index) => ({ row, item: items[index] })),
       limit,
@@ -533,7 +513,6 @@ export class SpotsService {
                 popularity: row.popularity,
                 flames: row.flames,
                 hotBar: row.hotBar,
-                retrialsUsed: row.retrialsUsed,
                 leftMapFrom: row.leftMapFrom ?? null,
                 hiddenReason: row.hiddenReason,
                 sparkUntil: row.sparkUntil,
@@ -541,7 +520,6 @@ export class SpotsService {
               },
               {
                 bar,
-                maxRetrials,
                 appealStatus: appealOf.get(row.id) ?? null,
                 tripTitle: trips.get(row.id)?.title ?? null,
               },
@@ -613,21 +591,8 @@ export class SpotsService {
           HttpStatus.TOO_MANY_REQUESTS,
           details,
         );
-      case 'not_allowed': {
-        const place = await this.prisma.place.findUnique({
-          where: { id: placeId },
-          select: { createdById: true, mapState: true, sparkUntil: true },
-        });
-        // Off the map, or private with its days over: the Retry is used.
-        const retryUsed =
-          place?.mapState === 'off_map' ||
-          (place?.mapState === 'private' &&
-            place.sparkUntil !== null &&
-            place.sparkUntil <= new Date());
-        return place?.createdById === userId && retryUsed
-          ? new AppException(ErrorCode.RETRIAL_USED, HttpStatus.CONFLICT)
-          : AppException.notFound();
-      }
+      case 'not_allowed':
+        return AppException.notFound();
     }
   }
 

@@ -86,8 +86,6 @@ export type PlanInput =
       makerId: string;
       from: PlaceMapState;
       to: PlaceMapState | 'deleted';
-      /** Back on the map by its maker's retry: no "on the map" notice. */
-      retrial?: boolean;
       reason?: ReportReason;
     }
   | { kind: 'appeal_decided'; appealId: string }

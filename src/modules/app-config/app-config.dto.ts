@@ -201,13 +201,6 @@ export class AppConfigDto {
   reportNoteMaxChars!: number;
 
   @ApiProperty({
-    example: 14,
-    description:
-      "A new spot's days on the map, also after a Retry (APP_SPOT_TRIAL_DAYS): the Retry dialog names them",
-  })
-  spotTrialDays!: number;
-
-  @ApiProperty({
     example: 20,
     description:
       'Most days in one trip (APP_TRIP_MAX_DAYS): the date picker greys out the days past it once a start is picked',

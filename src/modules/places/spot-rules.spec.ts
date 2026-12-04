@@ -21,18 +21,25 @@ describe('spot rules', () => {
     expect(effectiveBar(8, 5)).toBe(5);
   });
 
-  it.each<[PlaceMapState, number, number, PlaceMapState]>([
-    ['spark', 4, 5, 'spark'],
-    ['spark', 5, 5, 'hot'],
-    ['off_map', 5, 5, 'hot'],
-    ['off_map', 4, 5, 'off_map'],
-    ['hot', 5, 5, 'hot'],
-    ['hot', 4, 5, 'off_map'],
-    ['private', 9, 5, 'private'],
-    ['hidden', 9, 5, 'hidden'],
-  ])('%s with %i flames at bar %i goes %s', (state, flames, bar, to) => {
-    expect(stateAfterFlames(state, flames, bar)).toBe(to);
-  });
+  it.each<[PlaceMapState, number, number, boolean, PlaceMapState]>([
+    ['spark', 4, 5, true, 'spark'],
+    ['spark', 5, 5, true, 'hot'],
+    // In its first days a hot spot below the bar is new again, never off the map (Shahin, 2026-12-04).
+    ['hot', 4, 5, true, 'spark'],
+    ['hot', 5, 5, true, 'hot'],
+    // After them flames decide, off and back on.
+    ['hot', 4, 5, false, 'off_map'],
+    ['hot', 5, 5, false, 'hot'],
+    ['off_map', 5, 5, false, 'hot'],
+    ['off_map', 4, 5, false, 'off_map'],
+    ['private', 9, 5, false, 'private'],
+    ['hidden', 9, 5, false, 'hidden'],
+  ])(
+    '%s with %i flames at bar %i (in its days: %s) goes %s',
+    (state, flames, bar, inDays, to) => {
+      expect(stateAfterFlames(state, flames, bar, inDays)).toBe(to);
+    },
+  );
 
   it('ends a new spot’s days hot at the bar, else off the map', () => {
     expect(stateAfterTrial(5, 5)).toBe('hot');
@@ -93,7 +100,6 @@ describe('mySpotOf', () => {
     popularity: 2,
     flames: 2,
     hotBar: null as number | null,
-    retrialsUsed: 0,
     leftMapFrom: 'spark' as PlaceMapState | null,
     hiddenReason: null,
     sparkUntil: null as Date | null,
@@ -101,24 +107,18 @@ describe('mySpotOf', () => {
   };
   const options = {
     bar: 5,
-    maxRetrials: 1,
     appealStatus: null,
     tripTitle: null,
   };
 
-  it('offers the one retry off the map, and says why it left', () => {
+  it('counts an off-map spot as public, and says why it left', () => {
     expect(mySpotOf(place, options)).toMatchObject({
       state: 'off',
-      isPublic: false,
-      canPublish: true,
-      canRetrial: true,
+      isPublic: true,
+      canPublish: false,
       offReason: 'trial_ended',
     });
-    expect(
-      mySpotOf({ ...place, retrialsUsed: 1, leftMapFrom: 'hot' }, options),
-    ).toMatchObject({
-      canPublish: false,
-      canRetrial: false,
+    expect(mySpotOf({ ...place, leftMapFrom: 'hot' }, options)).toMatchObject({
       offReason: 'lost_flames',
     });
   });
@@ -167,7 +167,7 @@ describe('mySpotOf', () => {
     expect(mySpotOf({ ...place, sparkUntil }, options).daysLeft).toBeNull();
   });
 
-  it('keeps the days running while private; once over, Public on needs the Retry', () => {
+  it('keeps the days running while private; any private spot can go public again', () => {
     const now = new Date('2026-11-29T12:00:00Z');
     const hidden = { ...place, mapState: 'private' as PlaceMapState };
     const left = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -178,25 +178,6 @@ describe('mySpotOf', () => {
     expect(
       mySpotOf({ ...hidden, sparkUntil: over }, { ...options, now }),
     ).toMatchObject({ daysLeft: 0, canPublish: true });
-    expect(
-      mySpotOf(
-        { ...hidden, sparkUntil: over, retrialsUsed: 1 },
-        { ...options, now },
-      ),
-    ).toMatchObject({ daysLeft: 0, canPublish: false });
-    // At its bar it goes back hot without the Retry (Shahin, 2026-12-01: "Put back on public map").
-    expect(
-      mySpotOf(
-        { ...hidden, sparkUntil: over, retrialsUsed: 1, flames: 5 },
-        { ...options, now },
-      ),
-    ).toMatchObject({ canPublish: true });
-    expect(
-      mySpotOf(
-        { ...hidden, sparkUntil: over, retrialsUsed: 1, flames: 3, hotBar: 3 },
-        { ...options, now },
-      ),
-    ).toMatchObject({ canPublish: true });
     expect(mySpotOf(hidden, options)).toMatchObject({
       daysLeft: null,
       canPublish: true,
@@ -214,17 +195,22 @@ describe('covers', () => {
 });
 
 describe('spot notices', () => {
-  it.each<[string, string, boolean, string | null]>([
-    ['private', 'spark', false, 'spot_on_map'],
-    ['off_map', 'spark', true, null],
-    ['spark', 'hot', false, 'spot_hot'],
-    ['spark', 'off_map', false, 'spot_left_map'],
-    ['hot', 'off_map', false, 'spot_left_map'],
-    ['spark', 'hidden', false, 'spot_hidden'],
-    ['hidden', 'hot', false, null],
-    ['spark', 'private', false, null],
-    ['hot', 'deleted', false, null],
-  ])('%s → %s (retry %s) tells the maker %s', (from, to, retrial, type) => {
-    expect(spotNoticeFor(from, to, retrial)).toBe(type);
+  it.each<[string, string, string | null]>([
+    ['private', 'spark', 'spot_on_map'],
+    ['private', 'hot', 'spot_hot'],
+    // Made public again with its days over and too few flames: the maker did it, no notice.
+    ['private', 'off_map', null],
+    ['spark', 'hot', 'spot_hot'],
+    ['spark', 'off_map', 'spot_left_map'],
+    ['hot', 'off_map', 'spot_left_map'],
+    ['off_map', 'hot', 'spot_hot'],
+    // A hot spot new again in its first days.
+    ['hot', 'spark', null],
+    ['spark', 'hidden', 'spot_hidden'],
+    ['hidden', 'hot', null],
+    ['spark', 'private', null],
+    ['hot', 'deleted', null],
+  ])('%s → %s tells the maker %s', (from, to, type) => {
+    expect(spotNoticeFor(from, to)).toBe(type);
   });
 });

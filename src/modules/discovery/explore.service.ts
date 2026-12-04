@@ -127,8 +127,6 @@ export class ExploreService {
       );
     }
 
-    const topTrip = cursor.topTrip ?? topOf(trips);
-    const topSpot = cursor.topSpot ?? topOf(spots);
     const minPerKind = query.q
       ? 0
       : Math.min(
@@ -140,8 +138,6 @@ export class ExploreService {
       spots: spots as Ranked[] | null,
       limit,
       minPerKind,
-      topTrip: topTrip ?? 0,
-      topSpot: topSpot ?? 0,
     });
 
     const next: ExploreCursor = {
@@ -149,8 +145,6 @@ export class ExploreService {
       filters,
       trip: tripAt && nextPosition(tripAt, trips, mixed.usedTrips),
       spot: spotAt && nextPosition(spotAt, spots, mixed.usedSpots),
-      topTrip,
-      topSpot,
     };
     const more = [next.trip, next.spot].some(
       (at) => at !== undefined && at !== 'done',
@@ -347,10 +341,4 @@ function positionOf(
   at: KindPosition | undefined,
 ): { sort: number; id: string } | null {
   return at && typeof at === 'object' ? at : null;
-}
-
-/** A kind's top value on the first page it answered: its 0-1 scale. */
-function topOf(rows: Ranked[] | null): number | undefined {
-  if (!rows || rows.length === 0) return undefined;
-  return Math.max(...rows.map((row) => row.value));
 }

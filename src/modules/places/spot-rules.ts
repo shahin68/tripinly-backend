@@ -25,17 +25,21 @@ export function effectiveBar(hotBar: number | null, todaysBar: number): number {
 }
 
 /**
- * Where a flame change (or a bar change) takes a spot: new and off-map spots
- * become hot at the bar, a hot spot leaves the map below it at once. Private
- * and hidden spots don't move.
+ * Where a flame change (or a bar change) takes a spot (Shahin, 2026-12-04): at
+ * the bar it is hot; below it, a spot in its first days on the map
+ * ([inDays]) stays on as new, and after them it leaves the map, coming back
+ * on its own once it has the flames again. Private and hidden spots don't
+ * move.
  */
 export function stateAfterFlames(
   state: PlaceMapState,
   flames: number,
   bar: number,
+  inDays: boolean,
 ): PlaceMapState {
-  if ((state === 'spark' || state === 'off_map') && flames >= bar) return 'hot';
-  if (state === 'hot' && flames < bar) return 'off_map';
+  if (state !== 'spark' && state !== 'hot' && state !== 'off_map') return state;
+  if (flames >= bar) return 'hot';
+  if (state === 'hot') return inDays ? 'spark' : 'off_map';
   return state;
 }
 
@@ -44,7 +48,7 @@ export function stateAfterTrial(flames: number, bar: number): PlaceMapState {
   return flames >= bar ? 'hot' : 'off_map';
 }
 
-/** Where a spot goes when it is put on the map (first time, again, or a retry): new, or hot at once with enough flames. */
+/** Where a spot goes when it is put on the map (first time or again) while it has days left: new, or hot at once with enough flames. */
 export function stateWhenPublished(flames: number, bar: number): PlaceMapState {
   return flames >= bar ? 'hot' : 'spark';
 }

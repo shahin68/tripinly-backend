@@ -531,15 +531,14 @@ export class NotificationPlanner {
   }
 
   /**
-   * A custom spot's move on the map, to its maker: on the map (not after a
-   * retry), hot, off the map (as a new spot or a hot one), hidden after
-   * reports. Going private, a restore (the appeal's answer says it) and a
+   * A custom spot's move on the map, to its maker: on the map, hot, off the
+   * map (as a new spot or a hot one), hidden after reports. Going private, a restore (the appeal's answer says it) and a
    * deleted spot tell nobody.
    */
   private async spotChanged(
     input: Extract<PlanInput, { kind: 'spot_changed' }>,
   ): Promise<void> {
-    const type = spotNoticeFor(input.from, input.to, input.retrial ?? false);
+    const type = spotNoticeFor(input.from, input.to);
     if (!type) return;
     return this.spotNotice(input.makerId, input.placeId, type, {
       ...(type === 'spot_hidden' && { reason: input.reason }),
@@ -1000,19 +999,16 @@ function likesKey(targetType: string, targetId: string): string {
 
 /**
  * The maker's notice for a move of their spot, or none: hidden after reports;
- * nothing for a restore (the appeal's answer says it); hot; off the map; on
- * the map the first time (not for a retry, nor for being turned private or
- * deleted).
+ * nothing for a restore (the appeal's answer says it); hot; off the map (not
+ * when the maker made it public again with too few flames, they did that
+ * themselves); on the map from private. Nothing for being turned private,
+ * deleted, or a hot spot new again in its first days.
  */
-export function spotNoticeFor(
-  from: string,
-  to: string,
-  retrial: boolean,
-): SpotNoticeType | null {
+export function spotNoticeFor(from: string, to: string): SpotNoticeType | null {
   if (to === 'hidden') return 'spot_hidden';
   if (from === 'hidden') return null;
   if (to === 'hot') return 'spot_hot';
-  if (to === 'off_map') return 'spot_left_map';
-  if (to === 'spark' && from === 'private' && !retrial) return 'spot_on_map';
+  if (to === 'off_map') return from === 'private' ? null : 'spot_left_map';
+  if (to === 'spark' && from === 'private') return 'spot_on_map';
   return null;
 }

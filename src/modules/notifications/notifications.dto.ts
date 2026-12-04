@@ -38,12 +38,6 @@ export class NotificationSpotDto {
   placeId: string;
 
   @ApiProperty({
-    description:
-      'Off the map with its Retry left right now (as mySpot.canRetrial): show Retry on the row',
-  })
-  canRetrial: boolean;
-
-  @ApiProperty({
     type: String,
     nullable: true,
     description:
@@ -329,7 +323,6 @@ function spotOf(
   return row.placeId && spot
     ? {
         placeId: row.placeId,
-        canRetrial: spot.canRetrial,
         coverThumbUrl: spot.coverThumbUrl,
       }
     : null;

@@ -25,7 +25,6 @@ interface MySpot {
   state: string;
   isPublic: boolean;
   canPublish: boolean;
-  canRetrial: boolean;
   sharedBefore: boolean;
   offReason: string | null;
   hiddenReason: string | null;
@@ -145,7 +144,6 @@ describe('Custom spots on the map (integration)', () => {
         state: 'new',
         isPublic: true,
         canPublish: false,
-        canRetrial: false,
         daysLeft: 14,
         madeAt: spot.createdAt.toISOString(),
         tripTitle: 'Vienna',
@@ -835,7 +833,7 @@ describe('Custom spots on the map (integration)', () => {
   });
 
   describe('flames and days', () => {
-    it("goes hot at the bar without its maker's flame, and leaves the map below it", async () => {
+    it("goes hot at the bar without its maker's flame, stays on in its days, and after them leaves and comes back with the flames", async () => {
       const placeId = await aliceSpot();
       await as(alice).put(`/v1/places/${placeId}/hot`).expect(200);
       const flamers: Session[] = [];
@@ -851,6 +849,18 @@ describe('Custom spots on the map (integration)', () => {
       await as(flamers[4]).put(`/v1/places/${placeId}/hot`).expect(200);
       expect((await place(placeId)).mapState).toBe('hot');
 
+      // In its first days losing flames never takes it off: new again (Shahin, 2026-12-04).
+      await as(flamers[4]).delete(`/v1/places/${placeId}/hot`).expect(200);
+      expect((await place(placeId)).mapState).toBe('spark');
+      expect((await mySpot(alice, placeId)).state).toBe('almost');
+
+      // After them, flames decide: off below the bar, back on at it.
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { sparkUntil: new Date(Date.now() - 1000) },
+      });
+      await as(flamers[4]).put(`/v1/places/${placeId}/hot`).expect(200);
+      expect((await place(placeId)).mapState).toBe('hot');
       await as(flamers[4]).delete(`/v1/places/${placeId}/hot`).expect(200);
       const off = await place(placeId);
       expect(off.mapState).toBe('off_map');
@@ -858,11 +868,13 @@ describe('Custom spots on the map (integration)', () => {
       expect(await mySpot(alice, placeId)).toMatchObject({
         state: 'off',
         offReason: 'lost_flames',
-        canRetrial: true,
+        isPublic: true,
       });
+      await as(flamers[4]).put(`/v1/places/${placeId}/hot`).expect(200);
+      expect((await place(placeId)).mapState).toBe('hot');
     });
 
-    it('keeps a hot spot’s flames while it is off the map, and puts it back hot once its days and Retry are used', async () => {
+    it('keeps a hot spot’s flames while it is private, and puts it back hot once its days are over', async () => {
       const privateTrip = await createTrip(alice, 'private');
       const { body: made } = await addStop(alice, privateTrip.days[0].id, {
         name: 'Benchie',
@@ -879,10 +891,10 @@ describe('Custom spots on the map (integration)', () => {
       const toggle = (on: boolean) =>
         as(alice).patch(`/v1/places/${placeId}`).send({ public: on });
       await toggle(false).expect(200);
-      // Days over, Retry used: at its bar it still goes back, hot (Shahin, 2026-12-01: "Put back on public map").
+      // Days over: at its bar it goes back hot (Shahin, 2026-12-01: "Put back on public map").
       await prisma.place.update({
         where: { id: placeId },
-        data: { sparkUntil: new Date(Date.now() - 1000), retrialsUsed: 1 },
+        data: { sparkUntil: new Date(Date.now() - 1000) },
       });
       const details = await as(alice).get(`/v1/places/${placeId}`).expect(200);
       expect(details.body).toMatchObject({
@@ -893,10 +905,9 @@ describe('Custom spots on the map (integration)', () => {
       expect(listed.body.items[0]).toMatchObject({ id: placeId, hotCount: 5 });
       const back = await toggle(true).expect(200);
       expect(back.body.mySpot).toMatchObject({ state: 'hot', isPublic: true });
-      expect((await place(placeId)).retrialsUsed).toBe(1);
     });
 
-    it('gives a spot off the map one Retry, counted against the share limits', async () => {
+    it('shows a spot off the map on its notice row with its image, and has no Retry any more', async () => {
       const placeId = await aliceSpot();
       await prisma.place.update({
         where: { id: placeId },
@@ -918,47 +929,18 @@ describe('Custom spots on the map (integration)', () => {
             spot: unknown;
           }[]
         ).find((item) => item.type === 'spot_left_map')?.spot;
-      expect(await rowSpot()).toEqual({
-        placeId,
-        canRetrial: true,
-        coverThumbUrl: null,
-      });
+      expect(await rowSpot()).toEqual({ placeId, coverThumbUrl: null });
       // The row shows the spot's image once it has one, as its pin does.
       const stop = await prisma.marker.findFirstOrThrow({ where: { placeId } });
       await readyPhoto(app, alice, stop.id);
       expect(await rowSpot()).toMatchObject({
         coverThumbUrl: expect.any(String),
       });
-      const waiting = await as(alice)
-        .post(`/v1/places/${placeId}/retrial`)
-        .expect(403);
-      expect(waiting.body.error.code).toBe('SPOT_MAP_LIMIT');
-
-      await prisma.user.update({
-        where: { id: alice.userId },
-        data: { createdAt: new Date(Date.now() - 8 * DAY_MS) },
-      });
-      const back = await as(alice)
-        .post(`/v1/places/${placeId}/retrial`)
-        .expect(200);
-      expect(back.body.mySpot).toMatchObject({
-        state: 'new',
-        canRetrial: false,
-      });
-      expect(await rowSpot()).toMatchObject({ placeId, canRetrial: false });
-
-      await prisma.place.update({
-        where: { id: placeId },
-        data: { mapState: 'off_map' },
-      });
-      const used = await as(alice)
-        .post(`/v1/places/${placeId}/retrial`)
-        .expect(409);
-      expect(used.body.error.code).toBe('RETRIAL_USED');
-      await as(bob).post(`/v1/places/${placeId}/retrial`).expect(404);
+      // Retry is gone (Shahin, 2026-12-04).
+      await as(alice).post(`/v1/places/${placeId}/retrial`).expect(404);
     });
 
-    it('ends a new spot’s days in the check, and deletes it with its last stop once off the map', async () => {
+    it('ends a new spot’s days in the check, and keeps it with no stop left (only Delete spot removes it)', async () => {
       const placeId = await aliceSpot();
       await prisma.place.update({
         where: { id: placeId },
@@ -971,6 +953,22 @@ describe('Custom spots on the map (integration)', () => {
 
       const stop = await prisma.marker.findFirstOrThrow({ where: { placeId } });
       await as(alice).delete(`/v1/markers/${stop.id}`).expect(204);
+      await app.get(SpotStateService).check();
+      // Shahin, 2026-12-04: "Only a delete action should delete a spot".
+      expect((await place(placeId)).mapState).toBe('off_map');
+      const { body } = await as(alice).get('/v1/me/spots').expect(200);
+      expect(body.items.map((item: { id: string }) => item.id)).toContain(
+        placeId,
+      );
+
+      // Taken off the map with no stop, it stays too, private.
+      await as(alice)
+        .patch(`/v1/places/${placeId}`)
+        .send({ public: false })
+        .expect(200);
+      expect((await place(placeId)).mapState).toBe('private');
+
+      await as(alice).delete(`/v1/places/${placeId}`).expect(204);
       expect(await prisma.place.count({ where: { id: placeId } })).toBe(0);
     });
 
@@ -993,7 +991,7 @@ describe('Custom spots on the map (integration)', () => {
         .expect(404);
     });
 
-    it('keeps a spot’s days through Public off and on; once they are over, Public on is the Retry', async () => {
+    it('keeps a spot’s days through Public off and on; once they are over, flames decide', async () => {
       const placeId = await aliceSpot();
       await prisma.user.update({
         where: { id: alice.userId },
@@ -1016,9 +1014,8 @@ describe('Custom spots on the map (integration)', () => {
       const on = await toggle(true).expect(200);
       expect(on.body.mySpot).toMatchObject({ state: 'new', daysLeft: 7 });
       expect((await place(placeId)).sparkUntil).toEqual(until);
-      expect((await place(placeId)).retrialsUsed).toBe(0);
 
-      // Off until its days are over: Public on is then its Retry, with fresh days.
+      // Off until its days are over: Public on then makes it public, but off the map without the flames (Shahin, 2026-12-04).
       await toggle(false).expect(200);
       await prisma.place.update({
         where: { id: placeId },
@@ -1029,22 +1026,27 @@ describe('Custom spots on the map (integration)', () => {
         daysLeft: 0,
         canPublish: true,
       });
-      const retried = await toggle(true).expect(200);
-      expect(retried.body.mySpot).toMatchObject({
-        state: 'new',
-        daysLeft: 14,
+      const back = await toggle(true).expect(200);
+      expect(back.body.mySpot).toMatchObject({
+        state: 'off',
+        isPublic: true,
+        offReason: 'trial_ended',
       });
-      expect((await place(placeId)).retrialsUsed).toBe(1);
-
-      // No Retry left: once its days are over again, it can't go back on.
-      await toggle(false).expect(200);
-      await prisma.place.update({
-        where: { id: placeId },
-        data: { sparkUntil: new Date(Date.now() - 1000) },
+      expect((await place(placeId)).sparkUntil!.getTime()).toBeLessThan(
+        Date.now(),
+      );
+      // The maker did it: no "leaving the map" notice.
+      expect(
+        await prisma.notification.count({
+          where: { recipientId: alice.userId, type: 'spot_left_map' },
+        }),
+      ).toBe(0);
+      // Off the map it can still be made private, so it won't come back on its own.
+      const privateAgain = await toggle(false).expect(200);
+      expect(privateAgain.body.mySpot).toMatchObject({
+        state: 'private',
+        isPublic: false,
       });
-      expect((await mySpot(alice, placeId)).canPublish).toBe(false);
-      const refused = await toggle(true).expect(409);
-      expect(refused.body.error.code).toBe('RETRIAL_USED');
     });
   });
 

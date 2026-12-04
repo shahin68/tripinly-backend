@@ -219,7 +219,7 @@ describe('Social (integration)', () => {
       await as(stranger).put(`/v1/places/${pin.body.placeId}/hot`).expect(404);
     });
 
-    it('keeps hot marks when stops move or go, until a custom spot goes', async () => {
+    it('keeps hot marks when stops move or go, until a custom spot is deleted', async () => {
       await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
       const other = await insertPlace(app, {
         name: 'Hofburg',
@@ -235,7 +235,8 @@ describe('Social (integration)', () => {
       await as(owner).delete(`/v1/markers/${markerId}`).expect(204);
       expect(await popularity()).toBe(1);
 
-      // A custom spot goes with its last stop, and its hot marks with it.
+      // A custom spot outlives its last stop with its hot marks; Delete spot
+      // takes both.
       const pin = await as(owner)
         .post(`/v1/days/${trip.days[0].id}/markers`)
         .send({ name: 'Hot bench', location: { lat: 48.19, lng: 16.35 } })
@@ -243,6 +244,10 @@ describe('Social (integration)', () => {
       await as(stranger).put(`/v1/places/${pin.body.placeId}/hot`).expect(200);
       expect(await popularity(pin.body.placeId)).toBe(1);
       await as(owner).delete(`/v1/markers/${pin.body.id}`).expect(204);
+      // Private now, so it counts nothing, but its flame is kept.
+      expect(await popularity(pin.body.placeId)).toBe(0);
+      expect(await prisma.like.count()).toBe(2);
+      await as(owner).delete(`/v1/places/${pin.body.placeId}`).expect(204);
       expect(
         await prisma.place.findUnique({ where: { id: pin.body.placeId } }),
       ).toBeNull();
@@ -999,15 +1004,15 @@ describe('Social (integration)', () => {
         popularity: 1,
       });
 
-      // limit 4: at least two of each (APP_EXPLORE_MIN_PER_KIND, at most half a page), each kind on its own 0-1 scale.
+      // limit 4: at least two of each (APP_EXPLORE_MIN_PER_KIND, at most half a page), ordered by the plain count.
       const first = await explore(stranger, 'limit=4');
       expect(
         first.items.map((item) => item.trip?.title ?? item.spot?.name),
-      ).toEqual(['Big', 'Flamed', 'Mid', 'Warm']);
+      ).toEqual(['Big', 'Mid', 'Flamed', 'Warm']);
       expect(first.items.map((item) => item.type)).toEqual([
         'trip',
-        'spot',
         'trip',
+        'spot',
         'spot',
       ]);
       const second = await explore(

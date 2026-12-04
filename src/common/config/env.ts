@@ -247,8 +247,6 @@ export const envSchema = z
       .min(50)
       .max(1000)
       .default(200),
-    /** Retries a maker gets after their spot left the map. */
-    APP_SPOT_MAX_RETRIALS: z.coerce.number().int().min(0).max(5).default(1),
     /** Reports from accounts younger than this many days don't count toward hiding. */
     APP_REPORT_MIN_ACCOUNT_DAYS: z.coerce
       .number()

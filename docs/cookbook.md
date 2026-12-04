@@ -205,7 +205,6 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                                         |
 | `APP_SPOT_NEARBY_CHECK_MAX`         | 15      | 1–50                 | Most spots that check lists, the maker's own first                                                                                |
 | `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000              | Longest spot description. App: `spotDescriptionMaxChars`                                                                          |
-| `APP_SPOT_MAX_RETRIALS`             | 1       | 0–5 (0 = none)       | How many times a maker can give a spot that left the map one more round. **Also on the worker**                                   |
 | `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90 (0 = all count) | Reports from accounts younger than this don't count toward hiding (they still reach the admin queue)                              |
 | `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100                | Counted reports that hide a spot or photo                                                                                         |
 | `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20                 | Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker                        |
@@ -227,7 +226,6 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_SPOT_TRIAL_DAYS`                  | 14                              | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                         |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`         | 5                               | 1–100000                              | The same value as on the api: the 15-minute check and the flame pushes use the bar                                                                       |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`          | 24                              | 1–168                                 | The same value as on the api: the 15-minute check clears old shares from the hidden cap's window                                                         |
-| `APP_SPOT_MAX_RETRIALS`                | 1                               | 0–5                                   | The same value as on the api: whether a spot notice in the center still offers Retry                                                                     |
 | `OSM_IMPORT_ENABLED`                   | `false`                         | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                        |
 | `OSM_IMPORT_CRON`                      | `0 3 2 * *`                     | cron, UTC                             | When the monthly import runs                                                                                                                             |
 | `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary` | Geofabrik paths                       | Which regions are imported                                                                                                                               |
@@ -401,14 +399,16 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    is `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` old, counted from signing up (the app greys the switch with a short note);
    an older account never waits. After that the only limit is the hidden cap
    (`APP_SPOT_MAP_CAP` in `APP_SPOT_MAP_COOLDOWN_HOURS`); over it the spot stays private in the trip.
-3. **New on the map.** For `APP_SPOT_TRIAL_DAYS` everyone sees it with a small flame badge and can give it flames.
-   The maker's own flame never counts. The days run from its first share and never restart: switching Public off
-   and on keeps what is left, and once they are over Public on is its Retry. A new value applies to spots shared after it.
+3. **New on the map.** For its first `APP_SPOT_TRIAL_DAYS` everyone sees it, whatever its flames, with a small flame
+   badge, and can give it flames. Losing flames never takes it off in those days. The maker's own flame never counts.
+   The days run from its first share and never restart: switching Public off and on keeps what is left. A new value
+   applies to spots shared after it.
 4. **The bar.** When it reaches the bar (`APP_PLACE_RANK_MIN_HOT_COUNT`, or the bar it was made with if that was
-   lower) it becomes a **hot spot** and stays while it holds that many flames.
-5. **Off the map.** A new spot that ends its days below the bar, or a hot spot that drops below it, leaves the map.
-   It stays in every trip that has it; with no trip left it is deleted. The maker can **Retry** it
-   (`APP_SPOT_MAX_RETRIALS` times; switching Public on again counts as one), which keeps its flames and gives it fresh days.
+   lower) it becomes a **hot spot**. Within its days a hot spot below the bar is new again.
+5. **After its days, flames decide.** At the bar it is on the map; below it, it is off the map, still public and still
+   collecting flames, and comes back by itself at the bar (it can flicker off and on). It stays in every trip that has
+   it, and with no trip left it stays too: only Delete spot removes a spot. There is no Retry (removed 2026-12-04). The maker can take it off
+   (back to private) any time, and Public on after its days makes it public again: hot at the bar, else off the map.
 6. **Reports.** Reports count only from accounts older than `APP_REPORT_MIN_ACCOUNT_DAYS`. At
    `APP_MAP_REPORTS_TO_HIDE` counted reports (or `APP_MAP_SEVERE_REPORTS_TO_HIDE` severe ones) a spot or photo is
    hidden and its maker gets a strike. `APP_MAP_STRIKES_TO_SUSPEND` strikes within `APP_MAP_STRIKE_EXPIRY_DAYS`, or a
@@ -418,12 +418,12 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    row in the notification center (a suspended person gets an email).
 
 **Pushes** to the maker: "Your spot is getting hot", "Your spot is a hot spot on the map", and "<name> is leaving the map"
-or "<name> is cooling down" (plus "Open it to retry" while the spot's one Retry is left). Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
+or "<name> is cooling down" (only after its days). Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
 rest (on the map, noticed, hidden, appeal answer) are center only.
 
 **The worker's check** (`spots` queue, cron `*/15 * * * *`, starts with the worker, nothing to switch on) runs every
-15 minutes: it ends new spots' days, moves spots after a change of `APP_PLACE_RANK_MIN_HOT_COUNT` and deletes spots off
-the map with no trip. It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same value as on the api.
+15 minutes: it ends new spots' days, moves spots after a change of `APP_PLACE_RANK_MIN_HOT_COUNT`; it never deletes a
+spot (2026-12-04). It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same value as on the api.
 
 **Appeal endpoints** (for an admin tool or curl until the admin page exists): `GET /v1/admin/appeals?status=open`
 (oldest first) and `PATCH /v1/admin/appeals/{id}` with `{ "decision": "restore" | "uphold", "note": "…" }`. Restore

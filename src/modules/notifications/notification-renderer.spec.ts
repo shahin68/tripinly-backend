@@ -375,26 +375,6 @@ describe('NotificationRenderer', () => {
       title: 'Benchie is cooling down',
       body: 'It leaves the map shortly. Share your trip to make it hot again.',
     });
-    // While its Retry is left, the text says so.
-    const withRetry: RenderContext = {
-      ...context,
-      spots: new Map([['p', { canRetrial: true, coverThumbUrl: null }]]),
-    };
-    expect(
-      renderer.text(spot('spot_left_map', { leftFrom: 'hot' }), withRetry, 'en')
-        .body,
-    ).toBe(
-      'It leaves the map shortly. Open it to retry, or share your trip to make it hot again.',
-    );
-    for (const lang of ['de', 'hu']) {
-      expect(
-        renderer.text(
-          spot('spot_left_map', { leftFrom: 'spark' }),
-          withRetry,
-          lang,
-        ).body,
-      ).not.toMatch(/push\./);
-    }
     expect(renderer.deepLink(spot('spot_hidden', {}), context)).toBe(
       'tripinly://places/p',
     );
