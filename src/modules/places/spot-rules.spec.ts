@@ -109,6 +109,7 @@ describe('mySpotOf', () => {
     bar: 5,
     appealStatus: null,
     tripTitle: null,
+    myTripCount: 0,
   };
 
   it('counts an off-map spot as public, and says why it left', () => {
@@ -147,12 +148,13 @@ describe('mySpotOf', () => {
     expect(
       mySpotOf(
         { ...place, mapState: 'spark', sparkUntil },
-        { ...options, now, tripTitle: 'Me3' },
+        { ...options, now, tripTitle: 'Me3', myTripCount: 2 },
       ),
     ).toMatchObject({
       daysLeft: 9,
       madeAt: '2026-11-20T00:00:00.000Z',
       tripTitle: 'Me3',
+      myTripCount: 2,
     });
     expect(
       mySpotOf(

@@ -8090,7 +8090,11 @@
           "tripTitle": {
             "type": "string",
             "nullable": true,
-            "description": "The title of my first trip with a stop on it (\"in Me3\"); null when none is left"
+            "description": "The title of my first trip with a stop of mine on it (\"in Me3\"); null when none is left"
+          },
+          "myTripCount": {
+            "type": "number",
+            "description": "How many trips have a stop of mine on it, tripTitle first: Delete spot takes those stops with it, and its dialog names them (added 2026-12-04)"
           }
         },
         "required": [
@@ -8104,7 +8108,8 @@
           "appealStatus",
           "daysLeft",
           "madeAt",
-          "tripTitle"
+          "tripTitle",
+          "myTripCount"
         ]
       },
       "PlaceDetailDto": {

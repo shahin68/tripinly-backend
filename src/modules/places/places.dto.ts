@@ -884,9 +884,15 @@ export class MySpotDto {
     type: String,
     nullable: true,
     description:
-      'The title of my first trip with a stop on it ("in Me3"); null when none is left',
+      'The title of my first trip with a stop of mine on it ("in Me3"); null when none is left',
   })
   tripTitle: string | null;
+
+  @ApiProperty({
+    description:
+      'How many trips have a stop of mine on it, tripTitle first: Delete spot takes those stops with it, and its dialog names them (added 2026-12-04)',
+  })
+  myTripCount: number;
 }
 
 export class PlaceDetailDto extends PickType(PlaceItemDto, [

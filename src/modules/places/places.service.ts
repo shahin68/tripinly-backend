@@ -742,7 +742,8 @@ export class PlacesService {
       {
         bar: this.spotState.bar(),
         appealStatus: appeal?.status ?? null,
-        tripTitle: titles.get(place.id) ?? null,
+        tripTitle: titles.get(place.id)?.title ?? null,
+        myTripCount: titles.get(place.id)?.trips ?? 0,
       },
     );
     return { dto, flames };
@@ -1408,6 +1409,7 @@ export function mySpotOf(
     bar: number;
     appealStatus: AppealStatus | null;
     tripTitle: string | null;
+    myTripCount: number;
     now?: Date;
   },
 ): MySpotDto {
@@ -1443,6 +1445,7 @@ export function mySpotOf(
             : null,
     madeAt: place.createdAt.toISOString(),
     tripTitle: options.tripTitle,
+    myTripCount: options.myTripCount,
   };
 }
 

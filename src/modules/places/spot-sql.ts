@@ -87,17 +87,29 @@ export async function ownersTrips(
   );
 }
 
-/** The title of the maker's first trip with a stop they made on each spot ("Bench · in Me3"), per place id. */
+/**
+ * The maker's trips with a stop they made on each spot, per place id: the
+ * first one's title ("Bench · in Me3") and how many there are (Delete spot
+ * takes those stops with it: its dialog names them; Shahin, 2026-12-04).
+ */
 export async function makersTripTitles(
   db: Pick<Prisma.TransactionClient, '$queryRaw'>,
   makerId: string,
   placeIds: string[],
-): Promise<Map<string, string>> {
+): Promise<Map<string, { title: string; trips: number }>> {
   if (placeIds.length === 0) return new Map();
-  const rows = await db.$queryRaw<{ placeId: string; title: string }[]>`
-    SELECT DISTINCT ON (m."placeId") m."placeId", t.title
-    FROM markers m JOIN trips t ON t.id = m."tripId"
-    WHERE m."placeId" = ANY(${placeIds}::uuid[]) AND m."createdById" = ${makerId}::uuid
-    ORDER BY m."placeId", m."createdAt", m.id`;
-  return new Map(rows.map((row) => [row.placeId, row.title]));
+  const rows = await db.$queryRaw<
+    { placeId: string; title: string; trips: number }[]
+  >`
+    SELECT x."placeId", (array_agg(x.title ORDER BY x."firstAt", x."firstId"))[1] AS title, count(*)::int AS trips
+    FROM (
+      SELECT m."placeId", t.title, min(m."createdAt") AS "firstAt", min(m.id::text) AS "firstId"
+      FROM markers m JOIN trips t ON t.id = m."tripId"
+      WHERE m."placeId" = ANY(${placeIds}::uuid[]) AND m."createdById" = ${makerId}::uuid
+      GROUP BY m."placeId", t.id, t.title
+    ) x
+    GROUP BY x."placeId"`;
+  return new Map(
+    rows.map((row) => [row.placeId, { title: row.title, trips: row.trips }]),
+  );
 }
