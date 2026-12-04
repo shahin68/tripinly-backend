@@ -258,16 +258,20 @@ describe('Custom spots on the map (integration)', () => {
       expect(await mySpot(alice, placeId)).toMatchObject({ myTripCount: 2 });
     });
 
-    it('lists my spots hot first, then new, then public, then private, most flames first in each', async () => {
-      const spots: [string, 'hot' | 'spark' | 'public' | 'private', number][] =
-        [
-          ['Quiet', 'private', 50],
-          ['Fresh', 'spark', 1],
-          ['Warm', 'hot', 10],
-          ['Gone', 'public', 5],
-          ['Hottest', 'hot', 20],
-          ['Newer', 'spark', 3],
-        ];
+    it('lists my spots hot first, then new, then public, then hidden, then private, most flames first in each', async () => {
+      const spots: [
+        string,
+        'hot' | 'spark' | 'public' | 'hidden' | 'private',
+        number,
+      ][] = [
+        ['Quiet', 'private', 50],
+        ['Fresh', 'spark', 1],
+        ['Warm', 'hot', 10],
+        ['Gone', 'public', 5],
+        ['Reported', 'hidden', 9],
+        ['Hottest', 'hot', 20],
+        ['Newer', 'spark', 3],
+      ];
       for (const [name, mapState, popularity] of spots) {
         await prisma.place.create({
           data: {
@@ -301,6 +305,7 @@ describe('Custom spots on the map (integration)', () => {
         'Newer',
         'Fresh',
         'Gone',
+        'Reported',
         'Quiet',
       ]);
       const username = (

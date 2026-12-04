@@ -470,10 +470,10 @@ export class SpotsService {
   ): Promise<ProfileSpotPageDto> {
     const mine = viewerId === makerId;
     const position = cursor ? decodeCursor(cursor) : undefined;
-    // Hot spots first, then new on the map, then public (and hidden), then private; most flames first in each (Shahin, 2026-12-01).
+    // Hot spots first, then new on the map, then public, then hidden, then private; most flames first in each (Shahin, 2026-12-01; hidden its own group 2026-12-04, so the app's section titles stay true).
     // My own spots count every flame from others, private ones too; others' (all on the map) their popularity.
     const flames = mine ? OTHERS_FLAMES : Prisma.sql`p.popularity`;
-    const rank = Prisma.sql`((CASE p."mapState" WHEN 'hot' THEN 3 WHEN 'spark' THEN 2 WHEN 'private' THEN 0 ELSE 1 END)::bigint * ${SPOT_GROUP_STEP}::bigint + ${flames})`;
+    const rank = Prisma.sql`((CASE p."mapState" WHEN 'hot' THEN 4 WHEN 'spark' THEN 3 WHEN 'public' THEN 2 WHEN 'hidden' THEN 1 ELSE 0 END)::bigint * ${SPOT_GROUP_STEP}::bigint + ${flames})`;
     const after = position
       ? Prisma.sql`AND (${rank} < ${position.rank ?? 0}::bigint
           OR (${rank} = ${position.rank ?? 0}::bigint AND p."createdAt" < ${new Date(position.at)})
