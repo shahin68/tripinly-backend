@@ -69,13 +69,7 @@ import {
   OTHERS_FLAMES,
 } from './spot-sql';
 import { placeImageKeys } from './place-image-keys';
-import {
-  DAY_MS,
-  editableFields,
-  effectiveBar,
-  LISTED_STATES,
-  stateWord,
-} from './spot-rules';
+import { DAY_MS, editableFields, LISTED_STATES, stateWord } from './spot-rules';
 import { SpotStateService } from './spot-state.service';
 import {
   PlaceMatchingService,
@@ -581,7 +575,6 @@ export class PlacesService {
         createdById: true,
         mapState: true,
         description: true,
-        retrialsUsed: true,
         leftMapFrom: true,
         hiddenReason: true,
         sparkUntil: true,
@@ -728,7 +721,6 @@ export class PlacesService {
       mapState: PlaceMapState;
       popularity: number;
       hotBar: number | null;
-      retrialsUsed: number;
       leftMapFrom: PlaceMapState | null;
       hiddenReason: ReportReason | null;
       sparkUntil: Date | null;
@@ -749,7 +741,6 @@ export class PlacesService {
       { ...place, flames },
       {
         bar: this.spotState.bar(),
-        maxRetrials: this.config.get('APP_SPOT_MAX_RETRIALS', { infer: true }),
         appealStatus: appeal?.status ?? null,
         tripTitle: titles.get(place.id) ?? null,
       },
@@ -1408,7 +1399,6 @@ export function mySpotOf(
     /** Others' flames whatever its state (OTHERS_FLAMES): a private spot at its bar comes back hot. */
     flames: number;
     hotBar: number | null;
-    retrialsUsed: number;
     leftMapFrom: PlaceMapState | null;
     hiddenReason: ReportReason | null;
     sparkUntil: Date | null;
@@ -1416,15 +1406,12 @@ export function mySpotOf(
   },
   options: {
     bar: number;
-    maxRetrials: number;
     appealStatus: AppealStatus | null;
     tripTitle: string | null;
     now?: Date;
   },
 ): MySpotDto {
   const off = place.mapState === 'off_map';
-  const retryLeft = place.retrialsUsed < options.maxRetrials;
-  const canRetrial = off && retryLeft;
   const now = options.now ?? new Date();
   // Days on the map run from the first share and never restart (sparkUntil kept while private).
   const days = place.sparkUntil
@@ -1433,16 +1420,10 @@ export function mySpotOf(
   const isPrivate = place.mapState === 'private';
   return {
     state: stateWord(place.mapState, place.popularity, options.bar),
-    isPublic: place.mapState === 'spark' || place.mapState === 'hot',
-    // A private spot at its bar goes back on the map hot, without the Retry (SpotStateService.publish).
-    canPublish:
-      (isPrivate &&
-        (days === null ||
-          days > 0 ||
-          retryLeft ||
-          place.flames >= effectiveBar(place.hotBar, options.bar))) ||
-      canRetrial,
-    canRetrial,
+    // Off the map it is still public: it comes back on its own with the flames (Shahin, 2026-12-04).
+    isPublic: place.mapState === 'spark' || place.mapState === 'hot' || off,
+    // Any private spot can be public again: new while its days last, then hot or off the map by its flames.
+    canPublish: isPrivate,
     sharedBefore: place.sparkUntil !== null,
     offReason: off
       ? place.leftMapFrom === 'hot'

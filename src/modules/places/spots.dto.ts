@@ -146,7 +146,7 @@ export class UpdateSpotDto {
 
   @ApiPropertyOptional({
     description:
-      'The Public switch. true puts it on the map (a private spot; for an off-map spot it is its Retry), with the similar-spot check on a first share only and the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN; a hot spot put back is not counted); false takes a new or hot spot off the map, keeping its flames',
+      'The Public switch. true makes a private spot public as POST /places/{id}/publish does, with the similar-spot check on a first share only and the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN; only a spot going on the map new is counted); false makes a new, hot or off-map spot private, keeping its flames',
   })
   @IsOptional()
   @IsBoolean()
@@ -165,8 +165,7 @@ export class ProfileSpotDto extends PlaceItemDto {
   @ApiProperty({
     type: () => MySpotDto,
     nullable: true,
-    description:
-      'My own spots only (GET /me/spots): its state word, Retry and Appeal',
+    description: 'My own spots only (GET /me/spots): its state word and Appeal',
   })
   mySpot: MySpotDto | null;
 

@@ -455,12 +455,10 @@ model Place {
   brandId          String?                               @db.Uuid
   /// User places only: where the spot is on the public map.
   mapState         PlaceMapState                         @default(private)
-  /// End of its days as a new spot on the map (APP_SPOT_TRIAL_DAYS from its first share or a Retry). Never restarts: kept while private and after the days end.
+  /// End of its days as a new spot on the map (APP_SPOT_TRIAL_DAYS from its first share): on the map whatever its flames until then. Never restarts: kept while private and after the days end.
   sparkUntil       DateTime?
   /// The bar (APP_PLACE_RANK_MIN_HOT_COUNT) when it first went on the map; the lower of it and today's applies.
   hotBar           Int?
-  /// Retries used after it left the map (APP_SPOT_MAX_RETRIALS).
-  retrialsUsed     Int                                   @default(0) @db.SmallInt
   /// Optional, by its maker only (APP_SPOT_DESCRIPTION_MAX_CHARS).
   description      String?
   /// When it first went on the public map.
@@ -498,7 +496,7 @@ model Place {
   @@map("places")
 }
 
-/// One custom spot put on the map (first time or a retry), for the hidden cap (APP_SPOT_MAP_CAP per
+/// One custom spot put on the map (first time or again), for the hidden cap (APP_SPOT_MAP_CAP per
 /// APP_SPOT_MAP_COOLDOWN_HOURS). Rows older than the window are deleted by the spot check.
 model SpotMapUse {
   id        String   @id @default(uuid()) @db.Uuid

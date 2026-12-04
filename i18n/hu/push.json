@@ -149,10 +149,8 @@
   "spot_left_map": {
     "title_spark": "{place} lekerül a térképről",
     "body_spark": "Hamarosan eltűnik a térképről. Oszd meg az utad, hogy lángokat gyűjts.",
-    "body_spark_retry": "Hamarosan eltűnik a térképről. Nyisd meg egy újabb próbához, vagy oszd meg az utad, hogy lángokat gyűjts.",
     "title_hot": "{place} kihűl",
-    "body_hot": "Hamarosan eltűnik a térképről. Oszd meg az utad, hogy újra hot spot legyen.",
-    "body_hot_retry": "Hamarosan eltűnik a térképről. Nyisd meg egy újabb próbához, vagy oszd meg az utad, hogy újra hot spot legyen."
+    "body_hot": "Hamarosan eltűnik a térképről. Oszd meg az utad, hogy újra hot spot legyen."
   },
   "spot_hidden": {
     "title": "A helyedet bejelentések után elrejtettük",

@@ -818,21 +818,15 @@ export class MySpotDto {
 
   @ApiProperty({
     description:
-      'Public is on: the spot is on the map (new or hot). Edit spot shows the switch on',
+      'Public is on: the spot is on the map (new or hot), or off it until it has enough flames again (it comes back on its own). Edit spot shows the switch on',
   })
   isPublic: boolean;
 
   @ApiProperty({
     description:
-      'Public can be switched on: a private spot with days left, or one whose days are over with its Retry left (daysLeft 0: switching it on is the Retry unless its flames make it hot) or with flames at its bar (it goes back hot, no Retry), subject to GET /me spotShareWaitDays unless sharedBefore; or an off-map spot with its Retry left (switching it on is the Retry)',
+      'Public can be switched on: any private spot. With days left it goes on the map new (or hot with enough flames); with its days over (daysLeft 0) it goes back hot with enough flames, else public but off the map until it has them. Subject to GET /me spotShareWaitDays unless sharedBefore',
   })
   canPublish: boolean;
-
-  @ApiProperty({
-    description:
-      'Off the map with its one Retry left (APP_SPOT_MAX_RETRIALS): show Retry (POST /places/{id}/retrial)',
-  })
-  canRetrial: boolean;
 
   @ApiProperty({
     description:
@@ -876,7 +870,7 @@ export class MySpotDto {
     type: Number,
     nullable: true,
     description:
-      'Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 ("New on the map · 9 days left"); private after Public off, what is left, 0 once they are over (Public on is then its Retry); null otherwise (never shared, hot, off the map, hidden)',
+      'Whole days left of its APP_SPOT_TRIAL_DAYS, which run from its first share and never restart: new on the map at least 1 ("New on the map · 9 days left"); private after Public off, what is left, 0 once they are over (Public on then puts it back hot with enough flames, else off the map until it has them); null otherwise (never shared, hot, off the map, hidden)',
   })
   daysLeft: number | null;
 

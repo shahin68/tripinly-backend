@@ -36,7 +36,6 @@ export class SpotNoticesListener {
       makerId: change.makerId,
       from: change.from,
       to: change.to,
-      retrial: change.retrial,
       reason: change.reason,
     });
   }

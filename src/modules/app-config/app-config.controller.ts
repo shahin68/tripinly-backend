@@ -72,7 +72,6 @@ export class AppConfigController {
       reportNoteMaxChars: this.config.get('APP_REPORT_NOTE_MAX_CHARS', {
         infer: true,
       }),
-      spotTrialDays: this.config.get('APP_SPOT_TRIAL_DAYS', { infer: true }),
       tripMaxDays: this.config.get('APP_TRIP_MAX_DAYS', { infer: true }),
       placeKinds: PLACE_KINDS.map((kind) => ({
         ...kind,

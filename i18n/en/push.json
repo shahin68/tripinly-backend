@@ -149,10 +149,8 @@
   "spot_left_map": {
     "title_spark": "{place} is leaving the map",
     "body_spark": "It leaves the map shortly. Share your trip to gather flames.",
-    "body_spark_retry": "It leaves the map shortly. Open it to retry, or share your trip to gather flames.",
     "title_hot": "{place} is cooling down",
-    "body_hot": "It leaves the map shortly. Share your trip to make it hot again.",
-    "body_hot_retry": "It leaves the map shortly. Open it to retry, or share your trip to make it hot again."
+    "body_hot": "It leaves the map shortly. Share your trip to make it hot again."
   },
   "spot_hidden": {
     "title": "Your spot was hidden after reports",

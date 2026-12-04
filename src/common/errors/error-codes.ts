@@ -58,8 +58,6 @@ export const ErrorCode = {
   SPOT_MAP_COOLDOWN: 'SPOT_MAP_COOLDOWN',
   /** This field of the spot can't change in its state (a hot spot keeps its name and kind), or it's not my spot (409). */
   SPOT_NOT_EDITABLE: 'SPOT_NOT_EDITABLE',
-  /** The spot's retry was used, or it isn't off the map (409). */
-  RETRIAL_USED: 'RETRIAL_USED',
   /** This item (or suspension) already has an appeal; the app shows Appealed (409). */
   ALREADY_APPEALED: 'ALREADY_APPEALED',
   /** The appeal token is missing, expired or not for a suspended account (401). */
