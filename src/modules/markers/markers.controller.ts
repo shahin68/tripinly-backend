@@ -152,7 +152,7 @@ export class MarkersController {
   @ApiOperation({
     summary: 'Delete a marker with everything on it',
     description:
-      "Whoever added the stop, or the trip owner (403 FORBIDDEN for other editors: they use DELETE /markers/{id}/mine). Photos, comments and likes go with it. When other people's photos, comments or likes are on it: 409 STOP_HAS_OTHERS_CONTENT (details.photos, details.comments, details.likes) unless confirm=true. A user-made place goes with its last stop, with its place photos.",
+      "Whoever added the stop, or the trip owner (403 FORBIDDEN for other editors: they use DELETE /markers/{id}/mine). Photos, comments and likes go with it. When other people's photos, comments or likes are on it: 409 STOP_HAS_OTHERS_CONTENT (details.photos, details.comments, details.likes) unless confirm=true. A user-made place that is not a custom spot with its maker (a Photon place, a deleted spot's copy) goes with its last stop, with its place photos; a custom spot stays until DELETE /places/{id}.",
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({ description: 'STOP_HAS_OTHERS_CONTENT' })
