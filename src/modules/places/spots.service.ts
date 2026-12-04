@@ -568,6 +568,7 @@ export class SpotsService {
         madeAt: row.createdAt.toISOString(),
         tripTitle: trips.get(row.id)?.title ?? null,
         moreTrips: trips.get(row.id)?.more ?? false,
+        isHot: row.mapState === 'hot',
       }),
     );
     return { ...page, attribution: OSM_ATTRIBUTION };

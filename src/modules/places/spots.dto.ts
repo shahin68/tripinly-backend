@@ -188,6 +188,12 @@ export class ProfileSpotDto extends PlaceItemDto {
       'More of those trips hold it ("in Bb and more"); false when tripTitle is null',
   })
   moreTrips: boolean;
+
+  @ApiProperty({
+    description:
+      'A hot spot (at its bar): the line on anyone\'s profile says "Hot spot"; false for new and public ones (isNew tells new apart)',
+  })
+  isHot: boolean;
 }
 
 export class ProfileSpotPageDto {

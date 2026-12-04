@@ -319,6 +319,23 @@ describe('Custom spots on the map (integration)', () => {
         'Fresh',
         'Gone',
       ]);
+      // Their lines: only hot ones say "Hot spot" (isNew comes from the spark state).
+      const { body: others } = await as(bob)
+        .get(`/v1/users/${username}/spots`)
+        .query({ limit: 50 })
+        .expect(200);
+      expect(
+        (others.items as { name: string; isHot: boolean }[]).map((i) => [
+          i.name,
+          i.isHot,
+        ]),
+      ).toEqual([
+        ['Hottest', true],
+        ['Warm', true],
+        ['Newer', false],
+        ['Fresh', false],
+        ['Gone', false],
+      ]);
     });
 
     it("gives another trip's stop at a spot its photo, the globe only on the maker's trip", async () => {
