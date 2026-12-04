@@ -406,7 +406,7 @@ describe('Place photos and stop deletion (integration)', () => {
       await as(stranger).put(`/v1/likes/photo/${photo}`).expect(404);
     });
 
-    it('goes with a user place when its last stop goes', async () => {
+    it('stays with a custom spot after its last stop goes, and goes with Delete spot', async () => {
       const spot = { name: 'Hot bench', location: { lat: 48.2, lng: 16.36 } };
       const mine = await addStop(owner, spot);
       const other = (
@@ -432,6 +432,11 @@ describe('Place photos and stop deletion (integration)', () => {
       expect(await prisma.place.count({ where: { id: mine.placeId } })).toBe(1);
 
       await as(stranger).delete(`/v1/trips/${other.id}`).expect(204);
+      // Only a delete action deletes a spot (Shahin, 2026-12-04).
+      expect(await prisma.place.count({ where: { id: mine.placeId } })).toBe(1);
+      expect(await prisma.photo.count({ where: { id: photo } })).toBe(1);
+
+      await as(owner).delete(`/v1/places/${mine.placeId}`).expect(204);
       expect(await prisma.place.count({ where: { id: mine.placeId } })).toBe(0);
       expect(await prisma.photo.count({ where: { id: photo } })).toBe(0);
       expect(await queuedDeletes()).toContain(photo);

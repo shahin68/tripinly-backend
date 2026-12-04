@@ -940,7 +940,7 @@ describe('Custom spots on the map (integration)', () => {
       await as(alice).post(`/v1/places/${placeId}/retrial`).expect(404);
     });
 
-    it('ends a new spot’s days in the check, and deletes it with its last stop once off the map', async () => {
+    it('ends a new spot’s days in the check, and keeps it with no stop left (only Delete spot removes it)', async () => {
       const placeId = await aliceSpot();
       await prisma.place.update({
         where: { id: placeId },
@@ -953,6 +953,22 @@ describe('Custom spots on the map (integration)', () => {
 
       const stop = await prisma.marker.findFirstOrThrow({ where: { placeId } });
       await as(alice).delete(`/v1/markers/${stop.id}`).expect(204);
+      await app.get(SpotStateService).check();
+      // Shahin, 2026-12-04: "Only a delete action should delete a spot".
+      expect((await place(placeId)).mapState).toBe('off_map');
+      const { body } = await as(alice).get('/v1/me/spots').expect(200);
+      expect(body.items.map((item: { id: string }) => item.id)).toContain(
+        placeId,
+      );
+
+      // Taken off the map with no stop, it stays too, private.
+      await as(alice)
+        .patch(`/v1/places/${placeId}`)
+        .send({ public: false })
+        .expect(200);
+      expect((await place(placeId)).mapState).toBe('private');
+
+      await as(alice).delete(`/v1/places/${placeId}`).expect(204);
       expect(await prisma.place.count({ where: { id: placeId } })).toBe(0);
     });
 

@@ -89,7 +89,7 @@ export class PhotosService {
       await lockTrip(tx, trip.id);
       // My photo on my stop at my spot once it was put on the map (new, hot, or off it after its days) belongs to the
       // spot, not the stop: everything on a shared spot is public, and it stays with the spot when the stop goes; only
-      // Delete spot, the dead spot's deletion or I remove it (Shahin, 2026-11-30). Locked so the spot can't go mid-upload.
+      // Delete spot or I remove it (Shahin, 2026-11-30). Locked so the spot can't go mid-upload.
       const [spot] = await tx.$queryRaw<{ id: string }[]>`
         SELECT p.id FROM markers m JOIN places p ON p.id = m."placeId"
         WHERE m.id = ${markerId}::uuid AND m."createdById" = ${userId}::uuid

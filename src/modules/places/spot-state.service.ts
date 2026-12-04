@@ -28,7 +28,6 @@ import {
   stateWhenPublished,
 } from './spot-rules';
 import { LISTED, notBlockedMaker } from './spot-sql';
-import { releaseUserPlaces } from './user-places';
 
 type Tx = Prisma.TransactionClient;
 
@@ -374,10 +373,10 @@ export class SpotStateService {
 
   /**
    * The every-15-minutes check (worker): new spots whose days are over become
-   * hot or leave the map, every spot follows today's bar, off-map spots with no
-   * trip are deleted, and old rows of the hidden cap go.
+   * hot or leave the map, every spot follows today's bar, and old rows of the
+   * hidden cap go. It never deletes a spot.
    */
-  async check(now = new Date()): Promise<{ changed: number; deleted: number }> {
+  async check(now = new Date()): Promise<{ changed: number }> {
     const bar = this.bar();
     const changes = await this.prisma.$transaction(async (tx) => {
       const ended = await tx.$queryRaw<SpotRow[]>`
@@ -424,23 +423,14 @@ export class SpotStateService {
       });
       return out;
     });
-    const orphans = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT p.id FROM places p
-      WHERE p.source = 'user' AND p."mapState" = 'off_map'
-        AND NOT EXISTS (SELECT 1 FROM markers m WHERE m."placeId" = p.id)`;
     await this.announce(null, changes);
-    const before = orphans.length;
-    await releaseUserPlaces(
-      this.prisma,
-      this.photoJobs,
-      orphans.map((row) => row.id),
-    );
-    return { changed: changes.length, deleted: before };
+    return { changed: changes.length };
   }
 
   /**
    * After the transaction committed: tells realtime and notifications, drops
-   * the shared map cache, and deletes spots that left the map with no trip.
+   * the shared map cache. A spot that left the map stays, with or without a
+   * trip: only Delete spot removes it (Shahin, 2026-12-04).
    */
   async announce(actorId: string | null, changes: SpotChange[]): Promise<void> {
     if (changes.length === 0) return;
@@ -461,12 +451,6 @@ export class SpotStateService {
           change,
         ),
       );
-    }
-    const left = changes
-      .filter((change) => change.to === 'off_map')
-      .map((change) => change.placeId);
-    if (left.length > 0) {
-      await releaseUserPlaces(this.prisma, this.photoJobs, left);
     }
   }
 

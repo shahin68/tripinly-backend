@@ -407,7 +407,7 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    lower) it becomes a **hot spot**. Within its days a hot spot below the bar is new again.
 5. **After its days, flames decide.** At the bar it is on the map; below it, it is off the map, still public and still
    collecting flames, and comes back by itself at the bar (it can flicker off and on). It stays in every trip that has
-   it; off the map with no trip left it is deleted. There is no Retry (removed 2026-12-04). The maker can take it off
+   it, and with no trip left it stays too: only Delete spot removes a spot. There is no Retry (removed 2026-12-04). The maker can take it off
    (back to private) any time, and Public on after its days makes it public again: hot at the bar, else off the map.
 6. **Reports.** Reports count only from accounts older than `APP_REPORT_MIN_ACCOUNT_DAYS`. At
    `APP_MAP_REPORTS_TO_HIDE` counted reports (or `APP_MAP_SEVERE_REPORTS_TO_HIDE` severe ones) a spot or photo is
@@ -422,8 +422,8 @@ or "<name> is cooling down" (only after its days). Each at most once per spot an
 rest (on the map, noticed, hidden, appeal answer) are center only.
 
 **The worker's check** (`spots` queue, cron `*/15 * * * *`, starts with the worker, nothing to switch on) runs every
-15 minutes: it ends new spots' days, moves spots after a change of `APP_PLACE_RANK_MIN_HOT_COUNT` and deletes spots off
-the map with no trip. It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same value as on the api.
+15 minutes: it ends new spots' days, moves spots after a change of `APP_PLACE_RANK_MIN_HOT_COUNT`; it never deletes a
+spot (2026-12-04). It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same value as on the api.
 
 **Appeal endpoints** (for an admin tool or curl until the admin page exists): `GET /v1/admin/appeals?status=open`
 (oldest first) and `PATCH /v1/admin/appeals/{id}` with `{ "decision": "restore" | "uphold", "note": "…" }`. Restore

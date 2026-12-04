@@ -2,10 +2,13 @@ import type { PrismaService } from '../../common/prisma/prisma.service';
 import type { PhotoJobsService } from '../photos/photos.queue';
 
 /**
- * A user-made place lives while any stop uses it (B6): when the last one goes,
- * the place goes with its place photos, likes and files. OSM places stay, and
- * so do custom spots new or hot on the map (they live on the map without a
- * trip) and hidden ones (until their review or appeal is over). Call after the
+ * A user-made place without a custom spot behind it lives while any stop uses
+ * it: when the last one goes, the place goes with its place photos, likes and
+ * files. That is a Photon place (with an OSM id, shared by everyone) or the
+ * copy that keeps other people's stops after its maker deleted the spot. A
+ * custom spot with its maker is never deleted here, in any state: only Delete
+ * spot (or deleting the account) removes it (Shahin, 2026-12-04: "Only a
+ * delete action should delete a spot"). OSM places stay. Call after the
  * transaction that removed or moved stops at these places has committed;
  * places still in use are left alone.
  */
@@ -17,12 +20,11 @@ export async function releaseUserPlaces(
   for (const placeId of new Set(placeIds)) {
     const photoIds = await prisma.$transaction(async (tx) => {
       // Serializes with new stops (their foreign key) and place photo uploads.
-      const [place] = await tx.$queryRaw<
-        { source: string; mapState: string }[]
-      >`
-        SELECT source, "mapState" FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
-      if (place?.source !== 'user') return [];
-      if (['spark', 'hot', 'hidden'].includes(place.mapState)) return [];
+      const [place] = await tx.$queryRaw<{ source: string; isSpot: boolean }[]>`
+        SELECT source,
+          ("osmType" IS NULL AND "createdById" IS NOT NULL AND "spotDeletedAt" IS NULL) AS "isSpot"
+        FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
+      if (place?.source !== 'user' || place.isSpot) return [];
       const inUse = await tx.marker.findFirst({
         where: { placeId },
         select: { id: true },
