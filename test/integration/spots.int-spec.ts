@@ -147,6 +147,7 @@ describe('Custom spots on the map (integration)', () => {
         daysLeft: 14,
         madeAt: spot.createdAt.toISOString(),
         tripTitle: 'Vienna',
+        myTripCount: 1,
       });
       // My profile counts every spot of mine, others' only those on the map.
       const username = (
@@ -224,7 +225,12 @@ describe('Custom spots on the map (integration)', () => {
         madeAt,
         tripTitle: 'Vienna',
         moreTrips: true,
-        mySpot: { tripTitle: 'Vienna' },
+        mySpot: { tripTitle: 'Vienna', myTripCount: 2 },
+      });
+      // Its details name the same trips of mine, which Delete spot would empty.
+      expect(await mySpot(alice, placeId)).toMatchObject({
+        tripTitle: 'Vienna',
+        myTripCount: 2,
       });
       expect(await row(bob, `/v1/users/${username}/spots`)).toMatchObject({
         tripTitle: 'Vienna',
@@ -248,6 +254,8 @@ describe('Custom spots on the map (integration)', () => {
         tripTitle: 'Vienna',
         moreTrips: true,
       });
+      // Bob's stop is not mine: it stays out of my count.
+      expect(await mySpot(alice, placeId)).toMatchObject({ myTripCount: 2 });
     });
 
     it('lists my spots hot first, then new, then off the map, then private, most flames first in each', async () => {

@@ -35,6 +35,7 @@ import {
 import { editableFields, type EditableField } from './spot-rules';
 import {
   LISTED,
+  makersTripTitles,
   ownersTrips,
   notBlockedMaker,
   OTHERS_FLAMES,
@@ -468,7 +469,7 @@ export class SpotsService {
       ORDER BY "listRank" DESC, p."createdAt" DESC, p.id DESC
       LIMIT ${limit + 1}`;
     const kept = rows.slice(0, limit);
-    const [items, appeals, trips] = await Promise.all([
+    const [items, appeals, trips, myStops] = await Promise.all([
       this.places.personalize(
         viewerId,
         kept.map((row) => ({
@@ -493,6 +494,14 @@ export class SpotsService {
         kept.map((row) => row.id),
         !mine,
       ),
+      // My own spots' trips with my stops, as their details give them.
+      mine
+        ? makersTripTitles(
+            this.prisma,
+            makerId,
+            kept.map((row) => row.id),
+          )
+        : new Map<string, { title: string; trips: number }>(),
     ]);
     const appealOf = new Map(appeals.map((a) => [a.targetId, a.status]));
     const bar = this.spots.bar();
@@ -521,7 +530,8 @@ export class SpotsService {
               {
                 bar,
                 appealStatus: appealOf.get(row.id) ?? null,
-                tripTitle: trips.get(row.id)?.title ?? null,
+                tripTitle: myStops.get(row.id)?.title ?? null,
+                myTripCount: myStops.get(row.id)?.trips ?? 0,
               },
             )
           : null,
