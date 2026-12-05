@@ -144,7 +144,7 @@
   },
   "spot_hot": {
     "title": "Dein Spot ist ein Hot Spot auf der Karte",
-    "body": "{place} ist jetzt ein Hot Spot. Toller Fund!"
+    "body": "{place} ist jetzt ein Hot Spot. Toller Fund! Name und Art können nicht mehr bearbeitet werden."
   },
   "spot_days_over": {
     "title": "{place} ist nicht mehr neu auf der Karte",

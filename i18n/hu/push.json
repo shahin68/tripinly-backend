@@ -144,7 +144,7 @@
   },
   "spot_hot": {
     "title": "A helyed hot spot lett a térképen",
-    "body": "{place} mostantól hot spot. Remek felfedezés!"
+    "body": "{place} mostantól hot spot. Remek felfedezés! A neve és a fajtája már nem szerkeszthető."
   },
   "spot_days_over": {
     "title": "{place} már nem új a térképen",
