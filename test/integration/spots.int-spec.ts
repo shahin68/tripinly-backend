@@ -368,6 +368,24 @@ describe('Custom spots on the map (integration)', () => {
         .get(`/v1/trips/${privateTrip.id}`)
         .expect(200);
       expect(alicesView.body.days[0].markers[0].spotOnMap).toBe(true);
+      // Who made the spot, for the delete dialogs; Bob's trip has no spot he made.
+      expect(bobsView.body.days[0].markers[0].spotMadeById).toBe(alice.userId);
+      expect(alicesView.body.days[0].markers[0]).toMatchObject({
+        spotMadeById: alice.userId,
+        spotPhotoCount: expect.any(Number),
+      });
+      const alicesTrips = await as(alice).get('/v1/me/trips').expect(200);
+      expect(
+        (alicesTrips.body.items as { id: string; hasMySpots: boolean }[]).find(
+          (trip) => trip.id === privateTrip.id,
+        )?.hasMySpots,
+      ).toBe(true);
+      const bobsTrips = await as(bob).get('/v1/me/trips').expect(200);
+      expect(
+        (bobsTrips.body.items as { id: string; hasMySpots: boolean }[]).find(
+          (trip) => trip.id === bobsTrip.id,
+        )?.hasMySpots,
+      ).toBe(false);
       // Spot by shows on the spot to everyone while it is on the map.
       const seen = await as(bob).get(`/v1/places/${placeId}`).expect(200);
       expect(seen.body.addedBy).toMatchObject({ id: alice.userId });

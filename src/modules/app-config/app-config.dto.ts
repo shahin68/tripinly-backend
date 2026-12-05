@@ -189,6 +189,13 @@ export class AppConfigDto {
   spotDescriptionMaxChars!: number;
 
   @ApiProperty({
+    example: 14,
+    description:
+      'Days a spot is promoted on the map after it goes public (APP_SPOT_TRIAL_DAYS): the Spots note names them (2026-12-05)',
+  })
+  spotPromotedDays!: number;
+
+  @ApiProperty({
     example: 300,
     description: 'Longest appeal message (APP_APPEAL_MAX_CHARS)',
   })

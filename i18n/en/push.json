@@ -147,8 +147,8 @@
     "body": "{place} is a hot spot now. Nice find! Its name and kind can no longer be edited."
   },
   "spot_days_over": {
-    "title": "{place} is no longer new on the map",
-    "body": "It stays public. On the map, spots with more flames show first: share your trip to gather them."
+    "title": "{place}’s promoted days are over",
+    "body": "It stays public on the map. More flames help it show first."
   },
   "spot_hidden": {
     "title": "Your spot was hidden after reports",

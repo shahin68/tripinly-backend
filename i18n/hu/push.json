@@ -147,8 +147,8 @@
     "body": "{place} mostantól hot spot. Remek felfedezés! A neve és a fajtája már nem szerkeszthető."
   },
   "spot_days_over": {
-    "title": "{place} már nem új a térképen",
-    "body": "Nyilvános marad. A térképen a több lánggal rendelkező helyek látszanak először: oszd meg az utad, hogy lángokat gyűjts."
+    "title": "{place} kiemelt napjai véget értek",
+    "body": "Nyilvános marad a térképen. Több lánggal előbb látszik."
   },
   "spot_hidden": {
     "title": "A helyedet bejelentések után elrejtettük",

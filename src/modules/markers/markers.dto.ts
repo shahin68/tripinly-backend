@@ -388,6 +388,20 @@ export class MarkerDto {
   })
   spotHidden: boolean;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Who made the stop's custom spot (null for OSM places, a deleted spot's copy, or a maker with a block either way): the app's delete dialogs say what happens to the viewer's own spots (2026-12-05)",
+  })
+  spotMadeById: string | null;
+
+  @ApiProperty({
+    description:
+      "The custom spot's own photos (its maker's, once it is public); they stay with the spot when a stop at it is deleted. 0 for OSM places",
+  })
+  spotPhotoCount: number;
+
   @ApiProperty()
   commentCount: number;
 
@@ -433,6 +447,10 @@ export const MARKER_INCLUDE = {
       mapState: true,
       createdById: true,
       markers: { where: PUBLIC_STOP_WHERE, select: { id: true }, take: 1 },
+      // The spot's own photos (a maker's uploads once it's public), for the delete dialog.
+      _count: {
+        select: { photos: { where: { status: 'ready', hiddenAt: null } } },
+      },
     },
   },
   // Its people, for spotOnMap: the globe only on a trip its spot's maker is on.
@@ -553,6 +571,13 @@ export function toMarkerDto(
       isListed(place.mapState) &&
       marker.trip.members.some((member) => member.userId === place.createdById),
     spotHidden: mine && place.mapState === 'hidden',
+    spotMadeById:
+      place.source === 'user' &&
+      place.createdById !== null &&
+      !hiddenUserIds.has(place.createdById)
+        ? place.createdById
+        : null,
+    spotPhotoCount: place.source === 'user' ? place._count.photos : 0,
     commentCount: marker.commentCount,
     createdBy:
       marker.createdBy && !creatorHidden

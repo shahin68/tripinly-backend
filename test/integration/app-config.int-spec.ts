@@ -36,6 +36,7 @@ describe('App config (integration)', () => {
       mapMaxPhotoPins: 100,
       pinDotBelowZoom: 14,
       spotDescriptionMaxChars: 200,
+      spotPromotedDays: 14,
       appealMaxChars: 300,
       reportNoteMaxChars: 1000,
       tripMaxDays: 20,
