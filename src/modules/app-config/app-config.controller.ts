@@ -68,6 +68,7 @@ export class AppConfigController {
         'APP_SPOT_DESCRIPTION_MAX_CHARS',
         { infer: true },
       ),
+      spotPromotedDays: this.config.get('APP_SPOT_TRIAL_DAYS', { infer: true }),
       appealMaxChars: this.config.get('APP_APPEAL_MAX_CHARS', { infer: true }),
       reportNoteMaxChars: this.config.get('APP_REPORT_NOTE_MAX_CHARS', {
         infer: true,

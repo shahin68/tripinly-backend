@@ -280,6 +280,7 @@ export function toTripSummaryDto(
   hiddenUserIds: ReadonlySet<string> = new Set(),
   likedIds: ReadonlySet<string> = new Set(),
   placeCovers: ReadonlyMap<string, PlaceCover> = new Map(),
+  withMySpots: ReadonlySet<string> = new Set(),
 ): TripSummaryDto {
   return {
     id: trip.id,
@@ -299,6 +300,7 @@ export function toTripSummaryDto(
     dayCount: trip._count.days,
     markerCount: trip._count.markers,
     editorCount: trip._count.members,
+    hasMySpots: withMySpots.has(trip.id),
     likeCount: trip.likeCount,
     likedByMe: likedIds.has(trip.id),
     saveCount: trip._count.saves,
@@ -331,13 +333,13 @@ type SummaryRow = TripWithCounts & { members: { role: TripRole }[] };
 
 /** Summaries for one viewer: hides covers across blocks, fills likedByMe and the card images. */
 export async function toTripSummaries(
-  db: Pick<Prisma.TransactionClient, 'block' | 'like'>,
+  db: Pick<Prisma.TransactionClient, 'block' | 'like' | 'marker'>,
   signer: UrlSigner,
   covers: Pick<PlaceCoversService, 'coversOf'>,
   userId: string,
   rows: SummaryRow[],
 ): Promise<TripSummaryDto[]> {
-  const [hidden, liked] = await Promise.all([
+  const [hidden, liked, withMySpots] = await Promise.all([
     BlocksService.blockedAmong(
       db,
       userId,
@@ -347,6 +349,11 @@ export async function toTripSummaries(
       ]),
     ),
     likedAmong(db, userId, { type: 'trip', ids: rows.map((row) => row.id) }),
+    tripsWithMySpots(
+      db,
+      userId,
+      rows.map((row) => row.id),
+    ),
   ]);
   // Only the places a card may still need: down to each trip's hottest stop with a picked cover.
   const placeCovers = await covers.coversOf(
@@ -361,6 +368,24 @@ export async function toTripSummaries(
       hidden,
       liked,
       placeCovers,
+      withMySpots,
     ),
   );
+}
+
+/**
+ * The trips among `tripIds` with a stop at a spot `userId` made (any state):
+ * deleting one says those spots stay in their Spots (Shahin, 2026-12-05).
+ */
+async function tripsWithMySpots(
+  db: Pick<Prisma.TransactionClient, 'marker'>,
+  userId: string,
+  tripIds: string[],
+): Promise<ReadonlySet<string>> {
+  if (tripIds.length === 0) return new Set();
+  const rows = await db.marker.groupBy({
+    by: ['tripId'],
+    where: { tripId: { in: tripIds }, place: { createdById: userId } },
+  });
+  return new Set(rows.map((row) => row.tripId));
 }

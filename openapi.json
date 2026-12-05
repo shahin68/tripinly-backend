@@ -5904,6 +5904,11 @@
             "example": 200,
             "description": "Longest custom spot description (APP_SPOT_DESCRIPTION_MAX_CHARS); the field's counter and the server's limit"
           },
+          "spotPromotedDays": {
+            "type": "number",
+            "example": 14,
+            "description": "Days a spot is promoted on the map after it goes public (APP_SPOT_TRIAL_DAYS): the Spots note names them (2026-12-05)"
+          },
           "appealMaxChars": {
             "type": "number",
             "example": 300,
@@ -5955,6 +5960,7 @@
           "transitAreas",
           "osmPinsEnabled",
           "spotDescriptionMaxChars",
+          "spotPromotedDays",
           "appealMaxChars",
           "reportNoteMaxChars",
           "tripMaxDays",
@@ -6645,6 +6651,10 @@
             "type": "number",
             "description": "People the trip is shared with as editors (the owner not counted)"
           },
+          "hasMySpots": {
+            "type": "boolean",
+            "description": "The trip has a stop at a spot the viewer made, private or public: deleting the trip says those spots stay in the viewer's Spots (2026-12-05)"
+          },
           "likeCount": {
             "type": "number"
           },
@@ -6680,6 +6690,7 @@
           "dayCount",
           "markerCount",
           "editorCount",
+          "hasMySpots",
           "likeCount",
           "likedByMe",
           "saveCount",
@@ -6974,6 +6985,15 @@
             "type": "boolean",
             "description": "Only to the spot's maker: reports hid the stop's spot (the small hidden mark after its name). Everyone else sees a normal stop"
           },
+          "spotMadeById": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who made the stop's custom spot (null for OSM places, a deleted spot's copy, or a maker with a block either way): the app's delete dialogs say what happens to the viewer's own spots (2026-12-05)"
+          },
+          "spotPhotoCount": {
+            "type": "number",
+            "description": "The custom spot's own photos (its maker's, once it is public); they stay with the spot when a stop at it is deleted. 0 for OSM places"
+          },
           "commentCount": {
             "type": "number"
           },
@@ -7013,6 +7033,8 @@
           "canMarkHot",
           "spotOnMap",
           "spotHidden",
+          "spotMadeById",
+          "spotPhotoCount",
           "commentCount",
           "createdBy",
           "createdAt",

@@ -302,6 +302,12 @@ export class TripSummaryDto {
   })
   editorCount: number;
 
+  @ApiProperty({
+    description:
+      "The trip has a stop at a spot the viewer made, private or public: deleting the trip says those spots stay in the viewer's Spots (2026-12-05)",
+  })
+  hasMySpots: boolean;
+
   @ApiProperty()
   likeCount: number;
 

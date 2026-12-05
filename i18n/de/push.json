@@ -144,11 +144,11 @@
   },
   "spot_hot": {
     "title": "Dein Spot ist ein Hot Spot auf der Karte",
-    "body": "{place} ist jetzt ein Hot Spot. Toller Fund!"
+    "body": "{place} ist jetzt ein Hot Spot. Toller Fund! Name und Art können nicht mehr bearbeitet werden."
   },
   "spot_days_over": {
-    "title": "{place} ist nicht mehr neu auf der Karte",
-    "body": "Er bleibt öffentlich. Auf der Karte erscheinen Spots mit mehr Flammen zuerst: Teile deine Reise, um welche zu sammeln."
+    "title": "Die hervorgehobenen Tage von {place} sind vorbei",
+    "body": "Er bleibt öffentlich auf der Karte. Mehr Flammen helfen ihm, zuerst zu erscheinen."
   },
   "spot_hidden": {
     "title": "Dein Spot wurde nach Meldungen ausgeblendet",
