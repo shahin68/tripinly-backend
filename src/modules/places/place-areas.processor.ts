@@ -24,7 +24,9 @@ export class PlaceAreasProcessor extends WorkerHost {
         return this.areas.fillPlace((job.data as FillPlaceJob).placeId);
       case PlaceAreaJobs.BACKFILL: {
         const result = await this.areas.backfill();
-        this.logger.log(`Place areas backfill: ${result.filled} filled`);
+        this.logger.log(
+          `Place areas backfill: ${result.filled} filled, ${result.skipped} skipped (next deploy tries them again)`,
+        );
         return result;
       }
       default:
