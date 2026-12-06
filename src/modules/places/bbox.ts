@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
+import { Prisma } from '../../generated/prisma/client';
 
 export interface Bbox {
   minLng: number;
@@ -32,6 +33,15 @@ export function parseBbox(value: string): Bbox {
     minLat < maxLat;
   if (!valid) throw AppException.validation({ bbox: ['invalidBbox'] });
   return { minLng, minLat, maxLng, maxLat };
+}
+
+/**
+ * A geography `column` inside [bbox] read as plain longitude and latitude, as a map shows it (Explore's
+ * picked place). A geography box would join its corners by great circles: a wide box bends, and the
+ * United States' (-179° to 179°) shrinks to a strip at the date line, so New York fell outside it.
+ */
+export function inLngLatBox(column: Prisma.Sql, bbox: Bbox): Prisma.Sql {
+  return Prisma.sql`ST_Intersects(${column}::geometry, ST_MakeEnvelope(${bbox.minLng}, ${bbox.minLat}, ${bbox.maxLng}, ${bbox.maxLat}, 4326))`;
 }
 
 export function assertBboxSpan(bbox: Bbox, maxSpan: number): void {

@@ -6,7 +6,7 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
-import { parseBbox } from '../places/bbox';
+import { inLngLatBox, parseBbox } from '../places/bbox';
 import { PlaceCoversService } from '../places/place-covers.service';
 import { OSM_ATTRIBUTION } from '../places/places.dto';
 import {
@@ -232,8 +232,7 @@ export class ExploreService {
           ${place.near.meters})`;
       }
       if (place?.bbox) {
-        const b = place.bbox;
-        return Prisma.sql`${marker}.location && ST_MakeEnvelope(${b.minLng}, ${b.minLat}, ${b.maxLng}, ${b.maxLat}, 4326)::geography`;
+        return inLngLatBox(Prisma.sql`${marker}.location`, place.bbox);
       }
       return Prisma.sql`true`;
     };

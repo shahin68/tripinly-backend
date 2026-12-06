@@ -30,6 +30,7 @@ import {
 import {
   assertBboxSpan,
   type Bbox,
+  inLngLatBox,
   maxSpanForZoom,
   OSM_FILL_MIN_ZOOM,
   parseBbox,
@@ -350,7 +351,7 @@ export class PlacesService {
     const inPlace = point
       ? Prisma.sql`AND ST_DWithin(p.location, ${point}, ${place.near!.meters})`
       : place?.bbox
-        ? Prisma.sql`AND ${inBbox(place.bbox)}`
+        ? Prisma.sql`AND ${inLngLatBox(Prisma.sql`p.location`, place.bbox)}`
         : Prisma.empty;
     const tier = match ? match.nameTier : Prisma.sql`0`;
     // Flames are whole numbers: the tie-breaks below add less than one.

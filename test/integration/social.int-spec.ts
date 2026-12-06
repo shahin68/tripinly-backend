@@ -964,6 +964,10 @@ describe('Social (integration)', () => {
       ]);
       // A picked place: a stop inside its bounds.
       expect(await titles('bbox=16.18,48.12,16.58,48.32')).toEqual(['Vienna']);
+      // A wide one, like the United States' (-179° to 179°), is read as a map shows it, not shrunk
+      // to a strip at the date line (Shahin, 2026-12-06).
+      expect(await titles('bbox=-179.2,18.9,179.9,71.4')).toContain('Vienna');
+      expect(await titles('bbox=-170,40,170,60')).toContain('Vienna');
 
       // The period only applies to trips.
       expect(
