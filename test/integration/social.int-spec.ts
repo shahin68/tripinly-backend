@@ -1117,7 +1117,7 @@ describe('Social (integration)', () => {
         lat: 48.3,
         lng: 16.55,
       });
-      await publicTrip('Vienna');
+      // 'Vienna' (the trip every test starts with) has its stop at the Albertina.
       await publicTrip('Outskirts', corner);
       expect((await titles('bbox=16.18,48.12,16.58,48.32')).sort()).toEqual([
         'Outskirts',
