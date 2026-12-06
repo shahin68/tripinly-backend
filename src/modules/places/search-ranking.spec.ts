@@ -26,6 +26,7 @@ const result = (
   osmId: null,
   brand: null,
   bounds: null,
+  countryCode: null,
   ...extra,
 });
 

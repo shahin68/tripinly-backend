@@ -115,7 +115,12 @@ describe('NotificationRenderer', () => {
       'Open it to plan together.',
     );
     expect(renderer.text(added, publicTrip, 'en').body).toBe(
-      'This trip is public, so anyone on Tripinly can see it and the photos you add.',
+      "It's a public trip, so others can see your activity.",
+    );
+    // Accepted into a public trip: the accept says it (Shahin, 2026-12-06).
+    const accepted = row({ type: 'join_accepted' });
+    expect(renderer.text(accepted, publicTrip, 'en').body).toBe(
+      "You're in Vienna now. It's a public trip, so others can see your activity.",
     );
     const madePublic = row({ type: 'trip_made_public' });
     expect(renderer.text(madePublic, publicTrip, 'en')).toEqual({
@@ -131,6 +136,7 @@ describe('NotificationRenderer', () => {
         ':',
       );
       expect(renderer.text(added, publicTrip, lang).body).not.toContain(':');
+      expect(renderer.text(accepted, publicTrip, lang).body).not.toContain(':');
     }
   });
 

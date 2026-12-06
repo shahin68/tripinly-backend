@@ -1,8 +1,13 @@
+import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { REDIS } from '../../src/common/redis/redis.module';
+import { PhotonClient } from '../../src/modules/places/photon.client';
+import { PLACE_AREAS_QUEUE } from '../../src/modules/places/place-areas.queue';
+import { PlaceAreasService } from '../../src/modules/places/place-areas.service';
 import { IN_VIEW_CACHE_VERSION_KEY } from '../../src/modules/places/places-cache';
 import {
   onboardedUser,
@@ -14,6 +19,7 @@ import { api, type TripBody } from '../utils/api';
 import { createTestApp } from '../utils/create-test-app';
 import { startPhotonStub, type PhotonStub } from '../utils/photon-stub';
 import { insertPlace } from '../utils/places';
+import { eventually } from '../utils/realtime';
 
 /** A zoom-15 view of Vienna's centre. */
 const VIEW = '16.36,48.20,16.38,48.21';
@@ -72,6 +78,111 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
     ).body as TripBody;
 
   const names = (items: PlaceBody[]) => items.map((item) => item.name);
+
+  describe("saving each place's country, region and city (Explore's picked place)", () => {
+    const vienna = {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [16.3725, 48.2083] },
+      properties: {
+        type: 'house',
+        city: 'Wien',
+        state: 'Wien',
+        countrycode: 'AT',
+      },
+    };
+
+    it('backfills user places, flamed places and places with a stop, once each; a failed lookup is tried again', async () => {
+      const areas = new PlaceAreasService(prisma, app.get(PhotonClient));
+      const spot = await insertPlace(app, {
+        name: 'Bench',
+        ...CENTRE,
+        source: 'user',
+      });
+      const flamed = await insertPlace(app, {
+        name: 'Café',
+        ...CENTRE,
+        popularity: 2,
+      });
+      const stopped = await insertPlace(app, { name: 'Museum', ...CENTRE });
+      const quiet = await insertPlace(app, { name: 'Unseen', ...CENTRE });
+      const trip = await createTrip(alice);
+      await as(alice)
+        .post(`/v1/days/${trip.days[0].id}/markers`)
+        .send({ placeId: stopped })
+        .expect(201);
+
+      // Photon is down: the job fails (and BullMQ tries again), nothing is saved.
+      photon.mode = 'error';
+      await expect(areas.backfill(0)).rejects.toThrow();
+
+      photon.mode = 'ok';
+      photon.features = [vienna];
+      expect(await areas.backfill(0)).toEqual({ filled: 3 });
+      const saved = await prisma.place.findMany({
+        where: { id: { in: [spot, flamed, stopped, quiet] } },
+        select: { name: true, countryCode: true, region: true, city: true },
+        orderBy: { name: 'asc' },
+      });
+      expect(saved).toEqual([
+        { name: 'Bench', countryCode: 'AT', region: 'Wien', city: 'Wien' },
+        { name: 'Café', countryCode: 'AT', region: 'Wien', city: 'Wien' },
+        { name: 'Museum', countryCode: 'AT', region: 'Wien', city: 'Wien' },
+        // Explore never shows it: no lookup.
+        { name: 'Unseen', countryCode: null, region: null, city: null },
+      ]);
+      // In local spelling: no language asked.
+      expect(photon.requests.at(-1)?.get('lang')).toBeNull();
+
+      // Looked up once: the next deploy's backfill and a single fill have nothing to do.
+      photon.requests = [];
+      expect(await areas.backfill(0)).toEqual({ filled: 0 });
+      expect(await areas.fillPlace(stopped)).toBe(false);
+      expect(photon.requests).toEqual([]);
+    });
+
+    it('queues the lookup of a place that just got a stop or a flame, only while it has no country', async () => {
+      const queue = app.get<Queue>(getQueueToken(PLACE_AREAS_QUEUE));
+      const stopped = await insertPlace(app, { name: 'Gallery', ...CENTRE });
+      const flamed = await insertPlace(app, { name: 'Bakery', ...CENTRE });
+      const known = await insertPlace(app, { name: 'Tower', ...CENTRE });
+      await prisma.place.update({
+        where: { id: known },
+        data: { countryCode: 'AT' },
+      });
+      const trip = await createTrip(alice);
+      for (const placeId of [stopped, known]) {
+        await as(alice)
+          .post(`/v1/days/${trip.days[0].id}/markers`)
+          .send({ placeId })
+          .expect(201);
+      }
+      await as(bob).put(`/v1/places/${flamed}/hot`).expect(200);
+
+      // Listeners run after the answer.
+      const queued = (placeId: string) =>
+        eventually(() => queue.getJob(`fill-place-${placeId}`));
+      expect((await queued(stopped)).data).toEqual({ placeId: stopped });
+      expect((await queued(flamed)).data).toEqual({ placeId: flamed });
+      expect(await queue.getJob(`fill-place-${known}`)).toBeUndefined();
+    });
+
+    it('marks a place Photon names no country for (out at sea) as looked up', async () => {
+      const areas = new PlaceAreasService(prisma, app.get(PhotonClient));
+      const boat = await insertPlace(app, {
+        name: 'Boat',
+        ...CENTRE,
+        source: 'user',
+      });
+      photon.features = [];
+      expect(await areas.fillPlace(boat)).toBe(true);
+      expect(
+        await prisma.place.findUnique({
+          where: { id: boat },
+          select: { countryCode: true },
+        }),
+      ).toEqual({ countryCode: '' });
+    });
+  });
 
   describe('GET /v1/places/tiles', () => {
     // Zoom-13 squares are 360 / 2^13 ≈ 0.0439° a side; these two sit on top of each other in Vienna.
@@ -752,6 +863,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           osmId: '4242',
           brand: null,
           bounds: null,
+          // Only Photon results carry it.
+          countryCode: null,
         },
         expect.objectContaining({
           source: 'photon',

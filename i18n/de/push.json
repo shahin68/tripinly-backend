@@ -28,7 +28,7 @@
   "added_to_trip": {
     "title": "{actor} hat dich zu {trip} hinzugefügt",
     "body": "Öffne die Reise, um gemeinsam zu planen.",
-    "body_public": "Diese Reise ist öffentlich, also kann jede Person auf Tripinly sie und deine Fotos sehen."
+    "body_public": "Die Reise ist öffentlich, also sehen andere deine Aktivität."
   },
   "join_requested": {
     "title": "{actor} möchte bei {trip} mitmachen",
@@ -62,7 +62,8 @@
   },
   "join_accepted": {
     "title": "{actor} hat deine Anfrage angenommen",
-    "body": "Du bist jetzt bei {trip} dabei."
+    "body": "Du bist jetzt bei {trip} dabei.",
+    "body_public": "Du bist jetzt bei {trip} dabei. Die Reise ist öffentlich, also sehen andere deine Aktivität."
   },
   "liked": {
     "trip": {

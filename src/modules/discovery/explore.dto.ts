@@ -27,6 +27,10 @@ export const EXPLORE_PERIODS = [
 ] as const;
 export type ExplorePeriod = (typeof EXPLORE_PERIODS)[number];
 
+/** A picked place that is a region or a city: matched by the region or city saved on each place. */
+export const EXPLORE_AREAS = ['region', 'city'] as const;
+export type ExploreArea = (typeof EXPLORE_AREAS)[number];
+
 export const EXPLORE_KINDS = ['all', 'trips', 'spots'] as const;
 export type ExploreKindFilter = (typeof EXPLORE_KINDS)[number];
 
@@ -85,11 +89,49 @@ export class ExploreQueryDto {
   @ApiPropertyOptional({
     example: '16.18,48.12,16.58,48.32',
     description:
-      'A picked place, minLng,minLat,maxLng,maxLat (the `bounds` of a city, region or country from GET /places/search): trips with a stop and spots inside it. Not with lat/lng',
+      'A picked place, minLng,minLat,maxLng,maxLat (the `bounds` from GET /places/search): with country, a small place (district, village) inside that country; alone (older apps), trips with a stop and spots inside the box. Not with lat/lng',
   })
   @IsOptional()
   @Matches(BBOX_PATTERN, { message: 'invalidBbox' })
   bbox?: string;
+
+  @ApiPropertyOptional({
+    example: 'AT',
+    description:
+      "A picked place's country (`countryCode` from GET /places/search): only trips with a stop and spots saved in that country, never a box (Shahin 2026-12-06). With `area`, a region or city in it; with `bbox` (a district, village or other small place), inside the box too. Not with lat/lng",
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/, { message: 'invalidCountry' })
+  country?: string;
+
+  @ApiPropertyOptional({
+    enum: EXPLORE_AREAS,
+    description:
+      "With country and areaLat/areaLng: the picked place is a region (Photon type state) or a city, matched by the region or city saved on each stop and spot. The server names it from the picked result's location",
+  })
+  @IsOptional()
+  @IsIn(EXPLORE_AREAS)
+  area?: ExploreArea;
+
+  @ApiPropertyOptional({
+    example: 48.2083,
+    description: "With area: the picked result's `location.lat`",
+  })
+  @ValidateIf((query: ExploreQueryDto) => query.area !== undefined)
+  @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @IsLatitude()
+  areaLat?: number;
+
+  @ApiPropertyOptional({
+    example: 16.3725,
+    description: "With area: the picked result's `location.lng`",
+  })
+  @ValidateIf((query: ExploreQueryDto) => query.area !== undefined)
+  @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @IsLongitude()
+  areaLng?: number;
 
   @ApiPropertyOptional({
     minLength: 2,

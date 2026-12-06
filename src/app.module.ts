@@ -23,6 +23,7 @@ import { PhotosModule } from './modules/photos/photos.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
 import { EmailModule } from './modules/notifications/email/email.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PlaceAreasModule } from './modules/places/place-areas.module';
 import { PlacesModule } from './modules/places/places.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { RoutingModule } from './modules/routing/routing.module';
@@ -45,6 +46,7 @@ import { UsersModule } from './modules/users/users.module';
     ModerationModule,
     TripsModule,
     PlacesModule,
+    PlaceAreasModule,
     MarkersModule,
     InvitesModule,
     PhotosModule,

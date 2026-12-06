@@ -7,13 +7,14 @@ import { EmailWorkerModule } from './modules/notifications/email/email-worker.mo
 import { NotificationsWorkerModule } from './modules/notifications/notifications-worker.module';
 import { OsmImportWorkerModule } from './modules/osm-import/osm-import-worker.module';
 import { PhotosWorkerModule } from './modules/photos/photos-worker.module';
+import { PlaceAreasWorkerModule } from './modules/places/place-areas-worker.module';
 import { PlaceImagesWorkerModule } from './modules/places/place-images-worker.module';
 import { SpotsWorkerModule } from './modules/places/spots-worker.module';
 import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module';
 import { SocialWorkerModule } from './modules/social/social-worker.module';
 
 /**
- * The worker process: BullMQ processors (thumbnails, OSM import, place images, the spot check, counters,
+ * The worker process: BullMQ processors (thumbnails, OSM import, place images, the spot check, place areas, counters,
  * notifications and push, email, account deletion and data export).
  */
 @Module({
@@ -26,6 +27,7 @@ import { SocialWorkerModule } from './modules/social/social-worker.module';
     PhotosWorkerModule,
     PlaceImagesWorkerModule,
     SpotsWorkerModule,
+    PlaceAreasWorkerModule,
     SocialWorkerModule,
     RealtimeWorkerModule,
     NotificationsWorkerModule,

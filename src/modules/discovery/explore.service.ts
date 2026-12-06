@@ -1,17 +1,22 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../common/config/env';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { REDIS } from '../../common/redis/redis.module';
 import { StorageService } from '../../common/storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
-import { parseBbox } from '../places/bbox';
+import { inLngLatBox, parseBbox } from '../places/bbox';
+import { PhotonClient } from '../places/photon.client';
 import { PlaceCoversService } from '../places/place-covers.service';
 import { OSM_ATTRIBUTION } from '../places/places.dto';
 import {
   type ExplorePlace,
   type ExploreSpotRow,
+  inArea,
+  type PlaceAreaFilter,
   PlacesService,
 } from '../places/places.service';
 import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
@@ -27,11 +32,15 @@ import {
 } from './explore-feed';
 import {
   EXPLORE_PAGE_SIZE,
+  type ExploreArea,
   type ExploreItemDto,
   type ExplorePageDto,
   type ExplorePeriod,
   type ExploreQueryDto,
 } from './explore.dto';
+
+/** A picked region's or city's name at its location changes rarely: kept a day. */
+const AREA_CACHE_SECONDS = 24 * 60 * 60;
 
 /** How far back week, month and year reach: trips that ended since then. */
 const PERIOD_DAYS: Partial<Record<ExplorePeriod, number>> = {
@@ -67,6 +76,8 @@ export class ExploreService {
     private readonly config: ConfigService<Env, true>,
     private readonly covers: PlaceCoversService,
     private readonly places: PlacesService,
+    private readonly photon: PhotonClient,
+    @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
   async feed(
@@ -77,13 +88,17 @@ export class ExploreService {
     const kind = query.kind ?? 'all';
     const period = kind === 'trips' ? (query.period ?? 'all') : 'all';
     const limit = query.limit ?? EXPLORE_PAGE_SIZE;
-    const place = this.placeOf(query);
+    const place = await this.placeOf(query);
     const filters = filtersHash({
       kind,
       period,
       q: query.q ?? null,
       // The point may move a little between pages: only that it is Near me counts.
-      place: place?.near ? 'near' : (query.bbox ?? null),
+      place: place?.near
+        ? 'near'
+        : [query.country, query.area, query.areaLat, query.areaLng, query.bbox]
+            .map((part) => part ?? '')
+            .join('|') || null,
     });
     const cursor: ExploreCursor = query.cursor
       ? decodeExploreCursor(query.cursor, filters)
@@ -156,11 +171,20 @@ export class ExploreService {
     };
   }
 
-  /** Near me (lat/lng) or a picked place (bbox); never both. */
-  private placeOf(query: ExploreQueryDto): ExplorePlace | null {
+  /**
+   * Near me (lat/lng) or a picked place, never both. A picked place is its country, with its region or city named
+   * by the server from the picked result's location (so the spelling is the one saved on every place), and a
+   * small place's box inside the country; a box alone is an older app's picked place.
+   */
+  private async placeOf(query: ExploreQueryDto): Promise<ExplorePlace | null> {
     const near = query.lat !== undefined && query.lng !== undefined;
-    if (near && query.bbox) {
-      throw AppException.validation({ bbox: ['notWithLocation'] });
+    if (near && (query.bbox || query.country)) {
+      throw AppException.validation({
+        [query.bbox ? 'bbox' : 'country']: ['notWithLocation'],
+      });
+    }
+    if (query.area && !query.country) {
+      throw AppException.validation({ country: ['requiredWithArea'] });
     }
     if (near) {
       return {
@@ -173,7 +197,52 @@ export class ExploreService {
         },
       };
     }
-    return query.bbox ? { bbox: parseBbox(query.bbox) } : null;
+    const bbox = query.bbox ? parseBbox(query.bbox) : undefined;
+    if (!query.country) return bbox ? { bbox } : null;
+    const area: PlaceAreaFilter = { countryCode: query.country };
+    if (query.area) {
+      const named = await this.areaName(
+        query.area,
+        query.areaLat!,
+        query.areaLng!,
+      );
+      // Unnamed (Photon down or no answer): the picked place's box inside its country, else the whole country.
+      if (named) area[query.area] = named;
+      else return bbox ? { area, bbox } : { area };
+      return { area };
+    }
+    return bbox ? { area, bbox } : { area };
+  }
+
+  /**
+   * The region or city at a picked result's location, as saved on places (PlaceAreasService), cached for a day:
+   * every page of a list asks again. Null when Photon fails or names none.
+   */
+  private async areaName(
+    area: ExploreArea,
+    lat: number,
+    lng: number,
+  ): Promise<string | null> {
+    const key = `explore:area:${area}:${lat.toFixed(4)},${lng.toFixed(4)}`;
+    try {
+      const cached = await this.redis.get(key);
+      if (cached !== null) return cached || null;
+    } catch {
+      // A cache miss: ask Photon.
+    }
+    let named: string | null;
+    try {
+      named = (await this.photon.areaAt({ lat, lng }))[area];
+    } catch (error) {
+      this.logger.warn(`Explore area lookup failed: ${(error as Error).name}`);
+      return null;
+    }
+    try {
+      await this.redis.set(key, named ?? '', 'EX', AREA_CACHE_SECONDS);
+    } catch {
+      // Not cached: the next page asks again.
+    }
+    return named;
   }
 
   /** Runs one kind's query; a failure is logged and gives null (the kind keeps its place). */
@@ -231,11 +300,13 @@ export class ExploreService {
           ST_SetSRID(ST_MakePoint(${place.near.lng}, ${place.near.lat}), 4326)::geography,
           ${place.near.meters})`;
       }
-      if (place?.bbox) {
-        const b = place.bbox;
-        return Prisma.sql`${marker}.location && ST_MakeEnvelope(${b.minLng}, ${b.minLat}, ${b.maxLng}, ${b.maxLat}, 4326)::geography`;
-      }
-      return Prisma.sql`true`;
+      const area = place?.area
+        ? Prisma.sql`EXISTS (SELECT 1 FROM places ap WHERE ap.id = ${marker}."placeId" AND ${inArea('ap', place.area)})`
+        : Prisma.sql`true`;
+      const box = place?.bbox
+        ? inLngLatBox(Prisma.sql`${marker}.location`, place.bbox)
+        : Prisma.sql`true`;
+      return Prisma.sql`(${area} AND ${box})`;
     };
     const share = place
       ? Prisma.sql`(SELECT count(*) FILTER (WHERE ${inPlace('sm')})::float8 / count(*)

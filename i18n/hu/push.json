@@ -28,7 +28,7 @@
   "added_to_trip": {
     "title": "{actor} hozzáadott ehhez: {trip}",
     "body": "Nyisd meg, és tervezzetek együtt.",
-    "body_public": "Ez az út nyilvános, így a Tripinlyn bárki láthatja, és a fotóidat is."
+    "body_public": "Ez az út nyilvános, így mások is látják a tevékenységedet."
   },
   "join_requested": {
     "title": "{actor} csatlakozna ehhez: {trip}",
@@ -62,7 +62,8 @@
   },
   "join_accepted": {
     "title": "{actor} elfogadta a kérésedet",
-    "body": "Mostantól te is benne vagy: {trip}."
+    "body": "Mostantól te is benne vagy: {trip}.",
+    "body_public": "Bent vagy. {trip} nyilvános, így mások is látják a tevékenységedet."
   },
   "liked": {
     "trip": {

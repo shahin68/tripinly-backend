@@ -165,10 +165,15 @@ export class NotificationRenderer {
           title: this.t('push.trip_made_public.title', lang, args),
           body: this.t('push.trip_made_public.body', lang, args),
         };
+      // Joined a public trip: the accept says what public means, in place of a note on the map (Shahin, 2026-12-06).
       case 'join_accepted':
         return {
           title: this.t('push.join_accepted.title', lang, args),
-          body: this.t('push.join_accepted.body', lang, args),
+          body: this.t(
+            `push.join_accepted.${trip?.visibility === 'public' ? 'body_public' : 'body'}`,
+            lang,
+            args,
+          ),
         };
       case 'trip_changed_by_collaborator': {
         const payload = row.payload as unknown as TripChangesPayload;

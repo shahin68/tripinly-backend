@@ -19,7 +19,7 @@ const OSM_TYPE: Record<string, SearchResultDto['osmType']> = {
   R: 'relation',
 };
 
-interface PhotonFeature {
+export interface PhotonFeature {
   geometry?: { type?: string; coordinates?: unknown };
   properties?: Record<string, unknown>;
 }
@@ -118,6 +118,23 @@ export class PhotonClient {
       this.logger.warn(`Photon city lookup failed: ${describe(error)}`);
       return null;
     }
+  }
+
+  /**
+   * The country (ISO 3166-1 alpha-2), region and city a point is in, from the nearest feature Photon has there, in
+   * local spelling (no `lang`, so every lookup names an area the same way). Country '' when Photon names none (out
+   * at sea). Throws when Photon fails, so the background fill tries again later.
+   */
+  async areaAt({ lat, lng }: { lat: number; lng: number }): Promise<PlaceArea> {
+    const url = new URL(
+      '/reverse',
+      this.config.get('PHOTON_BASE_URL', { infer: true }),
+    );
+    url.searchParams.set('lat', String(lat));
+    url.searchParams.set('lon', String(lng));
+    url.searchParams.set('limit', '1');
+    const [feature] = featuresOf(await fetchPhoton(url));
+    return areaOf(feature);
   }
 
   /** The nearest address or named feature at a point, or null (also on any failure). */
@@ -234,6 +251,38 @@ class PhotonHttpError extends Error {
   }
 }
 
+/** Where a point is: country code ('' when unknown), region and city (null when Photon names none). */
+export interface PlaceArea {
+  countryCode: string;
+  region: string | null;
+  city: string | null;
+}
+
+/** The area a feature is in; a city or region feature itself names its own. */
+export function areaOf(feature: PhotonFeature | undefined): PlaceArea {
+  const props = feature?.properties ?? {};
+  const name = text(props.name)?.slice(0, 120);
+  return {
+    countryCode: countryCodeOf(feature),
+    region:
+      (text(props.state) ?? (props.type === 'state' ? name : undefined))?.slice(
+        0,
+        120,
+      ) ?? null,
+    city:
+      (text(props.city) ?? (props.type === 'city' ? name : undefined))?.slice(
+        0,
+        120,
+      ) ?? null,
+  };
+}
+
+/** A feature's `countrycode` as two upper-case letters, or ''. */
+export function countryCodeOf(feature: PhotonFeature | undefined): string {
+  const code = text(feature?.properties?.countrycode)?.toUpperCase();
+  return code && /^[A-Z]{2}$/.test(code) ? code : '';
+}
+
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
@@ -282,5 +331,6 @@ export function toResult(feature: PhotonFeature): SearchResultDto | null {
     osmId: osmType && osmId ? osmId : null,
     brand: null,
     bounds: boundsOf(feature),
+    countryCode: countryCodeOf(feature) || null,
   };
 }

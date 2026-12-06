@@ -1,6 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../../common/config/env';
-import { extentOf, PhotonClient, toResult } from './photon.client';
+import { areaOf, extentOf, PhotonClient, toResult } from './photon.client';
 
 describe('Photon result mapping', () => {
   it('maps a city with OSM ids', () => {
@@ -13,6 +13,7 @@ describe('Photon result mapping', () => {
           name: 'Wien',
           type: 'city',
           country: 'Österreich',
+          countrycode: 'at',
           extent: [16.18, 48.32, 16.58, 48.12],
         },
       }),
@@ -32,7 +33,46 @@ describe('Photon result mapping', () => {
       brand: null,
       // An area's box, for Explore's picked place.
       bounds: { west: 16.18, south: 48.12, east: 16.58, north: 48.32 },
+      // Its country, for Explore's picked place (Shahin 2026-12-06).
+      countryCode: 'AT',
     });
+  });
+
+  it('names the area a point is in, the same way for every lookup', () => {
+    // An address: its city and region.
+    expect(
+      areaOf({
+        properties: {
+          type: 'house',
+          city: 'Wien',
+          state: 'Wien',
+          countrycode: 'AT',
+        },
+      }),
+    ).toEqual({ countryCode: 'AT', region: 'Wien', city: 'Wien' });
+    // A city or region names itself.
+    expect(
+      areaOf({
+        properties: {
+          type: 'city',
+          name: 'Graz',
+          state: 'Steiermark',
+          countrycode: 'at',
+        },
+      }),
+    ).toEqual({ countryCode: 'AT', region: 'Steiermark', city: 'Graz' });
+    expect(
+      areaOf({
+        properties: { type: 'state', name: 'Tirol', countrycode: 'AT' },
+      }),
+    ).toEqual({ countryCode: 'AT', region: 'Tirol', city: null });
+    // Out at sea, or a code that isn't one: '' and nothing else.
+    expect(areaOf(undefined)).toEqual({
+      countryCode: '',
+      region: null,
+      city: null,
+    });
+    expect(areaOf({ properties: { countrycode: 'xyz' } }).countryCode).toBe('');
   });
 
   it('names an address by street and number', () => {
