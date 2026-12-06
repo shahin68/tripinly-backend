@@ -1,0 +1,88 @@
+# Our own copy of each OSM extract in R2 (Shahin, 2026-12-06): Geofabrik keeps refusing
+# Railway's shared addresses, but answers GitHub. Each month, a day before the worker's
+# import (OSM_IMPORT_CRON, the 2nd at 03:00 UTC), this downloads every region, checks
+# Geofabrik's md5 and stores it at osm-extracts/<region>-latest.osm.pbf. The worker import
+# and the transit builder read that copy first while it's fresh
+# (OSM_EXTRACT_COPY_MAX_AGE_DAYS); when it's missing or old they download as before.
+#
+# Needs repository secrets R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+# (an R2 token with Object Read & Write on that bucket). Regions: the repository variable
+# OSM_EXTRACT_REGIONS (space or comma separated), else Austria and Hungary.
+# Cookbook: docs/cookbook.md, "OSM extracts".
+name: OSM extracts
+
+on:
+  schedule:
+    - cron: '0 1 1 * *'
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: 'Regions to copy, e.g. europe/hungary (empty = all)'
+        required: false
+        default: ''
+
+concurrency:
+  group: osm-extracts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      REGIONS: ${{ inputs.regions || vars.OSM_EXTRACT_REGIONS || 'europe/austria europe/hungary' }}
+      GEOFABRIK: https://download.geofabrik.de
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      # R2 refuses the newer default checksums of the AWS CLI.
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+    steps:
+      - name: Copy each region to R2
+        shell: bash
+        run: |
+          set -uo pipefail
+          for name in R2_ACCOUNT_ID R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then echo "::error::Secret for $name is missing"; exit 1; fi
+          done
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          failed=()
+          for region in ${REGIONS//,/ }; do
+            if ! [[ "$region" =~ ^[a-z0-9-]+(/[a-z0-9-]+)*$ ]]; then
+              echo "::error::$region is not a Geofabrik path such as europe/austria"
+              failed+=("$region"); continue
+            fi
+            echo "::group::$region"
+            url="$GEOFABRIK/$region-latest.osm.pbf"
+            file="$RUNNER_TEMP/extract.osm.pbf"
+            rm -f "$file"
+            # -R keeps the server's Last-Modified as the file's date: the date of the OSM data.
+            if curl -fsSL -R --retry 3 --retry-delay 30 -o "$file" "$url" \
+              && expected=$(curl -fsSL --retry 3 "$url.md5" | cut -d' ' -f1) \
+              && [ -n "$expected" ] \
+              && echo "$expected  $file" | md5sum -c --quiet -; then
+              extract_at=$(date -u -r "$file" +%Y-%m-%dT%H:%M:%SZ)
+              if aws s3 cp "$file" "s3://$R2_BUCKET/osm-extracts/$region-latest.osm.pbf" \
+                --endpoint-url "$endpoint" \
+                --content-type application/octet-stream \
+                --metadata "extract-at=$extract_at" --no-progress; then
+                echo "$region: stored, OSM data from $extract_at, $(( $(stat -c %s "$file") / 1048576 )) MB"
+              else
+                echo "::error::$region: upload to R2 failed"; failed+=("$region")
+              fi
+            else
+              echo "::error::$region: download or md5 check failed"; failed+=("$region")
+            fi
+            rm -f "$file"
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::Not copied: ${failed[*]}. The worker downloads these itself as before."
+            exit 1
+          fi

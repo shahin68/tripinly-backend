@@ -233,6 +233,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `OSM_IMPORT_TMP_DIR`                   | system temp                     | folder                                | Scratch space (a few GB per import)                                                                                                                      |
 | `GEOFABRIK_BASE_URL`, `QRANK_URL`      | Geofabrik, QRank                | URL                                   | Only for a mirror                                                                                                                                        |
 | `OSM_EXTRACT_FALLBACK_URL`             | `https://download.openstreetmap.fr/extracts` | URL or empty | Used when Geofabrik fails; empty turns it off |
+| `OSM_EXTRACT_COPY_MAX_AGE_DAYS`        | 7                               | 0–60                                  | Imports use our copy of the extract in R2 (from the "OSM extracts" GitHub workflow) while it's at most this old; else they download as before. 0 = never use it |
 | `PLACE_IMAGES_SYNC_ENABLED`            | `false`                         | `true` / `false`                      | Copies Wikimedia images of places and brand logos into R2 (needs R2)                                                                                     |
 
 ### transit and transit-builder
@@ -245,6 +246,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `TRANSIT_SERVICE_ID`   | builder | unset          | `${{transit.RAILWAY_SERVICE_ID}}`                                             |
 | `GEOFABRIK_BASE_URL`   | builder | Geofabrik      | Where the streets come from                                                   |
 | `OSM_EXTRACT_FALLBACK_URL` | builder | OSM France mirror | Where the streets come from when Geofabrik fails; empty turns it off |
+| `OSM_EXTRACT_COPY_MAX_AGE_DAYS` | builder | 7 (0–60) | Streets from our copy in R2 while it's at most this old; 0 = never |
 | `TRANSIT_WORK_DIR`     | both    | `/tmp/transit` | Scratch space (builder about 2 GB, service about 300 MB per city)             |
 | `PORT`                 | transit | 8080           | Keep 8080: the api calls that port                                            |
 
@@ -312,7 +314,8 @@ written again on every worker start; the transit builder's is a Railway cron.
 
 | Job                              | Runs                                                                                       | Where                               | What it does                                                                                          |
 | -------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| OSM import                       | `OSM_IMPORT_CRON` (default 03:00 on the 2nd, monthly); first load of a new region on start | worker, `OSM_IMPORT_ENABLED`        | Loads each region's places from Geofabrik into `places`; failed runs retry after 10, 20, 40 min       |
+| OSM extracts copy                | 01:00 on the 1st, monthly (`0 1 1 * *`), or **Run workflow** by hand                       | GitHub Actions, backend repo        | Copies each region's extract from Geofabrik into R2 (`osm-extracts/`), md5 checked. See below          |
+| OSM import                       | `OSM_IMPORT_CRON` (default 03:00 on the 2nd, monthly); first load of a new region on start | worker, `OSM_IMPORT_ENABLED`        | Loads each region's places into `places`, from our R2 copy while fresh, else Geofabrik; failed runs retry after 10, 20, 40 min |
 | Wikimedia images and brand logos | daily 04:30, recheck Sundays 05:00, and on every worker start                              | worker, `PLACE_IMAGES_SYNC_ENABLED` | Copies place images and brand logos into R2 at one request a second                                   |
 | Counters rebuild                 | daily 03:40                                                                                | worker                              | Recounts likes, flames, comments, so a missed update can't drift for long                             |
 | Account sweep                    | hourly at :17                                                                              | worker                              | Keeps stuck deletions moving, deletes expired data exports (7 days) and gives up on exports stuck 6 h |
@@ -355,6 +358,37 @@ nothing changed: set the start command to `node dist/scripts/transit-build.js --
 **Check it:** the newest file in R2 under `transit/packages/` and `transit/current.json` (`builtAt`, `feeds`); in
 the app, the tram button routes Leopold Museum → Café Sacher. Going back to the package before: see
 "Rollback" in `docs/deploy/transit.md`.
+
+### Our copy of the OSM extracts: GitHub workflow "OSM extracts"
+
+Geofabrik keeps refusing Railway's shared outgoing addresses (`ECONNREFUSED`, 2026-11-30 to 12-06), but it answers
+GitHub. So a GitHub workflow downloads each extract the day before the monthly import, checks Geofabrik's md5 and
+stores it in R2 at `osm-extracts/<region>-latest.osm.pbf` (metadata `extract-at` = the date of the OSM data). The
+worker import and the transit builder take that copy while it's at most `OSM_EXTRACT_COPY_MAX_AGE_DAYS` (7) old.
+When it's missing, older or can't be read, they download from Geofabrik and the mirror exactly as before.
+
+|           |                                                                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| Where     | backend repo → Actions → **OSM extracts** (`.github/workflows/osm-extracts.yml`)                    |
+| Schedule  | `0 1 1 * *`: 01:00 UTC on the 1st. GitHub runs schedules only from the repo's **default branch**     |
+| Secrets   | repo → Settings → Secrets and variables → Actions: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` |
+| Regions   | repo variable `OSM_EXTRACT_REGIONS` (space or comma separated); unset = `europe/austria europe/hungary`. Keep it the same as the worker's `OSM_IMPORT_REGIONS` plus the transit cities' extracts |
+| Cost      | about 2 minutes a month; R2 about 1 GB stored                                                        |
+
+**Set up once:** Cloudflare → R2 → **Manage API tokens** → Create API token, permission **Object Read & Write**,
+only the Tripinly bucket. Put its Access Key ID and Secret Access Key, the account ID and the bucket name in the four
+secrets above.
+
+**Run it now:** Actions → OSM extracts → **Run workflow** (regions empty = all, or e.g. `europe/hungary`). Then run
+the import as below; its log says `using our copy from <date>`.
+
+**Log lines (GitHub):** `<region>: stored, OSM data from <date>, N MB` is a success. `download or md5 check failed`
+or `upload to R2 failed` marks the run red and names the region; that region's import downloads by itself as
+before.
+
+**Log lines (worker):** `OSM import of <region>: using our copy from <date>, N MB`; `no copy of it in storage,
+downloading`; `our copy is from <date>, older than N days, downloading`; `our copy failed (<reason>), downloading`.
+The transit builder logs the same without the `OSM import of` part.
 
 ### OSM import and images by hand
 
@@ -565,7 +599,7 @@ Notifications → Billing usage alert for R2.
 | transit-builder **Crashed**                                                            | A download or the build failed; the live service is unaffected                            | Section 7 (log lines); Run now to retry                                                                    |
 | No places on the map                                                                   | No import has run (`OSM_IMPORT_ENABLED` unset on the worker), or `OSM_PINS_ENABLED=false` | Set it, watch for `OSM import of … succeeded`                                                              |
 | `fetch failed: redirect count exceeded` in an OSM import                               | Geofabrik is turning us away after many downloads                                         | Stop retries, wait a few hours, run once by hand                                                           |
-| `fetch failed: ECONNREFUSED` from Geofabrik (OSM import or transit builder) | Geofabrik refuses Railway's servers | Nothing: the run takes the OSM France mirror (`OSM_EXTRACT_FALLBACK_URL`) |
+| `fetch failed: ECONNREFUSED` from Geofabrik (OSM import or transit builder) | Geofabrik refuses Railway's servers, and there's no fresh copy in R2 | Run the **OSM extracts** GitHub workflow, then the import again (section 7). The mirror is tried too, but it has no Hungary |
 | Brand stores show round pins                                                           | No logo yet, brand not in `BRAND_LOGOS_SHOWN`, or logos off                               | `docs/deploy/railway-staging.md` section 10                                                                |
 | The worker is OOM-killed during an import                                              | Less than 4 GB memory                                                                     | worker → Settings → Resource limits                                                                        |
 | Postgres stops accepting writes                                                        | The 5 GB volume is full                                                                   | Measure (section 11); remove a region's places or move to Pro                                              |

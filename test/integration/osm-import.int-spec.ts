@@ -5,8 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import type { Redis } from 'ioredis';
+import { execFileSync } from 'node:child_process';
+import { extractCopyKey } from '../../src/common/osm/osm-extracts';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { REDIS } from '../../src/common/redis/redis.module';
+import { StorageService } from '../../src/common/storage/storage.service';
 import { OsmImportModule } from '../../src/modules/osm-import/osm-import.module';
 import { OsmImportService } from '../../src/modules/osm-import/osm-import.service';
 import { IN_VIEW_CACHE_VERSION_KEY } from '../../src/modules/places/places-cache';
@@ -380,6 +383,29 @@ describe('OSM import (integration)', () => {
       expect.objectContaining({ status: 'degraded', seen: 4, deactivated: 0 }),
     );
     expect(await prisma.place.count({ where: { isActive: false } })).toBe(0);
+  });
+
+  it('imports from our stored copy of the extract without downloading it', async () => {
+    const pbf = join(workDir, 'copy.osm.pbf');
+    execFileSync('osmium', ['cat', '--overwrite', '-o', pbf, FIXTURE]);
+    const storage = app.get(StorageService);
+    await storage.put(
+      extractCopyKey(REGION),
+      readFileSync(pbf),
+      'application/octet-stream',
+    );
+    try {
+      const result = await imports.runRegion(REGION, {
+        qrankFile: qrank('copy', {}),
+      });
+      expect(result.status).toBe('succeeded');
+      expect(result.seen).toBeGreaterThan(0);
+      expect(await prisma.place.count({ where: { osmRegion: REGION } })).toBe(
+        result.seen,
+      );
+    } finally {
+      await storage.deletePrefix(extractCopyKey(REGION));
+    }
   });
 
   it('records a failed run', async () => {
