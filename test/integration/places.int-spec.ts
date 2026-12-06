@@ -91,7 +91,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       },
     };
 
-    it('backfills user places, flamed places and places with a stop, once each; a failed lookup is tried again', async () => {
+    it('backfills user places, flamed places and places with a stop, once each; a failed lookup is skipped and tried again next time', async () => {
       const areas = new PlaceAreasService(prisma, app.get(PhotonClient));
       const spot = await insertPlace(app, {
         name: 'Bench',
@@ -111,13 +111,17 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         .send({ placeId: stopped })
         .expect(201);
 
-      // Photon is down: the job fails (and BullMQ tries again), nothing is saved.
+      // A few failed lookups: each place is skipped and the run still ends.
       photon.mode = 'error';
-      await expect(areas.backfill(0)).rejects.toThrow();
+      expect(await areas.backfill(0)).toEqual({ filled: 0, skipped: 3 });
+      // Failing every time in a row: Photon looks down, the job fails (and BullMQ tries again).
+      await expect(areas.backfill(0, 2)).rejects.toThrow(
+        /Photon failed 2 times in a row/,
+      );
 
       photon.mode = 'ok';
       photon.features = [vienna];
-      expect(await areas.backfill(0)).toEqual({ filled: 3 });
+      expect(await areas.backfill(0)).toEqual({ filled: 3, skipped: 0 });
       const saved = await prisma.place.findMany({
         where: { id: { in: [spot, flamed, stopped, quiet] } },
         select: { name: true, countryCode: true, region: true, city: true },
@@ -135,7 +139,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
 
       // Looked up once: the next deploy's backfill and a single fill have nothing to do.
       photon.requests = [];
-      expect(await areas.backfill(0)).toEqual({ filled: 0 });
+      expect(await areas.backfill(0)).toEqual({ filled: 0, skipped: 0 });
       expect(await areas.fillPlace(stopped)).toBe(false);
       expect(photon.requests).toEqual([]);
     });
