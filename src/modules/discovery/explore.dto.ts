@@ -134,6 +134,15 @@ export class ExploreQueryDto {
   areaLng?: number;
 
   @ApiPropertyOptional({
+    example: 'relation/1244004',
+    description:
+      "A picked place's OSM border, `<osmType>/<osmId>` from GET /places/search (a way or relation). Send it together with country, area and bbox: when the server has that border (the countries it imports), only trips with a stop and spots inside it count, at any level from a country to a district; else country, area and bbox decide (Shahin 2026-12-06). Not with lat/lng",
+  })
+  @IsOptional()
+  @Matches(/^(way|relation)\/\d{1,19}$/, { message: 'invalidBorder' })
+  border?: string;
+
+  @ApiPropertyOptional({
     minLength: 2,
     maxLength: 100,
     example: 'sperl',

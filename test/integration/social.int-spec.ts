@@ -1,7 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Redis } from 'ioredis';
+import { Client } from 'pg';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { REDIS } from '../../src/common/redis/redis.module';
+import { saveBorders } from '../../src/modules/osm-import/borders';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import { CountersService } from '../../src/modules/social/counters.service';
 import {
@@ -1055,6 +1060,108 @@ describe('Social (integration)', () => {
         .get('/v1/explore?area=city&areaLat=48.2&areaLng=16.3')
         .expect(400);
       await as(stranger).get('/v1/explore?country=AT&area=city').expect(400);
+    });
+
+    it('keeps exactly what lies inside an imported border, typed search too', async () => {
+      // Shahin 2026-12-06: plain OSM places in a picked Budapest or Wien, found by typing, never across a border.
+      const polygon = (ring: number[][]) => ({
+        type: 'Polygon',
+        coordinates: [ring],
+      });
+      // A triangle across Vienna's box: the Albertina is inside, the box's north-east corner isn't.
+      const wien = polygon([
+        [16.18, 48.12],
+        [16.58, 48.12],
+        [16.18, 48.32],
+        [16.18, 48.12],
+      ]);
+      const austria = polygon([
+        [9.5, 46.3],
+        [17.2, 46.3],
+        [17.2, 49.1],
+        [9.5, 49.1],
+        [9.5, 46.3],
+      ]);
+      const feature = (
+        relation: number,
+        level: string,
+        name: string,
+        geometry: unknown,
+      ) =>
+        JSON.stringify({
+          type: 'Feature',
+          id: `a${2 * relation + 1}`,
+          geometry,
+          properties: { boundary: 'administrative', admin_level: level, name },
+        });
+      const dir = await mkdtemp(join(tmpdir(), 'borders-'));
+      const file = join(dir, 'borders.geojsonseq');
+      await writeFile(
+        file,
+        [
+          feature(109166, '4', 'Wien', wien),
+          feature(16239, '2', 'Österreich', austria),
+        ].join('\n'),
+      );
+      const db = new Client({ connectionString: process.env.DATABASE_URL });
+      await db.connect();
+      try {
+        expect(await saveBorders(db, 'europe/austria', file)).toBe(2);
+      } finally {
+        await db.end();
+        await rm(dir, { recursive: true, force: true });
+      }
+
+      const corner = await insertPlace(app, {
+        name: 'Corner',
+        lat: 48.3,
+        lng: 16.55,
+      });
+      // 'Vienna' (the trip every test starts with) has its stop at the Albertina.
+      await publicTrip('Outskirts', corner);
+      expect((await titles('bbox=16.18,48.12,16.58,48.32')).sort()).toEqual([
+        'Outskirts',
+        'Vienna',
+      ]);
+      // The border wins over the country, area and box sent with it.
+      expect(await titles('border=relation/109166')).toEqual(['Vienna']);
+      expect(
+        await titles(
+          'border=relation/109166&country=DE&bbox=16.18,48.12,16.58,48.32',
+        ),
+      ).toEqual(['Vienna']);
+      expect((await titles('border=relation/16239')).sort()).toEqual([
+        'Outskirts',
+        'Vienna',
+      ]);
+      // A border we don't have (a country we don't import): the box decides.
+      expect(
+        (await titles('border=relation/1&bbox=16.18,48.12,16.58,48.32')).sort(),
+      ).toEqual(['Outskirts', 'Vienna']);
+
+      // Typed search finds plain OSM places (no flames) inside the border only.
+      await insertPlace(app, { name: 'Hofburg', lat: 48.2066, lng: 16.3655 });
+      await insertPlace(app, {
+        name: 'Hofburg Innsbruck',
+        lat: 47.2687,
+        lng: 11.3946,
+      });
+      const spots = async (query: string) =>
+        (await explore(stranger, `kind=spots&${query}`)).items.map(
+          (item) => item.spot!.name,
+        );
+      expect(await spots('q=Hofburg&border=relation/109166')).toEqual([
+        'Hofburg',
+      ]);
+      expect((await spots('q=Hofburg&border=relation/16239')).sort()).toEqual([
+        'Hofburg',
+        'Hofburg Innsbruck',
+      ]);
+
+      await as(stranger).get('/v1/explore?border=node/5').expect(400);
+      await as(stranger)
+        .get('/v1/explore?border=relation/109166&lat=48.2&lng=16.3')
+        .expect(400);
     });
 
     it('mixes trips and spots under All, each kind with its share of a page', async () => {

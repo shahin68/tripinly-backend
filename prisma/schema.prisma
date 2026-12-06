@@ -705,6 +705,37 @@ enum OsmImportStatus {
   failed
 }
 
+/// A country's, region's, county's, city's or district's border from the OSM import (boundary=administrative,
+/// admin_level 2-10), so Explore can keep exactly the places inside a picked one (Shahin, 2026-12-06: no country
+/// mixups). Replaced by every import of its region; geometry simplified to about 10 m.
+model AreaBorder {
+  id         String           @id @default(uuid()) @db.Uuid
+  osmType    OsmType
+  osmId      BigInt
+  name       String
+  adminLevel Int
+  /// The import region that last saw it (e.g. europe/hungary).
+  region     String
+  updatedAt  DateTime         @default(now())
+  parts      AreaBorderPart[]
+
+  @@unique([osmType, osmId])
+  @@index([region])
+  @@map("area_borders")
+}
+
+/// A border cut into small pieces (ST_Subdivide), so "is this point inside" reads a few small polygons.
+model AreaBorderPart {
+  id       BigInt                                @id @default(autoincrement())
+  borderId String                                @db.Uuid
+  border   AreaBorder                            @relation(fields: [borderId], references: [id], onDelete: Cascade)
+  geom     Unsupported("geometry(Polygon,4326)")
+
+  @@index([borderId])
+  @@index([geom], type: Gist)
+  @@map("area_border_parts")
+}
+
 /// One OSM import of one Geofabrik region (osm-import skill).
 model OsmImportRun {
   id          String          @id @default(uuid()) @db.Uuid
@@ -783,21 +814,21 @@ enum CommentDeletion {
 
 /// Comments on markers (flat list, plain text).
 model Comment {
-  id        String    @id @default(uuid()) @db.Uuid
-  markerId  String    @db.Uuid
+  id        String           @id @default(uuid()) @db.Uuid
+  markerId  String           @db.Uuid
   /// Denormalized from the marker for access checks.
-  tripId    String    @db.Uuid
+  tripId    String           @db.Uuid
   /// Null only on a deleted comment whose writer deleted their account (it stays for the replies under it).
-  authorId  String?   @db.Uuid
+  authorId  String?          @db.Uuid
   /// The main comment this one replies to; null for a main comment. Replies are one level deep.
-  parentId  String?   @db.Uuid
+  parentId  String?          @db.Uuid
   body      String
-  likeCount Int       @default(0)
+  likeCount Int              @default(0)
   hiddenAt  DateTime?
   /// Set when it was deleted: it stays as a grey line with no text, writer, likes or mentions (Shahin, 2026-12-01).
   deletion  CommentDeletion?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
 
   marker   Marker           @relation(fields: [markerId], references: [id], onDelete: Cascade)
   trip     Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)

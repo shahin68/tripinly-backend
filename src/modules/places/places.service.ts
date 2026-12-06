@@ -350,7 +350,9 @@ export class PlacesService {
           ${osmPinsFilter(this.osmPins())}`;
     const inPlace = point
       ? Prisma.sql`AND ST_DWithin(p.location, ${point}, ${place.near!.meters})`
-      : Prisma.sql`${place?.area ? Prisma.sql`AND ${inArea('p', place.area)}` : Prisma.empty}
+      : place?.borderId
+        ? Prisma.sql`AND ${inBorder(Prisma.sql`p.location`, place.borderId)}`
+        : Prisma.sql`${place?.area ? Prisma.sql`AND ${inArea('p', place.area)}` : Prisma.empty}
           ${place?.bbox ? Prisma.sql`AND ${inLngLatBox(Prisma.sql`p.location`, place.bbox)}` : Prisma.empty}`;
     const tier = match ? match.nameTier : Prisma.sql`0`;
     // Flames are whole numbers: the tie-breaks below add less than one.
@@ -1292,6 +1294,14 @@ export interface ExplorePlace {
   near?: { lat: number; lng: number; meters: number };
   bbox?: Bbox;
   area?: PlaceAreaFilter;
+  /** An imported border (area_borders id): exactly what lies inside it, any level (Shahin, 2026-12-06). */
+  borderId?: string;
+}
+
+/** A geography `column` inside the imported border [borderId], read from its small pieces. */
+export function inBorder(column: Prisma.Sql, borderId: string): Prisma.Sql {
+  return Prisma.sql`EXISTS (SELECT 1 FROM area_border_parts bp
+    WHERE bp."borderId" = ${borderId}::uuid AND ST_Covers(bp.geom, ${column}::geometry))`;
 }
 
 export interface PlaceAreaFilter {

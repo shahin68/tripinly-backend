@@ -21,6 +21,7 @@ import { linesOf } from '../../common/text/lines';
 import { REDIS } from '../../common/redis/redis.module';
 import { OsmImportStatus } from '../../generated/prisma/client';
 import { IN_VIEW_CACHE_VERSION_KEY } from '../places/places-cache';
+import { BORDER_TAG_FILTER, saveBorders } from './borders';
 import {
   OSMIUM_TAG_FILTERS,
   type StagedPlace,
@@ -146,6 +147,7 @@ export class OsmImportService {
       const hasQrank = await this.stageQrank(db, region, options);
       await rank(db, hasQrank);
       await linkBrands(db);
+      await this.importBorders(db, region, source, workDir);
 
       const previous = await this.prisma.osmImportRun.findFirst({
         where: {
@@ -326,6 +328,61 @@ export class OsmImportService {
       { timeout: OSMIUM_TIMEOUT_MS },
     );
     return exported;
+  }
+
+  /**
+   * The region's administrative borders for Explore's picked place (borders.ts). A failure leaves the borders it
+   * had and doesn't fail the import: places matter more, and the next run tries again.
+   */
+  private async importBorders(
+    db: Client,
+    region: string,
+    source: string,
+    workDir: string,
+  ): Promise<void> {
+    try {
+      const filtered = join(workDir, 'borders.osm.pbf');
+      const exported = join(workDir, 'borders.geojsonseq');
+      await run(
+        'osmium',
+        [
+          'tags-filter',
+          source,
+          BORDER_TAG_FILTER,
+          '-o',
+          filtered,
+          '--overwrite',
+        ],
+        { timeout: OSMIUM_TIMEOUT_MS },
+      );
+      await run(
+        'osmium',
+        [
+          'export',
+          filtered,
+          '-f',
+          'geojsonseq',
+          '--geometry-types=polygon',
+          '--add-unique-id=type_id',
+          '-o',
+          exported,
+          '--overwrite',
+        ],
+        { timeout: OSMIUM_TIMEOUT_MS },
+      );
+      const saved = await saveBorders(db, region, exported);
+      if (saved === 0) {
+        this.logger.warn(
+          `OSM import of ${region}: the extract had no borders; kept the ones we have`,
+        );
+      } else {
+        this.logger.log(`OSM import of ${region}: ${saved} borders saved`);
+      }
+    } catch (error) {
+      this.logger.error(
+        `OSM import of ${region}: borders failed (${describeError(error)}); kept the ones we have`,
+      );
+    }
   }
 
   /** Streams the export into staging. Returns the number of distinct places staged. */
