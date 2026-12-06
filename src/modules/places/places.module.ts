@@ -26,6 +26,7 @@ import { SpotStateModule } from './spot-state.module';
     BrandsService,
   ],
   exports: [
+    PhotonClient,
     PlaceMatchingService,
     PlacesService,
     SpotsService,

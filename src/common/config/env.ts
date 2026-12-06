@@ -29,6 +29,8 @@ export const envSchema = z
       .default('development'),
     /** Which deployment this is; only `staging` may enable dev sign-in in production mode. */
     DEPLOY_ENV: z.enum(['local', 'staging', 'production']).default('local'),
+    /** Set by Railway itself on every deploy (never set by hand): the worker's once-per-deploy jobs key on it. */
+    RAILWAY_DEPLOYMENT_ID: optionalString,
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

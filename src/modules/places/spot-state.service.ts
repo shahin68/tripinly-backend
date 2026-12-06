@@ -531,9 +531,13 @@ export class SpotStateService {
           lng: number;
           brandId: string | null;
           mapState: SpotChange['from'];
+          countryCode: string | null;
+          region: string | null;
+          city: string | null;
         }[]
       >`
-        SELECT name, "normalizedName", "searchText", category, lat, lng, "brandId", "mapState"
+        SELECT name, "normalizedName", "searchText", category, lat, lng, "brandId", "mapState",
+          "countryCode", region, city
         FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
       if (!spot) return null;
       const stops = await tx.marker.findMany({
@@ -555,6 +559,9 @@ export class SpotStateService {
             lat: spot.lat,
             lng: spot.lng,
             brandId: spot.brandId,
+            countryCode: spot.countryCode,
+            region: spot.region,
+            city: spot.city,
             source: 'user',
             createdById: null,
             spotDeletedAt: new Date(),

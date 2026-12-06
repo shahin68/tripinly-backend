@@ -436,6 +436,14 @@ model Place {
   osmId            BigInt?
   /// Geofabrik region of the last import that saw this place (osm source only).
   osmRegion        String?
+  /// ISO 3166-1 alpha-2 country at the place's point (Photon), filled in the background (PlaceAreasService) for the
+  /// places Explore can show (user places, places with flames or a stop); '' when Photon names none. Explore's picked
+  /// country matches it (Shahin, 2026-12-06: no country mixups, no boxes).
+  countryCode      String?                               @db.VarChar(2)
+  /// The region (Photon `state`) and city at the place's point, in local spelling, filled with countryCode; null
+  /// when Photon names none. Explore's picked region or city matches them.
+  region           String?
+  city             String?
   tags             Json                                  @default("{}")
   isActive         Boolean                               @default(true)
   importedAt       DateTime?
@@ -486,6 +494,8 @@ model Place {
   @@index([normalizedName(ops: raw("gin_trgm_ops"))], map: "places_normalized_name_trgm_idx", type: Gin)
   @@index([searchText(ops: raw("gin_trgm_ops"))], map: "places_search_text_trgm_idx", type: Gin)
   @@index([osmRegion])
+  @@index([countryCode])
+  @@index([id], map: "places_user_no_country_idx", where: raw("((\"countryCode\" IS NULL) AND (source = 'user'::\"PlaceSource\"))"))
   @@index([popularity(sort: Desc)])
   @@index([category])
   @@index([brandId])

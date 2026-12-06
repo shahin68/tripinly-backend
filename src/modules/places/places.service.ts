@@ -350,9 +350,8 @@ export class PlacesService {
           ${osmPinsFilter(this.osmPins())}`;
     const inPlace = point
       ? Prisma.sql`AND ST_DWithin(p.location, ${point}, ${place.near!.meters})`
-      : place?.bbox
-        ? Prisma.sql`AND ${inLngLatBox(Prisma.sql`p.location`, place.bbox)}`
-        : Prisma.empty;
+      : Prisma.sql`${place?.area ? Prisma.sql`AND ${inArea('p', place.area)}` : Prisma.empty}
+          ${place?.bbox ? Prisma.sql`AND ${inLngLatBox(Prisma.sql`p.location`, place.bbox)}` : Prisma.empty}`;
     const tier = match ? match.nameTier : Prisma.sql`0`;
     // Flames are whole numbers: the tie-breaks below add less than one.
     const sort = match
@@ -1191,6 +1190,7 @@ export class PlacesService {
           osmId: row.osmId?.toString() ?? null,
           brand: item.brand,
           bounds: null,
+          countryCode: null,
         },
       };
     });
@@ -1283,9 +1283,35 @@ export type ExploreSpotRow = SpotRow & {
 };
 
 /** Where Explore looks: near a point (Near me) or inside a picked place's bounds. */
+/**
+ * Explore's place: Near me, or a picked place. A picked place matches the country, region and city saved on each
+ * place (PlaceAreasService), never a box across borders (Shahin, 2026-12-06); `bbox` narrows a small picked place
+ * inside its country, or stands alone for older apps.
+ */
 export interface ExplorePlace {
   near?: { lat: number; lng: number; meters: number };
   bbox?: Bbox;
+  area?: PlaceAreaFilter;
+}
+
+export interface PlaceAreaFilter {
+  countryCode: string;
+  region?: string;
+  city?: string;
+}
+
+/** The place row `alias` is in the picked country, and its region or city when given. */
+export function inArea(alias: string, area: PlaceAreaFilter): Prisma.Sql {
+  const p = Prisma.raw(alias);
+  return Prisma.sql`${p}."countryCode" = ${area.countryCode}${
+    area.region !== undefined
+      ? Prisma.sql` AND ${p}.region = ${area.region}`
+      : Prisma.empty
+  }${
+    area.city !== undefined
+      ? Prisma.sql` AND ${p}.city = ${area.city}`
+      : Prisma.empty
+  }`;
 }
 
 export interface ExploreSpotFilter {

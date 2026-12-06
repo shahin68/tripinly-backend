@@ -677,6 +677,15 @@ export class SearchResultDto {
       "A city's, region's or country's box from Photon, sent as Explore's `bbox` when the place is picked (Shahin 2026-12-03); null for our places and for points",
   })
   bounds: SearchCityDto | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'AT',
+    description:
+      "ISO 3166-1 alpha-2 country of a Photon result, sent as Explore's `country` when the place is picked (Shahin 2026-12-06); null for our places and when unknown",
+  })
+  countryCode: string | null;
 }
 
 export class SearchResponseDto {

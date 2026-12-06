@@ -4296,10 +4296,53 @@
             "name": "bbox",
             "required": false,
             "in": "query",
-            "description": "A picked place, minLng,minLat,maxLng,maxLat (the `bounds` of a city, region or country from GET /places/search): trips with a stop and spots inside it. Not with lat/lng",
+            "description": "A picked place, minLng,minLat,maxLng,maxLat (the `bounds` from GET /places/search): with country, a small place (district, village) inside that country; alone (older apps), trips with a stop and spots inside the box. Not with lat/lng",
             "schema": {
               "example": "16.18,48.12,16.58,48.32",
               "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "required": false,
+            "in": "query",
+            "description": "A picked place's country (`countryCode` from GET /places/search): only trips with a stop and spots saved in that country, never a box (Shahin 2026-12-06). With `area`, a region or city in it; with `bbox` (a district, village or other small place), inside the box too. Not with lat/lng",
+            "schema": {
+              "example": "AT",
+              "type": "string"
+            }
+          },
+          {
+            "name": "area",
+            "required": false,
+            "in": "query",
+            "description": "With country and areaLat/areaLng: the picked place is a region (Photon type state) or a city, matched by the region or city saved on each stop and spot. The server names it from the picked result's location",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "region",
+                "city"
+              ]
+            }
+          },
+          {
+            "name": "areaLat",
+            "required": false,
+            "in": "query",
+            "description": "With area: the picked result's `location.lat`",
+            "schema": {
+              "example": 48.2083,
+              "type": "number"
+            }
+          },
+          {
+            "name": "areaLng",
+            "required": false,
+            "in": "query",
+            "description": "With area: the picked result's `location.lng`",
+            "schema": {
+              "example": 16.3725,
+              "type": "number"
             }
           },
           {
@@ -7717,6 +7760,12 @@
                 "$ref": "#/components/schemas/SearchCityDto"
               }
             ]
+          },
+          "countryCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "AT",
+            "description": "ISO 3166-1 alpha-2 country of a Photon result, sent as Explore's `country` when the place is picked (Shahin 2026-12-06); null for our places and when unknown"
           }
         },
         "required": [
@@ -7733,7 +7782,8 @@
           "osmType",
           "osmId",
           "brand",
-          "bounds"
+          "bounds",
+          "countryCode"
         ]
       },
       "SearchResponseDto": {

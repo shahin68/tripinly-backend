@@ -1,5 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
+import { REDIS } from '../../src/common/redis/redis.module';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import { CountersService } from '../../src/modules/social/counters.service';
 import {
@@ -982,6 +984,77 @@ describe('Social (integration)', () => {
       await as(stranger).get('/v1/explore?lat=48.2').expect(400);
       await as(stranger).get('/v1/explore?lat=200&lng=16').expect(400);
       await as(stranger).get('/v1/explore?bbox=16,48,17').expect(400);
+    });
+
+    it('matches a picked country, region or city by what each place saved, never a box', async () => {
+      // Shahin 2026-12-06: Austria's box takes in Munich; a picked country never does.
+      const marienplatz = await insertPlace(app, {
+        name: 'Marienplatz',
+        lat: 48.1374,
+        lng: 11.5755,
+      });
+      const graz = await insertPlace(app, {
+        name: 'Uhrturm',
+        lat: 47.0737,
+        lng: 15.4375,
+      });
+      await publicTrip('Munich', marienplatz);
+      await publicTrip('Graz', graz);
+      const saved = (
+        id: string,
+        countryCode: string,
+        region: string,
+        city: string,
+      ) =>
+        prisma.place.update({
+          where: { id },
+          data: { countryCode, region, city },
+        });
+      await saved(placeId, 'AT', 'Wien', 'Wien');
+      await saved(graz, 'AT', 'Steiermark', 'Graz');
+      await saved(marienplatz, 'DE', 'Bayern', 'München');
+
+      expect(await titles('bbox=9.53,46.37,17.16,49.02')).toEqual(
+        expect.arrayContaining(['Vienna', 'Munich', 'Graz']),
+      );
+      expect((await titles('country=AT')).sort()).toEqual(['Graz', 'Vienna']);
+      expect(await titles('country=DE')).toEqual(['Munich']);
+      expect(await titles('country=FR')).toEqual([]);
+
+      // A region or city is named by the server at the picked result's location, in the spelling places
+      // saved. Photon isn't reachable in tests, so the names are cached here as a lookup would.
+      const redis = app.get<Redis>(REDIS);
+      await redis.set('explore:area:city:48.2083,16.3725', 'Wien');
+      await redis.set('explore:area:region:47.2500,14.7500', 'Steiermark');
+      expect(
+        await titles('country=AT&area=city&areaLat=48.2083&areaLng=16.3725'),
+      ).toEqual(['Vienna']);
+      expect(
+        await titles('country=AT&area=region&areaLat=47.25&areaLng=14.75'),
+      ).toEqual(['Graz']);
+      // A small place's box stays inside its country.
+      expect(await titles('country=DE&bbox=9.53,46.37,17.16,49.02')).toEqual([
+        'Munich',
+      ]);
+      // Spots too.
+      await prisma.place.update({
+        where: { id: marienplatz },
+        data: { popularity: 3 },
+      });
+      expect(
+        (await explore(stranger, 'kind=spots&country=AT')).items.map(
+          (item) => item.spot!.name,
+        ),
+      ).not.toContain('Marienplatz');
+
+      await as(stranger).get('/v1/explore?country=at').expect(400);
+      await as(stranger)
+        .get('/v1/explore?country=AT&lat=48.2&lng=16.3')
+        .expect(400);
+      await as(stranger)
+        .get('/v1/explore?area=city&areaLat=48.2&areaLng=16.3')
+        .expect(400);
+      await as(stranger).get('/v1/explore?country=AT&area=city').expect(400);
     });
 
     it('mixes trips and spots under All, each kind with its share of a page', async () => {
