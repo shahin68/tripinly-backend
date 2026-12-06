@@ -863,6 +863,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           osmId: '4242',
           brand: null,
           bounds: null,
+          // Only Photon results carry it.
+          countryCode: null,
         },
         expect.objectContaining({
           source: 'photon',
