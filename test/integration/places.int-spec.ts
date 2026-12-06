@@ -1636,7 +1636,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(graz.items[0].distanceMeters).toBeNull();
     });
 
-    it('without q, near a point: flamed and new spots only, most flames first, with distances and the nearest city', async () => {
+    it('without q, near a point: flamed and new spots first, most flames first, then every other place by prominence, with distances and the nearest city', async () => {
       await insertPlace(app, {
         name: 'Hot near',
         lat: 48.2083,
@@ -1655,15 +1655,34 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
 
       const body = await spots(`?lat=${CENTRE.lat}&lng=${CENTRE.lng}`);
 
-      // Plain OSM places without flames, spots only in private trips and spots out of the radius never come.
-      expect(names(body.items)).toEqual(['Hot near', 'Flamed OSM']);
+      // Places without flames come last, best known first. Spots only in private trips and
+      // spots out of the radius never come.
+      expect(names(body.items)).toEqual([
+        'Hot near',
+        'Flamed OSM',
+        'Stephansdom',
+        'Stephansplatz Bar',
+      ]);
       expect(body.items[0].distanceMeters).toEqual(expect.any(Number));
       // A custom spot has no address: the city of the nearest OSM place with one.
       expect(body.items[0].city).toBe('Wien');
       expect(photon.requests).toEqual([]);
+
+      // Page by page the same order: a full page of places without flames comes from the next best known
+      // places, a short one from the place's own rows.
+      const paged: string[] = [];
+      let cursor = '';
+      do {
+        const page = await spots(
+          `?lat=${CENTRE.lat}&lng=${CENTRE.lng}&limit=1${cursor ? `&cursor=${cursor}` : ''}`,
+        );
+        paged.push(...names(page.items));
+        cursor = page.nextCursor ?? '';
+      } while (cursor);
+      expect(paged).toEqual(names(body.items));
     });
 
-    it('without q or a place lists spots everywhere: most flames, then newest', async () => {
+    it('without q or a place lists spots everywhere: most flames, then newest, then every other place', async () => {
       await insertPlace(app, {
         name: 'Hot one',
         lat: 48.3,
@@ -1726,8 +1745,14 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         data: { popularity: 3 },
       });
       const second = await spots(`?limit=3&cursor=${first.nextCursor ?? ''}`);
-      expect(names(second.items)).toEqual(['Hot one', 'Older new spot']);
-      expect(second.nextCursor).toBeNull();
+      expect(names(second.items)).toEqual([
+        'Hot one',
+        'Older new spot',
+        'Stephansdom',
+      ]);
+      const third = await spots(`?limit=3&cursor=${second.nextCursor ?? ''}`);
+      expect(names(third.items)).toEqual(['Stephansplatz Bar']);
+      expect(third.nextCursor).toBeNull();
     });
 
     it('treats an empty q as none and keeps the blocked maker out', async () => {
@@ -1735,7 +1760,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         data: { blockerId: alice.userId, blockedId: bob.userId },
       });
       const body = await spots('?q=%20');
-      expect(names(body.items)).toEqual([]);
+      // Only the places without flames are left: bob's spots are out.
+      expect(names(body.items)).toEqual(['Stephansdom', 'Stephansplatz Bar']);
     });
 
     it('rejects a one-letter query, half a point, a point with bounds and a bad cursor', async () => {

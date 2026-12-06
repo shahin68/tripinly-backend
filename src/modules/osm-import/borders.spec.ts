@@ -33,6 +33,7 @@ describe('transformBorder', () => {
       osmId: 1244004n,
       name: 'Budapest',
       adminLevel: 8,
+      countryCode: null,
       geometry: JSON.stringify(square),
     });
     expect(
@@ -44,6 +45,50 @@ describe('transformBorder', () => {
         }),
       ),
     ).toMatchObject({ osmType: 'way', osmId: 10n, adminLevel: 10 });
+  });
+
+  it("keeps a country's ISO code, only on a country border", () => {
+    // Hungary: relation 21335.
+    expect(
+      transformBorder(
+        area('a42671', {
+          boundary: 'administrative',
+          admin_level: '2',
+          name: 'Magyarország',
+          'ISO3166-1': 'hu',
+        }),
+      ),
+    ).toMatchObject({ osmId: 21335n, adminLevel: 2, countryCode: 'HU' });
+    expect(
+      transformBorder(
+        area('a42671', {
+          boundary: 'administrative',
+          admin_level: '2',
+          name: 'Magyarország',
+          'ISO3166-1:alpha2': 'HU',
+        }),
+      ),
+    ).toMatchObject({ countryCode: 'HU' });
+    expect(
+      transformBorder(
+        area('a2488009', {
+          boundary: 'administrative',
+          admin_level: '8',
+          name: 'Budapest',
+          'ISO3166-1': 'HU',
+        }),
+      ),
+    ).toMatchObject({ countryCode: null });
+    expect(
+      transformBorder(
+        area('a42671', {
+          boundary: 'administrative',
+          admin_level: '2',
+          name: 'Nowhere',
+          'ISO3166-1': 'HUN',
+        }),
+      ),
+    ).toMatchObject({ countryCode: null });
   });
 
   it.each([

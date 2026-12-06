@@ -27,6 +27,8 @@ export interface StagedBorder {
   osmId: bigint;
   name: string;
   adminLevel: number;
+  /** A country's ISO 3166-1 alpha-2 code (`ISO3166-1` tag), upper case; null for every other border. */
+  countryCode: string | null;
   /** The area's GeoJSON geometry, as exported. */
   geometry: string;
 }
@@ -54,10 +56,16 @@ export function transformBorder(feature: OsmFeature): StagedBorder | null {
   }
   const name = typeof props.name === 'string' ? props.name.trim() : '';
   if (!name) return null;
+  const iso = props['ISO3166-1'] ?? props['ISO3166-1:alpha2'];
+  const countryCode =
+    adminLevel === 2 && typeof iso === 'string' && /^[A-Za-z]{2}$/.test(iso)
+      ? iso.toUpperCase()
+      : null;
   return {
     ...ids,
     name: name.slice(0, 200),
     adminLevel,
+    countryCode,
     geometry: JSON.stringify(geometry),
   };
 }
@@ -78,6 +86,7 @@ export async function saveBorders(
       osm_id bigint NOT NULL,
       name text NOT NULL,
       admin_level int NOT NULL,
+      country_code text,
       geometry text NOT NULL,
       PRIMARY KEY (osm_type, osm_id)
     )`);
@@ -113,11 +122,11 @@ export async function saveBorders(
       [region],
     );
     await db.query(
-      `INSERT INTO area_borders (id, "osmType", "osmId", name, "adminLevel", region, "updatedAt")
-       SELECT gen_random_uuid(), s.osm_type::"OsmType", s.osm_id, s.name, s.admin_level, $1, now()
+      `INSERT INTO area_borders (id, "osmType", "osmId", name, "adminLevel", "countryCode", region, "updatedAt")
+       SELECT gen_random_uuid(), s.osm_type::"OsmType", s.osm_id, s.name, s.admin_level, s.country_code, $1, now()
        FROM border_staging s
        ON CONFLICT ("osmType", "osmId") DO UPDATE SET
-         name = EXCLUDED.name, "adminLevel" = EXCLUDED."adminLevel",
+         name = EXCLUDED.name, "adminLevel" = EXCLUDED."adminLevel", "countryCode" = EXCLUDED."countryCode",
          region = EXCLUDED.region, "updatedAt" = EXCLUDED."updatedAt"`,
       [region],
     );
@@ -147,15 +156,17 @@ export async function saveBorders(
 
 async function stageBorders(db: Client, borders: StagedBorder[]) {
   await db.query(
-    `INSERT INTO border_staging (osm_type, osm_id, name, admin_level, geometry)
-     SELECT * FROM unnest($1::text[], $2::bigint[], $3::text[], $4::int[], $5::text[])
+    `INSERT INTO border_staging (osm_type, osm_id, name, admin_level, country_code, geometry)
+     SELECT * FROM unnest($1::text[], $2::bigint[], $3::text[], $4::int[], $5::text[], $6::text[])
      ON CONFLICT (osm_type, osm_id) DO UPDATE SET
-       name = EXCLUDED.name, admin_level = EXCLUDED.admin_level, geometry = EXCLUDED.geometry`,
+       name = EXCLUDED.name, admin_level = EXCLUDED.admin_level, country_code = EXCLUDED.country_code,
+       geometry = EXCLUDED.geometry`,
     [
       borders.map((b) => b.osmType),
       borders.map((b) => b.osmId.toString()),
       borders.map((b) => b.name),
       borders.map((b) => b.adminLevel),
+      borders.map((b) => b.countryCode),
       borders.map((b) => b.geometry),
     ],
   );
