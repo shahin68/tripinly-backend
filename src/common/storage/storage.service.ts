@@ -9,9 +9,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { HttpStatus, Injectable, OnModuleDestroy } from '@nestjs/common';
-import { createReadStream, createWriteStream } from 'node:fs';
-import type { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { createReadStream } from 'node:fs';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
 import { AppException } from '../errors/app.exception';
@@ -144,13 +142,10 @@ export class StorageService implements OnModuleDestroy {
     });
   }
 
-  /** Size, type, when it was stored and its metadata, or null when it doesn't exist. */
-  async head(key: string): Promise<{
-    bytes: number;
-    contentType?: string;
-    storedAt?: Date;
-    metadata: Record<string, string>;
-  } | null> {
+  /** Size and type of an object, or null when it doesn't exist. */
+  async head(
+    key: string,
+  ): Promise<{ bytes: number; contentType?: string } | null> {
     const { client, config } = this.require();
     try {
       const result = await client.send(
@@ -159,8 +154,6 @@ export class StorageService implements OnModuleDestroy {
       return {
         bytes: result.ContentLength ?? 0,
         contentType: result.ContentType,
-        storedAt: result.LastModified,
-        metadata: result.Metadata ?? {},
       };
     } catch (error) {
       if (
@@ -180,16 +173,6 @@ export class StorageService implements OnModuleDestroy {
     );
     if (!result.Body) throw new Error('empty object body');
     return Buffer.from(await result.Body.transformToByteArray());
-  }
-
-  /** Streams an object into a local file (large ones too: nothing is held in memory). */
-  async download(key: string, path: string): Promise<void> {
-    const { client, config } = this.require();
-    const result = await client.send(
-      new GetObjectCommand({ Bucket: config.bucket, Key: key }),
-    );
-    if (!result.Body) throw new Error('empty object body');
-    await pipeline(result.Body as Readable, createWriteStream(path));
   }
 
   async put(key: string, body: Buffer, contentType: string): Promise<void> {

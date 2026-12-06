@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { parseServiceAccount } from '../../modules/notifications/push.provider';
-import {
-  OSM_EXTRACT_COPY_MAX_AGE_DAYS_DEFAULT,
-  OSM_EXTRACT_FALLBACK_DEFAULT,
-} from '../osm/osm-extracts';
+import { OSM_EXTRACT_FALLBACK_DEFAULT } from '../osm/osm-extracts';
 import {
   TRANSIT_REGION_IDS,
   TRANSIT_REGIONS,
@@ -451,16 +448,6 @@ export const envSchema = z
       .trim()
       .regex(/^(https?:\/\/\S+)?$/, 'must be an http(s) URL or empty')
       .default(OSM_EXTRACT_FALLBACK_DEFAULT),
-    /**
-     * Worker: the import takes our copy of the extract from storage (saved monthly by the "OSM extracts" GitHub
-     * workflow) while it is at most this many days old; older or missing, it downloads as before. 0 never uses it.
-     */
-    OSM_EXTRACT_COPY_MAX_AGE_DAYS: z.coerce
-      .number()
-      .int()
-      .min(0)
-      .max(60)
-      .default(OSM_EXTRACT_COPY_MAX_AGE_DAYS_DEFAULT),
     /** QRank (Wikidata items ranked by Wikipedia page views, CC0), read by every OSM import. */
     QRANK_URL: z
       .string()

@@ -15,16 +15,8 @@ import type { Redis } from 'ioredis';
 import { Client } from 'pg';
 import type { Env } from '../../common/config/env';
 import { describeError } from '../../common/logging/describe-error';
-import {
-  EXTRACT_AT_METADATA,
-  extractCopyKey,
-  extractDate,
-  extractUrls,
-  fromFirstThatWorks,
-  isCopyFresh,
-} from '../../common/osm/osm-extracts';
+import { extractUrls, fromFirstThatWorks } from '../../common/osm/osm-extracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { StorageService } from '../../common/storage/storage.service';
 import { linesOf } from '../../common/text/lines';
 import { REDIS } from '../../common/redis/redis.module';
 import { OsmImportStatus } from '../../generated/prisma/client';
@@ -108,7 +100,6 @@ export class OsmImportService {
     private readonly config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
     @Inject(REDIS) private readonly redis: Redis,
-    private readonly storage: StorageService,
   ) {}
 
   async runRegion(
@@ -232,16 +223,13 @@ export class OsmImportService {
   }
 
   /**
-   * Our copy of `<region>-latest.osm.pbf` from storage while it's fresh; else
-   * downloads it from Geofabrik, or from the mirror when Geofabrik fails
-   * (Shahin, 2026-12-01: it refused Railway for a night).
+   * Downloads `<region>-latest.osm.pbf` from Geofabrik, or from the mirror when
+   * Geofabrik fails (Shahin, 2026-12-01: it refused Railway for a night).
    */
-  private async download(
+  private download(
     region: string,
     workDir: string,
   ): Promise<{ path: string; extractAt: Date | null }> {
-    const copy = await this.fromCopy(region, workDir);
-    if (copy) return copy;
     const urls = extractUrls(
       region,
       this.config.get('GEOFABRIK_BASE_URL', { infer: true }),
@@ -255,54 +243,6 @@ export class OsmImportService {
           `OSM import of ${region}: ${failed} failed (${describeError(error)}), trying ${next}`,
         ),
     );
-  }
-
-  /**
-   * Our copy of the extract, which the "OSM extracts" GitHub workflow stores each
-   * month after checking Geofabrik's checksum (Shahin, 2026-12-06: Geofabrik keeps
-   * refusing Railway's shared addresses). Null when storage is off, the copy is
-   * missing, older than OSM_EXTRACT_COPY_MAX_AGE_DAYS or can't be read: the run
-   * then downloads as before.
-   */
-  private async fromCopy(
-    region: string,
-    workDir: string,
-  ): Promise<{ path: string; extractAt: Date | null } | null> {
-    const maxAgeDays = this.config.get('OSM_EXTRACT_COPY_MAX_AGE_DAYS', {
-      infer: true,
-    });
-    if (maxAgeDays === 0 || !this.storage.enabled) return null;
-    const key = extractCopyKey(region);
-    try {
-      const copy = await this.storage.head(key);
-      if (!copy) {
-        this.logger.warn(
-          `OSM import of ${region}: no copy of it in storage, downloading`,
-        );
-        return null;
-      }
-      const storedOn = copy.storedAt?.toISOString().slice(0, 10) ?? 'unknown';
-      if (!isCopyFresh(copy.storedAt, maxAgeDays)) {
-        this.logger.warn(
-          `OSM import of ${region}: our copy is from ${storedOn}, older than ${maxAgeDays} days, downloading`,
-        );
-        return null;
-      }
-      this.logger.log(
-        `OSM import of ${region}: using our copy from ${storedOn}, ${Math.round(copy.bytes / 1_048_576)} MB`,
-      );
-      const path = join(workDir, 'extract.osm.pbf');
-      await this.storage.download(key, path);
-      return {
-        path,
-        extractAt: extractDate(copy.metadata[EXTRACT_AT_METADATA]),
-      };
-    } catch (error) {
-      this.logger.warn(
-        `OSM import of ${region}: our copy failed (${describeError(error)}), downloading`,
-      );
-      return null;
-    }
   }
 
   /** Downloads [url] and checks it against the .md5 next to it, where one is published. */

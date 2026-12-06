@@ -5,18 +5,13 @@ import { pipeline } from 'node:stream/promises';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
-  HeadObjectCommand,
   ListObjectsV2Command,
   NoSuchKey,
-  NotFound,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { z } from 'zod';
-import {
-  OSM_EXTRACT_COPY_MAX_AGE_DAYS_DEFAULT,
-  OSM_EXTRACT_FALLBACK_DEFAULT,
-} from '../../../common/osm/osm-extracts';
+import { OSM_EXTRACT_FALLBACK_DEFAULT } from '../../../common/osm/osm-extracts';
 import { TRANSIT_REGIONS } from './transit-regions';
 
 /**
@@ -77,13 +72,6 @@ export const transitJobEnvSchema = z.object({
     .string()
     .trim()
     .default(OSM_EXTRACT_FALLBACK_DEFAULT),
-  /** Our copy of the streets' extract in R2 is used while at most this many days old; 0 never. */
-  OSM_EXTRACT_COPY_MAX_AGE_DAYS: z.coerce
-    .number()
-    .int()
-    .min(0)
-    .max(60)
-    .default(OSM_EXTRACT_COPY_MAX_AGE_DAYS_DEFAULT),
   /** Scratch space; the builder needs about 2 GB, the service about 300 MB per city. */
   TRANSIT_WORK_DIR: z.string().default('/tmp/transit'),
   /** A Railway project token for this environment: the builder redeploys the transit service with it. */
@@ -168,24 +156,6 @@ export class PackageStore {
         ContentType: 'application/gzip',
       }),
     );
-  }
-
-  /** When [key] was stored, or null when it doesn't exist. */
-  async storedAt(key: string): Promise<Date | null> {
-    try {
-      const head = await this.client.send(
-        new HeadObjectCommand({ Bucket: this.env.R2_BUCKET, Key: key }),
-      );
-      return head.LastModified ?? null;
-    } catch (error) {
-      if (
-        error instanceof NotFound ||
-        (error as { name?: string }).name === 'NotFound'
-      ) {
-        return null;
-      }
-      throw error;
-    }
   }
 
   async download(key: string, file: string): Promise<void> {

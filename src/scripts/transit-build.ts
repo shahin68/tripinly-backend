@@ -7,12 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describeError } from '../common/logging/describe-error';
-import {
-  extractCopyKey,
-  extractUrls,
-  fromFirstThatWorks,
-  isCopyFresh,
-} from '../common/osm/osm-extracts';
+import { extractUrls, fromFirstThatWorks } from '../common/osm/osm-extracts';
 import {
   MOTIS_LOCAL_PORT,
   PACKAGE_PREFIX,
@@ -108,7 +103,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const osm = localOsm ?? (await streets(env, store, regions, work));
+  const osm = localOsm ?? (await streets(env, regions, work));
   await writeFile(join(work, 'config.yml'), motisConfig(osm, regions, work));
   const data = join(work, 'data');
   const started = Date.now();
@@ -188,14 +183,11 @@ async function downloadFeed(
  */
 async function streets(
   env: TransitJobEnv,
-  store: PackageStore | null,
   regions: TransitRegion[],
   work: string,
 ): Promise<string> {
   const extracts = [...new Set(regions.map((region) => region.osmExtract))];
   for (const extract of extracts) {
-    const file = join(work, `${extract.replace(/\//g, '_')}.osm.pbf`);
-    if (store && (await fromCopy(env, store, extract, file))) continue;
     // Geofabrik once, then the mirror with the usual retries (Shahin, 2026-12-01: Geofabrik refused Railway).
     const urls = extractUrls(
       extract,
@@ -210,7 +202,7 @@ async function streets(
           async () =>
             save(
               await fetch(url, { signal: AbortSignal.timeout(30 * 60_000) }),
-              file,
+              join(work, `${extract.replace(/\//g, '_')}.osm.pbf`),
             ),
           isLast ? RETRY_WAITS_MS : [],
         ),
@@ -239,41 +231,6 @@ async function streets(
   const merged = join(work, 'streets.osm.pbf');
   await run('osmium', ['merge', '--overwrite', '-o', merged, ...cut]);
   return merged;
-}
-
-/**
- * Our copy of [extract] from the "OSM extracts" GitHub workflow while it's fresh
- * (OSM_EXTRACT_COPY_MAX_AGE_DAYS), saved to [file]. False when it's missing, old or
- * fails: the downloads run as before (Shahin, 2026-12-06).
- */
-async function fromCopy(
-  env: TransitJobEnv,
-  store: PackageStore,
-  extract: string,
-  file: string,
-): Promise<boolean> {
-  if (env.OSM_EXTRACT_COPY_MAX_AGE_DAYS === 0) return false;
-  const key = extractCopyKey(extract);
-  try {
-    const storedAt = await store.storedAt(key);
-    if (!storedAt) {
-      log(`${extract}: no copy of it in storage, downloading`);
-      return false;
-    }
-    const storedOn = storedAt.toISOString().slice(0, 10);
-    if (!isCopyFresh(storedAt, env.OSM_EXTRACT_COPY_MAX_AGE_DAYS)) {
-      log(
-        `${extract}: our copy is from ${storedOn}, older than ${env.OSM_EXTRACT_COPY_MAX_AGE_DAYS} days, downloading`,
-      );
-      return false;
-    }
-    await store.download(key, file);
-    log(`${extract}: using our copy from ${storedOn}`);
-    return true;
-  } catch (error) {
-    log(`${extract}: our copy failed (${describeError(error)}), downloading`);
-    return false;
-  }
 }
 
 /** Street routing and footpaths on; map tiles and geocoding off (we don't use them). */
