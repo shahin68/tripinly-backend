@@ -16,6 +16,7 @@ import {
   type ExplorePlace,
   type ExploreSpotRow,
   inArea,
+  inBorder,
   type PlaceAreaFilter,
   PlacesService,
 } from '../places/places.service';
@@ -96,7 +97,14 @@ export class ExploreService {
       // The point may move a little between pages: only that it is Near me counts.
       place: place?.near
         ? 'near'
-        : [query.country, query.area, query.areaLat, query.areaLng, query.bbox]
+        : [
+            query.country,
+            query.area,
+            query.areaLat,
+            query.areaLng,
+            query.bbox,
+            query.border,
+          ]
             .map((part) => part ?? '')
             .join('|') || null,
     });
@@ -178,9 +186,11 @@ export class ExploreService {
    */
   private async placeOf(query: ExploreQueryDto): Promise<ExplorePlace | null> {
     const near = query.lat !== undefined && query.lng !== undefined;
-    if (near && (query.bbox || query.country)) {
+    if (near && (query.bbox || query.country || query.border)) {
       throw AppException.validation({
-        [query.bbox ? 'bbox' : 'country']: ['notWithLocation'],
+        [query.bbox ? 'bbox' : query.country ? 'country' : 'border']: [
+          'notWithLocation',
+        ],
       });
     }
     if (query.area && !query.country) {
@@ -197,6 +207,8 @@ export class ExploreService {
         },
       };
     }
+    const borderId = query.border && (await this.borderOf(query.border));
+    if (borderId) return { borderId };
     const bbox = query.bbox ? parseBbox(query.bbox) : undefined;
     if (!query.country) return bbox ? { bbox } : null;
     const area: PlaceAreaFilter = { countryCode: query.country };
@@ -212,6 +224,15 @@ export class ExploreService {
       return { area };
     }
     return bbox ? { area, bbox } : { area };
+  }
+
+  /** The imported border `<osmType>/<osmId>` names, or null when we don't have it (countries we don't import). */
+  private async borderOf(border: string): Promise<string | null> {
+    const [osmType, osmId] = border.split('/');
+    const [row] = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM area_borders
+      WHERE "osmType" = ${osmType}::"OsmType" AND "osmId" = ${BigInt(osmId)}`;
+    return row?.id ?? null;
   }
 
   /**
@@ -299,6 +320,9 @@ export class ExploreService {
         return Prisma.sql`ST_DWithin(${marker}.location,
           ST_SetSRID(ST_MakePoint(${place.near.lng}, ${place.near.lat}), 4326)::geography,
           ${place.near.meters})`;
+      }
+      if (place?.borderId) {
+        return inBorder(Prisma.sql`${marker}.location`, place.borderId);
       }
       const area = place?.area
         ? Prisma.sql`EXISTS (SELECT 1 FROM places ap WHERE ap.id = ${marker}."placeId" AND ${inArea('ap', place.area)})`

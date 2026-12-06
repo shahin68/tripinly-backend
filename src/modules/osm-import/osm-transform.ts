@@ -231,7 +231,7 @@ export interface StagedPlace {
   lng: number;
 }
 
-interface Feature {
+export interface OsmFeature {
   id?: unknown;
   geometry?: Geometry | null;
   properties?: Record<string, unknown> | null;
@@ -262,7 +262,7 @@ export function parseFeatureId(
 }
 
 /** One exported feature → a place row, or null when we don't import it. */
-export function transformFeature(feature: Feature): StagedPlace | null {
+export function transformFeature(feature: OsmFeature): StagedPlace | null {
   const ids = parseFeatureId(feature.id);
   if (!ids || !feature.geometry || !feature.properties) return null;
 
