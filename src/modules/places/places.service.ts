@@ -325,14 +325,13 @@ export class PlacesService {
   }
 
   /**
-   * Explore's spots (Shahin 2026-12-03), ranked for one page plus one: hot
-   * spots, new spots and flamed OSM places, most flames first, newest on ties;
-   * with a phrase any listed place whose name matches, the best name match
-   * first (exact, starts with, contains), then most flames, then the best known.
-   * Flames are counted as of `asOf` (R1): places made and flames given later
-   * don't move the list while it is scrolled. `place` keeps the spots near the
-   * caller (Near me) or inside a picked place's bounds. Coordinates are used
-   * for this query only.
+   * Explore's spots (Shahin 2026-12-03), ranked for one page plus one. Without a phrase: hot spots, new spots
+   * and flamed OSM places first, most flames first, newest on ties; then every other listed place, the best
+   * known first (prominence), so a picked area is never empty (Shahin 2026-12-06: "showing nothing is worse
+   * than showing something"). With a phrase any listed place whose name matches, the best name match first
+   * (exact, starts with, contains), then most flames, then the best known. Flames are counted as of `asOf`
+   * (R1): places made and flames given later don't move the list while it is scrolled. `place` keeps the
+   * spots near the caller (Near me) or inside a picked place. Coordinates are used for this query only.
    */
   async exploreSpots(
     userId: string,
@@ -344,44 +343,92 @@ export class PlacesService {
     const point =
       place?.near &&
       Prisma.sql`ST_SetSRID(ST_MakePoint(${place.near.lng}, ${place.near.lat}), 4326)::geography`;
-    const where = match
-      ? match.where
-      : Prisma.sql`p."isActive" AND (p.popularity > 0 OR ${NEW_SPOT}) AND ${LISTED}
-          ${osmPinsFilter(this.osmPins())}`;
     const inPlace = point
       ? Prisma.sql`AND ST_DWithin(p.location, ${point}, ${place.near!.meters})`
       : place?.borderId
         ? Prisma.sql`AND ${inBorder(Prisma.sql`p.location`, place.borderId)}`
         : Prisma.sql`${place?.area ? Prisma.sql`AND ${inArea('p', place.area)}` : Prisma.empty}
           ${place?.bbox ? Prisma.sql`AND ${inLngLatBox(Prisma.sql`p.location`, place.bbox)}` : Prisma.empty}`;
-    const tier = match ? match.nameTier : Prisma.sql`0`;
-    // Flames are whole numbers: the tie-breaks below add less than one.
-    const sort = match
-      ? Prisma.sql`p.tier * ${EXPLORE_TIER_STEP}::float8 + p.value + p.prominence / 1000.0`
-      : Prisma.sql`p.value + extract(epoch FROM p."createdAt") / 1e11`;
+    const columns = (
+      tier: Prisma.Sql,
+    ) => Prisma.sql`${PLACE_COLUMNS}, p.tags, p."createdAt",
+      ${point ? Prisma.sql`ST_Distance(p.location, ${point})` : Prisma.sql`NULL::float8`} AS distance,
+      ${tier} AS tier,
+      greatest(p.popularity - COALESCE(r.n, 0), 0)::float8 AS value`;
+    const common = Prisma.sql`${inPlace} AND p."createdAt" <= ${asOf} AND ${notBlockedMaker(userId)}`;
+    const afterSort = (sort: Prisma.Sql) =>
+      after
+        ? Prisma.sql`(${sort} < ${after.sort}::float8 OR (${sort} = ${after.sort}::float8 AND p.id < ${after.id}::uuid))`
+        : Prisma.sql`true`;
+
+    let candidates: Prisma.Sql;
+    let restHead = Prisma.empty;
+    if (match) {
+      const sort = Prisma.sql`p.tier * ${EXPLORE_TIER_STEP}::float8 + p.value + p.prominence / 1000.0`;
+      candidates = Prisma.sql`
+        SELECT * FROM (SELECT *, ${sort} AS sort FROM (
+          SELECT ${columns(match.nameTier)} FROM places p LEFT JOIN recent r ON r.id = p.id
+          WHERE ${match.where} ${common}) p) p
+        WHERE ${afterSort(Prisma.sql`p.sort`)}
+        ORDER BY p.sort DESC, p.id DESC LIMIT ${limit + 1}`;
+    } else {
+      // Ranked: flamed places and new spots, above 1 (flames are whole numbers, the date adds less than one).
+      // The rest: prominence / 1000, below 0.11, in the order of places_explore_rest_idx.
+      const listed = Prisma.sql`p."isActive" AND ${LISTED} ${osmPinsFilter(this.osmPins())}`;
+      const rankedSort = Prisma.sql`1 + p.value + extract(epoch FROM p."createdAt") / 1e11`;
+      const restProminence =
+        after && after.sort < 1 ? Math.round(after.sort * 1000) : null;
+      const restAfter =
+        restProminence === null
+          ? Prisma.sql`true`
+          : Prisma.sql`(p.prominence < ${restProminence} OR (p.prominence = ${restProminence} AND p.id < ${after!.id}::uuid))`;
+      const restColumns = Prisma.sql`${columns(Prisma.sql`0`)}, (p.prominence / 1000.0)::float8 AS sort`;
+      const restWhere = Prisma.sql`${listed} AND NOT ${NEW_SPOT} ${common}`;
+      const ranked = Prisma.sql`
+        (SELECT * FROM (SELECT *, ${rankedSort} AS sort FROM (
+          SELECT ${columns(Prisma.sql`0`)} FROM places p LEFT JOIN recent r ON r.id = p.id
+          WHERE ${listed} AND (p.popularity > 0 OR ${NEW_SPOT}) ${common}) p) p
+         WHERE ${afterSort(Prisma.sql`p.sort`)}
+         ORDER BY p.sort DESC, p.id DESC LIMIT ${limit + 1})`;
+      if (!place) {
+        // Everywhere: the next rows of the index, so a long scroll reads only its next page.
+        candidates = Prisma.sql`${ranked}
+          UNION ALL
+          (SELECT ${restColumns} FROM places p LEFT JOIN recent r ON r.id = p.id
+           WHERE p.popularity = 0 AND ${restWhere} AND ${restAfter}
+           ORDER BY p.prominence DESC, p.id DESC LIMIT ${limit + 1})`;
+      } else {
+        // In a place, two ways, whichever is cheap for it: the next EXPLORE_REST_SCAN rows of the index, which
+        // fill a page in a big or busy area (a country, a city, Near me in town); when they don't, the place is
+        // small or quiet and all of its rows past the cursor are few, read through the location index and sorted.
+        // Only one runs: the second is skipped when the first filled the page.
+        candidates = Prisma.sql`${ranked}
+          UNION ALL
+          (SELECT * FROM rest_head WHERE (SELECT count(*) FROM rest_head) > ${limit})
+          UNION ALL
+          (SELECT ${restColumns} FROM places p LEFT JOIN recent r ON r.id = p.id
+           WHERE (SELECT count(*) FROM rest_head) <= ${limit}
+             AND p.popularity = 0 AND ${restWhere} AND ${restAfter} ${placeReach(place)}
+           ORDER BY p.prominence + 0 DESC, p.id DESC LIMIT ${limit + 1})`;
+        restHead = Prisma.sql`, rest_head AS MATERIALIZED (
+          SELECT ${restColumns} FROM (
+            SELECT * FROM places p
+            WHERE p."isActive" AND p.popularity = 0 AND ${restAfter}
+            ORDER BY p.prominence DESC, p.id DESC LIMIT ${EXPLORE_REST_SCAN}) p
+          LEFT JOIN recent r ON r.id = p.id
+          WHERE ${restWhere}
+          ORDER BY p.prominence DESC, p.id DESC LIMIT ${limit + 1})`;
+      }
+    }
     return this.prisma.$queryRaw<ExploreSpotRow[]>`
       WITH recent AS (
         SELECT l."targetId" AS id, count(*)::int AS n FROM likes l
         WHERE l."targetType" = 'place' AND l."createdAt" > ${asOf}
         GROUP BY l."targetId")
+        ${restHead}
       SELECT page.*, ${cityOf('page')} AS city FROM (
-        SELECT * FROM (
-          SELECT *, ${sort} AS sort FROM (
-            SELECT ${PLACE_COLUMNS}, p.tags, p."createdAt",
-                   ${point ? Prisma.sql`ST_Distance(p.location, ${point})` : Prisma.sql`NULL::float8`} AS distance,
-                   ${tier} AS tier,
-                   greatest(p.popularity - COALESCE(r.n, 0), 0)::float8 AS value
-            FROM places p LEFT JOIN recent r ON r.id = p.id
-            WHERE ${where} ${inPlace} AND p."createdAt" <= ${asOf}
-              AND ${notBlockedMaker(userId)}
-          ) p
-        ) ranked
-        WHERE ${
-          after
-            ? Prisma.sql`(ranked.sort < ${after.sort}::float8 OR (ranked.sort = ${after.sort}::float8 AND ranked.id < ${after.id}::uuid))`
-            : Prisma.sql`true`
-        }
-        ORDER BY ranked.sort DESC, ranked.id DESC
+        SELECT * FROM (${candidates}) candidates
+        ORDER BY candidates.sort DESC, candidates.id DESC
         LIMIT ${limit + 1}
       ) page
       ORDER BY page.sort DESC, page.id DESC`;
@@ -1334,6 +1381,30 @@ export interface ExploreSpotFilter {
 
 /** A name tier outranks any flame count. */
 const EXPLORE_TIER_STEP = 1e9;
+
+/**
+ * How many of the next unflamed places (best known first) Explore reads to fill a page inside a picked place
+ * before it reads the place's own rows instead: about a thousand rows, a few milliseconds, whatever the place.
+ */
+const EXPLORE_REST_SCAN = 1000;
+
+/**
+ * A circle the location index can use around a picked place without one (a border, a box): the place's
+ * middle and its farthest corner, with some room. The place's own filter stays exact; this only narrows.
+ */
+function placeReach(place: ExplorePlace): Prisma.Sql {
+  if (place.near || (!place.borderId && !place.bbox)) return Prisma.empty;
+  const box = place.borderId
+    ? Prisma.sql`(SELECT ST_Extent(bp.geom)::geometry FROM area_border_parts bp WHERE bp."borderId" = ${place.borderId}::uuid)`
+    : Prisma.sql`ST_MakeEnvelope(${place.bbox!.minLng}, ${place.bbox!.minLat}, ${place.bbox!.maxLng}, ${place.bbox!.maxLat}, 4326)`;
+  const centre = Prisma.sql`ST_Centroid(b.e)::geography`;
+  const corner = (x: string, y: string) =>
+    Prisma.sql`ST_Distance(${centre}, ST_SetSRID(ST_MakePoint(${Prisma.raw(`ST_${x}(b.e)`)}, ${Prisma.raw(`ST_${y}(b.e)`)}), 4326)::geography)`;
+  const reach = Prisma.sql`(SELECT ${centre} AS centre, 1000 + 1.05 * GREATEST(${corner('XMin', 'YMin')}, ${corner('XMin', 'YMax')},
+      ${corner('XMax', 'YMin')}, ${corner('XMax', 'YMax')}) AS meters FROM (SELECT ${box} AS e) b)`;
+  // Uncorrelated, so they run once and the index takes the circle.
+  return Prisma.sql`AND ST_DWithin(p.location, (SELECT r.centre FROM ${reach} r), (SELECT r.meters FROM ${reach} r))`;
+}
 
 /**
  * The city shown under a spot without a distance: its OSM address, else the

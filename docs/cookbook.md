@@ -367,6 +367,10 @@ section 10 (also in the project files, `guides/osm-import-and-brand-logos.md`). 
 After a change to what is imported (like schools and public offices, 2026-11-30), the new places come with the next
 monthly run; run it once by hand to have them sooner.
 
+Countries' ISO codes on the borders (`area_borders.countryCode`, 2026-12-06) also come with an import: after that
+deploy, run `npm run osm:import` once (all regions) so a Country pick without its own border (older apps, old recents)
+finds its country border. If Geofabrik refuses the download (`ECONNREFUSED`), redeploy the worker and run it again.
+
 ---
 
 ## 8. Maps, places and routes

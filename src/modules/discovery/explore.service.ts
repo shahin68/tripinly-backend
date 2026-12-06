@@ -8,7 +8,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { REDIS } from '../../common/redis/redis.module';
 import { StorageService } from '../../common/storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
-import { inLngLatBox, parseBbox } from '../places/bbox';
+import { type Bbox, inLngLatBox, parseBbox } from '../places/bbox';
 import { PhotonClient } from '../places/photon.client';
 import { PlaceCoversService } from '../places/place-covers.service';
 import { OSM_ATTRIBUTION } from '../places/places.dto';
@@ -211,6 +211,9 @@ export class ExploreService {
     if (borderId) return { borderId };
     const bbox = query.bbox ? parseBbox(query.bbox) : undefined;
     if (!query.country) return bbox ? { bbox } : null;
+    // No border of its own (Photon knows many towns only as a point, older recents keep none): the imported
+    // border around the pick, so plain OSM places, which have no saved country or city, count too (Shahin,
+    // 2026-12-06). Countries we don't import have none: their saved names decide below.
     const area: PlaceAreaFilter = { countryCode: query.country };
     if (query.area) {
       const named = await this.areaName(
@@ -219,11 +222,101 @@ export class ExploreService {
         query.areaLng!,
       );
       // Unnamed (Photon down or no answer): the picked place's box inside its country, else the whole country.
-      if (named) area[query.area] = named;
-      else return bbox ? { area, bbox } : { area };
+      if (!named) return bbox ? { area, bbox } : { area };
+      const around = await this.cachedBorder(
+        `${query.area}:${named}:${query.areaLat!.toFixed(4)},${query.areaLng!.toFixed(4)}`,
+        () =>
+          this.namedBorderAt(
+            query.area!,
+            named,
+            query.areaLat!,
+            query.areaLng!,
+          ),
+      );
+      if (around) return { borderId: around };
+      area[query.area] = named;
       return { area };
     }
+    const around = bbox
+      ? await this.cachedBorder(
+          `box:${[bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat].map((v) => v.toFixed(4)).join(',')}`,
+          () => this.borderAround(bbox),
+        )
+      : await this.cachedBorder(`country:${query.country}`, () =>
+          this.countryBorder(query.country!),
+        );
+    if (around) return { borderId: around };
     return bbox ? { area, bbox } : { area };
+  }
+
+  /**
+   * A border looked up for a pick without its own, cached for a day like the area name: every page of a list,
+   * and everyone picking the same place, asks again. Only a found border is cached (a re-import keeps its id);
+   * none found is asked again, so a country gets its border as soon as an import saved it.
+   */
+  private async cachedBorder(
+    key: string,
+    find: () => Promise<string | null>,
+  ): Promise<string | null> {
+    const cacheKey = `explore:border:${key}`;
+    try {
+      const cached = await this.redis.get(cacheKey);
+      if (cached) return cached;
+    } catch {
+      // A cache miss: look it up.
+    }
+    const id = await find();
+    if (!id) return null;
+    try {
+      await this.redis.set(cacheKey, id, 'EX', AREA_CACHE_SECONDS);
+    } catch {
+      // Not cached: the next page looks again.
+    }
+    return id;
+  }
+
+  /** Our border of the country with this ISO code, or null when we don't import it. */
+  private async countryBorder(countryCode: string): Promise<string | null> {
+    const [row] = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM area_borders
+      WHERE "countryCode" = ${countryCode} AND "adminLevel" = 2
+      LIMIT 1`;
+    return row?.id ?? null;
+  }
+
+  /**
+   * The imported border at the picked point named like the region or city Photon names there: a region takes
+   * the largest such border, a city the smallest (Budapest is a county and a city with the same outline).
+   */
+  private async namedBorderAt(
+    area: ExploreArea,
+    name: string,
+    lat: number,
+    lng: number,
+  ): Promise<string | null> {
+    const order = Prisma.raw(area === 'region' ? 'ASC' : 'DESC');
+    const [row] = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT b.id FROM area_borders b
+      WHERE lower(b.name) = lower(${name}) AND b."adminLevel" > 2
+        AND EXISTS (SELECT 1 FROM area_border_parts bp WHERE bp."borderId" = b.id
+          AND ST_Covers(bp.geom, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)))
+      ORDER BY b."adminLevel" ${order}
+      LIMIT 1`;
+    return row?.id ?? null;
+  }
+
+  /** The smallest imported border around a small pick (a village, a district): the one at its box's middle. */
+  private async borderAround(bbox: Bbox): Promise<string | null> {
+    const lng = (bbox.minLng + bbox.maxLng) / 2;
+    const lat = (bbox.minLat + bbox.maxLat) / 2;
+    const [row] = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT b.id FROM area_borders b
+      WHERE b."adminLevel" > 2
+        AND EXISTS (SELECT 1 FROM area_border_parts bp WHERE bp."borderId" = b.id
+          AND ST_Covers(bp.geom, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)))
+      ORDER BY b."adminLevel" DESC
+      LIMIT 1`;
+    return row?.id ?? null;
   }
 
   /** The imported border `<osmType>/<osmId>` names, or null when we don't have it (countries we don't import). */

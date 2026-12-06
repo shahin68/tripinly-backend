@@ -1164,6 +1164,164 @@ describe('Social (integration)', () => {
         .expect(400);
     });
 
+    it('uses the imported border around a pick that comes without its own', async () => {
+      // Shahin 2026-12-06: Photon knows many towns only as a point, older recents keep no border; plain OSM
+      // places have no saved country or city, so without a border they vanished from a picked Hungary.
+      const polygon = (ring: number[][]) => ({
+        type: 'Polygon',
+        coordinates: [ring],
+      });
+      const feature = (
+        relation: number,
+        level: string,
+        name: string,
+        ring: number[][],
+        iso?: string,
+      ) =>
+        JSON.stringify({
+          type: 'Feature',
+          id: `a${2 * relation + 1}`,
+          geometry: polygon(ring),
+          properties: {
+            boundary: 'administrative',
+            admin_level: level,
+            name,
+            ...(iso ? { 'ISO3166-1': iso } : {}),
+          },
+        });
+      const dir = await mkdtemp(join(tmpdir(), 'borders-'));
+      const file = join(dir, 'borders.geojsonseq');
+      await writeFile(
+        file,
+        [
+          // Vienna's triangle: the Albertina is inside, Corner isn't.
+          feature(109166, '4', 'Wien', [
+            [16.18, 48.12],
+            [16.58, 48.12],
+            [16.18, 48.32],
+            [16.18, 48.12],
+          ]),
+          feature(
+            16239,
+            '2',
+            'Österreich',
+            [
+              [9.5, 46.3],
+              [17.2, 46.3],
+              [17.2, 49.1],
+              [9.5, 49.1],
+              [9.5, 46.3],
+            ],
+            'AT',
+          ),
+        ].join('\n'),
+      );
+      const db = new Client({ connectionString: process.env.DATABASE_URL });
+      await db.connect();
+      try {
+        expect(await saveBorders(db, 'europe/austria', file)).toBe(2);
+      } finally {
+        await db.end();
+        await rm(dir, { recursive: true, force: true });
+      }
+      const corner = await insertPlace(app, {
+        name: 'Corner',
+        lat: 48.3,
+        lng: 16.55,
+      });
+      await publicTrip('Outskirts', corner);
+      // No place has a saved country: only the borders can place them.
+
+      // A country code alone: our country border, by its ISO code.
+      expect((await titles('country=AT')).sort()).toEqual([
+        'Outskirts',
+        'Vienna',
+      ]);
+      // A city Photon names at the picked point: the imported border there with that name.
+      await app
+        .get<Redis>(REDIS)
+        .set('explore:area:city:48.2083,16.3725', 'Wien');
+      expect(
+        await titles('country=AT&area=city&areaLat=48.2083&areaLng=16.3725'),
+      ).toEqual(['Vienna']);
+      // A small pick's box: the smallest border at its middle.
+      expect(await titles('country=AT&bbox=16.36,48.2,16.37,48.21')).toEqual([
+        'Vienna',
+      ]);
+      // Plain OSM places count for spots too, typed or not.
+      expect(
+        (await explore(stranger, 'kind=spots&q=Corner&country=AT')).items.map(
+          (item) => item.spot!.name,
+        ),
+      ).toEqual(['Corner']);
+      // A country we don't import has no border: its saved names decide, as before.
+      expect(await titles('country=US')).toEqual([]);
+    });
+
+    it('lists unflamed places after the flamed ones, the best known first, page after page', async () => {
+      // Shahin 2026-12-06: "showing nothing is worse than showing something".
+      await insertPlace(app, {
+        name: 'Flamed',
+        lat: 48.3,
+        lng: 16.4,
+        popularity: 2,
+      });
+      await insertPlace(app, {
+        name: 'New spot',
+        lat: 48.3,
+        lng: 16.41,
+        source: 'user',
+        mapState: 'spark',
+        createdById: owner.userId,
+      });
+      for (let i = 0; i < 6; i++) {
+        await insertPlace(app, {
+          name: `Known ${i}`,
+          lat: 48.2,
+          lng: 16.3 + i * 0.01,
+          prominence: 90 - i * 10,
+        });
+      }
+      await insertPlace(app, {
+        name: 'Gone',
+        lat: 48.2,
+        lng: 16.5,
+        prominence: 99,
+        isActive: false,
+      });
+      await insertPlace(app, {
+        name: 'Private spot',
+        lat: 48.2,
+        lng: 16.51,
+        source: 'user',
+        mapState: 'private',
+        createdById: owner.userId,
+      });
+
+      const names: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await explore(
+          stranger,
+          `kind=spots&limit=3${cursor ? `&cursor=${cursor}` : ''}`,
+        );
+        names.push(...page.items.map((item) => item.spot!.name));
+        cursor = page.nextCursor;
+      } while (cursor);
+      // Albertina (prominence 0) is the stop every test starts with.
+      expect(names).toEqual([
+        'Flamed',
+        'New spot',
+        'Known 0',
+        'Known 1',
+        'Known 2',
+        'Known 3',
+        'Known 4',
+        'Known 5',
+        'Albertina',
+      ]);
+    });
+
     it('mixes trips and spots under All, each kind with its share of a page', async () => {
       const big = await publicTrip('Big');
       const mid = await publicTrip('Mid');
@@ -1203,10 +1361,10 @@ describe('Social (integration)', () => {
         stranger,
         `limit=4&cursor=${first.nextCursor}`,
       );
-      expect(second.items.map((item) => item.trip?.title)).toEqual([
-        'Small',
-        'Vienna',
-      ]);
+      // The unflamed Albertina comes last among the spots, taking turns with the 0-like Vienna.
+      expect(
+        second.items.map((item) => item.trip?.title ?? item.spot?.name),
+      ).toEqual(['Small', 'Albertina', 'Vienna']);
       expect(second.nextCursor).toBeNull();
     });
 

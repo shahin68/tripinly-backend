@@ -497,6 +497,8 @@ model Place {
   @@index([countryCode])
   @@index([id], map: "places_user_no_country_idx", where: raw("((\"countryCode\" IS NULL) AND (source = 'user'::\"PlaceSource\"))"))
   @@index([popularity(sort: Desc)])
+  /// Explore's unflamed places, the best known first (Shahin, 2026-12-06).
+  @@index([prominence(sort: Desc), id(sort: Desc)], map: "places_explore_rest_idx", where: raw("(\"isActive\" AND (popularity = 0))"))
   @@index([category])
   @@index([brandId])
   @@index([mapState, sparkUntil])
@@ -714,6 +716,8 @@ model AreaBorder {
   osmId      BigInt
   name       String
   adminLevel Int
+  /// A country border's ISO 3166-1 alpha-2 code (OSM tag ISO3166-1), so Explore finds it from a country code alone.
+  countryCode String?
   /// The import region that last saw it (e.g. europe/hungary).
   region     String
   updatedAt  DateTime         @default(now())
@@ -721,6 +725,7 @@ model AreaBorder {
 
   @@unique([osmType, osmId])
   @@index([region])
+  @@index([countryCode])
   @@map("area_borders")
 }
 
