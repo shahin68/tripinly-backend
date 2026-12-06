@@ -180,7 +180,7 @@ describe('Notifications (integration)', () => {
       trip: { id: trip.id, title: 'Vienna' },
       title: 'owner hat dich zu Vienna hinzugefügt',
       // Vienna is public: the notice says what that means (Shahin, 2026-12-03).
-      body: 'Diese Reise ist öffentlich, also kann jede Person auf Tripinly sie und deine Fotos sehen.',
+      body: 'Die Reise ist öffentlich, also sehen andere deine Aktivität.',
       deepLink: `tripinly://trips/${trip.id}`,
       read: false,
       count: 1,
@@ -222,7 +222,7 @@ describe('Notifications (integration)', () => {
     ).then(() => push.to('stranger-phone-token-0000004'));
     expect(accepted).toMatchObject({
       title: 'owner accepted your request',
-      body: "You're in Vienna now.",
+      body: "You're in Vienna now. It's a public trip, so others can see your activity.",
       data: { type: 'join_accepted', deepLink: `tripinly://trips/${trip.id}` },
     });
   });
