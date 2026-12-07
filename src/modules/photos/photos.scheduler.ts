@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Queue } from 'bullmq';
 import type { Env } from '../../common/config/env';
@@ -8,6 +8,8 @@ import { PhotoJobs, PHOTOS_QUEUE } from './photos.queue';
 
 @Injectable()
 export class PhotosScheduler implements OnApplicationBootstrap {
+  private readonly logger = new Logger(PhotosScheduler.name);
+
   constructor(
     @InjectQueue(PHOTOS_QUEUE) private readonly queue: Queue,
     private readonly storage: StorageService,
@@ -16,6 +18,9 @@ export class PhotosScheduler implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.storage.enabled) {
+      this.logger.log(
+        'Storage is off: no photo cleanup, no thumb crop backfill',
+      );
       await this.queue.removeJobScheduler('photos-cleanup');
       return;
     }
@@ -28,14 +33,18 @@ export class PhotosScheduler implements OnApplicationBootstrap {
     const deployment =
       this.config.get('RAILWAY_DEPLOYMENT_ID', { infer: true }) ??
       `local-${Date.now()}`;
-    await this.queue.add(
+    const queued = await this.queue.add(
       PhotoJobs.BACKFILL_THUMB_CROP,
       {},
       {
         jobId: `thumb-crop-${deployment}`,
+        // A deploy can start the worker before the api has added a new column: try again a few minutes later.
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 2 * 60_000 },
         removeOnComplete: { count: 10 },
         removeOnFail: { count: 10 },
       },
     );
+    this.logger.log(`Thumb crop backfill queued (job ${queued.id})`);
   }
 }

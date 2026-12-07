@@ -32,6 +32,9 @@ export class PhotosProcessor extends WorkerHost {
       case PhotoJobs.CLEANUP:
         return this.cleanup.removeStale();
       case PhotoJobs.BACKFILL_THUMB_CROP: {
+        this.logger.log(
+          `Thumb crop backfill started (try ${job.attemptsMade + 1})`,
+        );
         const result = await this.thumbCrops.run();
         this.logger.log(
           `Thumb crop backfill: ${result.filled} filled, ${result.skipped} skipped (next deploy tries them again)`,
@@ -46,6 +49,13 @@ export class PhotosProcessor extends WorkerHost {
   /** A processing job that won't be retried again leaves the photo failed. */
   @OnWorkerEvent('failed')
   async onFailed(job: Job | undefined, error: Error): Promise<void> {
+    if (job?.name === PhotoJobs.BACKFILL_THUMB_CROP) {
+      const left = (job.opts.attempts ?? 1) - job.attemptsMade;
+      this.logger.error(
+        `Thumb crop backfill failed: ${error.message} (${left > 0 ? `tries again, ${left} tries left` : 'no tries left, the next deploy runs it again'})`,
+      );
+      return;
+    }
     if (!job || job.name !== PhotoJobs.PROCESS) return;
     const final =
       error.name === 'UnrecoverableError' ||
