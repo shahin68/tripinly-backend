@@ -27,7 +27,7 @@ import {
   stateAfterTrial,
   stateWhenPublished,
 } from './spot-rules';
-import { LISTED, notBlockedMaker } from './spot-sql';
+import { CUSTOM_SPOT, LISTED, notBlockedMaker } from './spot-sql';
 
 type Tx = Prisma.TransactionClient;
 
@@ -164,7 +164,7 @@ export class SpotStateService {
   ): Promise<PublishResult> {
     const [row] = await tx.$queryRaw<(SpotRow & { sparkUntil: Date | null })[]>`
       SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "sparkUntil" FROM places
-      WHERE id = ${placeId}::uuid AND source = 'user' AND "isActive"
+      WHERE id = ${placeId}::uuid AND source = 'user' AND "osmType" IS NULL AND "isActive"
       FOR UPDATE`;
     if (!row || row.createdById !== userId || row.mapState !== 'private') {
       return { kind: 'not_allowed' };
@@ -246,7 +246,7 @@ export class SpotStateService {
   ): Promise<SpotChange | null> {
     const [row] = await tx.$queryRaw<SpotRow[]>`
       SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar" FROM places
-      WHERE id = ${placeId}::uuid AND source = 'user'
+      WHERE id = ${placeId}::uuid AND source = 'user' AND "osmType" IS NULL
       FOR UPDATE`;
     if (!row || row.createdById !== userId) return null;
     if (!['spark', 'hot', 'public'].includes(row.mapState)) return null;
@@ -354,7 +354,7 @@ export class SpotStateService {
       : Prisma.empty;
     // The maker's own spots match by place alone, in any state: the same spot under a new name
     // would otherwise get fresh days. Theirs come first so the limit never cuts them.
-    const mine = Prisma.sql`(p.source = 'user' AND p."createdById" = ${userId}::uuid)`;
+    const mine = Prisma.sql`(${CUSTOM_SPOT} AND p."createdById" = ${userId}::uuid)`;
     const rows = await db.$queryRaw<{ id: string }[]>`
       SELECT p.id FROM places p
       WHERE p."isActive" ${exclude}

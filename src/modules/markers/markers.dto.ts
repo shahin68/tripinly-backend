@@ -31,6 +31,7 @@ import {
   UserSummaryDto,
 } from '../users/user-summary';
 import { isListed } from '../places/spot-rules';
+import { isCustomSpot } from '../places/spot-sql';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -441,6 +442,7 @@ export const MARKER_INCLUDE = {
   place: {
     select: {
       source: true,
+      osmType: true,
       category: true,
       popularity: true,
       prominence: true,
@@ -572,7 +574,7 @@ export function toMarkerDto(
       marker.trip.members.some((member) => member.userId === place.createdById),
     spotHidden: mine && place.mapState === 'hidden',
     spotMadeById:
-      place.source === 'user' &&
+      isCustomSpot(place) &&
       place.createdById !== null &&
       !hiddenUserIds.has(place.createdById)
         ? place.createdById

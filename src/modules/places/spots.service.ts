@@ -37,6 +37,7 @@ import {
 } from './places.service';
 import { editableFields, type EditableField } from './spot-rules';
 import {
+  CUSTOM_SPOT,
   LISTED,
   makersTripTitles,
   ownersTrips,
@@ -133,8 +134,8 @@ export class SpotsService {
         })[]
       >`
         SELECT ${PLACE_COLUMNS}, p.description,
-               (p.source = 'user' AND p."createdById" IS NOT DISTINCT FROM ${userId}::uuid) AS "isMine",
-               p.source = 'user' AS "isSpot",
+               (${CUSTOM_SPOT} AND p."createdById" IS NOT DISTINCT FROM ${userId}::uuid) AS "isMine",
+               ${CUSTOM_SPOT} AS "isSpot",
                CASE WHEN p.source = 'user' AND ${LISTED} THEN p."createdById" END AS "makerId"
         FROM places p
         WHERE p.id = ANY(${ids}::uuid[])`,
@@ -243,7 +244,7 @@ export class SpotsService {
           }[]
         >`
           SELECT id, name, category, description, lat, lng, "createdById", source, "mapState"
-          FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
+          FROM places p WHERE id = ${placeId}::uuid AND ${CUSTOM_SPOT} FOR UPDATE`;
         if (!place || place.source !== 'user' || place.createdById !== userId) {
           throw AppException.notFound();
         }
@@ -443,7 +444,7 @@ export class SpotsService {
     const rows = await this.prisma.$queryRaw<(PlaceRow & { flames: number })[]>`
       SELECT ${PLACE_COLUMNS}, ${OTHERS_FLAMES} AS flames
       FROM places p
-      WHERE p.source = 'user' AND p."createdById" = ${userId}::uuid AND ${inBbox(bbox)}
+      WHERE ${CUSTOM_SPOT} AND p."createdById" = ${userId}::uuid AND ${inBbox(bbox)}
       ORDER BY flames DESC, p."createdAt" DESC, p.id
       LIMIT ${this.config.get('APP_MAP_MAX_PINS', { infer: true })}`;
     return {
@@ -496,7 +497,7 @@ export class SpotsService {
       SELECT ${PLACE_COLUMNS}, p."createdAt", p."hiddenReason", p."sparkUntil", p."hotBar",
         ${flames} AS flames, ${rank} AS "listRank"
       FROM places p
-      WHERE p.source = 'user' AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
+      WHERE ${CUSTOM_SPOT} AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
       ORDER BY "listRank" DESC, p."createdAt" DESC, p.id DESC
       LIMIT ${limit + 1}`;
     const kept = rows.slice(0, limit);

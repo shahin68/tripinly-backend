@@ -62,6 +62,7 @@ import { PUBLIC_STOP_WHERE } from './popularity';
 import {
   blockedMakerPlaceIds,
   hotSpot,
+  isCustomSpot,
   LISTED,
   makersTripTitles,
   mapTier,
@@ -646,7 +647,7 @@ export class PlacesService {
     ) {
       throw AppException.notFound();
     }
-    const isMine = place.source === 'user' && place.createdById === userId;
+    const isMine = isCustomSpot(place) && place.createdById === userId;
     // "In N trips" only for a custom spot on the map, new, hot or public (Shahin, 2026-11-30: a private spot, even in a public
     // trip, has no such row); OSM and Photon places keep it.
     const listsTrips =
