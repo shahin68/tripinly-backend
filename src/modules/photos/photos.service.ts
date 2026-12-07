@@ -477,6 +477,7 @@ export class PhotosService {
           displayUrl: this.storage.signedGetUrl(keys.display),
           width: image.width,
           height: image.height,
+          thumbCrop: image.thumbCrop,
           position: 0,
           likeCount: image.likeCount,
           likedByMe: false,

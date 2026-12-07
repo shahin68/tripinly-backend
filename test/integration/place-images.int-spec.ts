@@ -195,6 +195,7 @@ describe('Place images (integration)', () => {
       licenseShortName: 'CC BY-SA 4.0',
       width: 1280,
       height: 960,
+      thumbCrop: expect.any(Number),
       commonsSha1: 'sha-1',
       filePageUrl:
         'https://commons.wikimedia.org/wiki/File:Stephansdom_Wien.jpg',

@@ -92,6 +92,14 @@ export class PhotoDto {
   @ApiProperty({ type: Number, nullable: true })
   height: number | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Where the square thumb was cut along the long side: 0 left or top, 0.5 middle, 1 right or bottom. Line the full picture up with the thumb tile with it; null (not known yet) means the middle',
+  })
+  thumbCrop: number | null;
+
   @ApiProperty({ description: 'Gallery order, 0-based; 0 for place photos' })
   position: number;
 
@@ -184,6 +192,7 @@ export function toPhotoDto(
     displayUrl: ready ? signer.signedGetUrl(keys.display) : null,
     width: photo.width,
     height: photo.height,
+    thumbCrop: photo.thumbCrop,
     position: photo.position,
     likeCount: photo.likeCount,
     likedByMe: likedIds.has(photo.id),

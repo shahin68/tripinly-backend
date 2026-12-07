@@ -589,6 +589,8 @@ model PlaceImage {
   rank                Int              @default(0)
   width               Int?
   height              Int?
+  /// Where the square thumb was cut along the long side: 0 left/top, 0.5 centre, 1 right/bottom. Null until known.
+  thumbCrop           Float?
   mime                String?
   /// sha1 Commons reports for the file; a new one means download again.
   commonsSha1         String?
@@ -787,6 +789,8 @@ model Photo {
   bytes      Int
   width      Int?
   height     Int?
+  /// Where the square thumb was cut along the long side: 0 left/top, 0.5 centre, 1 right/bottom. Null until known.
+  thumbCrop  Float?
   /// 0-based gallery order within the marker.
   position   Int
   likeCount  Int         @default(0)

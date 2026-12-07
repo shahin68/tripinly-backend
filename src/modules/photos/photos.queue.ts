@@ -11,6 +11,8 @@ export const PhotoJobs = {
   DELETE_FILES: 'delete-files',
   /** Hourly: drop uploads never completed and failed photos. */
   CLEANUP: 'cleanup',
+  /** Once per deploy: where old thumbs were cut, for photos and Commons images without thumbCrop. */
+  BACKFILL_THUMB_CROP: 'backfill-thumb-crop',
 } as const;
 
 export interface ProcessJob {

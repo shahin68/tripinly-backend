@@ -1,4 +1,5 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { PhotoCleanupService } from './photo-cleanup.service';
 import { PhotoProcessingService } from './photo-processing.service';
@@ -8,12 +9,16 @@ import {
   PHOTOS_QUEUE,
   type ProcessJob,
 } from './photos.queue';
+import { ThumbCropBackfillService } from './thumb-crop-backfill.service';
 
 @Processor(PHOTOS_QUEUE, { concurrency: 4 })
 export class PhotosProcessor extends WorkerHost {
+  private readonly logger = new Logger(PhotosProcessor.name);
+
   constructor(
     private readonly processing: PhotoProcessingService,
     private readonly cleanup: PhotoCleanupService,
+    private readonly thumbCrops: ThumbCropBackfillService,
   ) {
     super();
   }
@@ -26,6 +31,13 @@ export class PhotosProcessor extends WorkerHost {
         return this.cleanup.deleteFiles((job.data as DeleteFilesJob).photoIds);
       case PhotoJobs.CLEANUP:
         return this.cleanup.removeStale();
+      case PhotoJobs.BACKFILL_THUMB_CROP: {
+        const result = await this.thumbCrops.run();
+        this.logger.log(
+          `Thumb crop backfill: ${result.filled} filled, ${result.skipped} skipped (next deploy tries them again)`,
+        );
+        return result;
+      }
       default:
         throw new Error(`unknown photos job ${job.name}`);
     }

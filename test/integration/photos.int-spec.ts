@@ -8,6 +8,7 @@ import { PhotoCleanupService } from '../../src/modules/photos/photo-cleanup.serv
 import { photoKeys } from '../../src/modules/photos/photo-keys';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import { PhotoProcessingService } from '../../src/modules/photos/photo-processing.service';
+import { ThumbCropBackfillService } from '../../src/modules/photos/thumb-crop-backfill.service';
 import { PhotoJobs, PHOTOS_QUEUE } from '../../src/modules/photos/photos.queue';
 import {
   onboardedUser,
@@ -26,6 +27,7 @@ interface PhotoBody {
   displayUrl: string | null;
   width: number | null;
   height: number | null;
+  thumbCrop: number | null;
   position: number;
   uploader: { username: string } | null;
 }
@@ -127,6 +129,8 @@ describe('Photos (integration)', () => {
           status: 'ready',
           width: 200,
           height: 400,
+          // A tall picture: where its square thumb was cut, top to bottom.
+          thumbCrop: expect.any(Number),
           uploader: expect.objectContaining({ username: 'editor' }),
         }),
       );
@@ -148,6 +152,20 @@ describe('Photos (integration)', () => {
       expect(meta.exif).toBeUndefined();
       expect(meta.orientation).toBeUndefined();
       expect([meta.width, meta.height]).toEqual([200, 400]);
+
+      // A photo from before thumbCrop gets it from the deploy's backfill, the same cut again.
+      await prisma.photo.update({
+        where: { id: photo.id },
+        data: { thumbCrop: null },
+      });
+      await expect(app.get(ThumbCropBackfillService).run()).resolves.toEqual({
+        filled: 1,
+        skipped: 0,
+      });
+      expect(
+        (await prisma.photo.findUniqueOrThrow({ where: { id: photo.id } }))
+          .thumbCrop,
+      ).toBe(photo.thumbCrop);
 
       // The stop's first photo becomes its cover by itself (Shahin,
       // 2026-11-30), so it is the trip card's image too.
