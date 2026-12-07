@@ -8102,6 +8102,11 @@
             "type": "number",
             "nullable": true
           },
+          "thumbCrop": {
+            "type": "number",
+            "nullable": true,
+            "description": "Where the square thumb was cut along the long side: 0 left or top, 0.5 middle, 1 right or bottom. Line the full picture up with the thumb tile with it; null (not known yet) means the middle"
+          },
           "credit": {
             "nullable": true,
             "description": "For Commons images: show \"© author · licence · Wikimedia Commons\" under the image (with the title first when set, and \"· cropped\" where the app crops it). Null for trip photos",
@@ -8130,6 +8135,7 @@
           "displayUrl",
           "width",
           "height",
+          "thumbCrop",
           "credit",
           "uploader"
         ]
@@ -9264,6 +9270,11 @@
             "type": "number",
             "nullable": true
           },
+          "thumbCrop": {
+            "type": "number",
+            "nullable": true,
+            "description": "Where the square thumb was cut along the long side: 0 left or top, 0.5 middle, 1 right or bottom. Line the full picture up with the thumb tile with it; null (not known yet) means the middle"
+          },
           "position": {
             "type": "number",
             "description": "Gallery order, 0-based; 0 for place photos"
@@ -9314,6 +9325,7 @@
           "displayUrl",
           "width",
           "height",
+          "thumbCrop",
           "position",
           "likeCount",
           "likedByMe",

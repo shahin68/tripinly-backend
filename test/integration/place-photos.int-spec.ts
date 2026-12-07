@@ -216,6 +216,7 @@ describe('Place photos and stop deletion (integration)', () => {
         ),
         width: null,
         height: null,
+        thumbCrop: null,
         position: 0,
         likeCount: 2,
         likedByMe: true,

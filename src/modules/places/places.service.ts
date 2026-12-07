@@ -898,11 +898,12 @@ export class PlacesService {
         id: string;
         width: number | null;
         height: number | null;
+        thumbCrop: number | null;
         uploaderId: string;
         likes: number;
       }[]
     >`
-      SELECT q.id, p.width, p.height, p."uploaderId", q.likes FROM (${this.covers.representativePhotos(userId, [placeId])}) q
+      SELECT q.id, p.width, p.height, p."thumbCrop", p."uploaderId", q.likes FROM (${this.covers.representativePhotos(userId, [placeId])}) q
       JOIN photos p ON p.id = q.id
       ORDER BY ${BEST_PHOTO_FIRST}
       LIMIT ${PLACE_PHOTO_LIMIT}`;
@@ -927,6 +928,7 @@ export class PlacesService {
       displayUrl: this.storage.signedGetUrl(photoKeys(row.id).display),
       width: row.width,
       height: row.height,
+      thumbCrop: row.thumbCrop,
       credit: null,
       uploader: credited(row.uploaderId),
     }));
@@ -948,6 +950,7 @@ export class PlacesService {
         displayUrl: this.storage.signedGetUrl(keys.display),
         width: row.width,
         height: row.height,
+        thumbCrop: row.thumbCrop,
         credit: placeImageCredit(row),
         uploader: null,
       };

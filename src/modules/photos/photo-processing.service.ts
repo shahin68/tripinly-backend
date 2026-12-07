@@ -7,6 +7,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { sniffImageType } from './image-type';
 import { photoKeys, photoPrefix } from './photo-keys';
+import { attentionThumb } from './thumb-crop';
 import { PHOTO_INCLUDE, toPhotoDto } from './photos.dto';
 
 export const THUMB_SIZE = 256;
@@ -52,7 +53,7 @@ export class PhotoProcessingService {
     let clean: Buffer;
     let width: number;
     let height: number;
-    let thumb: Buffer;
+    let thumb: { data: Buffer; crop: number };
     let display: Buffer;
     try {
       // rotate() applies the EXIF orientation; sharp writes no metadata unless asked.
@@ -66,11 +67,7 @@ export class PhotoProcessingService {
       clean = encoded.data;
       width = encoded.info.width;
       height = encoded.info.height;
-      thumb = await oriented
-        .clone()
-        .resize(THUMB_SIZE, THUMB_SIZE, { fit: 'cover', position: 'attention' })
-        .webp({ quality: 80 })
-        .toBuffer();
+      thumb = await attentionThumb(oriented.clone(), THUMB_SIZE, width, height);
       display = await oriented
         .clone()
         .resize(DISPLAY_MAX_EDGE, DISPLAY_MAX_EDGE, {
@@ -85,13 +82,13 @@ export class PhotoProcessingService {
       );
     }
 
-    await this.storage.put(keys.thumb, thumb, 'image/webp');
+    await this.storage.put(keys.thumb, thumb.data, 'image/webp');
     await this.storage.put(keys.display, display, 'image/webp');
     await this.storage.put(keys.original, clean, type);
 
     const { count } = await this.prisma.photo.updateMany({
       where: { id: photoId, status: 'processing' },
-      data: { status: 'ready', width, height },
+      data: { status: 'ready', width, height, thumbCrop: thumb.crop },
     });
 
     if (count === 0) {

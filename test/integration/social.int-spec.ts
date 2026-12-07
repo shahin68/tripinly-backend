@@ -1552,6 +1552,7 @@ describe('Social (integration)', () => {
           ),
           width: 1280,
           height: 853,
+          thumbCrop: null,
           credit: {
             author: 'Jane Doe',
             title: 'Albertina Wien',

@@ -14,6 +14,7 @@ import {
   commonsTitleFromTag,
   filePageUrl,
 } from './commons-metadata';
+import { attentionThumb } from '../photos/thumb-crop';
 import { placeImageKeys, placeImagePrefix } from './place-image-keys';
 import {
   type CommonsImage,
@@ -316,7 +317,7 @@ export class PlaceImagesService {
       });
       return 'rejected';
     }
-    let thumb: Buffer;
+    let thumb: { data: Buffer; crop: number };
     let display: Buffer;
     let size: { width: number; height: number };
     try {
@@ -336,7 +337,7 @@ export class PlaceImagesService {
       return 'retry';
     }
     const keys = placeImageKeys(image.id);
-    await this.storage.put(keys.thumb, thumb, 'image/webp');
+    await this.storage.put(keys.thumb, thumb.data, 'image/webp');
     await this.storage.put(keys.display, display, 'image/webp');
     const { count } = await this.prisma.placeImage.updateMany({
       // An admin may have hidden it meanwhile; hidden stays hidden.
@@ -347,6 +348,7 @@ export class PlaceImagesService {
         rejectReason: null,
         width: size.width,
         height: size.height,
+        thumbCrop: thumb.crop,
         mime: file.mime,
         commonsSha1: file.sha1,
         fetchedAt: now,
@@ -398,7 +400,7 @@ export async function renderImage(
   original: Buffer,
   xmp: string,
 ): Promise<{
-  thumb: Buffer;
+  thumb: { data: Buffer; crop: number };
   display: Buffer;
   size: { width: number; height: number };
 }> {
@@ -406,21 +408,20 @@ export async function renderImage(
     limitInputPixels: MAX_INPUT_PIXELS,
     failOn: 'error',
   }).rotate();
-  const thumb = await image
-    .clone()
-    .resize(PLACE_THUMB_SIZE, PLACE_THUMB_SIZE, {
-      fit: 'cover',
-      position: 'attention',
-    })
-    .webp({ quality: 80 })
-    .withXmp(xmp)
-    .toBuffer();
   const display = await image
     .clone()
     .resize({ width: PLACE_DISPLAY_MAX_WIDTH, withoutEnlargement: true })
     .webp({ quality: 82 })
     .withXmp(xmp)
     .toBuffer({ resolveWithObject: true });
+  // The display copy keeps the picture's shape, so its size tells where the thumb was cut.
+  const thumb = await attentionThumb(
+    image.clone(),
+    PLACE_THUMB_SIZE,
+    display.info.width,
+    display.info.height,
+    xmp,
+  );
   return {
     thumb,
     display: display.data,

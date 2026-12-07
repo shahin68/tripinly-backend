@@ -781,6 +781,14 @@ export class PlaceImageDto {
   height: number | null;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Where the square thumb was cut along the long side: 0 left or top, 0.5 middle, 1 right or bottom. Line the full picture up with the thumb tile with it; null (not known yet) means the middle',
+  })
+  thumbCrop: number | null;
+
+  @ApiProperty({
     type: ImageCreditDto,
     nullable: true,
     description:
