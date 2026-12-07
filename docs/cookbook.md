@@ -184,7 +184,7 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_AROUND_MAX_PINS`           | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring                                  |
 | `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches                                  |
 | `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                                               |
-| `APP_TRIP_MAX_DAYS`             | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day               |
+| `APP_TRIP_MAX_DAYS`             | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day              |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker** |
 | `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                                                 |
 | `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                          |
@@ -200,7 +200,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | Variable                            | Default | Range                | What it changes                                                                                                                   |
 | ----------------------------------- | ------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90                 | How long a new spot stays on the map to gather flames. **Also on the worker** (its 15-minute check uses it)                       |
-| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | A new account's first days: one spot on the map until the account is this old, then no wait                                      |
+| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | A new account's first days: one spot on the map until the account is this old, then no wait                                       |
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)     | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown                     |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168                | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…". **Also on the worker** |
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                                         |
@@ -216,37 +216,37 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 
 ### worker only
 
-| Variable                               | Default                         | Values                                | What it does                                                                                                                                             |
-| -------------------------------------- | ------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` 🔑     | unset                           | the JSON, raw or base64               | Pushes. Unset: no pushes; the notification center and live updates still work                                                                            |
-| `RESEND_API_KEY` 🔑, `EMAIL_FROM`      | unset                           | key + an address on a verified domain | Email (export ready, account deleted). Unset: skipped with a warning                                                                                     |
-| `REVENUECAT_API_KEY` 🔑                | unset                           | the same key as on the api            | Account deletion deletes the RevenueCat customer                                                                                                         |
-| `NOTIFICATION_REPEAT_COOLDOWN_SECONDS` | 5                               | 0–300                                 | The same notification again from the same person within this time is dropped (0 = off)                                                                   |
-| `APP_NOTIFICATION_MILESTONES`          | `5,25,100,500,1000,5000`        | ascending counts, up to 20            | The like and flame counts that push, once each; other likes show only in the notification center                                                         |
-| `APP_SPOT_PUSH_COOLDOWN_DAYS`          | 14                              | 1–90                                  | A spot push ("getting hot", "hot spot", "no longer new") goes out at most once per spot and kind in this time; a repeat only updates its row in the center |
-| `APP_SPOT_TRIAL_DAYS`                  | 14                              | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                         |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`         | 5                               | 1–100000                              | The same value as on the api: the 15-minute check and the flame pushes use the bar                                                                       |
-| `APP_SPOT_MAP_COOLDOWN_HOURS`          | 24                              | 1–168                                 | The same value as on the api: the 15-minute check clears old shares from the hidden cap's window                                                         |
-| `OSM_IMPORT_ENABLED`                   | `false`                         | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                        |
-| `OSM_IMPORT_CRON`                      | `0 3 2 * *`                     | cron, UTC                             | When the monthly import runs                                                                                                                             |
-| `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary` | Geofabrik paths                       | Which regions are imported                                                                                                                               |
-| `OSM_IMPORT_TMP_DIR`                   | system temp                     | folder                                | Scratch space (a few GB per import)                                                                                                                      |
-| `GEOFABRIK_BASE_URL`, `QRANK_URL`      | Geofabrik, QRank                | URL                                   | Only for a mirror                                                                                                                                        |
-| `OSM_EXTRACT_FALLBACK_URL`             | `https://download.openstreetmap.fr/extracts` | URL or empty | Used when Geofabrik fails; empty turns it off |
-| `PLACE_IMAGES_SYNC_ENABLED`            | `false`                         | `true` / `false`                      | Copies Wikimedia images of places and brand logos into R2 (needs R2)                                                                                     |
+| Variable                               | Default                                      | Values                                | What it does                                                                                                                                               |
+| -------------------------------------- | -------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` 🔑     | unset                                        | the JSON, raw or base64               | Pushes. Unset: no pushes; the notification center and live updates still work                                                                              |
+| `RESEND_API_KEY` 🔑, `EMAIL_FROM`      | unset                                        | key + an address on a verified domain | Email (export ready, account deleted). Unset: skipped with a warning                                                                                       |
+| `REVENUECAT_API_KEY` 🔑                | unset                                        | the same key as on the api            | Account deletion deletes the RevenueCat customer                                                                                                           |
+| `NOTIFICATION_REPEAT_COOLDOWN_SECONDS` | 5                                            | 0–300                                 | The same notification again from the same person within this time is dropped (0 = off)                                                                     |
+| `APP_NOTIFICATION_MILESTONES`          | `5,25,100,500,1000,5000`                     | ascending counts, up to 20            | The like and flame counts that push, once each; other likes show only in the notification center                                                           |
+| `APP_SPOT_PUSH_COOLDOWN_DAYS`          | 14                                           | 1–90                                  | A spot push ("getting hot", "hot spot", "no longer new") goes out at most once per spot and kind in this time; a repeat only updates its row in the center |
+| `APP_SPOT_TRIAL_DAYS`                  | 14                                           | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                           |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`         | 5                                            | 1–100000                              | The same value as on the api: the 15-minute check and the flame pushes use the bar                                                                         |
+| `APP_SPOT_MAP_COOLDOWN_HOURS`          | 24                                           | 1–168                                 | The same value as on the api: the 15-minute check clears old shares from the hidden cap's window                                                           |
+| `OSM_IMPORT_ENABLED`                   | `false`                                      | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                          |
+| `OSM_IMPORT_CRON`                      | `0 3 2 * *`                                  | cron, UTC                             | When the monthly import runs                                                                                                                               |
+| `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary`              | Geofabrik paths                       | Which regions are imported                                                                                                                                 |
+| `OSM_IMPORT_TMP_DIR`                   | system temp                                  | folder                                | Scratch space (a few GB per import)                                                                                                                        |
+| `GEOFABRIK_BASE_URL`, `QRANK_URL`      | Geofabrik, QRank                             | URL                                   | Only for a mirror                                                                                                                                          |
+| `OSM_EXTRACT_FALLBACK_URL`             | `https://download.openstreetmap.fr/extracts` | URL or empty                          | Used when Geofabrik fails; empty turns it off                                                                                                              |
+| `PLACE_IMAGES_SYNC_ENABLED`            | `false`                                      | `true` / `false`                      | Copies Wikimedia images of places and brand logos into R2 (needs R2)                                                                                       |
 
 ### transit and transit-builder
 
-| Variable               | Service | Default        | What it does                                                                  |
-| ---------------------- | ------- | -------------- | ----------------------------------------------------------------------------- |
-| `R2_*`                 | both    | (required)     | Where packages are stored                                                     |
-| `TRANSIT_REGIONS`      | builder | `vienna`       | Which cities are built                                                        |
-| `RAILWAY_API_TOKEN` 🔑 | builder | unset          | A Railway project token; without it, redeploy `transit` by hand after a build |
-| `TRANSIT_SERVICE_ID`   | builder | unset          | `${{transit.RAILWAY_SERVICE_ID}}`                                             |
-| `GEOFABRIK_BASE_URL`   | builder | Geofabrik      | Where the streets come from                                                   |
-| `OSM_EXTRACT_FALLBACK_URL` | builder | OSM France mirror | Where the streets come from when Geofabrik fails; empty turns it off |
-| `TRANSIT_WORK_DIR`     | both    | `/tmp/transit` | Scratch space (builder about 2 GB, service about 300 MB per city)             |
-| `PORT`                 | transit | 8080           | Keep 8080: the api calls that port                                            |
+| Variable                   | Service | Default           | What it does                                                                  |
+| -------------------------- | ------- | ----------------- | ----------------------------------------------------------------------------- |
+| `R2_*`                     | both    | (required)        | Where packages are stored                                                     |
+| `TRANSIT_REGIONS`          | builder | `vienna`          | Which cities are built                                                        |
+| `RAILWAY_API_TOKEN` 🔑     | builder | unset             | A Railway project token; without it, redeploy `transit` by hand after a build |
+| `TRANSIT_SERVICE_ID`       | builder | unset             | `${{transit.RAILWAY_SERVICE_ID}}`                                             |
+| `GEOFABRIK_BASE_URL`       | builder | Geofabrik         | Where the streets come from                                                   |
+| `OSM_EXTRACT_FALLBACK_URL` | builder | OSM France mirror | Where the streets come from when Geofabrik fails; empty turns it off          |
+| `TRANSIT_WORK_DIR`         | both    | `/tmp/transit`    | Scratch space (builder about 2 GB, service about 300 MB per city)             |
+| `PORT`                     | transit | 8080              | Keep 8080: the api calls that port                                            |
 
 Setup for the two services is in `docs/deploy/transit.md`.
 
@@ -318,7 +318,52 @@ written again on every worker start; the transit builder's is a Railway cron.
 | Account sweep                    | hourly at :17                                                                              | worker                              | Keeps stuck deletions moving, deletes expired data exports (7 days) and gives up on exports stuck 6 h |
 | Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day   |
 | Photo cleanup                    | hourly at :17 (only with R2 set)                                                           | worker                              | Removes uploads never finished and failed photos, rows first, then files                              |
+| Thumb crop backfill              | once per deploy, when the worker starts (only with R2 set)                                 | worker                              | Saves where older photos' and Commons images' square thumbs were cut (`thumbCrop`), see below         |
 | Public transport timetables      | daily 04:17 (`17 4 * * *`)                                                                 | `transit-builder` cron              | See below                                                                                             |
+
+### Thumb crop backfill (where each square thumb was cut)
+
+The app grows a photo out of its square tile and shrinks it back. Thumbs are cut around the busiest part of a picture,
+not always its middle, so every photo and Commons image carries `thumbCrop`: where its thumb was cut along the long
+side (0 left or top, 0.5 middle, 1 right or bottom). New uploads and new Commons images get it when their thumb is made.
+Older ones get it from this job: it cuts the display copy again, one picture at a time, and saves only the number. The
+thumbs themselves are never touched. When a picture has no `thumbCrop` yet, the app uses the middle, so nothing breaks
+while it runs. There is no variable for it.
+
+**When it runs:** once per Railway deployment of the worker (the job id is `thumb-crop-<deployment id>`, so a restart of
+the same deploy doesn't add it again). It first waits until the api's pre-deploy step has finished the database update
+(it checks every 10 s, at most 15 minutes), then fills every ready photo and Commons image without a cut. If it fails it
+tries again 5 times, 2, 4, 8 and 16 minutes apart; after that the next deploy runs it again. A picture whose file can't
+be read is skipped and tried again on the next deploy.
+
+**Watch it:** worker → logs, search `Thumb crop`. A good run reads:
+
+| Log line                                                                       | Means                                                             |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `Thumb crop backfill queued (job thumb-crop-…)`                                | The worker started and queued this deploy's run                   |
+| `Thumb crop backfill started (try 1)`                                          | It began; a higher try number means an earlier try failed         |
+| `Thumb crop backfill waits for the database update (…)`                        | The api's migrations aren't done yet; normal right after a deploy |
+| `Thumb crop backfill: N filled, M skipped so far`                              | Progress, every 1,000 pictures                                    |
+| `Thumb crop backfill: N filled, M skipped (next deploy tries them again)`      | Done. `0 filled, 0 skipped` means nothing was left to do          |
+| `Thumb crop of <id> not worked out: …` (warning)                               | One picture skipped, usually its file is missing in R2            |
+| `Thumb crop backfill failed: … (tries again, N tries left)` (error)            | This try failed; it runs again by itself                          |
+| `Thumb crop backfill failed: … (no tries left, the next deploy runs it again)` | All tries failed; read the reason, fix it, redeploy the worker    |
+| `Storage is off: no photo cleanup, no thumb crop backfill`                     | R2 variables aren't set on the worker, so the job never runs      |
+
+**How much is left** (SQL, section 12 "Look into the database"):
+
+```sql
+SELECT 'photos' AS what, count(*) FILTER (WHERE thumb_crop IS NULL) AS left, count(*) AS ready
+FROM photos WHERE status = 'ready'
+UNION ALL
+SELECT 'commons', count(*) FILTER (WHERE thumb_crop IS NULL), count(*)
+FROM place_images WHERE status = 'ready';
+```
+
+`left` goes down while it runs; a few left after a finished run are the skipped ones.
+
+**Run it again by hand:** redeploy the worker (Railway → worker → Deployments → ⋮ → Redeploy). A new deployment queues a
+new run, which only touches pictures still without a cut.
 
 ### New public transport timetables: `transit-builder`
 
@@ -536,7 +581,7 @@ Notifications → Billing usage alert for R2.
 
 | Task                                  | How                                                                                                                                                                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Read logs                             | Railway → the service → Deployments → active deployment → **View logs**; the search box filters (`OSM import`, `Place images`, `RevenueCat`). `railway logs` after `railway link`                                        |
+| Read logs                             | Railway → the service → Deployments → active deployment → **View logs**; the search box filters (`OSM import`, `Place images`, `Thumb crop`, `RevenueCat`). `railway logs` after `railway link`                          |
 | Is it up?                             | `GET /v1/health` (process up) and `GET /v1/health/ready` (database, Redis, migrations); Railway's health check uses the second                                                                                           |
 | Open a shell                          | Railway CLI: `railway login`, `railway link` (project, environment, service), `railway ssh`. On Windows install with `npm install -g @railway/cli --allow-scripts=@railway/cli`; needs an SSH key (`ssh-keygen`)         |
 | Look into the database                | `postgres` → add a TCP proxy (port 5432) → DBeaver with that host and port and the `POSTGRES_*` values. Railway shows no Data tab for the PostGIS template                                                               |
@@ -556,25 +601,28 @@ Notifications → Billing usage alert for R2.
 
 ## 13. Troubleshooting
 
-| You see                                                                                | Means                                                                                     | Do                                                                                                         |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| api deploy fails its health check: `Readiness check "migrations" failed: pending …`    | The pre-deploy command didn't run the migrations                                          | api → Settings → Deploy → Pre-deploy Command `npx prisma migrate deploy`, redeploy                         |
-| A service crashes at boot with `Invalid environment configuration` and a variable name | A value is missing, malformed or out of range                                             | Fix that variable (section 5)                                                                              |
-| A variable shows as set but the service acts as if it isn't                            | Railway kept an old value                                                                 | Delete the variable, add it again, deploy                                                                  |
-| Photos stay "processing"                                                               | The worker is down or runs the api's start command                                        | worker → Settings → start command `node dist/main.worker.js`; its log must not show `Mapped {/v1/…}` lines |
-| No pushes at all                                                                       | `FIREBASE_SERVICE_ACCOUNT_JSON` unset or wrong, or the phone has push off                 | worker logs; in the app, Settings → Notifications                                                          |
-| Pro doesn't turn on after buying                                                       | Webhook refused                                                                           | Section 9                                                                                                  |
-| Routes are straight lines                                                              | No `ORS_API_KEY`, or today's quota is used up                                             | api logs; quotas reset at 00:00 UTC                                                                        |
-| Tram button dimmed everywhere                                                          | `TRANSIT_ENABLED` off, or `transit` unhealthy                                             | api variable; transit → logs                                                                               |
-| transit-builder **Crashed**                                                            | A download or the build failed; the live service is unaffected                            | Section 7 (log lines); Run now to retry                                                                    |
-| No places on the map                                                                   | No import has run (`OSM_IMPORT_ENABLED` unset on the worker), or `OSM_PINS_ENABLED=false` | Set it, watch for `OSM import of … succeeded`                                                              |
-| `fetch failed: redirect count exceeded` in an OSM import                               | Geofabrik is turning us away after many downloads                                         | Stop retries, wait a few hours, run once by hand                                                           |
-| `fetch failed: ECONNREFUSED` from Geofabrik (OSM import or transit builder) | Geofabrik refuses Railway's servers | Nothing: the run takes the OSM France mirror (`OSM_EXTRACT_FALLBACK_URL`) |
-| Brand stores show round pins                                                           | No logo yet, brand not in `BRAND_LOGOS_SHOWN`, or logos off                               | `docs/deploy/railway-staging.md` section 10                                                                |
-| The worker is OOM-killed during an import                                              | Less than 4 GB memory                                                                     | worker → Settings → Resource limits                                                                        |
-| Postgres stops accepting writes                                                        | The 5 GB volume is full                                                                   | Measure (section 11); remove a region's places or move to Pro                                              |
-| Dev sign-in answers 404                                                                | `DEV_AUTH_ENABLED` off or the secret doesn't match                                        | api variables                                                                                              |
-| An app shows an old behaviour after a variable change                                  | The app reads `app-config` only at start                                                  | Close and reopen the app                                                                                   |
+| You see                                                                                | Means                                                                                       | Do                                                                                                                  |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| api deploy fails its health check: `Readiness check "migrations" failed: pending …`    | The pre-deploy command didn't run the migrations                                            | api → Settings → Deploy → Pre-deploy Command `npx prisma migrate deploy`, redeploy                                  |
+| A service crashes at boot with `Invalid environment configuration` and a variable name | A value is missing, malformed or out of range                                               | Fix that variable (section 5)                                                                                       |
+| A variable shows as set but the service acts as if it isn't                            | Railway kept an old value                                                                   | Delete the variable, add it again, deploy                                                                           |
+| Photos stay "processing"                                                               | The worker is down or runs the api's start command                                          | worker → Settings → start command `node dist/main.worker.js`; its log must not show `Mapped {/v1/…}` lines          |
+| A photo slides a little when it opens from its tile                                    | It has no `thumbCrop` yet, so the app lined it up by the middle                             | Worker logs, search `Thumb crop`; the SQL in section 7 shows how many are left; redeploy the worker to run it again |
+| No `Thumb crop` lines in the worker logs at all                                        | The worker has no R2 variables (`Storage is off` at start), or you're reading an old deploy | Set the R2 variables on the worker; open the active deployment's logs                                               |
+| `Thumb crop backfill failed: … no tries left`                                          | Every try failed, the reason is in the line                                                 | Fix the reason (often R2 or the database), then redeploy the worker                                                 |
+| No pushes at all                                                                       | `FIREBASE_SERVICE_ACCOUNT_JSON` unset or wrong, or the phone has push off                   | worker logs; in the app, Settings → Notifications                                                                   |
+| Pro doesn't turn on after buying                                                       | Webhook refused                                                                             | Section 9                                                                                                           |
+| Routes are straight lines                                                              | No `ORS_API_KEY`, or today's quota is used up                                               | api logs; quotas reset at 00:00 UTC                                                                                 |
+| Tram button dimmed everywhere                                                          | `TRANSIT_ENABLED` off, or `transit` unhealthy                                               | api variable; transit → logs                                                                                        |
+| transit-builder **Crashed**                                                            | A download or the build failed; the live service is unaffected                              | Section 7 (log lines); Run now to retry                                                                             |
+| No places on the map                                                                   | No import has run (`OSM_IMPORT_ENABLED` unset on the worker), or `OSM_PINS_ENABLED=false`   | Set it, watch for `OSM import of … succeeded`                                                                       |
+| `fetch failed: redirect count exceeded` in an OSM import                               | Geofabrik is turning us away after many downloads                                           | Stop retries, wait a few hours, run once by hand                                                                    |
+| `fetch failed: ECONNREFUSED` from Geofabrik (OSM import or transit builder)            | Geofabrik refuses Railway's servers                                                         | Nothing: the run takes the OSM France mirror (`OSM_EXTRACT_FALLBACK_URL`)                                           |
+| Brand stores show round pins                                                           | No logo yet, brand not in `BRAND_LOGOS_SHOWN`, or logos off                                 | `docs/deploy/railway-staging.md` section 10                                                                         |
+| The worker is OOM-killed during an import                                              | Less than 4 GB memory                                                                       | worker → Settings → Resource limits                                                                                 |
+| Postgres stops accepting writes                                                        | The 5 GB volume is full                                                                     | Measure (section 11); remove a region's places or move to Pro                                                       |
+| Dev sign-in answers 404                                                                | `DEV_AUTH_ENABLED` off or the secret doesn't match                                          | api variables                                                                                                       |
+| An app shows an old behaviour after a variable change                                  | The app reads `app-config` only at start                                                    | Close and reopen the app                                                                                            |
 
 ---
 
