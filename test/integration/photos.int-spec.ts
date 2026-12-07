@@ -9,6 +9,10 @@ import { photoKeys } from '../../src/modules/photos/photo-keys';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import { PhotoProcessingService } from '../../src/modules/photos/photo-processing.service';
 import { ThumbCropBackfillService } from '../../src/modules/photos/thumb-crop-backfill.service';
+import { pendingMigrations } from '../../src/common/prisma/migrations';
+import { mkdtempSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PhotoJobs, PHOTOS_QUEUE } from '../../src/modules/photos/photos.queue';
 import {
   onboardedUser,
@@ -166,6 +170,14 @@ describe('Photos (integration)', () => {
         (await prisma.photo.findUniqueOrThrow({ where: { id: photo.id } }))
           .thumbCrop,
       ).toBe(photo.thumbCrop);
+
+      // The worker waits for its build's migrations: a deploy starts it while the api still updates the database.
+      expect(await pendingMigrations(prisma)).toEqual([]);
+      const dir = mkdtempSync(join(tmpdir(), 'migrations-'));
+      mkdirSync(join(dir, '20991231000000_not_run_yet'));
+      expect(await pendingMigrations(prisma, dir)).toEqual([
+        '20991231000000_not_run_yet',
+      ]);
 
       // The stop's first photo becomes its cover by itself (Shahin,
       // 2026-11-30), so it is the trip card's image too.
