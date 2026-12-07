@@ -26,6 +26,8 @@ export type PlaceInput =
       lng: number;
       osm?: { type: 'node' | 'way' | 'relation'; id: bigint };
       category?: PlaceCategory;
+      /** A quick tap on the map with no address there: nobody made it, so it is no spot and goes with its last stop. */
+      madeByTap?: true;
     };
 
 export interface MatchedPlace {
@@ -115,7 +117,7 @@ export class PlaceMatchingService {
       source: 'user',
       osmType: input.osm?.type,
       osmId: input.osm?.id,
-      createdBy: { connect: { id: userId } },
+      createdBy: input.madeByTap ? undefined : { connect: { id: userId } },
     };
     if (!input.osm) {
       const created = await tx.place.create({

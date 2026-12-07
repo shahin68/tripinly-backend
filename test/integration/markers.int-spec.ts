@@ -224,6 +224,34 @@ describe('Markers and place matching (integration)', () => {
       expect(nowhere.body.name).toBe('47.50000, 15.25000');
     });
 
+    it('never makes a tapped point with no address a spot: it goes with its last stop', async () => {
+      // A quick tap with no address there has no maker, like an address (Shahin, 2026-12-07).
+      photon.mode = 'error';
+      const tapped = await addMarker({
+        location: { lat: 47.5, lng: 15.25 },
+      }).expect(201);
+      expect(tapped.body.spotMadeById).toBeNull();
+      const place = await prisma.place.findUniqueOrThrow({
+        where: { id: tapped.body.placeId },
+      });
+      expect(place).toMatchObject({
+        source: 'user',
+        osmType: null,
+        createdById: null,
+      });
+      const mine = await as(owner).get('/v1/me/spots').expect(200);
+      expect(
+        (mine.body.items as { id: string }[]).map((item) => item.id),
+      ).not.toContain(place.id);
+
+      await as(owner)
+        .delete(`/v1/markers/${tapped.body.id as string}`)
+        .expect(204);
+      expect(
+        await prisma.place.findUnique({ where: { id: place.id } }),
+      ).toBeNull();
+    });
+
     it('rejects Google IDs and mixed or incomplete input', async () => {
       const cases: Record<string, unknown>[] = [
         { placeId: 'ChIJ3S-JXmauEmsRUcIaWtf4MzE' },

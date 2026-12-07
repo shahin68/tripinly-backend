@@ -581,7 +581,8 @@ export class PlacesService {
 
   /**
    * What a stop tapped on the map is: one of our public places within 25 m,
-   * else the Photon address there, else a place named by its coordinates.
+   * else the Photon address there, else a place named by its coordinates. Never a custom spot: a new place has no
+   * maker and goes with its last stop.
    * The point is used for this lookup only and not logged.
    */
   async placeAt(lat: number, lng: number, lang: string): Promise<PlaceInput> {
@@ -603,6 +604,9 @@ export class PlacesService {
         address?.osmType && address.osmId
           ? { type: address.osmType, id: BigInt(address.osmId) }
           : undefined,
+      // Without an OSM link it would look like a spot I made: it has no maker instead, like an address it is no
+      // spot and goes with its last stop (Shahin, 2026-12-07).
+      madeByTap: true,
     };
   }
 
