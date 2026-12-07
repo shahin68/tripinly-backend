@@ -52,12 +52,6 @@ export class SimilarSpotDto extends PlaceItemDto {
 
   @ApiProperty({
     description:
-      'One of the caller\'s own spots, in any state (private or hidden too) and whatever its name: "You already have this spot". Listed first',
-  })
-  isMine: boolean;
-
-  @ApiProperty({
-    description:
       'A custom spot someone made; false: an OpenStreetMap place ("Map place", credit OpenStreetMap)',
   })
   isSpot: boolean;
