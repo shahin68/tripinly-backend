@@ -766,70 +766,66 @@ describe('Custom spots on the map (integration)', () => {
       expect(await cover()).toBe(first);
     });
 
-    it("lists other people's trips with a spot only while it is on the map, never one I own or joined", async () => {
+    it('lists my trips and public trips with a spot only while it is on the map, never the trip on screen', async () => {
       const { body } = await addStop(alice, trip.days[0].id, {
         name: 'Benchie',
         location: SPOT,
       }).expect(201);
       const placeId = body.placeId as string;
-      const trips = async () =>
-        (await as(alice).get(`/v1/places/${placeId}`).expect(200)).body
-          .tripCount as number;
-      expect(await trips()).toBe(0);
+      const count = async (session: Session, tripId?: string) =>
+        (
+          await as(session)
+            .get(`/v1/places/${placeId}`)
+            .query(tripId ? { tripId } : {})
+            .expect(200)
+        ).body.tripCount as number;
+      const list = async (session: Session, tripId?: string) =>
+        (
+          (
+            await as(session)
+              .get(`/v1/places/${placeId}/trips`)
+              .query(tripId ? { tripId } : {})
+              .expect(200)
+          ).body.items as { id: string }[]
+        ).map((t) => t.id);
+      // A private spot has no trips row.
+      expect(await count(alice)).toBe(0);
 
       await as(alice)
         .post(`/v1/places/${placeId}/publish`)
         .send({ confirmed: true })
         .expect(200);
-      // My own public trip doesn't count; someone else's does.
-      expect(await trips()).toBe(0);
+      // My own trip counts, except while it is the trip on screen.
+      expect(await count(alice)).toBe(1);
+      expect(await count(alice, trip.id)).toBe(0);
       const bobsTrip = await createTrip(bob, 'public');
       await addStop(bob, bobsTrip.days[0].id, { placeId }).expect(201);
-      expect(await trips()).toBe(1);
-      const sheet = await as(alice)
-        .get(`/v1/places/${placeId}/trips`)
-        .expect(200);
-      expect((sheet.body.items as { id: string }[]).map((t) => t.id)).toEqual([
-        bobsTrip.id,
-      ]);
-      // Bob's own trip is "other" for Alice only while she isn't in it.
-      const member = await prisma.tripMember.create({
-        data: { tripId: bobsTrip.id, userId: alice.userId, role: 'editor' },
-      });
-      expect(await trips()).toBe(0);
-      expect(
-        (await as(alice).get(`/v1/places/${placeId}/trips`).expect(200)).body
-          .items,
-      ).toEqual([]);
-      await prisma.tripMember.delete({ where: { id: member.id } });
-      expect(await trips()).toBe(1);
-      // In one of my trips (Bob's own): "other"; not in any of Dave's: plain.
-      const dave = await onboardedUser(app, 'dave');
-      const view = async (session: Session) =>
-        (await as(session).get(`/v1/places/${placeId}`).expect(200)).body as {
-          tripCount: number;
-          inMyTrips: boolean;
-        };
-      expect(await view(bob)).toMatchObject({ tripCount: 1, inMyTrips: true });
-      expect(await view(dave)).toMatchObject({
-        tripCount: 2,
-        inMyTrips: false,
-      });
+      expect(await count(alice)).toBe(2);
+      expect(await count(alice, trip.id)).toBe(1);
+      expect(await list(alice, trip.id)).toEqual([bobsTrip.id]);
+      expect(await count(bob, bobsTrip.id)).toBe(1);
+      expect(await list(bob, bobsTrip.id)).toEqual([trip.id]);
 
-      // A private trip never counts nor lists: Carol's from the start, Bob's once he makes it private.
+      // Someone else's private trip never counts; my own private one does.
       const carol = await onboardedUser(app, 'carol');
       const carolsTrip = await createTrip(carol, 'private');
       await addStop(carol, carolsTrip.days[0].id, { placeId }).expect(201);
-      expect(await trips()).toBe(1);
+      expect(await count(alice)).toBe(2);
+      expect(await count(carol)).toBe(3);
+      expect(await count(carol, carolsTrip.id)).toBe(2);
+      // A private trip I joined counts too, and stops counting once I leave.
       await as(bob)
         .patch(`/v1/trips/${bobsTrip.id}`)
         .send({ visibility: 'private' })
         .expect(200);
-      expect(await trips()).toBe(0);
-      const none = await as(alice)
-        .get(`/v1/places/${placeId}/trips`)
-        .expect(200);
-      expect(none.body.items).toEqual([]);
+      expect(await count(alice)).toBe(1);
+      const member = await prisma.tripMember.create({
+        data: { tripId: bobsTrip.id, userId: alice.userId, role: 'editor' },
+      });
+      expect(await count(alice)).toBe(2);
+      expect(await list(alice, trip.id)).toEqual([bobsTrip.id]);
+      await prisma.tripMember.delete({ where: { id: member.id } });
+      expect(await list(alice, trip.id)).toEqual([]);
     });
 
     it('never refuses an old app: without putOnMap the spot stays private', async () => {

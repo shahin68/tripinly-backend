@@ -1870,7 +1870,6 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         address: null,
         tripCount: 0,
         tripCovers: [],
-        inMyTrips: false,
         addedBy: null,
         description: null,
         isMine: false,
@@ -1880,7 +1879,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       });
     });
 
-    it('shows the OSM address and counts the public trips with the spot', async () => {
+    it('shows the OSM address and counts my trips and public trips with the spot', async () => {
       const id = await insertPlace(app, {
         name: 'Stephansdom',
         lat: 48.2085,
@@ -1908,21 +1907,17 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           tripCount: number;
           tripCovers: string[];
         };
-      // Alice's own trips never count for her: "In N other trips".
-      expect(await detail(alice)).toMatchObject({
-        tripCount: 0,
-        inMyTrips: true,
-      });
-      // Trips without a cover leave no thumbnail on the row; Bob's private trip makes it one of his.
+      // My own trips count, private too; others' private trips never do.
+      expect(await detail(alice)).toMatchObject({ tripCount: 2 });
+      // Trips without a cover leave no thumbnail on the row.
       expect(await detail(bob)).toMatchObject({
-        inMyTrips: true,
         address: 'Stephansplatz 3, Wien',
-        tripCount: 2,
+        tripCount: 3,
         tripCovers: [],
       });
       // A block either way leaves the other's trips out.
       await as(bob).post(`/v1/users/${alice.userId}/block`).expect(204);
-      expect((await detail(bob)).tripCount).toBe(0);
+      expect((await detail(bob)).tripCount).toBe(1);
     });
 
     it("credits a custom spot's creator only while one of their public trips has it", async () => {

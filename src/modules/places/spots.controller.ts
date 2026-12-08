@@ -31,6 +31,7 @@ import {
   SimilarSpotsBodyDto,
   SimilarSpotsDto,
   SpotListQueryDto,
+  SpotTripsQueryDto,
   UpdateSpotDto,
 } from './spots.dto';
 import { SpotsService } from './spots.service';
@@ -94,17 +95,23 @@ export class SpotsController {
 
   @Get('places/:id/trips')
   @ApiOperation({
-    summary: 'Public trips that have this place',
+    summary: 'Trips that have this place',
     description:
-      'Most liked first. Only trips with a stop here that someone other than me added. Not trips of people with a block with me either way, nor hidden or suspended owners. 404 for a place I cannot see.',
+      "Most liked first: my own trips (owned or joined, private too) and everyone else's public trips, leaving out the trip given as tripId (the one on screen). Not trips of people with a block with me either way, nor hidden trips or suspended owners of others. 404 for a place I cannot see.",
   })
   @ApiOkResponse({ type: TripSummaryPageDto })
   trips(
     @CurrentUser() user: AuthUser,
     @Param() { id }: IdParamDto,
-    @Query() query: SpotListQueryDto,
+    @Query() query: SpotTripsQueryDto,
   ): Promise<TripSummaryPageDto> {
-    return this.spots.trips(user.id, id, query.cursor, query.limit);
+    return this.spots.trips(
+      user.id,
+      id,
+      query.cursor,
+      query.limit,
+      query.tripId,
+    );
   }
 
   @Get('me/spots')

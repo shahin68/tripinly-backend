@@ -49,6 +49,18 @@ export const toCategoryList = ({ value }: { value: unknown }) =>
         .filter(Boolean)
     : value;
 
+/** A place's details, seen from a trip: that trip is left out of the place's trips. */
+export class PlaceQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The trip on screen: left out of tripCount and tripCovers ("In N other trips")',
+  })
+  @IsOptional()
+  @IsUUID()
+  tripId?: string;
+}
+
 export class BboxQueryDto {
   @ApiProperty({
     example: '16.35,48.19,16.39,48.22',
@@ -971,15 +983,9 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
 
   @ApiProperty({
     description:
-      'Public, visible trips with a visible stop here that you are not part of (neither owner nor member: "In N other trips" when inMyTrips), not counting trips of people with a block with you either way. 0 for a custom spot that is not on the map (new or hot)',
+      "Trips with a visible stop here: my own (owned or joined, private too) and everyone else's public, visible trips, not of people with a block with me either way; the trip given as tripId (the one on screen) left out. 0 for a custom spot that is not on the map (new or hot)",
   })
   tripCount: number;
-
-  @ApiProperty({
-    description:
-      'This place is on a stop in a trip of mine (owned or joined, public or private): the app says "In N other trips" instead of "In N trips"',
-  })
-  inMyTrips: boolean;
 
   @ApiProperty({
     type: [String],
