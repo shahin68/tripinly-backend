@@ -18,6 +18,7 @@ The `docs/knowledge/` folder is the source of truth. Read the files relevant to 
 | `08-decision-log.md` | Before re-deciding anything; append new decisions here |
 | `09-open-questions.md` | Before building a feature listed there — ask first |
 | `10-maps-places-routing.md` | Anything with places, search, the map, routes, along-the-way, OSM import |
+| `../third-party-services.md` | Adding, changing or paying for any outside service (keep it and the cookbook's Costs section current) |
 
 If the code and the docs disagree, the docs win unless the user says otherwise. If you change a decision with the user, update the relevant knowledge file and add an entry to `08-decision-log.md` in the same change.
 

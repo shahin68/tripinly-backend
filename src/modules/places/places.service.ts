@@ -611,10 +611,12 @@ export class PlacesService {
   }
 
   /** A place by id, if the caller may see it (PlaceMatchingService.isVisible). */
+  /** [tripId]: the trip on screen, left out of the place's trips ("In N other trips"). */
   async get(
     userId: string,
     placeId: string,
     lang: string,
+    tripId?: string,
   ): Promise<PlaceDetailDto> {
     const place = await this.prisma.place.findUnique({
       where: { id: placeId },
@@ -667,19 +669,20 @@ export class PlacesService {
       tripCount,
       topTrips,
       mySpot,
-      myTrip,
     ] = await Promise.all([
       this.personalize(userId, [toPlaceItem(place, lang, this.brands)]),
       this.placeTripPhotos(userId, place.id),
       this.placeCommonsImages(place.id),
       this.addedBy(userId, place),
       listsTrips
-        ? this.prisma.trip.count({ where: placeTripsWhere(userId, place.id) })
+        ? this.prisma.trip.count({
+            where: placeTripsWhere(userId, place.id, tripId),
+          })
         : 0,
       // The covers of the first three on the "In N trips" row, in the trips sheet's order.
       listsTrips
         ? this.prisma.trip.findMany({
-            where: placeTripsWhere(userId, place.id),
+            where: placeTripsWhere(userId, place.id, tripId),
             orderBy: [
               { likeCount: 'desc' },
               { createdAt: 'desc' },
@@ -690,10 +693,6 @@ export class PlacesService {
           })
         : [],
       isMine ? this.mySpot(userId, place) : null,
-      this.prisma.trip.findFirst({
-        where: myPlaceTripsWhere(userId, place.id),
-        select: { id: true },
-      }),
     ]);
     const tripCovers = (
       await toTripSummaries(
@@ -727,7 +726,6 @@ export class PlacesService {
       address: placeAddress(tags),
       tripCount,
       tripCovers,
-      inMyTrips: myTrip !== null,
       addedBy,
       description: place.source === 'user' ? place.description : null,
       isMine,
@@ -1594,24 +1592,28 @@ const TRIP_COVERS = 3;
 export function placeTripsWhere(
   userId: string,
   placeId: string,
+  notTripId?: string,
 ): Prisma.TripWhereInput {
   return {
-    visibility: 'public',
-    hiddenAt: null,
-    ownerId: { not: userId },
-    members: { none: { userId } },
-    owner: { status: 'active', ...BlocksService.notBlockedWith(userId) },
+    ...(notTripId && { id: { not: notTripId } }),
     markers: { some: { placeId, hiddenAt: null } },
-  };
-}
-
-/** A trip of [userId]'s (owner or member, any visibility) with a visible stop at [placeId]: "other" trips. */
-function myPlaceTripsWhere(
-  userId: string,
-  placeId: string,
-): Prisma.TripWhereInput {
-  return {
-    OR: [{ ownerId: userId }, { members: { some: { userId } } }],
-    markers: { some: { placeId, hiddenAt: null } },
+    AND: [
+      {
+        OR: [
+          // My trips, owned or joined, private too.
+          { ownerId: userId },
+          { members: { some: { userId } } },
+          // Everyone else's public trips, not of people with a block either way.
+          {
+            visibility: 'public',
+            hiddenAt: null,
+            owner: {
+              status: 'active',
+              ...BlocksService.notBlockedWith(userId),
+            },
+          },
+        ],
+      },
+    ],
   };
 }

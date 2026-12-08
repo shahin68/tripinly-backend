@@ -203,6 +203,17 @@ export class ProfileSpotPageDto {
 
 export class SpotListQueryDto extends PageQueryDto {}
 
+/** A place's trips, seen from a trip: that trip is left out. */
+export class SpotTripsQueryDto extends SpotListQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'The trip on screen, left out of the list',
+  })
+  @IsOptional()
+  @IsUUID()
+  tripId?: string;
+}
+
 /** My spots in the map view (My spots on): every state, private ones too, only ever to me. */
 export class MySpotPinsDto {
   @ApiProperty({

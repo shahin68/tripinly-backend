@@ -151,14 +151,14 @@ export class SpotsService {
         SELECT m."placeId", count(DISTINCT m."tripId")::int AS trips
         FROM markers m JOIN trips t ON t.id = m."tripId"
         WHERE m."placeId" = ANY(${ids}::uuid[]) AND m."hiddenAt" IS NULL
-          AND t."ownerId" <> ${userId}::uuid
-          AND NOT EXISTS (SELECT 1 FROM trip_members tm WHERE tm."tripId" = t.id AND tm."userId" = ${userId}::uuid)
-          AND t.visibility = 'public' AND t."hiddenAt" IS NULL
-          AND EXISTS (SELECT 1 FROM users o WHERE o.id = t."ownerId" AND o.status = 'active')
-          AND NOT EXISTS (
-            SELECT 1 FROM blocks b
-            WHERE (b."blockerId" = ${userId}::uuid AND b."blockedId" = t."ownerId")
-               OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = t."ownerId"))
+          AND (t."ownerId" = ${userId}::uuid
+            OR EXISTS (SELECT 1 FROM trip_members tm WHERE tm."tripId" = t.id AND tm."userId" = ${userId}::uuid)
+            OR (t.visibility = 'public' AND t."hiddenAt" IS NULL
+              AND EXISTS (SELECT 1 FROM users o WHERE o.id = t."ownerId" AND o.status = 'active')
+              AND NOT EXISTS (
+                SELECT 1 FROM blocks b
+                WHERE (b."blockerId" = ${userId}::uuid AND b."blockedId" = t."ownerId")
+                   OR (b."blockedId" = ${userId}::uuid AND b."blockerId" = t."ownerId"))))
         GROUP BY m."placeId"`,
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -376,21 +376,23 @@ export class SpotsService {
   }
 
   /**
-   * Public trips that have this spot, most liked first (GET /places/{id}/trips),
-   * for whoever can see the spot, leaving out every trip I own or joined
-   * ("In N other trips"); not trips of people with a block either way.
+   * Trips that have this spot, most liked first (GET /places/{id}/trips), for
+   * whoever can see the spot: my own and joined trips (private too) and others'
+   * public trips, not trips of people with a block either way, and never the
+   * trip on screen (`tripId`, "In N other trips").
    */
   async trips(
     userId: string,
     placeId: string,
     cursor: string | undefined,
     limit = DEFAULT_PAGE_SIZE,
+    tripId?: string,
   ): Promise<TripSummaryPageDto> {
     await this.matching.assertVisible(this.prisma, userId, placeId);
     const position = cursor ? decodeCursor(cursor) : undefined;
     const rows = await this.prisma.trip.findMany({
       where: {
-        ...placeTripsWhere(userId, placeId),
+        ...placeTripsWhere(userId, placeId, tripId),
         ...(position && {
           OR: [
             { likeCount: { lt: position.rank ?? 0 } },
