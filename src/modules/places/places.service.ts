@@ -62,6 +62,7 @@ import { PUBLIC_STOP_WHERE } from './popularity';
 import {
   blockedMakerPlaceIds,
   hotSpot,
+  isCustomSpot,
   LISTED,
   makersTripTitles,
   mapTier,
@@ -580,7 +581,8 @@ export class PlacesService {
 
   /**
    * What a stop tapped on the map is: one of our public places within 25 m,
-   * else the Photon address there, else a place named by its coordinates.
+   * else the Photon address there, else a place named by its coordinates. Never a custom spot: a new place has no
+   * maker and goes with its last stop.
    * The point is used for this lookup only and not logged.
    */
   async placeAt(lat: number, lng: number, lang: string): Promise<PlaceInput> {
@@ -602,6 +604,9 @@ export class PlacesService {
         address?.osmType && address.osmId
           ? { type: address.osmType, id: BigInt(address.osmId) }
           : undefined,
+      // Without an OSM link it would look like a spot I made: it has no maker instead, like an address it is no
+      // spot and goes with its last stop (Shahin, 2026-12-07).
+      madeByTap: true,
     };
   }
 
@@ -646,7 +651,7 @@ export class PlacesService {
     ) {
       throw AppException.notFound();
     }
-    const isMine = place.source === 'user' && place.createdById === userId;
+    const isMine = isCustomSpot(place) && place.createdById === userId;
     // "In N trips" only for a custom spot on the map, new, hot or public (Shahin, 2026-11-30: a private spot, even in a public
     // trip, has no such row); OSM and Photon places keep it.
     const listsTrips =
@@ -822,7 +827,8 @@ export class PlacesService {
   }
 
   /**
-   * Fills each place's cover (see `coversOf`) and hotByMe for this viewer.
+   * Fills each place's cover (see `coversOf`), hotByMe and isMine for this
+   * viewer.
    */
   async personalize<T extends PlaceItem>(
     userId: string,
@@ -847,6 +853,7 @@ export class PlacesService {
         hotByMe: liked.has(item.id),
         showsHot: flame?.shows ?? false,
         canMarkHot: flame?.can ?? false,
+        isMine: flame?.mine ?? false,
       };
     });
   }
@@ -859,10 +866,16 @@ export class PlacesService {
   private async flamesOf(
     userId: string,
     ids: string[],
-  ): Promise<Map<string, { shows: boolean; can: boolean }>> {
+  ): Promise<Map<string, { shows: boolean; can: boolean; mine: boolean }>> {
     const places = await this.prisma.place.findMany({
       where: { id: { in: ids } },
-      select: { id: true, source: true, mapState: true, createdById: true },
+      select: {
+        id: true,
+        source: true,
+        osmType: true,
+        mapState: true,
+        createdById: true,
+      },
     });
     const privateIds = places
       .filter((p) => p.source !== 'osm' && p.mapState === 'private')
@@ -883,7 +896,8 @@ export class PlacesService {
           (p.source === 'osm' ||
             p.mapState !== 'private' ||
             withPublicStop.has(p.id));
-        return [p.id, { shows, can: shows && p.createdById !== userId }];
+        const mine = isCustomSpot(p) && p.createdById === userId;
+        return [p.id, { shows, can: shows && p.createdById !== userId, mine }];
       }),
     );
   }
@@ -1490,6 +1504,7 @@ export function toPlaceItem(
     hotByMe: false,
     showsHot: false,
     canMarkHot: false,
+    isMine: false,
     brand: brands.present(row.brand),
   };
 }

@@ -399,6 +399,12 @@ export class PlaceItemDto {
   canMarkHot: boolean;
 
   @ApiProperty({
+    description:
+      'A custom spot I made, in any state. Only for me: everyone else gets false. The app draws my own pins in their own look',
+  })
+  isMine: boolean;
+
+  @ApiProperty({
     type: () => PlaceBrandDto,
     nullable: true,
     description:

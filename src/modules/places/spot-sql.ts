@@ -9,6 +9,21 @@ import { Prisma } from '../../generated/prisma/client';
 export const LISTED = Prisma.sql`(p.source = 'osm' OR (p."mapState" IN ('spark', 'hot', 'public')
   AND EXISTS (SELECT 1 FROM users maker WHERE maker.id = p."createdById" AND maker.status = 'active')))`;
 
+/**
+ * A custom spot over `places p`: a place a user made on the map. A place picked from address search keeps its
+ * OpenStreetMap link (osmType) and is no spot: it has no maker's states, isn't in its picker's Spots and goes with its
+ * last stop (02-domain-rules.md, "A user-made place").
+ */
+export const CUSTOM_SPOT = Prisma.sql`(p.source = 'user' AND p."osmType" IS NULL)`;
+
+/** [CUSTOM_SPOT] for a place read with Prisma. */
+export function isCustomSpot(place: {
+  source: string;
+  osmType: string | null;
+}): boolean {
+  return place.source === 'user' && place.osmType === null;
+}
+
 /** A hot spot: an OSM place at the bar, or a custom spot whose state is hot (its own bar decided it). */
 export function hotSpot(bar: number): Prisma.Sql {
   return Prisma.sql`((p.source = 'osm' AND p.popularity >= ${bar}) OR p."mapState" = 'hot')`;

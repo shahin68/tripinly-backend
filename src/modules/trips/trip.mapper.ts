@@ -385,7 +385,11 @@ async function tripsWithMySpots(
   if (tripIds.length === 0) return new Set();
   const rows = await db.marker.groupBy({
     by: ['tripId'],
-    where: { tripId: { in: tripIds }, place: { createdById: userId } },
+    where: {
+      tripId: { in: tripIds },
+      // Custom spots only: an address from search goes with its last stop.
+      place: { createdById: userId, source: 'user', osmType: null },
+    },
   });
   return new Set(rows.map((row) => row.tripId));
 }

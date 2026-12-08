@@ -339,12 +339,48 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         hotByMe: false,
         showsHot: true,
         canMarkHot: true,
+        isMine: false,
         isNew: false,
         brand: null,
       });
       expect(body.places[2].isTripinly).toBe(false);
       expect(body.clusters).toEqual([]);
       expect(body.attribution).toBe('© OpenStreetMap contributors');
+    });
+
+    it('marks my own spots as mine, only for me', async () => {
+      await insertPlace(app, {
+        name: 'Alice spot',
+        lat: 48.206,
+        lng: 16.371,
+        source: 'user',
+        popularity: 9,
+        mapState: 'hot',
+        createdById: alice.userId,
+      });
+      await insertPlace(app, { name: 'OSM sight', lat: 48.204, lng: 16.372 });
+
+      const mine = await as(alice)
+        .get(`/v1/places/in-view?bbox=${VIEW}&zoom=15`)
+        .expect(200);
+      expect(
+        mine.body.places.map((p: PlaceBody & { isMine: boolean }) => [
+          p.name,
+          p.isMine,
+        ]),
+      ).toEqual([
+        ['Alice spot', true],
+        ['OSM sight', false],
+      ]);
+      // The cache is shared: the second viewer gets the same places, none of them theirs.
+      const theirs = await as(bob)
+        .get(`/v1/places/in-view?bbox=${VIEW}&zoom=15`)
+        .expect(200);
+      expect(
+        theirs.body.places.map(
+          (p: PlaceBody & { isMine: boolean }) => p.isMine,
+        ),
+      ).toEqual([false, false]);
     });
 
     it('filters by category and localizes names', async () => {

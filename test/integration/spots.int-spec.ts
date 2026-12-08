@@ -391,6 +391,35 @@ describe('Custom spots on the map (integration)', () => {
       expect(seen.body.addedBy).toMatchObject({ id: alice.userId });
     });
 
+    it('never counts an address from search as a spot', async () => {
+      // A Photon address keeps its OpenStreetMap link and goes with its last stop, so nothing may call it my spot.
+      const trip = await createTrip(alice, 'private');
+      const { body: stop } = await addStop(alice, trip.days[0].id, {
+        name: 'Luise-Montag-Gasse 3',
+        location: SPOT,
+        osmType: 'node',
+        osmId: '987654321',
+      }).expect(201);
+      const view = await as(alice).get(`/v1/trips/${trip.id}`).expect(200);
+      expect(view.body.days[0].markers[0].spotMadeById).toBeNull();
+      const mine = await as(alice).get('/v1/me/spots').expect(200);
+      expect(
+        (mine.body.items as { id: string }[]).map((item) => item.id),
+      ).not.toContain(stop.placeId);
+      const details = await as(alice)
+        .get(`/v1/places/${stop.placeId as string}`)
+        .expect(200);
+      expect(details.body.mySpot).toBeNull();
+      await as(alice)
+        .post(`/v1/places/${stop.placeId as string}/publish`)
+        .send({ confirmed: true })
+        .expect(404);
+      await as(alice)
+        .patch(`/v1/places/${stop.placeId as string}`)
+        .send({ name: 'Mine now' })
+        .expect(404);
+    });
+
     it('checks similar spots nearby before another one goes on the map', async () => {
       const placeId = await aliceSpot();
       const bobsTrip = await createTrip(bob, 'public');

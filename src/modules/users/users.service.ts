@@ -353,6 +353,7 @@ export class UsersService {
       this.prisma.place.count({
         where: {
           source: 'user',
+          osmType: null,
           createdById: user.id,
           ...(user.id !== viewerId && {
             mapState: { in: ['spark', 'hot', 'public'] },

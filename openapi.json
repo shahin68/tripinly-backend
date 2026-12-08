@@ -7531,6 +7531,10 @@
             "type": "boolean",
             "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
           },
+          "isMine": {
+            "type": "boolean",
+            "description": "A custom spot I made, in any state. Only for me: everyone else gets false. The app draws my own pins in their own look"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -7558,6 +7562,7 @@
           "hotByMe",
           "showsHot",
           "canMarkHot",
+          "isMine",
           "brand"
         ]
       },
@@ -7902,6 +7907,10 @@
             "type": "boolean",
             "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
           },
+          "isMine": {
+            "type": "boolean",
+            "description": "A custom spot I made, in any state. Only for me: everyone else gets false. The app draws my own pins in their own look"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -7933,6 +7942,7 @@
           "hotByMe",
           "showsHot",
           "canMarkHot",
+          "isMine",
           "brand",
           "distanceMeters"
         ]
@@ -8616,6 +8626,10 @@
             "type": "boolean",
             "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
           },
+          "isMine": {
+            "type": "boolean",
+            "description": "A custom spot I made, in any state. Only for me: everyone else gets false. The app draws my own pins in their own look"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -8629,10 +8643,6 @@
           "description": {
             "type": "string",
             "nullable": true
-          },
-          "isMine": {
-            "type": "boolean",
-            "description": "One of the caller's own spots, in any state (private or hidden too) and whatever its name: \"You already have this spot\". Listed first"
           },
           "isSpot": {
             "type": "boolean",
@@ -8676,9 +8686,9 @@
           "hotByMe",
           "showsHot",
           "canMarkHot",
+          "isMine",
           "brand",
           "description",
-          "isMine",
           "isSpot",
           "addedBy",
           "photoThumbUrls",
@@ -8821,6 +8831,10 @@
             "type": "boolean",
             "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
           },
+          "isMine": {
+            "type": "boolean",
+            "description": "A custom spot I made, in any state. Only for me: everyone else gets false. The app draws my own pins in their own look"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -8876,6 +8890,7 @@
           "hotByMe",
           "showsHot",
           "canMarkHot",
+          "isMine",
           "brand",
           "mySpot",
           "madeAt",
@@ -9649,6 +9664,10 @@
             "type": "boolean",
             "description": "showsHot, and I'm not the spot's maker (their flame never counts): the flame is a button"
           },
+          "isMine": {
+            "type": "boolean",
+            "description": "A custom spot I made, in any state. Only for me: everyone else gets false. The app draws my own pins in their own look"
+          },
           "brand": {
             "nullable": true,
             "description": "The brand this place is a store of; with a logoUrl the pin is a rounded square showing the logo, otherwise round as usual",
@@ -9687,6 +9706,7 @@
           "hotByMe",
           "showsHot",
           "canMarkHot",
+          "isMine",
           "brand",
           "distanceMeters",
           "city"
