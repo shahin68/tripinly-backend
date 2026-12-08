@@ -538,7 +538,8 @@ once kept serving an old value).
 
 ## 11. Costs
 
-Measured numbers replace these estimates at the release checklist (review doc with the method:
+Every outside service, its plan, price and limits, and what must change before production:
+[third-party-services.md](third-party-services.md) (2026-12-08). Measured numbers replace these estimates at the release checklist (review doc with the method:
 https://claude.ai/artifact/MEB4CZ7y68DDbkWENJnUuC, 2026-11-15). Railway bills by the second for what a service
 **uses**, not its limit (about $10 per GB of RAM a month, $20 per vCPU a month, $0.15 per GB of volume a month).
 
@@ -555,7 +556,7 @@ https://claude.ai/artifact/MEB4CZ7y68DDbkWENJnUuC, 2026-11-15). Railway bills by
 | Firebase Cloud Messaging | free                                                                                                       |                                                      | $0                  | Firebase console                        |
 | RevenueCat               | free until $2,500 revenue a month, then a share of revenue                                                 |                                                      | $0                  | RevenueCat → Billing                    |
 | openrouteservice         | free: 2,000 routes and 500 matrices a day (our quotas match)                                               | Pro users only                                       | $0                  | HeiGIT dashboard                        |
-| Photon (komoot)          | free, fair use                                                                                             | every search                                         | $0                  | —                                       |
+| Photon (komoot)          | free, fair use, no speed promise: **must be our own before production** (third-party-services.md)          | every search                                         | $0                  | —                                       |
 | Resend                   | free: 3,000 a month, 100 a day                                                                             | not live                                             | $0                  | resend.com → Usage                      |
 | Google Maps SDK (mobile) | map loads free, billing account required                                                                   | apps only                                            | $0                  | Google Cloud → Billing                  |
 | GitHub Actions           | free while the repos are public                                                                            | every PR                                             | $0                  | GitHub → Billing                        |
