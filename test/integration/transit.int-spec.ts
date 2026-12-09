@@ -171,16 +171,23 @@ describe('Public transport routes (integration)', () => {
       expect(body.error.code).toBe('TRANSIT_NO_CONNECTION');
     });
 
-    it('uses this week for dates beyond the timetable', async () => {
-      // A Tuesday far ahead: the same weekday and clock time this week stands in.
+    it('uses the coming week, then the past week, for dates beyond the timetable', async () => {
+      // A date far ahead: the same weekday and clock time in the coming
+      // week stands in, then the one in the past week (the timetable may
+      // end within days).
       const far = new Date(Date.now() + 70 * 86_400_000);
       motis.mode = 'empty';
       await as(rider)
         .get(route(`departAt=${far.toISOString()}`))
         .expect(422);
-      expect(motis.requests).toHaveLength(2);
-      const stand = Date.parse(motis.requests[1].get('time') ?? '');
-      expect(stand - Date.now()).toBeLessThan(7 * 86_400_000 + 3_600_000);
+      expect(motis.requests).toHaveLength(3);
+      const [coming, past] = motis.requests
+        .slice(1)
+        .map((request) => Date.parse(request.get('time') ?? '') - Date.now());
+      expect(coming).toBeGreaterThan(-3_600_000);
+      expect(coming).toBeLessThan(7 * 86_400_000 + 3_600_000);
+      expect(past).toBeLessThan(3_600_000);
+      expect(past).toBeGreaterThan(-7 * 86_400_000 - 3_600_000);
     });
 
     it('answers ROUTING_UNAVAILABLE when the transit service fails or its quota is used up', async () => {

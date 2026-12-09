@@ -13,8 +13,6 @@ import {
 
 const MINUTE = 60_000;
 const WEEK = 7 * 86_400_000;
-/** Timetables are published a few weeks ahead; further out, the same weekday this week stands in. */
-const TYPICAL_AFTER = 6 * 86_400_000;
 
 export interface PlannedTrip {
   itinerary: TransitItinerary;
@@ -56,20 +54,27 @@ export class TransitPlanner {
     if (found) return { itinerary: found, typicalTimes: false };
 
     // Past the published timetable (or before it): the same weekday and
-    // clock time this week, its times moved back to the requested day.
-    const stand = typicalTime(time, input.now ?? new Date(), input.timeZone);
-    if (!stand) return null;
-    const typical = pick(
-      await this.cachedPlan({ ...input, time: stand }),
-      stand,
-      input.arriveBy,
-    );
-    return typical
-      ? {
+    // clock time in the coming week, then in the past week (a timetable
+    // can end within days, before the next one is out), its times moved
+    // back to the requested day.
+    for (const stand of typicalTimes(
+      time,
+      input.now ?? new Date(),
+      input.timeZone,
+    )) {
+      const typical = pick(
+        await this.cachedPlan({ ...input, time: stand }),
+        stand,
+        input.arriveBy,
+      );
+      if (typical) {
+        return {
           itinerary: shiftItinerary(typical, time.getTime() - stand.getTime()),
           typicalTimes: true,
-        }
-      : null;
+        };
+      }
+    }
+    return null;
   }
 
   private async cachedPlan(input: {
@@ -146,22 +151,21 @@ export function pick(
 }
 
 /**
- * The same weekday and local clock time within the coming week, when `time`
- * is more than six days away from now; null when it is close enough to
- * have its own timetable.
+ * Stand-ins for a time with no connection, in the order to try: the same
+ * weekday and local clock time in the coming week, then in the past week.
+ * The requested time itself is never one of them.
  */
-export function typicalTime(
-  time: Date,
-  now: Date,
-  timeZone: string,
-): Date | null {
-  const diff = time.getTime() - now.getTime();
-  if (Math.abs(diff) <= TYPICAL_AFTER) return null;
-  const weeks = Math.floor(diff / WEEK);
-  const moved = new Date(time.getTime() - weeks * WEEK);
-  // Keep the local clock time across a daylight saving change.
-  const drift = offsetMinutes(time, timeZone) - offsetMinutes(moved, timeZone);
-  return new Date(moved.getTime() + drift * MINUTE);
+export function typicalTimes(time: Date, now: Date, timeZone: string): Date[] {
+  const coming = Math.ceil((now.getTime() - time.getTime()) / WEEK);
+  return [coming, coming - 1]
+    .filter((weeks) => weeks !== 0)
+    .map((weeks) => {
+      const moved = new Date(time.getTime() + weeks * WEEK);
+      // Keep the local clock time across a daylight saving change.
+      const drift =
+        offsetMinutes(time, timeZone) - offsetMinutes(moved, timeZone);
+      return new Date(moved.getTime() + drift * MINUTE);
+    });
 }
 
 /** Minutes the zone is ahead of UTC at that moment. */
