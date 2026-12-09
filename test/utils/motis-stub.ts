@@ -15,6 +15,8 @@ const FIXTURE = readFileSync(
 export interface MotisStub {
   /** 'ok' answers the fixture moved to the requested time, 'empty' finds nothing, 'error' 500, 'hang' never answers. */
   mode: 'ok' | 'empty' | 'error' | 'hang';
+  /** Times after this (ms) answer 400, like real MOTIS outside the days it loaded. */
+  rejectAfter?: number;
   requests: URLSearchParams[];
   close: () => Promise<void>;
 }
@@ -32,6 +34,13 @@ export async function startMotisStub(): Promise<MotisStub> {
     }
     stub.requests.push(url.searchParams);
     if (stub.mode === 'hang') return;
+    if (
+      stub.rejectAfter !== undefined &&
+      Date.parse(url.searchParams.get('time') ?? '') > stub.rejectAfter
+    ) {
+      res.writeHead(400).end('time outside of the timetable');
+      return;
+    }
     if (stub.mode === 'error') {
       res.writeHead(500).end();
       return;

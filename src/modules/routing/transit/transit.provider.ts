@@ -121,6 +121,9 @@ export class TransitProvider {
         `Transit plan answered ${status} after ${Date.now() - started} ms`,
       );
       if (status >= 500 && attempt === 1) continue;
+      // MOTIS turns down a time outside the days it loaded (from the build
+      // day on, for a year): no trip then, not a failure.
+      if (status === 400) throw new TransitTimeRejectedError();
       throw new RoutingUnavailableError('failed');
     }
   }
@@ -146,6 +149,14 @@ export class TransitProvider {
     if (used === Math.ceil(quota * 0.8)) {
       this.logger.warn(`Transit at 80% of the daily quota (${quota})`);
     }
+  }
+}
+
+/** MOTIS answered 400: it doesn't plan at that time. */
+export class TransitTimeRejectedError extends Error {
+  constructor() {
+    super('transit time rejected');
+    this.name = 'TransitTimeRejectedError';
   }
 }
 

@@ -67,6 +67,7 @@ describe('Public transport routes (integration)', () => {
     await resetState(app);
     await publishLegalDocuments(app);
     motis.mode = 'ok';
+    motis.rejectAfter = undefined;
     motis.requests = [];
     owner = await onboardedUser(app, 'owner');
     rider = await onboardedUser(app, 'rider');
@@ -188,6 +189,19 @@ describe('Public transport routes (integration)', () => {
       expect(coming).toBeLessThan(7 * 86_400_000 + 3_600_000);
       expect(past).toBeLessThan(3_600_000);
       expect(past).toBeGreaterThan(-7 * 86_400_000 - 3_600_000);
+    });
+
+    it('takes a time MOTIS turns down as no trip, and tries the stand-in weeks', async () => {
+      // Past the days MOTIS loaded it answers 400; the past week still plans.
+      motis.rejectAfter = Date.now() + 86_400_000;
+      const far = new Date(Date.now() + 70 * 86_400_000);
+      const { body } = await as(rider)
+        .get(route(`departAt=${far.toISOString()}`))
+        .expect(200);
+      expect(body.route.typicalTimes).toBe(true);
+      expect(Date.parse(body.route.departure)).toBeGreaterThanOrEqual(
+        Date.parse(far.toISOString()) - 60_000,
+      );
     });
 
     it('answers ROUTING_UNAVAILABLE when the transit service fails or its quota is used up', async () => {
