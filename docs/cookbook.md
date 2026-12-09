@@ -181,6 +181,7 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_PHOTO_PIN_MIN_PROMINENCE`  | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                              |
 | `APP_MAP_MAX_PHOTO_PINS`        | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                 |
 | `APP_PIN_DOT_BELOW_ZOOM`        | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                  |
+| `APP_PIN_GROW_ALL_FROM_ZOOM`    | 18      | 0–22      | ✓   | From this zoom on, every place pin is full (dots too), ignoring room                  |
 | `APP_AROUND_MAX_PINS`           | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring                                  |
 | `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches                                  |
 | `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                                               |
