@@ -253,8 +253,10 @@ export function motisConfig(
     `  port: "${MOTIS_LOCAL_PORT}"`,
     `osm: ${osm}`,
     'timetable:',
-    '  first_day: TODAY',
-    '  num_days: 365',
+    // From a week back: the stand-in for a time with no trip can be the
+    // same weekday last week (TransitPlanner), which MOTIS must have loaded.
+    `  first_day: ${new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)}`,
+    '  num_days: 372',
     '  with_shapes: true',
     '  datasets:',
     datasets,

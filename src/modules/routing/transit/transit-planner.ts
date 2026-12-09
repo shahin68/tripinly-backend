@@ -9,6 +9,7 @@ import {
   type TransitItinerary,
   type TransitPlan,
   TransitProvider,
+  TransitTimeRejectedError,
 } from './transit.provider';
 
 const MINUTE = 60_000;
@@ -101,7 +102,15 @@ export class TransitPlanner {
     } catch {
       // Redis down: uncached.
     }
-    const plan = await this.provider.plan(input);
+    let plan: TransitPlan;
+    try {
+      plan = await this.provider.plan(input);
+    } catch (error) {
+      if (!(error instanceof TransitTimeRejectedError)) throw error;
+      // A time MOTIS doesn't plan (outside its loaded days) has no trip;
+      // the stand-in weeks may still have one.
+      return { itineraries: [], walk: null };
+    }
     try {
       await this.redis.set(
         key,
