@@ -168,6 +168,13 @@ export class AppConfigDto {
   pinDotBelowZoom!: number;
 
   @ApiProperty({
+    example: 18,
+    description:
+      'From this camera zoom (0–22) on, every place pin grows to full size, even where its rank and room would keep it a dot, so small places show what they are when zoomed in deep.',
+  })
+  pinGrowAllFromZoom!: number;
+
+  @ApiProperty({
     type: [TransitAreaDto],
     description:
       'Where public transport routes (mode=transit) work. The tram button is dimmed where a route would start or end outside every area, and everywhere when this is empty (switched off). Grows as cities are added on the server, without an app update.',

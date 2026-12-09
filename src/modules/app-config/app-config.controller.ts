@@ -54,6 +54,9 @@ export class AppConfigController {
       pinDotBelowZoom: this.config.get('APP_PIN_DOT_BELOW_ZOOM', {
         infer: true,
       }),
+      pinGrowAllFromZoom: this.config.get('APP_PIN_GROW_ALL_FROM_ZOOM', {
+        infer: true,
+      }),
       transitAreas: this.config.get('TRANSIT_ENABLED', { infer: true })
         ? this.config.get('TRANSIT_REGIONS', { infer: true }).map((id) => ({
             id,

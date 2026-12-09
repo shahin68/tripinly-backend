@@ -35,6 +35,7 @@ describe('App config (integration)', () => {
       photoPinMinProminence: 90,
       mapMaxPhotoPins: 100,
       pinDotBelowZoom: 14,
+      pinGrowAllFromZoom: 18,
       spotDescriptionMaxChars: 200,
       spotPromotedDays: 14,
       appealMaxChars: 300,

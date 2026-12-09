@@ -5960,6 +5960,11 @@
             "example": 14,
             "description": "Below this camera zoom (0–22), the app draws place pins as small dots, growing back to pins when zoomed in; the tapped place stays a pin."
           },
+          "pinGrowAllFromZoom": {
+            "type": "number",
+            "example": 18,
+            "description": "From this camera zoom (0–22) on, every place pin grows to full size, even where its rank and room would keep it a dot, so small places show what they are when zoomed in deep."
+          },
           "transitAreas": {
             "description": "Where public transport routes (mode=transit) work. The tram button is dimmed where a route would start or end outside every area, and everywhere when this is empty (switched off). Grows as cities are added on the server, without an app update.",
             "type": "array",
@@ -6030,6 +6035,7 @@
           "photoPinMinProminence",
           "mapMaxPhotoPins",
           "pinDotBelowZoom",
+          "pinGrowAllFromZoom",
           "transitAreas",
           "osmPinsEnabled",
           "spotDescriptionMaxChars",
