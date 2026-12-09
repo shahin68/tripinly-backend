@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { envSchema } from '../../../common/config/env';
-import { pick, shiftItinerary, typicalTime } from './transit-planner';
+import { pick, shiftItinerary, typicalTimes } from './transit-planner';
 import { regionFor } from './transit-regions';
 import { type MotisPlan, toPlan } from './transit.provider';
 
@@ -72,31 +72,37 @@ describe('pick', () => {
   });
 });
 
-describe('typicalTime', () => {
+describe('typicalTimes', () => {
   const now = new Date('2026-11-15T12:00:00Z');
+  const iso = (dates: Date[]) => dates.map((date) => date.toISOString());
 
-  it('leaves times within six days alone', () => {
-    expect(typicalTime(LEAVE, now, 'Europe/Vienna')).toBeNull();
+  it('tries only the past week for a time in the coming week', () => {
+    // Tuesday 2026-11-17: its own timetable may have ended, last Tuesday stands in.
+    expect(iso(typicalTimes(LEAVE, now, 'Europe/Vienna'))).toEqual([
+      new Date(LEAVE.getTime() - 7 * 86_400_000).toISOString(),
+    ]);
   });
 
-  it('moves far dates to the same weekday and clock time this week', () => {
-    // Tuesday 2027-03-30 10:42 summer time (08:42Z) -> Tuesday 2026-11-17 10:42 winter time (09:42Z).
-    const moved = typicalTime(
-      new Date('2027-03-30T08:42:00Z'),
-      now,
-      'Europe/Vienna',
-    );
-    expect(moved?.toISOString()).toBe('2026-11-17T09:42:00.000Z');
+  it('moves far dates to the same weekday and clock time in the coming week, then the past week', () => {
+    // Tuesday 2027-03-30 10:42 summer time (08:42Z) -> Tuesdays 2026-11-17 and 2026-11-10 10:42 winter time (09:42Z).
+    expect(
+      iso(typicalTimes(new Date('2027-03-30T08:42:00Z'), now, 'Europe/Vienna')),
+    ).toEqual(['2026-11-17T09:42:00.000Z', '2026-11-10T09:42:00.000Z']);
     // A past date moves forward the same way.
     expect(
-      typicalTime(
-        new Date('2026-10-20T08:42:00Z'),
-        now,
-        'Europe/Vienna',
-      )?.toISOString(),
-    ).toBe('2026-11-17T09:42:00.000Z');
+      iso(typicalTimes(new Date('2026-10-20T08:42:00Z'), now, 'Europe/Vienna')),
+    ).toEqual(['2026-11-17T09:42:00.000Z', '2026-11-10T09:42:00.000Z']);
   });
 
+  it('skips the past week when that is the requested time', () => {
+    // Thursday 2026-11-12, three days ago: the coming Thursday only.
+    expect(
+      iso(typicalTimes(new Date('2026-11-12T09:00:00Z'), now, 'Europe/Vienna')),
+    ).toEqual(['2026-11-19T09:00:00.000Z']);
+  });
+});
+
+describe('shiftItinerary', () => {
   it('shifts every time of a trip', () => {
     const [u2] = rides.itineraries;
     const moved = shiftItinerary(u2, 60_000);
