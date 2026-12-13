@@ -353,7 +353,7 @@ async function readCount(
   const [row] =
     targetType === 'place'
       ? await tx.$queryRaw<{ count: number }[]>`
-          SELECT popularity AS count FROM places WHERE id = ${targetId}::uuid`
+          SELECT "flameCount" AS count FROM places WHERE id = ${targetId}::uuid`
       : await tx.$queryRaw<{ count: number }[]>`
           SELECT "likeCount" AS count FROM ${Prisma.raw(COUNTED_TABLES[targetType])}
           WHERE id = ${targetId}::uuid`;

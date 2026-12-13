@@ -1680,8 +1680,14 @@ describe('Custom spots on the map (integration)', () => {
     it('counts flames only from accounts older than APP_MIN_ACCOUNT_DAYS, and the nightly recount adds them later', async () => {
       const placeId = await aliceSpot();
       const young = await onboardedUser(app, 'young');
-      await as(young).put(`/v1/places/${placeId}/hot`).expect(200);
+      const marked = await as(young)
+        .put(`/v1/places/${placeId}/hot`)
+        .expect(200);
       expect((await place(placeId)).popularity).toBe(0);
+      // Everyone still sees the flame (Shahin, 2026-12-13): only the checks leave it out.
+      expect(marked.body.hotCount).toBe(1);
+      const seen = await as(bob).get(`/v1/places/${placeId}`).expect(200);
+      expect(seen.body.hotCount).toBe(1);
       await ageDays(young, 8);
       await new CountersService(
         prisma,

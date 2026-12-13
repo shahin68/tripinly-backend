@@ -46,6 +46,7 @@ export async function insertPlace(
       osmId: source === 'osm' ? BigInt(seed.osmId ?? nextOsmId++) : undefined,
       osmRegion: source === 'osm' ? 'test/region' : undefined,
       popularity: seed.popularity ?? 0,
+      flameCount: seed.popularity ?? 0,
       prominence: seed.prominence ?? 0,
       isActive: seed.isActive ?? true,
       tags: seed.tags ?? {},

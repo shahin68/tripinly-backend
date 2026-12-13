@@ -33,7 +33,7 @@ import { CUSTOM_SPOT, LISTED, notBlockedMaker } from './spot-sql';
 import { TrustService } from '../users/trust.service';
 
 /** The columns of a [LifeRow]. */
-const LIFE_COLUMNS = Prisma.sql`id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "sparkUntil",
+const LIFE_COLUMNS = Prisma.sql`id, name, lat, lng, "createdById", "mapState", popularity, "flameCount", "hotBar", "sparkUntil",
   "approvedAt", "photosOpenAt"`;
 
 type Tx = Prisma.TransactionClient;
@@ -84,6 +84,8 @@ interface SpotRow {
   createdById: string | null;
   mapState: PlaceMapState;
   popularity: number;
+  /** The flames shown (young accounts' too): what a change tells. */
+  flameCount: number;
   hotBar: number | null;
 }
 
@@ -374,7 +376,7 @@ export class SpotStateService {
     reason: ReportReason,
   ): Promise<SpotChange | null> {
     const [row] = await tx.$queryRaw<SpotRow[]>`
-      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar" FROM places
+      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "flameCount", "hotBar" FROM places
       WHERE id = ${placeId}::uuid AND source = 'user'
       FOR UPDATE`;
     if (!row || row.mapState === 'hidden') return null;
@@ -399,7 +401,7 @@ export class SpotStateService {
     const [row] = await tx.$queryRaw<
       (SpotRow & { hiddenFromState: PlaceMapState | null })[]
     >`
-      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "hiddenFromState" FROM places
+      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "flameCount", "hotBar", "hiddenFromState" FROM places
       WHERE id = ${placeId}::uuid AND source = 'user'
       FOR UPDATE`;
     if (!row || row.mapState !== 'hidden') return null;
@@ -422,11 +424,11 @@ export class SpotStateService {
       },
     });
     await this.popularity.recompute(tx, [row.id]);
-    const [after] = await tx.$queryRaw<{ popularity: number }[]>`
-      SELECT popularity FROM places WHERE id = ${row.id}::uuid`;
+    const [after] = await tx.$queryRaw<{ flameCount: number }[]>`
+      SELECT "flameCount" FROM places WHERE id = ${row.id}::uuid`;
     const restored: SpotChange = {
       ...this.change(row, back),
-      flames: after.popularity,
+      flames: after.flameCount,
     };
     // Flames may have come or gone while it was hidden.
     const more = await this.afterFlames(tx, [row.id]);
@@ -723,7 +725,7 @@ export class SpotStateService {
       makerId: row.createdById,
       from: row.mapState,
       to,
-      flames: row.popularity,
+      flames: row.flameCount,
     };
   }
 }
