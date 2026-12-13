@@ -1124,7 +1124,7 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
 
   @ApiProperty({
     description:
-      'Comments on this spot I can see (GET /places/{id}/comments); 0 for places without spot comments',
+      'Comments on this OSM place or spot on Spotlight I can see (GET /places/{id}/comments); 0 for places without comments of their own',
   })
   commentCount: number;
 

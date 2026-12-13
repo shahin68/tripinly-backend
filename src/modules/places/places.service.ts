@@ -79,6 +79,7 @@ import {
   canAddPublicPhoto,
   DAY_MS,
   editableFields,
+  hasPlaceComments,
   isListed,
   LISTED_STATES,
   stateWord,
@@ -883,7 +884,7 @@ export class PlacesService {
       mapState: PlaceMapState;
     },
   ): Promise<number> {
-    if (!isCustomSpot(place) || !isListed(place.mapState)) return 0;
+    if (!hasPlaceComments(place)) return 0;
     return this.prisma.comment.count({
       where: {
         placeId: place.id,

@@ -6,8 +6,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
 import { PlaceMatchingService } from '../places/place-matching.service';
-import { isListed } from '../places/spot-rules';
-import { isCustomSpot } from '../places/spot-sql';
+import { hasPlaceComments } from '../places/spot-rules';
 import { PopularityService } from '../places/popularity.service';
 import {
   type SpotChange,
@@ -281,7 +280,7 @@ export class LikesService {
   }
 
   /** Content hidden by moderation or posted by someone with a block with the caller reads as missing. */
-  /** A custom spot on Spotlight the viewer sees, else not found (its comments hide with it). */
+  /** A place with comments of its own the viewer sees (an OSM place or a spot on Spotlight), else not found (its comments hide with it). */
   private async assertSpotShown(
     userId: string,
     placeId: string,
@@ -298,8 +297,7 @@ export class LikesService {
     });
     if (
       !place ||
-      !isCustomSpot(place) ||
-      !isListed(place.mapState) ||
+      !hasPlaceComments(place) ||
       !(await this.places.isVisible(this.prisma, userId, place))
     ) {
       throw AppException.notFound();

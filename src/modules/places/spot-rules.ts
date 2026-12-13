@@ -21,6 +21,23 @@ export function isListed(state: string | null | undefined): boolean {
   return LISTED_STATES.some((listed) => listed === state);
 }
 
+/**
+ * A place with comments of its own (a stop's comments stay on the stop): an OpenStreetMap place (Shahin, 2026-12-13:
+ * "we should be able to comment on OSM locations too") or a custom spot on Spotlight. Its comments hide with it.
+ */
+export function hasPlaceComments(place: {
+  source: string;
+  osmType: string | null;
+  mapState: string | null;
+}): boolean {
+  if (place.source === 'osm') return true;
+  return (
+    place.source === 'user' &&
+    place.osmType === null &&
+    isListed(place.mapState)
+  );
+}
+
 /** The bar a spot needs: the lower of the bar it was made with and today's, so a change never makes it harder. */
 export function effectiveBar(hotBar: number | null, todaysBar: number): number {
   return hotBar === null ? todaysBar : Math.min(hotBar, todaysBar);
