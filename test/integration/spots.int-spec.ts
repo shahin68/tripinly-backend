@@ -653,6 +653,18 @@ describe('Custom spots on the map (integration)', () => {
         placeId,
       }).expect(201);
       expect(second.placeId).toBe(placeId);
+      // The app's delete dialog says the spot goes; the trip's says nothing stays in my Spots.
+      expect(first.spotPrivate).toBe(true);
+      const bobsView = await as(bob)
+        .get(`/v1/trips/${privateTrip.id}`)
+        .expect(200);
+      expect(bobsView.body.days[0].markers[0].spotPrivate).toBe(false);
+      const myTrips = await as(alice).get('/v1/me/trips').expect(200);
+      expect(
+        (myTrips.body.items as { id: string; hasMySpots: boolean }[]).find(
+          (item) => item.id === privateTrip.id,
+        )?.hasMySpots,
+      ).toBe(false);
       const early = await readyPhoto(app, alice, first.id as string);
       const mine = await readyPhoto(app, alice, second.id as string);
       const bobs = await readyPhoto(app, bob, second.id as string);
@@ -692,6 +704,8 @@ describe('Custom spots on the map (integration)', () => {
         where: { placeId },
       });
       const photo = await readyPhoto(app, alice, stop.id);
+      const view = await as(alice).get(`/v1/trips/${trip.id}`).expect(200);
+      expect(view.body.days[0].markers[0].spotPrivate).toBe(false);
       await as(alice).delete(`/v1/markers/${stop.id}`).expect(204);
       expect(await prisma.place.count({ where: { id: placeId } })).toBe(1);
       expect(await prisma.photo.count({ where: { id: photo } })).toBe(1);

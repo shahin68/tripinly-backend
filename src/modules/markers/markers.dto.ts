@@ -389,6 +389,12 @@ export class MarkerDto {
   spotHidden: boolean;
 
   @ApiProperty({
+    description:
+      "Only to the spot's maker: the stop's spot is a trip spot, never put on Spotlight. It goes with its last stop, with the photos of whoever deletes that stop (2026-12-13), so the app's delete dialog says so. False for everyone else",
+  })
+  spotPrivate: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     description:
@@ -543,6 +549,7 @@ export function toMarkerDto(
       isListed(place.mapState) &&
       marker.trip.members.some((member) => member.userId === place.createdById),
     spotHidden: mine && place.mapState === 'hidden',
+    spotPrivate: mine && place.mapState === 'private',
     spotMadeById:
       isCustomSpot(place) &&
       place.createdById !== null &&

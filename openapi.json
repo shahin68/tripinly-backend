@@ -7133,7 +7133,7 @@
           },
           "hasMySpots": {
             "type": "boolean",
-            "description": "The trip has a stop at a spot the viewer made, private or public: deleting the trip says those spots stay in the viewer's Spots (2026-12-05)"
+            "description": "The trip has a stop at a spot the viewer made that is in their Spots (ever on Spotlight; a private trip spot goes with its last stop, 2026-12-13): deleting the trip says those spots stay in the viewer's Spots (2026-12-05)"
           },
           "likeCount": {
             "type": "number"
@@ -7465,6 +7465,10 @@
             "type": "boolean",
             "description": "Only to the spot's maker: reports hid the stop's spot (the small hidden mark after its name). Everyone else sees a normal stop"
           },
+          "spotPrivate": {
+            "type": "boolean",
+            "description": "Only to the spot's maker: the stop's spot is a trip spot, never put on Spotlight. It goes with its last stop, with the photos of whoever deletes that stop (2026-12-13), so the app's delete dialog says so. False for everyone else"
+          },
           "spotMadeById": {
             "type": "string",
             "nullable": true,
@@ -7513,6 +7517,7 @@
           "canMarkHot",
           "spotOnMap",
           "spotHidden",
+          "spotPrivate",
           "spotMadeById",
           "spotPhotoCount",
           "commentCount",
