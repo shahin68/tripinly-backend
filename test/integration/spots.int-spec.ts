@@ -638,6 +638,65 @@ describe('Custom spots on the map (integration)', () => {
       );
     });
 
+    it('deletes a trip spot with its last stop and the photos of whoever deleted it', async () => {
+      const privateTrip = await createTrip(alice, 'private');
+      await prisma.tripMember.create({
+        data: { tripId: privateTrip.id, userId: bob.userId, role: 'editor' },
+      });
+      const dayId = privateTrip.days[0].id;
+      const { body: first } = await addStop(alice, dayId, {
+        name: 'Benchie',
+        location: SPOT,
+      }).expect(201);
+      const placeId = first.placeId as string;
+      const { body: second } = await addStop(alice, dayId, {
+        placeId,
+      }).expect(201);
+      expect(second.placeId).toBe(placeId);
+      const early = await readyPhoto(app, alice, first.id as string);
+      const mine = await readyPhoto(app, alice, second.id as string);
+      const bobs = await readyPhoto(app, bob, second.id as string);
+      await as(bob)
+        .post(`/v1/markers/${second.id as string}/comments`)
+        .send({ body: 'Nice bench' })
+        .expect(201);
+
+      // Not its last stop: the spot stays and my photo only leaves the trip.
+      await as(alice)
+        .delete(`/v1/markers/${first.id as string}`)
+        .expect(204);
+      expect(await prisma.place.count({ where: { id: placeId } })).toBe(1);
+      expect(
+        await prisma.photo.findUniqueOrThrow({ where: { id: early } }),
+      ).toMatchObject({ markerId: null, tripId: null });
+
+      // Its last stop: the spot goes with its comments and my photos on it. Bob's photo waits in his profile.
+      await as(alice)
+        .delete(`/v1/markers/${second.id as string}`)
+        .query({ confirm: true })
+        .expect(204);
+      expect(await prisma.place.count({ where: { id: placeId } })).toBe(0);
+      expect(await prisma.photo.count({ where: { id: mine } })).toBe(0);
+      expect(
+        await prisma.photo.findUniqueOrThrow({ where: { id: bobs } }),
+      ).toMatchObject({ uploaderId: bob.userId, markerId: null, tripId: null });
+      expect(await prisma.photo.count({ where: { id: early } })).toBe(1);
+      expect(
+        await prisma.comment.count({ where: { tripId: privateTrip.id } }),
+      ).toBe(0);
+    });
+
+    it('keeps a trip spot put on Spotlight after its last stop goes', async () => {
+      const placeId = await aliceSpot();
+      const stop = await prisma.marker.findFirstOrThrow({
+        where: { placeId },
+      });
+      const photo = await readyPhoto(app, alice, stop.id);
+      await as(alice).delete(`/v1/markers/${stop.id}`).expect(204);
+      expect(await prisma.place.count({ where: { id: placeId } })).toBe(1);
+      expect(await prisma.photo.count({ where: { id: photo } })).toBe(1);
+    });
+
     it('keeps trip photos in the trip and public album photos with their uploaders, whatever happens to the spot', async () => {
       const photo = (id: string) =>
         prisma.photo.findUniqueOrThrow({ where: { id } });
