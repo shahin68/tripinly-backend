@@ -14,7 +14,6 @@ export const STAR_PERK_ICONS = [
 export type StarPerkIcon = (typeof STAR_PERK_ICONS)[number];
 
 export class StarPerkDto {
-  @ApiProperty({ enum: STAR_PERK_ICONS, enumName: 'StarPerkIcon' })
   icon: StarPerkIcon;
 
   @ApiProperty({ example: 'Your vote on new spots counts 3×' })
@@ -28,7 +27,6 @@ export class StarPerkDto {
 export class StarScreenDto {
   @ApiProperty({
     enum: ['shown', 'paused', 'none'],
-    enumName: 'TrustStarState',
     description:
       'shown: the star shows (as `trusted`), the screen celebrates once. paused: earned, then a strike or a suspension paused it, it comes back by itself. none: not earned yet. paused and none draw an outlined star and dimmed perks',
   })

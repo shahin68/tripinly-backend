@@ -6809,45 +6809,15 @@
           "welcomeBack"
         ]
       },
-      "TrustStarState": {
-        "type": "string",
-        "enum": [
-          "shown",
-          "paused",
-          "none"
-        ],
-        "description": "shown: the star shows (as `trusted`), the screen celebrates once. paused: earned, then a strike or a suspension paused it, it comes back by itself. none: not earned yet. paused and none draw an outlined star and dimmed perks"
-      },
-      "StarPerkIcon": {
-        "type": "string",
-        "enum": [
-          "star",
-          "vote",
-          "photo",
-          "spot",
-          "trip",
-          "comment",
-          "flame",
-          "check"
-        ]
-      },
       "StarPerkDto": {
         "type": "object",
         "properties": {
-          "icon": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StarPerkIcon"
-              }
-            ]
-          },
           "text": {
             "type": "string",
             "example": "Your vote on new spots counts 3×"
           }
         },
         "required": [
-          "icon",
           "text"
         ]
       },
@@ -6855,12 +6825,13 @@
         "type": "object",
         "properties": {
           "state": {
-            "description": "shown: the star shows (as `trusted`), the screen celebrates once. paused: earned, then a strike or a suspension paused it, it comes back by itself. none: not earned yet. paused and none draw an outlined star and dimmed perks",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TrustStarState"
-              }
-            ]
+            "type": "string",
+            "enum": [
+              "shown",
+              "paused",
+              "none"
+            ],
+            "description": "shown: the star shows (as `trusted`), the screen celebrates once. paused: earned, then a strike or a suspension paused it, it comes back by itself. none: not earned yet. paused and none draw an outlined star and dimmed perks"
           },
           "title": {
             "type": "string",
