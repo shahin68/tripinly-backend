@@ -21,6 +21,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import type { Prisma, Trip } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
+import { myHiddenStops } from '../moderation/hidden-info';
 import {
   assertConfirmedIfShared,
   mayDeleteStop,
@@ -42,8 +43,9 @@ import { TripLimits } from './trip-limits';
 import {
   dayDate,
   destinationColumns,
-  TRIP_DETAIL_INCLUDE,
+  tripDetailInclude,
   toTripDto,
+  myHiddenTrips,
   toTripSummaries,
   tripSummaryInclude,
   type TripWithDetails,
@@ -174,7 +176,7 @@ export class TripsService {
     const { role } = await this.access.assert(userId, tripId, 'view');
     const trip: TripWithDetails = await this.prisma.trip.findUniqueOrThrow({
       where: { id: tripId },
-      include: TRIP_DETAIL_INCLUDE,
+      include: tripDetailInclude(userId),
     });
     const people = [
       ...trip.members.map((member) => member.userId),
@@ -189,21 +191,28 @@ export class TripsService {
     const placeIds = trip.days.flatMap((day) =>
       day.markers.map((m) => m.placeId),
     );
-    const [hidden, liked, saved, joinRequest, covers] = await Promise.all([
-      this.blocks.blockedAmong(userId, people),
-      likedAmong(
-        this.prisma,
-        userId,
-        { type: 'trip', ids: [trip.id] },
-        { type: 'place', ids: placeIds },
-      ),
-      this.prisma.tripSave.count({ where: { tripId, userId } }),
-      this.prisma.tripJoinRequest.findUnique({
-        where: { tripId_userId: { tripId, userId } },
-        select: { status: true },
-      }),
-      this.covers.coversOf(userId, placeIds),
-    ]);
+    const [hidden, liked, saved, joinRequest, covers, mineHidden, stopsHidden] =
+      await Promise.all([
+        this.blocks.blockedAmong(userId, people),
+        likedAmong(
+          this.prisma,
+          userId,
+          { type: 'trip', ids: [trip.id] },
+          { type: 'place', ids: placeIds },
+        ),
+        this.prisma.tripSave.count({ where: { tripId, userId } }),
+        this.prisma.tripJoinRequest.findUnique({
+          where: { tripId_userId: { tripId, userId } },
+          select: { status: true },
+        }),
+        this.covers.coversOf(userId, placeIds),
+        myHiddenTrips(this.prisma, userId, [trip]),
+        myHiddenStops(
+          this.prisma,
+          userId,
+          trip.days.flatMap((day) => day.markers),
+        ),
+      ]);
     return toTripDto(
       trip,
       role,
@@ -214,6 +223,8 @@ export class TripsService {
         userId,
         savedByMe: saved > 0,
         joinRequest: joinRequest?.status ?? null,
+        hidden: mineHidden.get(trip.id) ?? null,
+        hiddenStops: stopsHidden,
       },
       covers,
     );

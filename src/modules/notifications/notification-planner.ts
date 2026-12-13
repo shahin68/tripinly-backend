@@ -709,19 +709,34 @@ export class NotificationPlanner {
       select: { userId: true, targetType: true, targetId: true, status: true },
     });
     if (!appeal || appeal.status === 'open') return;
-    const place =
+    const [place, trip, stop] = await Promise.all([
       appeal.targetType === 'place'
-        ? await this.prisma.place.findUnique({
+        ? this.prisma.place.findUnique({
             where: { id: appeal.targetId },
             select: { name: true },
           })
-        : null;
+        : null,
+      appeal.targetType === 'trip'
+        ? this.prisma.trip.findUnique({
+            where: { id: appeal.targetId },
+            select: { title: true },
+          })
+        : null,
+      appeal.targetType === 'marker'
+        ? this.prisma.marker.findUnique({
+            where: { id: appeal.targetId },
+            select: { name: true },
+          })
+        : null,
+    ]);
     const payload: AppealPayload = {
       appealId,
       targetType: appeal.targetType,
       targetId: appeal.targetId,
       status: appeal.status,
       placeName: place?.name,
+      tripTitle: trip?.title,
+      stopName: stop?.name,
     };
     await this.immediate(
       {
@@ -736,18 +751,65 @@ export class NotificationPlanner {
 
   /**
    * "You earned the trusted star", "Your trusted star is paused", "Your trusted star is back" (Shahin, 2026-12-13): a
-   * push and a center row, me as the actor so the row shows my avatar with its star; a tap opens my profile.
+   * push and a center row, me as the actor so the row shows my avatar with its star; a tap opens my profile. Paused
+   * names what was reported and hidden, from the strike that paused it, and a tap opens that spot, photo or trip.
    */
   private async trustStar(
     input: Extract<PlanInput, { kind: 'trust_star' }>,
   ): Promise<void> {
-    const payload: TrustStarPayload = { change: input.change };
+    const payload: TrustStarPayload = {
+      change: input.change,
+      ...(input.change === 'paused' ? await this.struckItem(input.userId) : {}),
+    };
     await this.immediate({
       recipientId: input.userId,
       type: 'trust_star',
       actorId: input.userId,
       payload: payload as unknown as Prisma.InputJsonObject,
     });
+  }
+
+  /** The spot or photo behind my newest strike that still counts; nothing for a strike against the account itself. */
+  private async struckItem(
+    userId: string,
+  ): Promise<
+    Pick<
+      TrustStarPayload,
+      | 'placeId'
+      | 'placeName'
+      | 'photoId'
+      | 'tripId'
+      | 'tripTitle'
+      | 'markerId'
+      | 'stopName'
+    >
+  > {
+    const strike = await this.prisma.userStrike.findFirst({
+      where: { userId, removedAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: { targetType: true, targetId: true },
+    });
+    if (strike?.targetType === 'photo') return { photoId: strike.targetId };
+    if (strike?.targetType === 'trip') {
+      const trip = await this.prisma.trip.findUnique({
+        where: { id: strike.targetId },
+        select: { title: true },
+      });
+      return trip ? { tripId: strike.targetId, tripTitle: trip.title } : {};
+    }
+    if (strike?.targetType === 'marker') {
+      const stop = await this.prisma.marker.findUnique({
+        where: { id: strike.targetId },
+        select: { name: true },
+      });
+      return stop ? { markerId: strike.targetId, stopName: stop.name } : {};
+    }
+    if (strike?.targetType !== 'place') return {};
+    const place = await this.prisma.place.findUnique({
+      where: { id: strike.targetId },
+      select: { name: true },
+    });
+    return place ? { placeId: strike.targetId, placeName: place.name } : {};
   }
 
   /**

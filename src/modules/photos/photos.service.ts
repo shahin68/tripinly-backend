@@ -16,6 +16,7 @@ import {
   toPage,
 } from '../../common/pagination/pagination';
 import { BlocksService } from '../moderation/blocks.service';
+import { type HiddenInfoDto, hiddenInfoOf } from '../moderation/hidden-info';
 import { PlaceMatchingService } from '../places/place-matching.service';
 import { placeImageCredit } from '../places/commons-metadata';
 import { placeImageKeys } from '../places/place-image-keys';
@@ -61,6 +62,7 @@ interface ProfilePhotoRow {
   markerId: string | null;
   placeId: string | null;
   name: string | null;
+  isHidden: boolean;
 }
 
 /** The parts of a photo that say where it belongs. */
@@ -376,11 +378,15 @@ export class PhotosService {
       );
     // Already most liked, then first uploaded: the owner's photos go first, keeping that order.
     const ready = visible.filter((photo) => photo.status === 'ready');
-    const album = [
+    const ordered = [
       ...pending,
       ...ready.filter((photo) => photo.uploaderId === trip.ownerId),
       ...ready.filter((photo) => photo.uploaderId !== trip.ownerId),
-    ].map((photo) => toPhotoDto(photo, this.storage, hidden));
+    ];
+    const mineHidden = await this.hiddenInfo(userId, ordered);
+    const album = ordered.map((photo) =>
+      toPhotoDto(photo, this.storage, hidden, new Set(), mineHidden),
+    );
     const publicAlbum = [...place.photos, ...place.commons];
     const liked = await this.likedOf(userId, [...album, ...publicAlbum]);
     return {
@@ -479,8 +485,11 @@ export class PhotosService {
         take: MAX_PLACE_GALLERY,
       }),
     ]);
+    const mineHidden = await this.hiddenInfo(userId, photos);
     return {
-      photos: photos.map((photo) => toPhotoDto(photo, this.storage)),
+      photos: photos.map((photo) =>
+        toPhotoDto(photo, this.storage, new Set(), new Set(), mineHidden),
+      ),
       commons: images.map((image): PhotoDto => {
         const keys = placeImageKeys(image.id);
         return {
@@ -500,6 +509,7 @@ export class PhotosService {
           createdAt: image.createdAt.toISOString(),
           source: 'commons',
           credit: placeImageCredit(image),
+          hidden: null,
         };
       }),
     };
@@ -541,6 +551,23 @@ export class PhotosService {
     return this.profilePhotos(viewerId, user.id, cursor, limit, true);
   }
 
+  /**
+   * Why each of the viewer's own photos among [photos] is hidden after reports, and its appeal (Shahin, 2026-12-13):
+   * someone else's photo never gets it.
+   */
+  private hiddenInfo(
+    viewerId: string,
+    photos: { id: string; uploaderId: string; hiddenAt: Date | null }[],
+  ): Promise<Map<string, HiddenInfoDto>> {
+    return hiddenInfoOf(
+      this.prisma,
+      'photo',
+      photos
+        .filter((photo) => photo.uploaderId === viewerId && photo.hiddenAt)
+        .map((photo) => photo.id),
+    );
+  }
+
   private async profilePhotos(
     viewerId: string,
     ownerId: string,
@@ -556,7 +583,8 @@ export class PhotosService {
           WHEN ph."placeId" IS NOT NULL AND ${PUBLIC_ALBUM_PLACE} THEN 'place'
         END AS "shownKind",
         m."tripId", m."dayId", ph."markerId", coalesce(m."placeId", ph."placeId") AS "placeId",
-        coalesce(m.name, p.name) AS name
+        coalesce(m.name, p.name) AS name,
+        ph."hiddenAt" IS NOT NULL AS "isHidden"
       FROM photos ph
       LEFT JOIN markers m ON m.id = ph."markerId"
       LEFT JOIN places p ON p.id = ph."placeId"
@@ -579,10 +607,13 @@ export class PhotosService {
       include: PHOTO_INCLUDE,
     });
     const byId = new Map(photos.map((photo) => [photo.id, photo]));
-    const liked = await likedAmong(this.prisma, viewerId, {
-      type: 'photo',
-      ids: photos.map((photo) => photo.id),
-    });
+    const [liked, mineHidden] = await Promise.all([
+      likedAmong(this.prisma, viewerId, {
+        type: 'photo',
+        ids: photos.map((photo) => photo.id),
+      }),
+      this.hiddenInfo(viewerId, photos),
+    ]);
     // Rows read in one statement; a photo deleted in between is left out of this page.
     return toPage(
       rows.filter((row) => byId.has(row.id)),
@@ -590,10 +621,17 @@ export class PhotosService {
       (row) => ({ at: row.createdAt.toISOString(), id: row.id }),
       (row): ProfilePhotoDto =>
         Object.assign(
-          toPhotoDto(byId.get(row.id)!, this.storage, new Set(), liked),
+          toPhotoDto(
+            byId.get(row.id)!,
+            this.storage,
+            new Set(),
+            liked,
+            mineHidden,
+          ),
           {
+            // A hidden photo shows nowhere for anyone else.
             shownIn:
-              row.shownKind && row.placeId && row.name !== null
+              !row.isHidden && row.shownKind && row.placeId && row.name !== null
                 ? {
                     kind: row.shownKind,
                     tripId: row.shownKind === 'stop' ? row.tripId : null,

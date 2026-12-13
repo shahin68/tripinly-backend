@@ -296,18 +296,40 @@ export class NotificationRenderer {
         };
       }
       case 'trust_star': {
-        const { change } = row.payload as unknown as TrustStarPayload;
+        const payload = row.payload as unknown as TrustStarPayload;
+        // Paused names what was reported: my spot, my photo, or neither (an admin's strike on the account).
+        const item =
+          payload.change !== 'paused'
+            ? ''
+            : payload.placeId
+              ? '_place'
+              : payload.markerId
+                ? '_stop'
+                : payload.tripId
+                  ? '_trip'
+                  : payload.photoId
+                    ? '_photo'
+                    : '';
         return {
-          title: this.t(`push.trust_star.title_${change}`, lang, args),
-          body: this.t(`push.trust_star.body_${change}`, lang, args),
+          title: this.t(`push.trust_star.title_${payload.change}`, lang, args),
+          body: this.t(`push.trust_star.body_${payload.change}${item}`, lang, {
+            ...args,
+            place: payload.placeName ?? '',
+            trip: payload.tripTitle ?? '',
+            stop: payload.stopName ?? '',
+          }),
         };
       }
       case 'appeal_decided': {
         const payload = row.payload as unknown as AppealPayload;
         const item =
-          payload.targetType === 'place' || payload.targetType === 'user'
-            ? payload.targetType
-            : 'photo';
+          payload.targetType === 'marker'
+            ? 'stop'
+            : payload.targetType === 'place' ||
+                payload.targetType === 'user' ||
+                payload.targetType === 'trip'
+              ? payload.targetType
+              : 'photo';
         return {
           title: this.t(
             `push.appeal_decided.title_${payload.status}`,
@@ -317,6 +339,8 @@ export class NotificationRenderer {
           body: this.t(`push.appeal_decided.${item}_${payload.status}`, lang, {
             ...args,
             place: payload.placeName ?? '',
+            trip: payload.tripTitle ?? '',
+            stop: payload.stopName ?? '',
           }),
         };
       }
@@ -346,8 +370,15 @@ export class NotificationRenderer {
     switch (row.type) {
       case 'followed':
       case 'became_friends':
-      // My own profile, where the star shows.
+      // My own profile, where the star shows; paused opens what was reported, where its Appeal is.
       case 'trust_star': {
+        const star = row.payload as unknown as TrustStarPayload;
+        if (row.type === 'trust_star' && star.change === 'paused') {
+          if (star.placeId) return `tripinly://places/${star.placeId}`;
+          if (star.markerId) return `tripinly://markers/${star.markerId}`;
+          if (star.tripId) return `tripinly://trips/${star.tripId}`;
+          if (star.photoId) return `tripinly://me/photos/${star.photoId}`;
+        }
         if (row.type === 'followed' && shownActorIds(row).length > 1) {
           return 'tripinly://me/followers';
         }
@@ -378,8 +409,14 @@ export class NotificationRenderer {
         return `tripinly://places/${(row.payload as unknown as SpotPayload).placeId}`;
       case 'appeal_decided': {
         const payload = row.payload as unknown as AppealPayload;
-        return payload.targetType === 'place'
-          ? `tripinly://places/${payload.targetId}`
+        if (payload.targetType === 'place') {
+          return `tripinly://places/${payload.targetId}`;
+        }
+        if (payload.targetType === 'marker') {
+          return `tripinly://markers/${payload.targetId}`;
+        }
+        return payload.targetType === 'trip'
+          ? `tripinly://trips/${payload.targetId}`
           : 'tripinly://notifications';
       }
       default:

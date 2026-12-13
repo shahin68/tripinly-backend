@@ -16,6 +16,7 @@ import type {
   PlaceCoversService,
 } from '../places/place-covers.service';
 import { BlocksService } from '../moderation/blocks.service';
+import { type HiddenInfoDto, hiddenInfoOf } from '../moderation/hidden-info';
 import { thumbUrl, type UrlSigner } from '../photos/photo-keys';
 import { likedAmong } from '../social/liked';
 import {
@@ -64,6 +65,25 @@ export const TRIP_DETAIL_INCLUDE = {
   },
 } satisfies Prisma.TripInclude;
 
+/**
+ * The trip as [userId] reads it: its visible stops, plus the stops they added that reports hid, which only they still
+ * see, marked (Shahin, 2026-12-13).
+ */
+export function tripDetailInclude(userId: string) {
+  return {
+    ...TRIP_DETAIL_INCLUDE,
+    days: {
+      ...TRIP_DETAIL_INCLUDE.days,
+      include: {
+        markers: {
+          ...TRIP_DETAIL_INCLUDE.days.include.markers,
+          where: { OR: [{ hiddenAt: null }, { createdById: userId }] },
+        },
+      },
+    },
+  } satisfies Prisma.TripInclude;
+}
+
 export type TripWithDetails = Prisma.TripGetPayload<{
   include: typeof TRIP_DETAIL_INCLUDE;
 }>;
@@ -108,13 +128,38 @@ export interface TripViewerState {
   userId: string | null;
   savedByMe: boolean;
   joinRequest: JoinRequestStatus | null;
+  /** My own trip hidden after reports: why and its appeal (myHiddenTrips). */
+  hidden: HiddenInfoDto | null;
+  /** My own stops in it hidden after reports (myHiddenStops). */
+  hiddenStops: ReadonlyMap<string, HiddenInfoDto>;
 }
 
 const NO_VIEWER_STATE: TripViewerState = {
   userId: null,
   savedByMe: false,
   joinRequest: null,
+  hidden: null,
+  hiddenStops: new Map(),
 };
+
+/**
+ * Why each of the viewer's own trips among [trips] is hidden after reports, and its appeal (Shahin, 2026-12-13: my
+ * hidden trip shows a crossed-out eye and Appeal): the one check the trip and every trip list use. Someone else's
+ * trip never gets it.
+ */
+export function myHiddenTrips(
+  db: Pick<Prisma.TransactionClient, 'userStrike' | 'appeal'>,
+  userId: string,
+  trips: readonly { id: string; ownerId: string; hiddenAt: Date | null }[],
+): Promise<Map<string, HiddenInfoDto>> {
+  return hiddenInfoOf(
+    db,
+    'trip',
+    trips
+      .filter((trip) => trip.ownerId === userId && trip.hiddenAt)
+      .map((trip) => trip.id),
+  );
+}
 
 /**
  * `hiddenUserIds`: users with a block in either direction with the viewer.
@@ -153,6 +198,7 @@ export function toTripDto(
     savedByMe: viewer.savedByMe,
     myJoinRequest: viewer.joinRequest,
     pendingJoinRequestCount: myRole === 'owner' ? trip._count.joinRequests : 0,
+    hidden: viewer.hidden,
     ...tripCover(
       trip.days.flatMap((day) => day.markers),
       trip.photos[0],
@@ -172,6 +218,7 @@ export function toTripDto(
           likedIds,
           placeCovers,
           viewer.userId,
+          viewer.hiddenStops,
         ),
       ),
     })),
@@ -279,6 +326,7 @@ export function toTripSummaryDto(
   likedIds: ReadonlySet<string> = new Set(),
   placeCovers: ReadonlyMap<string, PlaceCover> = new Map(),
   withMySpots: ReadonlySet<string> = new Set(),
+  hiddenInfo: ReadonlyMap<string, HiddenInfoDto> = new Map(),
 ): TripSummaryDto {
   return {
     id: trip.id,
@@ -303,6 +351,7 @@ export function toTripSummaryDto(
     likedByMe: likedIds.has(trip.id),
     saveCount: trip._count.saves,
     savedByMe: trip.saves.length > 0,
+    hidden: hiddenInfo.get(trip.id) ?? null,
     createdAt: trip.createdAt.toISOString(),
     updatedAt: trip.updatedAt.toISOString(),
   };
@@ -331,13 +380,16 @@ type SummaryRow = TripWithCounts & { members: { role: TripRole }[] };
 
 /** Summaries for one viewer: hides covers across blocks, fills likedByMe and the card images. */
 export async function toTripSummaries(
-  db: Pick<Prisma.TransactionClient, 'block' | 'like' | 'marker'>,
+  db: Pick<
+    Prisma.TransactionClient,
+    'block' | 'like' | 'marker' | 'userStrike' | 'appeal'
+  >,
   signer: UrlSigner,
   covers: Pick<PlaceCoversService, 'coversOf'>,
   userId: string,
   rows: SummaryRow[],
 ): Promise<TripSummaryDto[]> {
-  const [hidden, liked, withMySpots] = await Promise.all([
+  const [hidden, liked, withMySpots, mineHidden] = await Promise.all([
     BlocksService.blockedAmong(
       db,
       userId,
@@ -352,6 +404,7 @@ export async function toTripSummaries(
       userId,
       rows.map((row) => row.id),
     ),
+    myHiddenTrips(db, userId, rows),
   ]);
   // Only the places a card may still need: down to each trip's hottest stop with a cover of its own.
   const placeCovers = await covers.coversOf(
@@ -367,6 +420,7 @@ export async function toTripSummaries(
       liked,
       placeCovers,
       withMySpots,
+      mineHidden,
     ),
   );
 }

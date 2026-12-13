@@ -21,6 +21,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import type { PlaceCategory, Prisma } from '../../generated/prisma/client';
+import { HiddenInfoDto } from '../moderation/hidden-info';
 import { thumbUrl, type UrlSigner } from '../photos/photo-keys';
 import type { PlaceCover } from '../places/place-covers.service';
 import { PUBLIC_STOP_WHERE } from '../places/popularity';
@@ -395,6 +396,14 @@ export class MarkerDto {
   spotPrivate: boolean;
 
   @ApiProperty({
+    type: HiddenInfoDto,
+    nullable: true,
+    description:
+      'The stop itself hidden after reports, only to whoever added it (only they still see it): why and its appeal, so the app marks it and offers Appeal (Shahin, 2026-12-13). Null otherwise, and always for everyone else',
+  })
+  hidden: HiddenInfoDto | null;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     description:
@@ -515,6 +524,7 @@ export function toMarkerDto(
   likedIds: ReadonlySet<string> = new Set(),
   placeCovers: ReadonlyMap<string, PlaceCover> = new Map(),
   viewerId: string | null = null,
+  hiddenStops: ReadonlyMap<string, HiddenInfoDto> = new Map(),
 ): MarkerDto {
   const place = marker.place;
   const mine = place.createdById !== null && place.createdById === viewerId;
@@ -551,6 +561,7 @@ export function toMarkerDto(
       marker.trip.members.some((member) => member.userId === place.createdById),
     spotHidden: mine && place.mapState === 'hidden',
     spotPrivate: mine && place.mapState === 'private',
+    hidden: hiddenStops.get(marker.id) ?? null,
     spotMadeById:
       isCustomSpot(place) &&
       place.createdById !== null &&

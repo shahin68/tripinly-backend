@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import type { Photo, PhotoStatus } from '../../generated/prisma/client';
+import { HiddenInfoDto } from '../moderation/hidden-info';
 import { ImageCreditDto } from '../places/places.dto';
 import {
   toUserSummary,
@@ -129,6 +130,14 @@ export class PhotoDto {
       'Commons images only: show "© author · licence · Wikimedia Commons" with it. Null for photos people uploaded',
   })
   credit: ImageCreditDto | null;
+
+  @ApiProperty({
+    type: HiddenInfoDto,
+    nullable: true,
+    description:
+      "My own photo hidden after reports (only I still see it, wherever it was): why and its appeal, so the apps mark it and offer Appeal (Shahin, 2026-12-13). Null for everything else, and always for someone else's photo",
+  })
+  hidden: HiddenInfoDto | null;
 }
 
 export class UploadUrlResponseDto {
@@ -247,6 +256,7 @@ export function toPhotoDto(
   signer: UrlSigner,
   hiddenUserIds: ReadonlySet<string> = new Set(),
   likedIds: ReadonlySet<string> = new Set(),
+  hiddenInfo: ReadonlyMap<string, HiddenInfoDto> = new Map(),
 ): PhotoDto {
   const keys = photoKeys(photo.id);
   const ready = photo.status === 'ready';
@@ -269,5 +279,6 @@ export function toPhotoDto(
     createdAt: photo.createdAt.toISOString(),
     source: 'user',
     credit: null,
+    hidden: hiddenInfo.get(photo.id) ?? null,
   };
 }

@@ -162,8 +162,12 @@
     "place_upheld": "{place} bleibt ausgeblendet.",
     "photo_restored": "Dein Foto ist wieder da.",
     "photo_upheld": "Dein Foto bleibt ausgeblendet.",
+    "trip_restored": "{trip} ist wieder da.",
+    "trip_upheld": "{trip} bleibt ausgeblendet.",
     "user_restored": "Dein Konto ist wieder aktiv.",
-    "user_upheld": "Dein Konto bleibt gesperrt."
+    "user_upheld": "Dein Konto bleibt gesperrt.",
+    "stop_restored": "{stop} ist wieder da.",
+    "stop_upheld": "{stop} bleibt ausgeblendet."
   },
   "trip_made_public": {
     "title": "{trip} ist jetzt öffentlich",
@@ -173,8 +177,12 @@
     "title_earned": "Du hast den Vertrauensstern bekommen ⭐",
     "body_earned": "Glückwunsch! 🎉 Andere vertrauen deinen Spots und Fotos. Alle sehen den Stern neben deinem Namen.",
     "title_paused": "Dein Vertrauensstern ist pausiert",
-    "body_paused": "Er kommt mit der Zeit zurück, wenn nichts weiteres von dir ausgeblendet wird.",
+    "body_paused": "Dein Stern kommt mit der Zeit zurück.",
+    "body_paused_place": "{place} wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller.",
+    "body_paused_photo": "Eines deiner Fotos wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller.",
+    "body_paused_trip": "{trip} wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller.",
     "title_back": "Dein Vertrauensstern ist zurück ⭐",
-    "body_back": "Schön, dass er wieder da ist! 🎉 Alle sehen ihn wieder neben deinem Namen."
+    "body_back": "Schön, dass er wieder da ist! 🎉 Alle sehen ihn wieder neben deinem Namen.",
+    "body_paused_stop": "{stop} wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller."
   }
 }

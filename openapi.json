@@ -7074,6 +7074,30 @@
           "trusted"
         ]
       },
+      "HiddenInfoDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason key (app-config reportReasons), shown as \"Hidden after reports for “…”.\"; null when no reason is known"
+          },
+          "appealStatus": {
+            "type": "string",
+            "enum": [
+              "open",
+              "upheld",
+              "restored"
+            ],
+            "nullable": true,
+            "description": "Its appeal, if any: open shows a greyed Appealed, upheld none; null shows Appeal (POST /appeals)"
+          }
+        },
+        "required": [
+          "reason",
+          "appealStatus"
+        ]
+      },
       "TripSummaryDto": {
         "type": "object",
         "properties": {
@@ -7149,6 +7173,16 @@
             "type": "boolean",
             "description": "In my trips because I saved it (role is viewer then, unless I am also a member)"
           },
+          "hidden": {
+            "nullable": true,
+            "description": "My own trip hidden after reports (only I still see it, in my trips and my profile): why and its appeal, shown as a crossed-out eye (Shahin, 2026-12-13). Null otherwise, and always for everyone else",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HiddenInfoDto"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "description": "When the trip was created (apps show \"3 days ago\")"
@@ -7175,6 +7209,7 @@
           "likedByMe",
           "saveCount",
           "savedByMe",
+          "hidden",
           "createdAt",
           "updatedAt"
         ]
@@ -7469,6 +7504,16 @@
             "type": "boolean",
             "description": "Only to the spot's maker: the stop's spot is a trip spot, never put on Spotlight. It goes with its last stop, with the photos of whoever deletes that stop (2026-12-13), so the app's delete dialog says so. False for everyone else"
           },
+          "hidden": {
+            "nullable": true,
+            "description": "The stop itself hidden after reports, only to whoever added it (only they still see it): why and its appeal, so the app marks it and offers Appeal (Shahin, 2026-12-13). Null otherwise, and always for everyone else",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HiddenInfoDto"
+              }
+            ]
+          },
           "spotMadeById": {
             "type": "string",
             "nullable": true,
@@ -7518,6 +7563,7 @@
           "spotOnMap",
           "spotHidden",
           "spotPrivate",
+          "hidden",
           "spotMadeById",
           "spotPhotoCount",
           "commentCount",
@@ -7647,6 +7693,16 @@
             "type": "number",
             "description": "Requests waiting for the owner; 0 for everyone else"
           },
+          "hidden": {
+            "nullable": true,
+            "description": "My own trip hidden after reports (only I still see it): why and its appeal, so the app marks it and offers Appeal in its menu (Shahin, 2026-12-13). Null otherwise, and always for everyone else",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HiddenInfoDto"
+              }
+            ]
+          },
           "days": {
             "type": "array",
             "items": {
@@ -7678,6 +7734,7 @@
           "savedByMe",
           "myJoinRequest",
           "pendingJoinRequestCount",
+          "hidden",
           "days",
           "createdAt",
           "updatedAt"
@@ -9873,6 +9930,16 @@
                 "$ref": "#/components/schemas/ImageCreditDto"
               }
             ]
+          },
+          "hidden": {
+            "nullable": true,
+            "description": "My own photo hidden after reports (only I still see it, wherever it was): why and its appeal, so the apps mark it and offer Appeal (Shahin, 2026-12-13). Null for everything else, and always for someone else's photo",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HiddenInfoDto"
+              }
+            ]
           }
         },
         "required": [
@@ -9891,7 +9958,8 @@
           "uploader",
           "createdAt",
           "source",
-          "credit"
+          "credit",
+          "hidden"
         ]
       },
       "UploadUrlResponseDto": {
@@ -10096,6 +10164,16 @@
               }
             ]
           },
+          "hidden": {
+            "nullable": true,
+            "description": "My own photo hidden after reports (only I still see it, wherever it was): why and its appeal, so the apps mark it and offer Appeal (Shahin, 2026-12-13). Null for everything else, and always for someone else's photo",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HiddenInfoDto"
+              }
+            ]
+          },
           "shownIn": {
             "nullable": true,
             "description": "Where it shows now; null when it shows nowhere (its stop, day, trip or place is gone, its uploader left the trip or the owner removed it, or its spot is off the map). Only the uploader ever sees those",
@@ -10124,6 +10202,7 @@
           "createdAt",
           "source",
           "credit",
+          "hidden",
           "shownIn"
         ]
       },
@@ -11610,7 +11689,9 @@
             "type": "string",
             "enum": [
               "place",
-              "photo"
+              "photo",
+              "trip",
+              "marker"
             ]
           },
           "targetId": {
@@ -11640,6 +11721,8 @@
             "enum": [
               "place",
               "photo",
+              "trip",
+              "marker",
               "user"
             ]
           },
@@ -11697,6 +11780,8 @@
             "enum": [
               "place",
               "photo",
+              "trip",
+              "marker",
               "user"
             ]
           },

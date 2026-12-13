@@ -10,6 +10,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
+import { myHiddenStops } from '../moderation/hidden-info';
 import { takeDownComments } from '../social/comment-deletion';
 import { closeReportsOnMissingTargets } from '../moderation/report-targets';
 import { PhotoJobsService } from '../photos/photos.queue';
@@ -251,15 +252,18 @@ export class MarkersService {
     if (result.leftPlaceId)
       await releaseUserPlaces(this.prisma, [result.leftPlaceId]);
 
-    this.events.emit(
-      DomainEvents.MARKER_UPDATED,
-      domainEvent(
+    // A hidden stop is only its maker's to see: no live event shows it to the trip.
+    if (!marker.hiddenAt) {
+      this.events.emit(
         DomainEvents.MARKER_UPDATED,
-        userId,
-        { marker: toMarkerDto(marker, this.storage) },
-        trip.id,
-      ),
-    );
+        domainEvent(
+          DomainEvents.MARKER_UPDATED,
+          userId,
+          { marker: toMarkerDto(marker, this.storage) },
+          trip.id,
+        ),
+      );
+    }
     return this.toVisibleDto(userId, marker);
   }
 
@@ -765,12 +769,21 @@ export class MarkersService {
     const people = [marker.createdById, ...coverPeople(marker)].filter(
       (id): id is string => !!id,
     );
-    const [hidden, liked, covers] = await Promise.all([
+    const [hidden, liked, covers, stopsHidden] = await Promise.all([
       this.blocks.blockedAmong(userId, people),
       likedAmong(this.prisma, userId, { type: 'place', ids: [marker.placeId] }),
       this.covers.coversOf(userId, [marker.placeId]),
+      myHiddenStops(this.prisma, userId, [marker]),
     ]);
-    return toMarkerDto(marker, this.storage, hidden, liked, covers, userId);
+    return toMarkerDto(
+      marker,
+      this.storage,
+      hidden,
+      liked,
+      covers,
+      userId,
+      stopsHidden,
+    );
   }
 }
 

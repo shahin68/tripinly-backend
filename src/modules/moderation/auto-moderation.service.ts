@@ -14,14 +14,20 @@ import { ModerationService } from './moderation.service';
 import { SEVERE_REASONS } from './reports.dto';
 import { TrustService } from '../users/trust.service';
 
-/** What auto-hiding looks at: a custom spot or a photo. */
-type HideableType = Extract<ReportTargetType, 'place' | 'photo'>;
+/** What auto-hiding looks at: a custom spot, a photo, a trip or a stop. */
+type HideableType = Extract<
+  ReportTargetType,
+  'place' | 'photo' | 'trip' | 'marker'
+>;
+const HIDEABLE: readonly string[] = ['place', 'photo', 'trip', 'marker'];
 
 /**
  * Reports that act on their own (02-domain-rules.md, "Reports, strikes and
- * appeals"): a custom spot or a photo is hidden at APP_MAP_REPORTS_TO_HIDE
+ * appeals"): a custom spot, a photo, a trip or a stop is hidden at APP_MAP_REPORTS_TO_HIDE
  * counted reports, or at APP_MAP_SEVERE_REPORTS_TO_HIDE severe ones, which
- * also suspend its maker at once until reviewed. Only reports from accounts
+ * also suspend its maker at once until reviewed. A profile is never hidden:
+ * APP_MAP_SEVERE_REPORTS_TO_HIDE severe reports on it suspend it at once
+ * (Shahin, 2026-12-13); plain ones only reach the admin. Only reports from accounts
  * older than APP_MIN_ACCOUNT_DAYS count; every report still reaches the
  * admin queue. Each hidden item is a strike against its maker; strikes expire
  * after APP_MAP_STRIKE_EXPIRY_DAYS, and APP_MAP_STRIKES_TO_SUSPEND of them
@@ -44,9 +50,10 @@ export class AutoModerationService {
     targetType: ReportTargetType,
     targetId: string,
   ): Promise<void> {
-    if (targetType !== 'place' && targetType !== 'photo') return;
+    if (targetType !== 'user' && !HIDEABLE.includes(targetType)) return;
     try {
-      await this.evaluate(targetType, targetId);
+      if (targetType === 'user') await this.evaluateUser(targetId);
+      else await this.evaluate(targetType as HideableType, targetId);
     } catch (error) {
       this.logger.warn(
         `Auto-moderation of ${targetType} skipped: ${error instanceof Error ? error.message : String(error)}`,
@@ -58,26 +65,10 @@ export class AutoModerationService {
     const target = await this.target(type, targetId);
     if (!target || target.hidden || !target.makerId) return;
 
-    const minAge = this.config.get('APP_MIN_ACCOUNT_DAYS', {
-      infer: true,
-    });
-    const reports = await this.prisma.report.findMany({
-      where: {
-        targetType: type,
-        targetId,
-        status: 'open',
-        // The maker reporting their own item doesn't count.
-        reporterId: { not: target.makerId },
-        reporter: {
-          createdAt: { lte: new Date(Date.now() - minAge * DAY_MS) },
-          status: 'active',
-        },
-      },
-      orderBy: { createdAt: 'asc' },
-      select: { reason: true },
-    });
-    const severe = reports.filter((report) =>
-      (SEVERE_REASONS as readonly string[]).includes(report.reason),
+    const { reports, severe } = await this.counted(
+      type,
+      targetId,
+      target.makerId,
     );
     const severeHit =
       severe.length >=
@@ -120,6 +111,68 @@ export class AutoModerationService {
     }
   }
 
+  /**
+   * A profile reported for a severe reason by APP_MAP_SEVERE_REPORTS_TO_HIDE counted reporters is suspended at once
+   * (Shahin, 2026-12-13: "Yes, both"); the reports stay open for an admin, and the person can appeal at sign-in.
+   */
+  private async evaluateUser(userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true, role: true },
+    });
+    if (!user || user.status !== 'active' || user.role === 'admin') return;
+    const { severe } = await this.counted('user', userId, userId);
+    if (
+      severe.length <
+      this.config.get('APP_MAP_SEVERE_REPORTS_TO_HIDE', { infer: true })
+    ) {
+      return;
+    }
+    await this.prisma.adminAuditLog.create({
+      data: {
+        adminId: null,
+        action: 'suspend_user',
+        targetType: 'user',
+        targetId: userId,
+        note: mostCommon(severe.map((report) => report.reason)),
+      },
+    });
+    await this.moderation.suspendUser(userId, userId);
+  }
+
+  /** Open reports on it that count (accounts older than APP_MIN_ACCOUNT_DAYS, active, not its maker), and the severe ones. */
+  private async counted(
+    type: ReportTargetType,
+    targetId: string,
+    makerId: string,
+  ): Promise<{
+    reports: { reason: ReportReason }[];
+    severe: { reason: ReportReason }[];
+  }> {
+    const minAge = this.config.get('APP_MIN_ACCOUNT_DAYS', {
+      infer: true,
+    });
+    const reports = await this.prisma.report.findMany({
+      where: {
+        targetType: type,
+        targetId,
+        status: 'open',
+        // The maker reporting their own item doesn't count.
+        reporterId: { not: makerId },
+        reporter: {
+          createdAt: { lte: new Date(Date.now() - minAge * DAY_MS) },
+          status: 'active',
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { reason: true },
+    });
+    const severe = reports.filter((report) =>
+      (SEVERE_REASONS as readonly string[]).includes(report.reason),
+    );
+    return { reports, severe };
+  }
+
   /** Who made it and whether it is hidden already. */
   private async target(
     type: HideableType,
@@ -135,6 +188,25 @@ export class AutoModerationService {
         makerId: place.createdById,
         hidden: place.mapState === 'hidden',
       };
+    }
+    if (type === 'trip') {
+      const trip = await this.prisma.trip.findUnique({
+        where: { id },
+        select: { ownerId: true, hiddenAt: true },
+      });
+      return trip && { makerId: trip.ownerId, hidden: trip.hiddenAt !== null };
+    }
+    if (type === 'marker') {
+      const marker = await this.prisma.marker.findUnique({
+        where: { id },
+        select: { createdById: true, hiddenAt: true },
+      });
+      return (
+        marker && {
+          makerId: marker.createdById,
+          hidden: marker.hiddenAt !== null,
+        }
+      );
     }
     const photo = await this.prisma.photo.findUnique({
       where: { id },
@@ -158,6 +230,12 @@ export class AutoModerationService {
       if (!change) return false;
       await this.spots.announce(null, [change]);
       return true;
+    }
+    // A trip goes for everyone but its owner (Shahin, 2026-12-13: "The trip needs to be taken off too").
+    if (type === 'trip') return this.moderation.setTripHidden(id, new Date());
+    // A stop goes for everyone but whoever added it, like a photo (Shahin, 2026-12-13).
+    if (type === 'marker') {
+      return this.moderation.setMarkerHidden(id, new Date());
     }
     return this.prisma.$transaction(async (tx) => {
       const photo = await tx.photo.findUnique({

@@ -162,8 +162,12 @@
     "place_upheld": "{place} stays hidden.",
     "photo_restored": "Your photo is back.",
     "photo_upheld": "Your photo stays hidden.",
+    "trip_restored": "{trip} is back.",
+    "trip_upheld": "{trip} stays hidden.",
     "user_restored": "Your account is active again.",
-    "user_upheld": "Your account stays suspended."
+    "user_upheld": "Your account stays suspended.",
+    "stop_restored": "{stop} is back.",
+    "stop_upheld": "{stop} stays hidden."
   },
   "trip_made_public": {
     "title": "{trip} is public now",
@@ -173,8 +177,12 @@
     "title_earned": "You earned the trusted star ⭐",
     "body_earned": "Congrats! 🎉 People trust your spots and photos. Everyone sees the star next to your name.",
     "title_paused": "Your trusted star is paused",
-    "body_paused": "It comes back with time if nothing else of yours is hidden.",
+    "body_paused": "Your star comes back with time.",
+    "body_paused_place": "{place} was reported and hidden. Your star comes back with time. Appeal to get it back sooner.",
+    "body_paused_photo": "One of your photos was reported and hidden. Your star comes back with time. Appeal to get it back sooner.",
+    "body_paused_trip": "{trip} was reported and hidden. Your star comes back with time. Appeal to get it back sooner.",
     "title_back": "Your trusted star is back ⭐",
-    "body_back": "Welcome back! 🎉 Everyone sees it next to your name again."
+    "body_back": "Welcome back! 🎉 Everyone sees it next to your name again.",
+    "body_paused_stop": "{stop} was reported and hidden. Your star comes back with time. Appeal to get it back sooner."
   }
 }

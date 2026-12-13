@@ -111,7 +111,7 @@ export class ModerationService {
     let audited: TargetRef = ref;
     switch (input.action) {
       case 'dismiss':
-        // Reports that hid a spot or photo by themselves were wrong: it comes back.
+        // Reports that hid a spot, photo, trip or stop by themselves were wrong: it comes back.
         if (info.hidden && (await this.autoHidden(ref))) {
           await this.restoreContent(ref);
         }
@@ -119,11 +119,15 @@ export class ModerationService {
       case 'hide_content':
         this.requireContent(ref, info, input.action);
         await this.hide(ref, report.reason);
-        // A hidden spot or photo is a strike against its maker (AutoModerationService counts them).
+        // A hidden spot, photo, trip or stop is a strike against its maker (AutoModerationService counts them;
+        // trips and stops too, Shahin 2026-12-13).
         if (
           info.ownerId &&
           !info.hidden &&
-          (ref.targetType === 'place' || ref.targetType === 'photo')
+          (ref.targetType === 'place' ||
+            ref.targetType === 'photo' ||
+            ref.targetType === 'trip' ||
+            ref.targetType === 'marker')
         ) {
           await this.prisma.userStrike.create({
             data: {
@@ -217,27 +221,10 @@ export class ModerationService {
         return;
       }
       case 'trip':
-        await this.prisma.$transaction(async (tx) => {
-          await lockTrip(tx, ref.targetId);
-          await tx.trip.updateMany({
-            where: { id: ref.targetId, hiddenAt: null },
-            data: { hiddenAt: now },
-          });
-          await this.popularity.recompute(
-            tx,
-            await userPlaceIds(tx, { tripId: ref.targetId }),
-          );
-        });
+        await this.setTripHidden(ref.targetId, now);
         return;
       case 'marker':
-        await this.prisma.$transaction(async (tx) => {
-          const marker = await tx.marker.update({
-            where: { id: ref.targetId },
-            data: { hiddenAt: now },
-            select: { placeId: true },
-          });
-          await this.popularity.recompute(tx, [marker.placeId]);
-        });
+        await this.setMarkerHidden(ref.targetId, now);
         return;
       case 'photo':
         await this.prisma.$transaction(async (tx) => {
@@ -278,7 +265,14 @@ export class ModerationService {
   }
 
   private async autoHidden(ref: TargetRef): Promise<boolean> {
-    if (ref.targetType !== 'place' && ref.targetType !== 'photo') return false;
+    if (
+      ref.targetType !== 'place' &&
+      ref.targetType !== 'photo' &&
+      ref.targetType !== 'trip' &&
+      ref.targetType !== 'marker'
+    ) {
+      return false;
+    }
     const count = await this.prisma.report.count({
       where: {
         targetType: ref.targetType,
@@ -291,7 +285,7 @@ export class ModerationService {
   }
 
   /**
-   * A hidden spot or photo back exactly as before (an appeal, or reports that
+   * A hidden spot, photo, trip or stop back exactly as before (an appeal, or reports that
    * hid it by themselves dismissed), and its strike gone. A new spot gets a
    * fresh APP_SPOT_TRIAL_DAYS; a photo that was a profile photo does not
    * become the avatar again.
@@ -302,6 +296,10 @@ export class ModerationService {
         this.spots.restore(tx, ref.targetId),
       );
       if (change) await this.spots.announce(null, [change]);
+    } else if (ref.targetType === 'trip') {
+      await this.setTripHidden(ref.targetId, null);
+    } else if (ref.targetType === 'marker') {
+      await this.setMarkerHidden(ref.targetId, null);
     } else if (ref.targetType === 'photo') {
       await this.prisma.$transaction(async (tx) => {
         const photo = await tx.photo.findUnique({
@@ -337,6 +335,45 @@ export class ModerationService {
     });
     // Without that strike the star may come back.
     await this.trust.refresh([...new Set(struck.map((row) => row.userId))]);
+  }
+
+  /**
+   * Hides a trip ([at]) or brings it back (null): gone for everyone but its owner (and admins), out of Explore and
+   * place popularity, and back again; false when nothing changed. Reports, admins and appeals share it.
+   */
+  async setTripHidden(tripId: string, at: Date | null): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockTrip(tx, tripId);
+      const { count } = await tx.trip.updateMany({
+        where: { id: tripId, hiddenAt: at ? null : { not: null } },
+        data: { hiddenAt: at },
+      });
+      if (count === 1) {
+        await this.popularity.recompute(tx, await userPlaceIds(tx, { tripId }));
+      }
+      return count === 1;
+    });
+  }
+
+  /**
+   * Hides a stop ([at]) or brings it back (null): gone for everyone but whoever added it (and admins), its place's
+   * popularity recounted; false when nothing changed. Reports, admins and appeals share it.
+   */
+  async setMarkerHidden(markerId: string, at: Date | null): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const marker = await tx.marker.findUnique({
+        where: { id: markerId },
+        select: { tripId: true, placeId: true },
+      });
+      if (!marker) return false;
+      await lockTrip(tx, marker.tripId);
+      const { count } = await tx.marker.updateMany({
+        where: { id: markerId, hiddenAt: at ? null : { not: null } },
+        data: { hiddenAt: at },
+      });
+      if (count === 1) await this.popularity.recompute(tx, [marker.placeId]);
+      return count === 1;
+    });
   }
 
   /** A suspended account active again; the app greets it once (GET /me welcomeBack). */

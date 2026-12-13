@@ -162,8 +162,12 @@
     "place_upheld": "{place} rejtve marad.",
     "photo_restored": "A fotód újra látható.",
     "photo_upheld": "A fotód rejtve marad.",
+    "trip_restored": "A(z) {trip} út újra látható.",
+    "trip_upheld": "A(z) {trip} út rejtve marad.",
     "user_restored": "A fiókod újra aktív.",
-    "user_upheld": "A fiókod felfüggesztve marad."
+    "user_upheld": "A fiókod felfüggesztve marad.",
+    "stop_restored": "A(z) {stop} megálló újra látható.",
+    "stop_upheld": "A(z) {stop} megálló rejtve marad."
   },
   "trip_made_public": {
     "title": "{trip} most már nyilvános",
@@ -173,8 +177,12 @@
     "title_earned": "Megkaptad a megbízhatósági csillagot ⭐",
     "body_earned": "Gratulálunk! 🎉 Mások megbíznak a helyeidben és fotóidban. Mindenki látja a csillagot a neved mellett.",
     "title_paused": "A megbízhatósági csillagod szünetel",
-    "body_paused": "Idővel visszajön, ha mást nem rejtenek el tőled.",
+    "body_paused": "A csillagod idővel visszajön.",
+    "body_paused_place": "A(z) {place} helyet jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod.",
+    "body_paused_photo": "Az egyik fotódat jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod.",
+    "body_paused_trip": "A(z) {trip} utat jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod.",
     "title_back": "Visszakaptad a megbízhatósági csillagot ⭐",
-    "body_back": "Örülünk, hogy újra a tiéd! 🎉 Mindenki újra látja a neved mellett."
+    "body_back": "Örülünk, hogy újra a tiéd! 🎉 Mindenki újra látja a neved mellett.",
+    "body_paused_stop": "A(z) {stop} megállót jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod."
   }
 }

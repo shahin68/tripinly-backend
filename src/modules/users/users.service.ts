@@ -345,9 +345,10 @@ export class UsersService {
       visibility: 'public',
       hiddenAt: null,
     };
-    // My own profile lists my private trips too; the count stays public trips.
+    // My own profile lists my private trips too, and my trips hidden after reports with their mark and Appeal
+    // (Shahin, 2026-12-13); the count stays public trips.
     const where: Prisma.TripWhereInput =
-      user.id === viewerId ? { ownerId: user.id, hiddenAt: null } : publicTrips;
+      user.id === viewerId ? { ownerId: user.id } : publicTrips;
     const position = cursor ? decodeCursor(cursor) : undefined;
     const [publicTripCount, spotCount, followState, rows] = await Promise.all([
       this.prisma.trip.count({ where: publicTrips }),

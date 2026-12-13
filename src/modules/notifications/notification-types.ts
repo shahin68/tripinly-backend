@@ -191,6 +191,10 @@ export interface AppealPayload {
   status: Exclude<AppealStatus, 'open'>;
   /** The spot's name, for a spot. */
   placeName?: string;
+  /** The trip's name, for a trip. */
+  tripTitle?: string;
+  /** The stop's name, for a stop. */
+  stopName?: string;
 }
 
 /** trust_star: my star was earned, paused by a strike, or is back (the row's actor is me, so it shows my star). */
@@ -198,6 +202,18 @@ export const TRUST_STAR_CHANGES = ['earned', 'paused', 'back'] as const;
 
 export interface TrustStarPayload {
   change: (typeof TRUST_STAR_CHANGES)[number];
+  /**
+   * paused: what was reported and hidden (Shahin, 2026-12-13: "It should point exactly to the reported item"), from its
+   * strike: my spot (with its name), my photo or my trip (with its name). None for a strike an admin gave the account
+   * itself.
+   */
+  placeId?: string;
+  placeName?: string;
+  photoId?: string;
+  tripId?: string;
+  tripTitle?: string;
+  markerId?: string;
+  stopName?: string;
 }
 
 /**
