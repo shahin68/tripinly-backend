@@ -11,6 +11,7 @@ import {
   type SpotChange,
   SpotStateService,
 } from '../places/spot-state.service';
+import { announceCovers, refreshStopCovers } from '../photos/stop-covers';
 import { TripAccessService } from '../trips/trip-access.service';
 import type {
   HotStateDto,
@@ -34,6 +35,8 @@ interface ResolvedTarget {
   tripId: string | null;
   /** The place whose popularity this like moves, if any. */
   placeId: string | null;
+  /** A trip photo's stop, whose cover its likes can change. */
+  markerId?: string;
 }
 
 /**
@@ -100,8 +103,8 @@ export class LikesService {
   ): Promise<number> {
     const target = await this.resolve(userId, targetType, targetId);
 
-    const { changed, likeCount, spotChanges } = await this.prisma.$transaction(
-      async (tx) => {
+    const { changed, likeCount, spotChanges, coverChanges } =
+      await this.prisma.$transaction(async (tx) => {
         await lockTarget(tx, targetType, targetId);
         let changed: boolean;
         if (liked) {
@@ -119,6 +122,11 @@ export class LikesService {
         if (changed && targetType !== 'place') {
           await moveCount(tx, targetType, targetId, liked ? 1 : -1);
         }
+        // A trip photo's likes can make it its stop's cover, or stop it being one (Two worlds, 2026-12-13).
+        const coverChanges =
+          changed && target.markerId
+            ? await refreshStopCovers(tx, [target.markerId])
+            : [];
         let spotChanges: SpotChange[] = [];
         if (changed && target.placeId) {
           await recomputePopularity(tx, [target.placeId]);
@@ -129,10 +137,11 @@ export class LikesService {
           changed,
           likeCount: await readCount(tx, targetType, targetId),
           spotChanges,
+          coverChanges,
         };
-      },
-    );
+      });
     await this.spots.announce(userId, spotChanges);
+    announceCovers(this.events, userId, coverChanges);
 
     if (changed && targetType === 'place') {
       this.events.emit(
@@ -183,7 +192,7 @@ export class LikesService {
             uploaderId: true,
           },
         });
-        // A profile photo (no stop, no place) has no likes.
+        // A profile photo, or a photo shown nowhere (off its stop or place), takes no likes.
         if (!photo || (!photo.markerId && !photo.placeId)) {
           throw AppException.notFound();
         }
@@ -201,7 +210,7 @@ export class LikesService {
         );
         await this.assertShown(userId, photo.uploaderId, photo.hiddenAt);
         if (photo.status !== 'ready') throw AppException.notFound();
-        return { tripId: trip.id, placeId: null };
+        return { tripId: trip.id, placeId: null, markerId: photo.markerId };
       }
       case 'comment': {
         const comment = await this.prisma.comment.findUnique({

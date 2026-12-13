@@ -152,7 +152,7 @@ export class MarkersController {
   @ApiOperation({
     summary: 'Delete a marker with everything on it',
     description:
-      "Whoever added the stop, or the trip owner (403 FORBIDDEN for other editors: they use DELETE /markers/{id}/mine). Photos, comments and likes go with it. When other people's photos, comments or likes are on it: 409 STOP_HAS_OTHERS_CONTENT (details.photos, details.comments, details.likes) unless confirm=true. A user-made place that is not a custom spot with its maker (a Photon place, a deleted spot's copy) goes with its last stop, with its place photos; a custom spot stays until DELETE /places/{id}.",
+      "Whoever added the stop, or the trip owner (403 FORBIDDEN for other editors: they use DELETE /markers/{id}/mine). Comments and likes go with it. Its photos stay with their uploaders, shown nowhere (their profile's Photos). When other people's photos, comments or comment likes are on it: 409 STOP_HAS_OTHERS_CONTENT (details.photos, details.comments, details.likes) unless confirm=true. A user-made place that is not a custom spot with its maker (a Photon place, a deleted spot's copy) goes with its last stop (its place photos stay with their uploaders); a custom spot stays until DELETE /places/{id}.",
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({ description: 'STOP_HAS_OTHERS_CONTENT' })
@@ -184,7 +184,7 @@ export class MarkersController {
   @ApiOperation({
     summary: "Delete all of a day's markers",
     description:
-      "Clears the day in one request; the day itself stays. 204 also when it was already empty. All or nothing: the trip owner, or an editor when every stop on it is theirs (else 403 FORBIDDEN). Other people's photos, comments or likes on the stops: 409 STOP_HAS_OTHERS_CONTENT unless confirm=true.",
+      "Clears the day in one request; the day itself stays. 204 also when it was already empty. All or nothing: the trip owner, or an editor when every stop on it is theirs (else 403 FORBIDDEN). Other people's photos, comments or comment likes on the stops: 409 STOP_HAS_OTHERS_CONTENT unless confirm=true.",
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({ description: 'STOP_HAS_OTHERS_CONTENT' })

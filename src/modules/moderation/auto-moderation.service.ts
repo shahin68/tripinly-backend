@@ -7,6 +7,7 @@ import type {
   ReportTargetType,
 } from '../../generated/prisma/client';
 import { lockTrip } from '../trips/trips.service';
+import { refreshStopCovers } from '../photos/stop-covers';
 import { DAY_MS } from '../places/spot-rules';
 import { SpotStateService } from '../places/spot-state.service';
 import { ModerationService } from './moderation.service';
@@ -157,7 +158,7 @@ export class AutoModerationService {
     return this.prisma.$transaction(async (tx) => {
       const photo = await tx.photo.findUnique({
         where: { id },
-        select: { tripId: true },
+        select: { tripId: true, markerId: true },
       });
       if (!photo) return false;
       // Trip first, like every other photo write, so locks never cross.
@@ -166,6 +167,8 @@ export class AutoModerationService {
         where: { id, hiddenAt: null },
         data: { hiddenAt: new Date() },
       });
+      // A hidden cover passes to the stop's next best photo.
+      await refreshStopCovers(tx, [photo.markerId]);
       await tx.user.updateMany({
         where: { avatarPhotoId: id },
         data: { avatarPhotoId: null },

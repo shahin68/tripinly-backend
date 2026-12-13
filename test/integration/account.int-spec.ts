@@ -221,7 +221,7 @@ describe('Account deletion and export (integration)', () => {
       });
       await addMarker(bob, shared);
       const aliceMarkerPhotoTrip = await addMarker(alice, shared);
-      const aliceOwnTripPhoto = await readyPhoto(
+      const bobPhotoInAlicesTrip = await readyPhoto(
         app,
         bob,
         aliceMarkerPhotoTrip,
@@ -232,16 +232,13 @@ describe('Account deletion and export (integration)', () => {
       await as(carol).post(`/v1/trips/${original.id}/join-request`).expect(200);
 
       // Carol's trip, where Alice is an editor, adds a place, comments,
-      // uploads the cover photo and likes things.
+      // uploads a photo and likes things.
       const carols = await createTrip(carol, 'Carol', { members: ['alice'] });
       const carolMarker = await addMarker(carol, carols);
       const aliceMarker = await addMarker(alice, carols);
       const alicePhoto = await readyPhoto(app, alice, carolMarker);
       const carolPhoto = await readyPhoto(app, carol, carolMarker);
-      await as(carol)
-        .put(`/v1/markers/${carolMarker}/cover`)
-        .send({ photoId: alicePhoto })
-        .expect(200);
+      await as(bob).put(`/v1/likes/photo/${alicePhoto}`).expect(200);
       await as(alice)
         .post(`/v1/markers/${carolMarker}/comments`)
         .send({ body: 'Lovely' })
@@ -344,7 +341,7 @@ describe('Account deletion and export (integration)', () => {
       expect(await prisma.tripJoinRequest.count()).toBe(0);
 
       // Carol's trip keeps Alice's place without an author, loses her
-      // comment and photo, and the stop's pin goes back to the place's image.
+      // comment and photo, and the stop's pin moves on to Carol's photo.
       // Her comment with Carol's reply stays as a grey line with no writer.
       expect(
         await prisma.marker.findUniqueOrThrow({ where: { id: aliceMarker } }),
@@ -352,7 +349,7 @@ describe('Account deletion and export (integration)', () => {
       expect(
         await prisma.marker.findUniqueOrThrow({ where: { id: carolMarker } }),
       ).toMatchObject({
-        coverPhotoId: null,
+        coverPhotoId: carolPhoto,
         commentCount: 1,
       });
       expect(
@@ -451,12 +448,20 @@ describe('Account deletion and export (integration)', () => {
       // Files go after the rows; the confirmation email goes last.
       await eventually(
         async () =>
-          (await storage.head(photoKeys(alicePhoto).original)) === null &&
-          (await storage.head(photoKeys(aliceOwnTripPhoto).original)) === null,
+          (await storage.head(photoKeys(alicePhoto).original)) === null,
         20_000,
         'files deleted',
       );
       expect(await storage.head(photoKeys(carolPhoto).original)).not.toBeNull();
+      // Bob's photo in Alice's deleted trip stays his, shown nowhere.
+      expect(
+        await prisma.photo.findUniqueOrThrow({
+          where: { id: bobPhotoInAlicesTrip },
+        }),
+      ).toMatchObject({ uploaderId: bob.userId, markerId: null, tripId: null });
+      expect(
+        await storage.head(photoKeys(bobPhotoInAlicesTrip).original),
+      ).not.toBeNull();
       await eventually(() => email.sent.length === 1, 10_000, 'email');
       expect(email.sent[0]).toMatchObject({ to: 'alice@example.com' });
       expect(email.sent[0].subject).toContain('deleted');

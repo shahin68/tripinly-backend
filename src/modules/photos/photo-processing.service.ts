@@ -8,6 +8,7 @@ import { StorageService } from '../../common/storage/storage.service';
 import { sniffImageType } from './image-type';
 import { photoKeys, photoPrefix } from './photo-keys';
 import { attentionThumb } from './thumb-crop';
+import { announceCovers, refreshStopCovers } from './stop-covers';
 import { PHOTO_INCLUDE, toPhotoDto } from './photos.dto';
 
 export const THUMB_SIZE = 256;
@@ -101,7 +102,7 @@ export class PhotoProcessingService {
       return 'deleted';
     }
 
-    if (!photo.markerId && !photo.placeId) {
+    if (photo.kind === 'avatar') {
       const adopted = await this.adoptAvatar(photo.uploaderId, photoId);
       if (!adopted) return 'deleted';
       // My new photo is in GET /me: my other devices ask again.
@@ -113,15 +114,11 @@ export class PhotoProcessingService {
 
     // The cover first: an app reloads the stop on photo.ready, and the
     // uploader's own app skips marker.cover_changed (its actor is them).
-    if (photo.markerId)
-      await this.coverIfNone(
-        photo.markerId,
-        photoId,
-        photo.uploaderId,
-        photo.tripId,
-      );
-    else if (photo.placeId)
-      await this.coverMyStopsAtMySpot(photo.placeId, photoId, photo.uploaderId);
+    if (photo.markerId) {
+      // The stop's best photo is its cover (Two worlds, 2026-12-13): the first one, or a better one.
+      const changes = await refreshStopCovers(this.prisma, [photo.markerId]);
+      announceCovers(this.events, photo.uploaderId, changes);
+    }
     const ready = await this.prisma.photo.findUniqueOrThrow({
       where: { id: photoId },
       include: PHOTO_INCLUDE,
@@ -136,57 +133,6 @@ export class PhotoProcessingService {
       ),
     );
     return 'ready';
-  }
-
-  /**
-   * The stop's first ready photo is its cover until someone picks another
-   * (Shahin, 2026-11-30): the pin shows it without a pick. One wins when two
-   * finish at once.
-   */
-  private async coverIfNone(
-    markerId: string,
-    photoId: string,
-    uploaderId: string,
-    tripId: string | null,
-  ): Promise<void> {
-    const { count } = await this.prisma.marker.updateMany({
-      where: { id: markerId, coverPhotoId: null, coverImageId: null },
-      data: { coverPhotoId: photoId },
-    });
-    if (count === 0) return;
-    this.events.emit(
-      DomainEvents.MARKER_COVER_CHANGED,
-      domainEvent(
-        DomainEvents.MARKER_COVER_CHANGED,
-        uploaderId,
-        { markerId, photoId },
-        tripId ?? undefined,
-      ),
-    );
-  }
-
-  /**
-   * My photo on my spot covers my stops there that have no cover yet, as a
-   * stop's first photo does (Shahin, 2026-11-30): my stop's uploads belong to
-   * the spot, so without this the stop, and its trip's card, never got one.
-   */
-  private async coverMyStopsAtMySpot(
-    placeId: string,
-    photoId: string,
-    uploaderId: string,
-  ): Promise<void> {
-    const stops = await this.prisma.marker.findMany({
-      where: {
-        placeId,
-        createdById: uploaderId,
-        coverPhotoId: null,
-        coverImageId: null,
-        place: { source: 'user', createdById: uploaderId },
-      },
-      select: { id: true, tripId: true },
-    });
-    for (const stop of stops)
-      await this.coverIfNone(stop.id, photoId, uploaderId, stop.tripId);
   }
 
   /**

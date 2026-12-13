@@ -26,6 +26,7 @@ import { recomputePopularity } from '../places/popularity';
 import { SpotStateService } from '../places/spot-state.service';
 import { CommentsService } from '../social/comments.service';
 import { lockTrip, TripsService, userPlaceIds } from '../trips/trips.service';
+import { refreshStopCovers } from '../photos/stop-covers';
 import {
   describeTargets,
   type TargetInfo,
@@ -236,17 +237,18 @@ export class ModerationService {
         return;
       case 'photo':
         await this.prisma.$transaction(async (tx) => {
-          const { tripId } = await tx.photo.findUniqueOrThrow({
+          const { tripId, markerId } = await tx.photo.findUniqueOrThrow({
             where: { id: ref.targetId },
-            select: { tripId: true },
+            select: { tripId: true, markerId: true },
           });
           // Trip first, like every other photo write, so locks never cross.
           if (tripId) await lockTrip(tx, tripId);
-          // A hidden cover stops showing; the pin goes back to the place's image.
           await tx.photo.update({
             where: { id: ref.targetId },
             data: { hiddenAt: now },
           });
+          // A hidden cover passes to the stop's next best photo.
+          await refreshStopCovers(tx, [markerId]);
           // A hidden profile photo stops being the avatar (letter avatar again).
           await tx.user.updateMany({
             where: { avatarPhotoId: ref.targetId },
@@ -300,7 +302,7 @@ export class ModerationService {
       await this.prisma.$transaction(async (tx) => {
         const photo = await tx.photo.findUnique({
           where: { id: ref.targetId },
-          select: { tripId: true },
+          select: { tripId: true, markerId: true },
         });
         if (!photo) return;
         if (photo.tripId) await lockTrip(tx, photo.tripId);
@@ -308,6 +310,7 @@ export class ModerationService {
           where: { id: ref.targetId },
           data: { hiddenAt: null },
         });
+        await refreshStopCovers(tx, [photo.markerId]);
       });
     } else {
       return;

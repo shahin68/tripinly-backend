@@ -4,6 +4,7 @@ import { StorageService } from '../../common/storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
 import { thumbUrl } from '../photos/photo-keys';
 import { placeImageThumbUrl } from './place-image-keys';
+import { LISTED } from './spot-sql';
 
 /** A place's image: one of its photos (`trip`) or a Commons image. */
 export interface PlaceCover {
@@ -17,7 +18,7 @@ export const BEST_PHOTO_FIRST = Prisma.sql`q.likes DESC, q."createdAt" ASC, q.id
 
 /**
  * Which photos may represent a place, and its image: on its map pin and card,
- * and on the pin of a stop there without a picked cover. Its own service so
+ * and on the pin of a stop there without a cover of its own. Its own service so
  * trips can use it without the places module.
  */
 @Injectable()
@@ -74,66 +75,45 @@ export class PlaceCoversService {
   }
 
   /**
-   * Ids of the photos that may represent the place (see `representativePhotos`),
-   * so its gallery can show the liked public trip photos taken there too.
-   */
-  async representativePhotoIds(
-    userId: string,
-    placeId: string,
-  ): Promise<string[]> {
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT q.id FROM (${this.representativePhotos(userId, [placeId])}) q`;
-    return rows.map((row) => row.id);
-  }
-
-  /**
    * Ready photos that may represent one of [placeIds] (its cover, so its map
-   * pin, and the detail photos): the place's own photos, photos on stops
-   * there in public trips, and, for a custom spot on the map, the photos on
-   * its maker's own stops there in private trips too (everything on a shared
-   * spot is public, only the trip stays private). No likes needed (Shahin,
-   * 2026-11-29); the most liked first. Hidden content, hidden spots and
-   * suspended uploaders or trip owners are left out. A block with the viewer
-   * leaves out trip photos, never place photos (the pin names no one).
+   * pin, and its card): only the photos in its public album (Two worlds,
+   * 2026-12-13: nothing from a trip goes public, public trips included), while
+   * the place has one (`PUBLIC_ALBUM_PLACE`). No likes needed (Shahin,
+   * 2026-11-29); the most liked first. Hidden photos and suspended uploaders
+   * are left out. A block with the viewer leaves out the uploader's photos.
    * Columns: id, placeId, likes, createdAt.
    */
   representativePhotos(userId: string, placeIds: string[]): Prisma.Sql {
     const likes = Prisma.sql`(
       SELECT count(*)::int FROM likes l
       WHERE l."targetType" = 'photo' AND l."targetId" = ph.id AND l."userId" <> ph."uploaderId")`;
-    const ready = Prisma.sql`ph.status = 'ready' AND ph."hiddenAt" IS NULL
-      AND ${ownerActive(Prisma.sql`ph."uploaderId"`)}`;
     return Prisma.sql`
-      SELECT id, "placeId", likes, "createdAt" FROM (
-        SELECT ph.id, ph."placeId", ${likes} AS likes, ph."createdAt"
-        FROM photos ph
-        WHERE ph."placeId" = ANY(${placeIds}::uuid[]) AND ${ready}
-        UNION ALL
-        SELECT ph.id, m."placeId", ${likes} AS likes, ph."createdAt"
-        FROM photos ph
-        JOIN markers m ON m.id = ph."markerId"
-        JOIN trips t ON t.id = m."tripId"
-        WHERE m."placeId" = ANY(${placeIds}::uuid[]) AND ${ready}
-          AND m."hiddenAt" IS NULL AND t.visibility = 'public' AND t."hiddenAt" IS NULL
-          AND ${ownerActive(Prisma.sql`t."ownerId"`)}
-          AND ${notBlockedWith(userId, Prisma.sql`ph."uploaderId"`)}
-          AND ${notBlockedWith(userId, Prisma.sql`t."ownerId"`)}
-        UNION ALL
-        -- A spot its maker put on the map from a private trip: the photos on their stops there go public too.
-        SELECT ph.id, m."placeId", ${likes} AS likes, ph."createdAt"
-        FROM photos ph
-        JOIN markers m ON m.id = ph."markerId"
-        JOIN places sp ON sp.id = m."placeId"
-        JOIN trips t ON t.id = m."tripId"
-        WHERE m."placeId" = ANY(${placeIds}::uuid[]) AND ${ready}
-          AND m."hiddenAt" IS NULL AND t.visibility <> 'public' AND t."hiddenAt" IS NULL
-          AND sp.source = 'user' AND sp."mapState" IN ('spark', 'hot', 'public')
-          AND m."createdById" = sp."createdById"
-          AND ${notBlockedWith(userId, Prisma.sql`ph."uploaderId"`)}
-          AND ${notBlockedWith(userId, Prisma.sql`t."ownerId"`)}
-      ) photo
-      WHERE NOT EXISTS (SELECT 1 FROM places hp WHERE hp.id = photo."placeId" AND hp."mapState" = 'hidden')`;
+      SELECT ph.id, ph."placeId", ${likes} AS likes, ph."createdAt"
+      FROM photos ph
+      JOIN places p ON p.id = ph."placeId"
+      WHERE ph.kind = 'place' AND ph."placeId" = ANY(${placeIds}::uuid[])
+        AND ph.status = 'ready' AND ph."hiddenAt" IS NULL
+        AND ${ownerActive(Prisma.sql`ph."uploaderId"`)}
+        AND ${notBlockedWith(userId, Prisma.sql`ph."uploaderId"`)}
+        AND ${PUBLIC_ALBUM_PLACE}`;
   }
+}
+
+/**
+ * A place over `places p` that has a public album (Two worlds, 2026-12-13):
+ * an OSM place, or a spot on the public map (`LISTED`). A trip spot (not on
+ * the map) has none, and a hidden or deleted spot's album shows nowhere.
+ */
+export const PUBLIC_ALBUM_PLACE = LISTED;
+
+/** Whether the place has a public album (`PUBLIC_ALBUM_PLACE`). */
+export async function hasPublicAlbum(
+  db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  placeId: string,
+): Promise<boolean> {
+  const rows = await db.$queryRaw<unknown[]>`
+    SELECT 1 FROM places p WHERE p.id = ${placeId}::uuid AND ${PUBLIC_ALBUM_PLACE}`;
+  return rows.length > 0;
 }
 
 /** People's best photo is the cover over a Commons image only once it has a like. */

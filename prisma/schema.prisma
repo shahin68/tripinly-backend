@@ -612,8 +612,7 @@ model PlaceImage {
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
-  place   Place    @relation(fields: [placeId], references: [id], onDelete: Cascade)
-  coverOf Marker[]
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
 
   @@unique([placeId, commonsTitle])
   @@index([placeId, status, rank])
@@ -638,10 +637,9 @@ model Marker {
   position           Int
   createdById        String?                               @db.Uuid
   copiedFromMarkerId String?                               @db.Uuid
-  /// The cover the trip picked from the stop's photo grid: one of its photos or a popular photo of the place, which other trips may pick too. With no cover, the pin shows the place's image.
+  /// The stop's own best photo, kept by the server (refreshStopCovers): the trip owner's most liked, then members',
+  /// first uploaded on a tie (Two worlds, 2026-12-13). Nobody picks it. With none, the pin shows the place's image.
   coverPhotoId       String?                               @db.Uuid
-  /// Or the place's Commons image the trip picked as the cover.
-  coverImageId       String?                               @db.Uuid
   commentCount       Int                                   @default(0)
   hiddenAt           DateTime?
   createdAt          DateTime                              @default(now())
@@ -655,7 +653,6 @@ model Marker {
   copies        Marker[]       @relation("MarkerCopies")
   photos        Photo[]        @relation("MarkerPhotos")
   coverPhoto    Photo?         @relation("MarkerCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
-  coverImage    PlaceImage?    @relation(fields: [coverImageId], references: [id], onDelete: SetNull)
   comments      Comment[]
   notifications Notification[]
 
@@ -664,7 +661,6 @@ model Marker {
   @@index([placeId])
   @@index([createdById])
   @@index([coverPhotoId])
-  @@index([coverImageId])
   @@index([location], type: Gist)
   @@map("markers")
 }
@@ -770,15 +766,24 @@ enum PhotoStatus {
   failed
 }
 
+/// What a photo is (Two worlds, 2026-12-13): a trip photo in a stop's trip album, a place photo in a place's public
+/// album, or a profile photo. Every photo belongs to its uploader: a deleted stop, trip or place (or leaving a trip)
+/// only takes it off, and it waits in their profile's Photos tab, shown nowhere.
+enum PhotoKind {
+  trip
+  place
+  avatar
+}
+
 /// Storage keys derive from the id: photos/{id}/original, thumb.webp, display.webp.
-/// A trip photo (on a marker) or a place photo (on a place, no trip); exactly one of markerId and placeId is set.
 model Photo {
   id         String      @id @default(uuid()) @db.Uuid
+  kind       PhotoKind
+  /// A trip photo's stop; null once the stop, day or trip is gone, the uploader left the trip, or the owner removed it.
   markerId   String?     @db.Uuid
-  /// Denormalized from the marker for access checks and cleanup; null for place photos.
+  /// Denormalized from the marker for access checks; null for place and profile photos, and once off its trip.
   tripId     String?     @db.Uuid
-  /// Place photos only: stays until its uploader deletes it, or the (user-made) place goes.
-  /// A photo with neither a marker nor a place is a profile photo (`users.avatarPhotoId` once ready).
+  /// A place photo's place; null once the place is deleted.
   placeId    String?     @db.Uuid
   /// Restrict: account deletion removes a user's photos (and their files) first.
   uploaderId String      @db.Uuid
@@ -798,9 +803,9 @@ model Photo {
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
 
-  marker   Marker?  @relation("MarkerPhotos", fields: [markerId], references: [id], onDelete: Cascade)
-  trip     Trip?    @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  place    Place?   @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  marker   Marker?  @relation("MarkerPhotos", fields: [markerId], references: [id], onDelete: SetNull)
+  trip     Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  place    Place?   @relation(fields: [placeId], references: [id], onDelete: SetNull)
   uploader User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
   coverOf  Marker[] @relation("MarkerCover")
   avatarOf User?    @relation("UserAvatar")

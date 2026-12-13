@@ -76,14 +76,14 @@ All tables have `id uuid` (primary key) and `createdAt`; mutable tables also hav
 
 - day → trip_days, `tripId` (denormalized for access checks), place → places (`RESTRICT`: places with markers are never deleted)
 - `name`, `lat`, `lng`, `location geography(Point)` (generated), `time` (nullable `HH:mm`), `position` (0-based, contiguous per day)
-- `coverPhotoId` → photos (nullable, `SET NULL`): the picked cover, a photo in the stop's grid (this marker's, or a popular photo of the place, which several markers may pick); or `coverImageId` → place_images (nullable, `SET NULL`) for a picked Commons image. Neither set: the pin shows the place's image
+- `coverPhotoId` → photos (nullable, `SET NULL`): kept by the server, never picked (2026-12-13): the trip album's best ready, unhidden photo (owner's first, most liked, first uploaded; `refreshStopCovers`), refreshed on every upload, like, delete, hide, Remove and leave. Null: the pin shows the place's image. `coverImageId` was dropped (migration `20261213100000_photos_belong_to_people`)
 - `createdById` → users (nullable, `ON DELETE SET NULL`)
 - `copiedFromMarkerId` → markers (nullable, `SET NULL`)
 - `commentCount`, `hiddenAt` (no `likeCount`: a stop's likes are its place's, dropped 2026-10-17)
 
 **photos**
 
-- A trip photo has `markerId` → markers (`CASCADE`) and `tripId` (denormalized, `CASCADE`); a **place photo** has only `placeId` → places (`CASCADE`) and `position` 0; a **profile photo** has neither (`users.avatarPhotoId` points to it once ready). A check constraint allows exactly these three kinds. `uploaderId` → users (`RESTRICT`: account deletion removes the user's photos and their files first), `position` (gallery order; new photos go last, reorder renumbers)
+- **Photos belong to their uploader** (2026-12-13). `kind` (`PhotoKind`: `trip` | `place` | `avatar`). A trip photo (trip album) has `markerId` → markers and `tripId` (denormalized), a **place photo** (public album) `placeId` → places and `position` 0, a **profile photo** none of them (`users.avatarPhotoId` points to it once ready). All three links are `SET NULL`: deleting a stop, day, trip or place leaves the photo with its uploader, shown nowhere (their `GET /me/photos`). Check `photos_kind_check`: trip → no `placeId`; place → no `markerId`/`tripId`; avatar → none. Leaving or being removed from a trip sets the leaver's `markerId`/`tripId` to null (`takeOffTrip`). `uploaderId` → users (`RESTRICT`: account deletion removes the user's photos and their files first), `position` (unused, 0)
 - Storage keys derive from the id: `photos/{id}/original` (re-encoded without metadata once processed), `photos/{id}/thumb.webp` (256 px square), `photos/{id}/display.webp` (≤ 1600 px). Deleting the prefix `photos/{id}/` deletes every file.
 - `width`, `height` (upright, after EXIF rotation), `mimeType`, `bytes` (declared at upload)
 - `thumbCrop` (float, null until known): where sharp's attention crop cut the 256 px square thumb along the long side, 0 left or top, 0.5 middle, 1 right or bottom. Saved when the thumb is made; older photos and Commons images get it from a backfill job once per deploy (cut from the display copy again, thumbs untouched)

@@ -8,7 +8,7 @@ import type {
 import {
   coverPeople,
   MARKER_INCLUDE,
-  pickedCover,
+  stopCover,
   toMarkerDto,
 } from '../markers/markers.dto';
 import type {
@@ -121,7 +121,7 @@ const NO_VIEWER_STATE: TripViewerState = {
  * They are left out of the member list and shown as no creator on markers,
  * and their cover photos aren't shown. `likedIds`: the trip and markers the
  * viewer liked. `placeCovers`: the stops' places' images, for stops without a
- * picked cover.
+ * cover of their own.
  */
 export function toTripDto(
   trip: TripWithDetails,
@@ -188,14 +188,12 @@ export const TRIP_COVER_MARKER = {
     id: true,
     placeId: true,
     coverPhotoId: true,
-    coverImageId: true,
     coverPhoto: MARKER_INCLUDE.coverPhoto,
-    coverImage: MARKER_INCLUDE.coverImage,
     place: { select: { popularity: true, prominence: true } },
   },
 } satisfies Prisma.Trip$markersArgs;
 
-type CoverStop = Parameters<typeof pickedCover>[0] & {
+type CoverStop = Parameters<typeof stopCover>[0] & {
   placeId: string;
   place: { popularity: number; prominence: number };
 };
@@ -220,7 +218,7 @@ export function hottestFirst<T extends CoverStop>(stops: readonly T[]): T[] {
 
 /**
  * The places whose image the card may need: those of the hottest stops down to
- * the first one with a picked cover, which ends the search (`tripCover`).
+ * the first one with a cover of its own, which ends the search (`tripCover`).
  */
 export function coverCandidatePlaceIds(
   stops: readonly CoverStop[],
@@ -229,7 +227,7 @@ export function coverCandidatePlaceIds(
 ): string[] {
   const ids: string[] = [];
   for (const stop of hottestFirst(stops)) {
-    if (pickedCover(stop, signer, hiddenUserIds)) break;
+    if (stopCover(stop, signer, hiddenUserIds)) break;
     ids.push(stop.placeId);
   }
   return ids;
@@ -237,9 +235,9 @@ export function coverCandidatePlaceIds(
 
 /**
  * The trip card's image (Shahin, 2026-11-30): the pin image of the trip's
- * hottest stop that has one (`hottestFirst`), across the whole trip: its picked
- * cover, else its place's image (`placeCovers`, a photo or Commons). A picked
- * cover doesn't win over a hotter stop. With no stop image at all,
+ * hottest stop that has one (`hottestFirst`), across the whole trip: its own
+ * cover (its best trip photo), else its place's image (`placeCovers`, a public
+ * photo or Commons). A stop's own cover doesn't win over a hotter stop. With no stop image at all,
  * [firstPhoto] (`TRIP_FIRST_PHOTO`), else none (the app's map icon).
  */
 function tripCover(
@@ -251,7 +249,7 @@ function tripCover(
 ): { coverPhotoId: string | null; coverThumbUrl: string | null } {
   for (const stop of hottestFirst(stops)) {
     const cover =
-      pickedCover(stop, signer, hiddenUserIds) ?? placeCovers.get(stop.placeId);
+      stopCover(stop, signer, hiddenUserIds) ?? placeCovers.get(stop.placeId);
     if (cover) return { coverPhotoId: cover.id, coverThumbUrl: cover.thumbUrl };
   }
   if (firstPhoto && !hiddenUserIds.has(firstPhoto.uploaderId)) {
@@ -355,7 +353,7 @@ export async function toTripSummaries(
       rows.map((row) => row.id),
     ),
   ]);
-  // Only the places a card may still need: down to each trip's hottest stop with a picked cover.
+  // Only the places a card may still need: down to each trip's hottest stop with a cover of its own.
   const placeCovers = await covers.coversOf(
     userId,
     rows.flatMap((row) => coverCandidatePlaceIds(row.markers, signer, hidden)),

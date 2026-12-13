@@ -25,9 +25,9 @@ import {
   assertConfirmedIfShared,
   mayDeleteStop,
 } from '../markers/stop-deletion';
-import { PhotoJobsService } from '../photos/photos.queue';
 import { coverPeople } from '../markers/markers.dto';
 import { PlaceCoversService } from '../places/place-covers.service';
+import { takeOffTrip } from '../photos/stop-covers';
 import { releaseUserPlaces } from '../places/user-places';
 import { recomputePopularity } from '../places/popularity';
 import { likedAmong } from '../social/liked';
@@ -82,7 +82,6 @@ export class TripsService {
     private readonly blocks: BlocksService,
     private readonly events: EventEmitter2,
     private readonly storage: StorageService,
-    private readonly photoJobs: PhotoJobsService,
     private readonly config: ConfigService<Env, true>,
     private readonly covers: PlaceCoversService,
   ) {}
@@ -294,12 +293,10 @@ export class TripsService {
       select: { userId: true },
     });
     const removed = await this.prisma.$transaction(async (tx) => {
-      // The lock keeps uploads from starting while the photo list is read.
+      // The lock keeps uploads from starting meanwhile.
       await lockTrip(tx, tripId);
-      const photos = await tx.photo.findMany({
-        where: { tripId },
-        select: { id: true },
-      });
+      // Its photos stay with their uploaders, shown nowhere (Two worlds, 2026-12-13).
+      await takeOffTrip(tx, { tripId });
       const stops = await tx.marker.findMany({
         where: { tripId },
         select: { placeId: true },
@@ -308,14 +305,10 @@ export class TripsService {
       const { count } = await tx.trip.deleteMany({ where: { id: tripId } });
       if (count === 0) return null;
       await recomputePopularity(tx, placeIds);
-      return {
-        photoIds: photos.map((photo) => photo.id),
-        placeIds: stops.map((stop) => stop.placeId),
-      };
+      return { placeIds: stops.map((stop) => stop.placeId) };
     });
     if (!removed) return;
-    await this.photoJobs.deleteFiles(removed.photoIds);
-    await releaseUserPlaces(this.prisma, this.photoJobs, removed.placeIds);
+    await releaseUserPlaces(this.prisma, removed.placeIds);
     this.events.emit(
       DomainEvents.TRIP_DELETED,
       domainEvent(
@@ -436,7 +429,6 @@ export class TripsService {
       dayId,
       'edit_content',
     );
-    const photoIds: string[] = [];
     const stopPlaceIds: string[] = [];
     await this.prisma.$transaction(async (tx) => {
       await lockTrip(tx, trip.id);
@@ -459,11 +451,7 @@ export class TripsService {
         confirm,
       );
       stopPlaceIds.push(...stops.map((stop) => stop.placeId));
-      const photos = await tx.photo.findMany({
-        where: { marker: { dayId } },
-        select: { id: true },
-      });
-      photoIds.push(...photos.map((photo) => photo.id));
+      await takeOffTrip(tx, { marker: { dayId } });
       const placeIds = await userPlaceIds(tx, { dayId });
       await tx.tripDay.delete({ where: { id: dayId } });
       await recomputePopularity(tx, placeIds);
@@ -481,8 +469,7 @@ export class TripsService {
         },
       });
     });
-    await this.photoJobs.deleteFiles(photoIds);
-    await releaseUserPlaces(this.prisma, this.photoJobs, stopPlaceIds);
+    await releaseUserPlaces(this.prisma, stopPlaceIds);
     this.events.emit(
       DomainEvents.DAY_DELETED,
       domainEvent(DomainEvents.DAY_DELETED, userId, { dayId }, trip.id),

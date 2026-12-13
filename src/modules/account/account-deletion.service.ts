@@ -155,14 +155,19 @@ export class AccountDeletionService {
 
   /** Photos they uploaded anywhere, plus every photo in trips they own. */
   private async collectPhotoIds(userId: string): Promise<string[]> {
+    // Only their own: others' photos in their trips stay with their uploaders (Two worlds, 2026-12-13).
     const rows = await this.prisma.photo.findMany({
-      where: { OR: [{ uploaderId: userId }, { trip: { ownerId: userId } }] },
+      where: { uploaderId: userId },
       select: { id: true },
     });
     return rows.map((row) => row.id);
   }
 
-  /** Every trip they own, even with other editors (days, markers, photos, comments, likes go with it). */
+  /**
+   * Every trip they own, even with other editors (days, markers, comments,
+   * likes go with it). Others' photos in it stay with their uploaders, shown
+   * nowhere (Two worlds, 2026-12-13).
+   */
   private async deleteOwnedTrips(userId: string): Promise<void> {
     for (;;) {
       const trips = await this.prisma.trip.findMany({

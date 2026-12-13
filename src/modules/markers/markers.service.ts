@@ -25,6 +25,7 @@ import {
   SpotStateService,
 } from '../places/spot-state.service';
 import { SpotsService } from '../places/spots.service';
+import { refreshStopCovers, takeOffTrip } from '../photos/stop-covers';
 import { releaseUserPlaces } from '../places/user-places';
 import { recountLikes } from '../social/counters.service';
 import { TripAccessService } from '../trips/trip-access.service';
@@ -274,9 +275,7 @@ export class MarkersService {
     });
     const marker = result.updated;
     if (result.leftPlaceId)
-      await releaseUserPlaces(this.prisma, this.photoJobs, [
-        result.leftPlaceId,
-      ]);
+      await releaseUserPlaces(this.prisma, [result.leftPlaceId]);
 
     this.events.emit(
       DomainEvents.MARKER_UPDATED,
@@ -291,9 +290,9 @@ export class MarkersService {
   }
 
   /**
-   * Whoever added the stop, or the trip owner, deletes it with everything on
-   * it; with other people's photos, comments or likes on it only when
-   * `confirm` (B4, B5). Other editors get 403: they use removeMine.
+   * Whoever added the stop, or the trip owner, deletes it with its comments
+   * and likes; with other people's photos, comments or comment likes on it only when
+   * `confirm` (B4, B5). Its photos stay with their uploaders. Other editors get 403: they use removeMine.
    */
   async delete(
     userId: string,
@@ -322,7 +321,7 @@ export class MarkersService {
   /**
    * Takes the caller's own photos and likes off a stop and turns their
    * comments into grey lines; the stop and everyone else's content stay (B4). Anyone who can see the stop may do it.
-   * A cover among their photos passes to the next ready, visible photo.
+   * A cover among their photos passes to the stop's next best photo (`refreshStopCovers`).
    */
   async removeMine(userId: string, markerId: string): Promise<void> {
     const { trip } = await this.access.assertForMarker(
@@ -334,7 +333,7 @@ export class MarkersService {
       await lockTrip(tx, trip.id);
       const marker = await tx.marker.findUnique({
         where: { id: markerId },
-        select: { placeId: true, coverPhotoId: true },
+        select: { placeId: true },
       });
       if (!marker) throw AppException.notFound();
       const photos = await tx.photo.findMany({
@@ -390,11 +389,12 @@ export class MarkersService {
         data: { commentCount: otherComments.length },
       });
 
-      // Their photo as the cover goes with it: the pin goes back to the place's image.
-      const coverPhotoId =
-        marker.coverPhotoId && photoIds.includes(marker.coverPhotoId)
-          ? null
-          : marker.coverPhotoId;
+      // Their photo as the cover passes to the stop's next best photo.
+      await refreshStopCovers(tx, [markerId]);
+      const { coverPhotoId } = await tx.marker.findUniqueOrThrow({
+        where: { id: markerId },
+        select: { coverPhotoId: true },
+      });
       return {
         photoIds,
         commentIds,
@@ -480,10 +480,8 @@ export class MarkersService {
       await lockTrip(tx, trip.id);
       const marker = await tx.marker.findUnique({ where: { id: markerId } });
       if (!marker) return null;
-      const photos = await tx.photo.findMany({
-        where: { markerId },
-        select: { id: true },
-      });
+      // Its photos stay with their uploaders, shown nowhere (Two worlds, 2026-12-13).
+      await takeOffTrip(tx, { markerId });
       await tx.marker.delete({ where: { id: markerId } });
       await recomputePopularity(tx, [marker.placeId]);
       await tx.marker.updateMany({
@@ -491,15 +489,10 @@ export class MarkersService {
         data: { position: { decrement: 1 } },
       });
       await touchTrip(tx, trip.id);
-      return {
-        dayId: marker.dayId,
-        placeId: marker.placeId,
-        photoIds: photos.map((p) => p.id),
-      };
+      return { dayId: marker.dayId, placeId: marker.placeId };
     });
     if (!result) return false;
-    await this.photoJobs.deleteFiles(result.photoIds);
-    await releaseUserPlaces(this.prisma, this.photoJobs, [result.placeId]);
+    await releaseUserPlaces(this.prisma, [result.placeId]);
     this.events.emit(
       DomainEvents.MARKER_DELETED,
       domainEvent(
@@ -547,10 +540,7 @@ export class MarkersService {
       }
       const markerIds = deleted.map((m) => m.id);
       await assertConfirmedIfShared(tx, markerIds, userId, confirm);
-      const photos = await tx.photo.findMany({
-        where: { markerId: { in: markerIds } },
-        select: { id: true },
-      });
+      await takeOffTrip(tx, { markerId: { in: markerIds } });
       await tx.marker.deleteMany({ where: { id: { in: markerIds } } });
       await recomputePopularity(
         tx,
@@ -568,12 +558,10 @@ export class MarkersService {
       return {
         markerIds,
         placeIds: deleted.map((m) => m.placeId),
-        photoIds: photos.map((p) => p.id),
       };
     });
     if (!result) return;
-    await this.photoJobs.deleteFiles(result.photoIds);
-    await releaseUserPlaces(this.prisma, this.photoJobs, result.placeIds);
+    await releaseUserPlaces(this.prisma, result.placeIds);
     for (const markerId of result.markerIds) {
       this.events.emit(
         DomainEvents.MARKER_DELETED,

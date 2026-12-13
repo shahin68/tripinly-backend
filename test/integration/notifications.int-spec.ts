@@ -820,6 +820,7 @@ describe('Notifications (integration)', () => {
     it('gathers likes on a photo in a place gallery too', async () => {
       const photo = await prisma.photo.create({
         data: {
+          kind: 'place',
           uploaderId: owner.userId,
           placeId,
           status: 'ready',

@@ -22,7 +22,6 @@ import {
 } from 'class-validator';
 import type { PlaceCategory, Prisma } from '../../generated/prisma/client';
 import { thumbUrl, type UrlSigner } from '../photos/photo-keys';
-import { placeImageThumbUrl } from '../places/place-image-keys';
 import type { PlaceCover } from '../places/place-covers.service';
 import { PUBLIC_STOP_WHERE } from '../places/popularity';
 import {
@@ -399,7 +398,7 @@ export class MarkerDto {
 
   @ApiProperty({
     description:
-      "The custom spot's own photos (its maker's, once it is public); they stay with the spot when a stop at it is deleted. 0 for OSM places",
+      "Photos in the custom spot's public album (anyone's, added from the spot on the map). 0 for OSM places",
   })
   spotPhotoCount: number;
 
@@ -425,19 +424,10 @@ export const MARKER_INCLUDE = {
   coverPhoto: {
     select: {
       uploaderId: true,
-      markerId: true,
-      placeId: true,
       hiddenAt: true,
       uploader: { select: { status: true } },
-      marker: {
-        select: {
-          hiddenAt: true,
-          trip: { select: { ownerId: true, visibility: true, hiddenAt: true } },
-        },
-      },
     },
   },
-  coverImage: { select: { status: true } },
   // Its kind, and whether the place is public, for canMarkHot (see PlaceMatchingService.isLikeable).
   place: {
     select: {
@@ -466,68 +456,48 @@ export type MarkerWithCreator = Prisma.MarkerGetPayload<{
   include: typeof MARKER_INCLUDE;
 }>;
 
-/** What a stop's picked cover needs, also for the trip's card. */
+/** What a stop's cover needs, also for the trip's card. */
 type CoverFields = Pick<
   MarkerWithCreator,
-  'id' | 'coverPhotoId' | 'coverImageId' | 'coverPhoto' | 'coverImage'
+  'id' | 'coverPhotoId' | 'coverPhoto'
 >;
 
-/** The people whose block with the viewer hides the stop's picked cover: its uploader and, from another trip, that trip's owner. */
+/** The person whose block with the viewer hides the stop's cover: its uploader. */
 export function coverPeople(marker: Pick<CoverFields, 'coverPhoto'>): string[] {
-  const photo = marker.coverPhoto;
-  if (!photo) return [];
-  const owner = photo.marker?.trip.ownerId;
-  return owner ? [photo.uploaderId, owner] : [photo.uploaderId];
+  return marker.coverPhoto ? [marker.coverPhoto.uploaderId] : [];
 }
 
 /**
- * The cover the trip picked, while it may still show: a picked photo of
- * another trip only while that trip and stop are public and unhidden (a
- * private trip's photos never leave it), never a hidden photo, one by an
- * inactive account or across a block (`hiddenUserIds`, see `coverPeople`).
+ * The stop's own cover (Two worlds, 2026-12-13): its best trip photo, kept by
+ * the server (`refreshStopCovers`), while it may show: not hidden, by an
+ * active account, and not across a block (`hiddenUserIds`, see
+ * `coverPeople`). Otherwise the pin shows the place's image.
  */
-export function pickedCover(
+export function stopCover(
   marker: CoverFields,
   signer: UrlSigner,
   hiddenUserIds: ReadonlySet<string>,
 ): { id: string; thumbUrl: string | null } | null {
   const photo = marker.coverPhoto;
-  if (marker.coverPhotoId && photo) {
-    const other = photo.marker;
-    const shown =
-      photo.markerId === marker.id ||
-      photo.placeId !== null ||
-      (other !== null &&
-        other.hiddenAt === null &&
-        other.trip.visibility === 'public' &&
-        other.trip.hiddenAt === null);
-    const visible =
-      shown &&
-      photo.hiddenAt === null &&
-      photo.uploader.status === 'active' &&
-      !coverPeople(marker).some((id) => hiddenUserIds.has(id));
-    return visible
-      ? {
-          id: marker.coverPhotoId,
-          thumbUrl: thumbUrl(signer, marker.coverPhotoId),
-        }
-      : null;
-  }
-  if (marker.coverImageId && marker.coverImage?.status === 'ready') {
-    return {
-      id: marker.coverImageId,
-      thumbUrl: placeImageThumbUrl(signer, marker.coverImageId),
-    };
-  }
-  return null;
+  if (!marker.coverPhotoId || !photo) return null;
+  const visible =
+    photo.hiddenAt === null &&
+    photo.uploader.status === 'active' &&
+    !hiddenUserIds.has(photo.uploaderId);
+  return visible
+    ? {
+        id: marker.coverPhotoId,
+        thumbUrl: thumbUrl(signer, marker.coverPhotoId),
+      }
+    : null;
 }
 
 /**
  * `hiddenUserIds`: people with a block with the viewer. They show as no
- * creator, and their cover isn't shown (see `pickedCover`). `likedIds`:
+ * creator, and their cover isn't shown (see `stopCover`). `likedIds`:
  * targets the viewer liked (see `likedAmong`), here places. `placeCovers`:
  * the places' images for this viewer (`PlacesService.coversOf`), shown by a
- * stop without a picked cover; left out in live events, which reach many
+ * stop without a cover of its own; left out in live events, which reach many
  * viewers. `viewerId`: who reads it (null in live events): the spot's maker
  * gets no flame button and sees its hidden mark.
  */
@@ -549,7 +519,7 @@ export function toMarkerDto(
   const creatorHidden =
     marker.createdById !== null && hiddenUserIds.has(marker.createdById);
   const cover =
-    pickedCover(marker, signer, hiddenUserIds) ??
+    stopCover(marker, signer, hiddenUserIds) ??
     placeCovers.get(marker.placeId) ??
     null;
   return {

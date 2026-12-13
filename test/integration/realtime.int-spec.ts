@@ -202,18 +202,15 @@ describe('Realtime (integration)', () => {
       );
       expect(ready.data.photo.id).toBe(photoId);
       expect(socket.events('photo.processing')).toHaveLength(1);
-      // The stop's first photo becomes its cover by itself, live; picking
-      // another says so live too.
+      // The stop's first photo becomes its cover by itself, live; a like
+      // that makes another the best says so live too.
       const first = await socket.waitFor<{ markerId: string; photoId: string }>(
         'marker.cover_changed',
       );
       expect(first.data).toEqual({ markerId, photoId });
       const second = await readyPhoto(app, owner, markerId);
       expect(socket.events('marker.cover_changed')).toHaveLength(1);
-      await as(owner)
-        .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId: second })
-        .expect(200);
+      await as(owner).put(`/v1/likes/photo/${second}`).expect(200);
       const picked = await socket.waitFor<{
         markerId: string;
         photoId: string;

@@ -14,7 +14,6 @@ import {
   type PlaceMapState,
   type ReportReason,
 } from '../../generated/prisma/client';
-import { PhotoJobsService } from '../photos/photos.queue';
 import { normalizePlaceName } from './normalize-name';
 import { IN_VIEW_CACHE_VERSION_KEY } from './places-cache';
 import { recomputePopularity } from './popularity';
@@ -88,7 +87,6 @@ export class SpotStateService {
     private readonly config: ConfigService<Env, true>,
     @Inject(REDIS) private readonly redis: Redis,
     private readonly events: EventEmitter2,
-    private readonly photoJobs: PhotoJobsService,
     private readonly storage: StorageService,
   ) {}
 
@@ -218,13 +216,7 @@ export class SpotStateService {
         wentPublicAt: now,
       },
     });
-    // Its maker's photos on their stops there become the spot's own (Shahin, 2026-11-30): they go public with it and
-    // stay with it when a stop goes; new ones on those stops go to the spot at once (PhotosService.requestUpload).
-    await tx.$executeRaw`
-      UPDATE photos ph SET "placeId" = m."placeId", "markerId" = NULL, "tripId" = NULL, position = 0
-      FROM markers m
-      WHERE ph."markerId" = m.id AND m."placeId" = ${row.id}::uuid
-        AND m."createdById" = ${userId}::uuid AND ph."uploaderId" = ${userId}::uuid`;
+    // Trip album photos stay in their trips; the spot's public album starts with what was added to it (Two worlds, 2026-12-13).
     await recomputePopularity(tx, [row.id]);
     return {
       kind: 'published',
@@ -515,7 +507,8 @@ export class SpotStateService {
    * description. Every stop still on it stays in its trip: they all move to
    * one private copy (name, kind, point, brand) with no maker and
    * `spotDeletedAt` set, so nobody can edit it or put it on the map again
-   * (Shahin, 2026-11-30); their stop photos stay with the stop.
+   * (Shahin, 2026-11-30); their stop photos stay with the stop, and its
+   * public photos stay with their uploaders, shown nowhere (Two worlds).
    * Used by account deletion and by DELETE /places/{id}.
    */
   async deleteSpot(userId: string, placeId: string): Promise<void> {
@@ -573,21 +566,12 @@ export class SpotStateService {
           where: { id: { in: markerIds } },
           data: { placeId: copy.id },
         });
-        // Stop photos leave the spot's public gallery and stay with their stop.
-        await tx.photo.updateMany({
-          where: { markerId: { in: markerIds }, placeId },
-          data: { placeId: null },
-        });
       }
-      const photos = await tx.photo.findMany({
-        where: { placeId },
-        select: { id: true },
-      });
-      // Its gallery photos cascade; the likes trigger removes flames on it and its photos.
+      // Its public photos lose the place and wait with their uploaders, shown nowhere (Two worlds, 2026-12-13);
+      // the likes trigger removes the flames on it.
       await tx.place.delete({ where: { id: placeId } });
       await recomputePopularity(tx, copies);
       return {
-        photoIds: photos.map((photo) => photo.id),
         markerIds,
         change: {
           placeId,
@@ -599,7 +583,6 @@ export class SpotStateService {
       };
     });
     if (!done) return;
-    await this.photoJobs.deleteFiles(done.photoIds);
     // The pin leaves every map; trip members see their stop as a plain stop.
     await this.announce(userId, [done.change]);
     const markers = await this.prisma.marker.findMany({

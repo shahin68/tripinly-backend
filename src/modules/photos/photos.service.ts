@@ -11,21 +11,24 @@ import {
   UPLOAD_URL_TTL_SECONDS,
 } from '../../common/storage/storage.service';
 import {
-  coverPeople,
-  MARKER_INCLUDE,
-  type MarkerDto,
-  toMarkerDto,
-} from '../markers/markers.dto';
+  decodeCursor,
+  DEFAULT_PAGE_SIZE,
+  toPage,
+} from '../../common/pagination/pagination';
 import { BlocksService } from '../moderation/blocks.service';
 import { PlaceMatchingService } from '../places/place-matching.service';
 import { placeImageCredit } from '../places/commons-metadata';
 import { placeImageKeys } from '../places/place-image-keys';
-import { PlaceCoversService } from '../places/place-covers.service';
+import {
+  hasPublicAlbum,
+  PUBLIC_ALBUM_PLACE,
+} from '../places/place-covers.service';
 import { COMMONS_ORDER } from '../places/places.service';
 import { likedAmong } from '../social/liked';
+import { normalizeUsername } from '../users/username';
 import { TripAccessService } from '../trips/trip-access.service';
 import { lockTrip } from '../trips/trips.service';
-import type { PhotoStatus } from '../../generated/prisma/client';
+import { Prisma, type PhotoStatus } from '../../generated/prisma/client';
 import { photoKeys } from './photo-keys';
 import {
   MAX_PHOTO_BYTES,
@@ -36,11 +39,27 @@ import {
   type PhotoDto,
   type PhotoMimeType,
   type PhotoWithUploader,
+  type ProfilePhotoDto,
+  type ProfilePhotoPageDto,
+  type StopPhotosDto,
   toPhotoDto,
   type UploadUrlRequestDto,
   type UploadUrlResponseDto,
 } from './photos.dto';
 import { PhotoJobsService } from './photos.queue';
+import { announceCovers, refreshStopCovers, takeOffTrip } from './stop-covers';
+
+/** A row of a profile's Photos tab: where the photo shows now (`shownKind` null: nowhere). */
+interface ProfilePhotoRow {
+  id: string;
+  createdAt: Date;
+  shownKind: 'stop' | 'place' | null;
+  tripId: string | null;
+  dayId: string | null;
+  markerId: string | null;
+  placeId: string | null;
+  name: string | null;
+}
 
 /** The parts of a photo that say where it belongs. */
 type PhotoRef = {
@@ -67,7 +86,6 @@ export class PhotosService {
     private readonly storage: StorageService,
     private readonly jobs: PhotoJobsService,
     private readonly places: PlaceMatchingService,
-    private readonly covers: PlaceCoversService,
     private readonly config: ConfigService<Env, true>,
     private readonly events: EventEmitter2,
   ) {}
@@ -87,19 +105,9 @@ export class PhotosService {
 
     const photo = await this.prisma.$transaction(async (tx) => {
       await lockTrip(tx, trip.id);
-      // My photo on my stop at my spot once it was put on the map (new, hot, or off it after its days) belongs to the
-      // spot, not the stop: everything on a shared spot is public, and it stays with the spot when the stop goes; only
-      // Delete spot or I remove it (Shahin, 2026-11-30). Locked so the spot can't go mid-upload.
-      const [spot] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT p.id FROM markers m JOIN places p ON p.id = m."placeId"
-        WHERE m.id = ${markerId}::uuid AND m."createdById" = ${userId}::uuid
-          AND p.source = 'user' AND p."createdById" = ${userId}::uuid
-          AND p."mapState" IN ('spark', 'hot', 'public')
-        FOR UPDATE OF p`;
+      // Always the stop's trip album: nothing added in a trip goes public (Two worlds, 2026-12-13).
       const count = await tx.photo.count({
-        where: spot
-          ? { placeId: spot.id, uploaderId: userId, status: { not: 'failed' } }
-          : { markerId, status: { not: 'failed' } },
+        where: { markerId, status: { not: 'failed' } },
       });
       if (count >= MAX_PHOTOS_PER_MARKER) {
         throw new AppException(
@@ -110,24 +118,13 @@ export class PhotosService {
           },
         );
       }
-      if (spot) {
-        return tx.photo.create({
-          data: {
-            placeId: spot.id,
-            uploaderId: userId,
-            mimeType: input.mimeType,
-            bytes: input.bytes,
-            position: 0,
-          },
-          include: PHOTO_INCLUDE,
-        });
-      }
       const last = await tx.photo.aggregate({
         where: { markerId },
         _max: { position: true },
       });
       return tx.photo.create({
         data: {
+          kind: 'trip',
           markerId,
           tripId: trip.id,
           uploaderId: userId,
@@ -149,6 +146,9 @@ export class PhotosService {
   ): Promise<UploadUrlResponseDto> {
     this.storage.assertEnabled();
     await this.places.assertVisible(this.prisma, userId, placeId);
+    // A trip spot (not on the map) has no public album: its photos go in trip albums (Two worlds, 2026-12-13).
+    if (!(await hasPublicAlbum(this.prisma, placeId)))
+      throw AppException.forbidden();
     assertUploadable(input);
     const max = this.config.get('APP_PLACE_PHOTO_DAILY_LIMIT', { infer: true });
 
@@ -162,7 +162,7 @@ export class PhotosService {
       const today = await tx.photo.count({
         where: {
           uploaderId: userId,
-          placeId: { not: null },
+          kind: 'place',
           status: { not: 'failed' },
           createdAt: { gt: new Date(Date.now() - DAY_MS) },
         },
@@ -176,6 +176,7 @@ export class PhotosService {
       }
       return tx.photo.create({
         data: {
+          kind: 'place',
           placeId,
           uploaderId: userId,
           mimeType: input.mimeType,
@@ -200,6 +201,7 @@ export class PhotosService {
     assertUploadable(input);
     const photo = await this.prisma.photo.create({
       data: {
+        kind: 'avatar',
         uploaderId: userId,
         mimeType: input.mimeType,
         bytes: input.bytes,
@@ -296,16 +298,14 @@ export class PhotosService {
   }
 
   /**
-   * A stop's photo grid. First the members' uploads still processing or
-   * failed, newest first. Then the stop's photos and the place's popular
-   * photos (see `placeItems`) ranked by likes, on a tie the stop's own photos
-   * first, then the newest; then the place's Commons images, ranked the same
-   * way: people's photos always come first, as in a place's gallery (Shahin,
-   * 2026-11-14). A private trip's photos stay in it: other trips only get
-   * public trips' photos.
+   * A stop's Photos sheet (Two worlds, 2026-12-13): its trip album and its
+   * place's public album, never mixed. The trip album: members' uploads still
+   * processing or failed first (newest first), then the trip owner's photos,
+   * then members', each most liked, then first uploaded. The public album:
+   * see `placeItems`, empty for a place without one (`hasPublicAlbum`).
    */
-  async gallery(userId: string, markerId: string): Promise<PhotoDto[]> {
-    const { role } = await this.access.assertForMarker(
+  async gallery(userId: string, markerId: string): Promise<StopPhotosDto> {
+    const { role, trip } = await this.access.assertForMarker(
       userId,
       markerId,
       'view',
@@ -314,77 +314,51 @@ export class PhotosService {
       where: { id: markerId },
       select: { placeId: true },
     });
-    const [own, place] = await Promise.all([
+    const [own, place, publicAlbumExists] = await Promise.all([
       this.prisma.photo.findMany({
         where: {
           markerId,
           status: role ? { in: ['processing', 'ready', 'failed'] } : 'ready',
           OR: [{ hiddenAt: null }, { uploaderId: userId }],
         },
+        orderBy: [{ likeCount: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
         include: PHOTO_INCLUDE,
       }),
-      // My uploads on my stop at my spot on the map are the spot's photos (requestUpload): pending ones show here too.
-      this.placeItems(userId, placeId, { ownUploads: Boolean(role) }),
+      this.placeItems(userId, placeId, { ownUploads: false }),
+      hasPublicAlbum(this.prisma, placeId),
     ]);
     const hidden = await this.blocks.blockedAmong(
       userId,
       own.map((photo) => photo.uploaderId),
     );
     const visible = own.filter((photo) => !hidden.has(photo.uploaderId));
-    const ownIds = new Set(visible.map((photo) => photo.id));
-    const pending = [
-      ...visible
-        .filter((photo) => photo.status !== 'ready')
-        .map((photo) => toPhotoDto(photo, this.storage, hidden)),
-      ...place.photos.filter((dto) => dto.status !== 'ready'),
-    ].sort(
-      (a, b) =>
-        b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
-    );
-    const stop = visible
-      .filter((photo) => photo.status === 'ready')
-      .map((photo) => ({
-        dto: toPhotoDto(photo, this.storage, hidden),
-        ofStop: true,
-      }));
-    const others = place.photos
-      .filter((dto) => dto.status === 'ready' && !ownIds.has(dto.id))
-      .map((dto) => ({ dto, ofStop: false }));
-    const commons = place.commons.map((dto) => ({ dto, ofStop: false }));
-    const ranked = [...stop, ...others, ...commons]
+    const pending = visible
+      .filter((photo) => photo.status !== 'ready')
       .sort(
         (a, b) =>
-          Number(a.dto.source === 'commons') -
-            Number(b.dto.source === 'commons') ||
-          b.dto.likeCount - a.dto.likeCount ||
-          Number(b.ofStop) - Number(a.ofStop) ||
-          b.dto.createdAt.localeCompare(a.dto.createdAt) ||
-          a.dto.id.localeCompare(b.dto.id),
-      )
-      .map((item) => item.dto);
-    const grid = [...pending, ...ranked];
-    const liked = await likedAmong(
-      this.prisma,
-      userId,
-      {
-        type: 'photo',
-        ids: grid.filter((dto) => dto.source === 'user').map((dto) => dto.id),
-      },
-      {
-        type: 'place_image',
-        ids: grid
-          .filter((dto) => dto.source === 'commons')
-          .map((dto) => dto.id),
-      },
-    );
-    return grid.map((dto) => withLiked(dto, liked));
+          b.createdAt.getTime() - a.createdAt.getTime() ||
+          a.id.localeCompare(b.id),
+      );
+    // Already most liked, then first uploaded: the owner's photos go first, keeping that order.
+    const ready = visible.filter((photo) => photo.status === 'ready');
+    const album = [
+      ...pending,
+      ...ready.filter((photo) => photo.uploaderId === trip.ownerId),
+      ...ready.filter((photo) => photo.uploaderId !== trip.ownerId),
+    ].map((photo) => toPhotoDto(photo, this.storage, hidden));
+    const publicAlbum = [...place.photos, ...place.commons];
+    const liked = await this.likedOf(userId, [...album, ...publicAlbum]);
+    return {
+      trip: album.map((dto) => withLiked(dto, liked)),
+      public: publicAlbum.map((dto) => withLiked(dto, liked)),
+      hasPublicAlbum: publicAlbumExists,
+    };
   }
 
   /**
-   * A place's photos (at most MAX_PLACE_GALLERY). First people's photos, most
-   * liked first, then newest (see `placeItems`), then the place's Commons
-   * images, most liked first. The uploader also sees their own place photos
-   * still processing or failed.
+   * A place's public album (at most MAX_PLACE_GALLERY): people's public
+   * photos (see `placeItems`), then its Commons images, most liked first. The
+   * uploader also sees their own place photos still processing or failed.
    */
   async placeGallery(userId: string, placeId: string): Promise<PhotoDto[]> {
     await this.places.assertVisible(this.prisma, userId, placeId);
@@ -395,62 +369,72 @@ export class PhotosService {
       ...photos,
       ...commons.slice(0, MAX_PLACE_GALLERY - photos.length),
     ];
-    const liked = await likedAmong(
-      this.prisma,
-      userId,
-      { type: 'photo', ids: photos.map((dto) => dto.id) },
-      { type: 'place_image', ids: commons.map((dto) => dto.id) },
-    );
+    const liked = await this.likedOf(userId, gallery);
     return gallery.map((dto) => withLiked(dto, liked));
   }
 
+  /** Which of these photos and Commons images the viewer liked. */
+  private likedOf(userId: string, dtos: PhotoDto[]): Promise<Set<string>> {
+    return likedAmong(
+      this.prisma,
+      userId,
+      {
+        type: 'photo',
+        ids: dtos.filter((dto) => dto.source === 'user').map((dto) => dto.id),
+      },
+      {
+        type: 'place_image',
+        ids: dtos
+          .filter((dto) => dto.source === 'commons')
+          .map((dto) => dto.id),
+      },
+    );
+  }
+
   /**
-   * A place's people's photos (at most MAX_PLACE_GALLERY, most liked first,
-   * then newest): the photos added to the place, and the public trip photos
-   * taken there that may represent it (no likes needed, see
-   * PlaceCoversService.representativePhotos); with `ownUploads`, the viewer's
-   * own place photos still processing or failed too. And its ready Commons
-   * images, most liked first. Trip photos and Commons images are their own
-   * rows, never copies. Blocks don't hide place photos (C7), only who
-   * uploaded them. likedByMe is left false.
+   * A place's public album (Two worlds, 2026-12-13), when it has one
+   * (`hasPublicAlbum`): the photos added to the place, most liked, then first
+   * uploaded (at most MAX_PLACE_GALLERY); with `ownUploads`, the viewer's own
+   * still processing or failed too. Trip photos never show here. And its
+   * ready Commons images, most liked first. Blocks don't hide place photos
+   * (C7), only who uploaded them. likedByMe is left false.
    */
   private async placeItems(
     userId: string,
     placeId: string,
     { ownUploads }: { ownUploads: boolean },
   ): Promise<{ photos: PhotoDto[]; commons: PhotoDto[] }> {
-    const representative = await this.covers.representativePhotoIds(
-      userId,
-      placeId,
-    );
+    if (!(await hasPublicAlbum(this.prisma, placeId))) {
+      return { photos: [], commons: [] };
+    }
     const [photos, images] = await Promise.all([
       this.prisma.photo.findMany({
         where: {
+          kind: 'place',
+          placeId,
           OR: [
             {
-              placeId,
-              OR: [
-                { status: 'ready', hiddenAt: null },
-                ...(ownUploads
-                  ? [
-                      {
-                        uploaderId: userId,
-                        status: {
-                          in: [
-                            'processing',
-                            'ready',
-                            'failed',
-                          ] as PhotoStatus[],
-                        },
-                      },
-                    ]
-                  : []),
-              ],
+              status: 'ready',
+              hiddenAt: null,
+              // A block either way hides their photos for the viewer (Two worlds, 2026-12-13).
+              uploader: {
+                status: 'active',
+                ...BlocksService.notBlockedWith(userId),
+              },
             },
-            { id: { in: representative } },
+            ...(ownUploads
+              ? [
+                  {
+                    uploaderId: userId,
+                    status: {
+                      in: ['processing', 'ready', 'failed'] as PhotoStatus[],
+                    },
+                  },
+                ]
+              : []),
           ],
         },
-        orderBy: [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+        orderBy: [{ likeCount: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
         take: MAX_PLACE_GALLERY,
         include: PHOTO_INCLUDE,
       }),
@@ -460,12 +444,8 @@ export class PhotosService {
         take: MAX_PLACE_GALLERY,
       }),
     ]);
-    const hidden = await this.blocks.blockedAmong(
-      userId,
-      photos.map((photo) => photo.uploaderId),
-    );
     return {
-      photos: photos.map((photo) => toPhotoDto(photo, this.storage, hidden)),
+      photos: photos.map((photo) => toPhotoDto(photo, this.storage)),
       commons: images.map((image): PhotoDto => {
         const keys = placeImageKeys(image.id);
         return {
@@ -491,77 +471,173 @@ export class PhotosService {
   }
 
   /**
-   * Picks the stop's cover, shown on its pin: any ready photo or Commons
-   * image in its photo grid (see `gallery`).
+   * My photos, newest first (Profile, Photos): wherever they show, and those
+   * that show nowhere (`shownIn` null), which wait here for me to delete.
    */
-  async setCover(
+  async myPhotos(
     userId: string,
-    markerId: string,
-    photoId: string,
-  ): Promise<MarkerDto> {
-    const { trip } = await this.access.assertForMarker(
-      userId,
-      markerId,
-      'edit_content',
-    );
-    const picked = (await this.gallery(userId, markerId)).find(
-      (dto) => dto.id === photoId,
-    );
-    if (!picked) throw AppException.validation({ photoId: ['notFound'] });
-    if (picked.status !== 'ready')
-      throw AppException.validation({ photoId: ['notReady'] });
-
-    const commons = picked.source === 'commons';
-    const marker = await this.prisma.marker.update({
-      where: { id: markerId },
-      data: {
-        coverPhotoId: commons ? null : photoId,
-        coverImageId: commons ? photoId : null,
-      },
-      include: MARKER_INCLUDE,
-    });
-    this.events.emit(
-      DomainEvents.MARKER_COVER_CHANGED,
-      domainEvent(
-        DomainEvents.MARKER_COVER_CHANGED,
-        userId,
-        { markerId, photoId },
-        trip.id,
-      ),
-    );
-    const [hidden, liked] = await Promise.all([
-      this.blocks.blockedAmong(
-        userId,
-        [marker.createdById, ...coverPeople(marker)].filter(
-          (id): id is string => !!id,
-        ),
-      ),
-      likedAmong(this.prisma, userId, {
-        type: 'place',
-        ids: [marker.placeId],
-      }),
-    ]);
-    return toMarkerDto(marker, this.storage, hidden, liked, undefined, userId);
+    cursor: string | undefined,
+    limit = DEFAULT_PAGE_SIZE,
+  ): Promise<ProfilePhotoPageDto> {
+    return this.profilePhotos(userId, userId, cursor, limit, false);
   }
 
   /**
-   * Trip photos: the uploader, the trip owner or an editor. Place photos: only the uploader (B2).
-   * Files are deleted by the worker after the commit.
+   * Someone's photos on the public map, newest first (their profile's Photos):
+   * their place photos on places with a public album. Unknown, suspended or
+   * blocked either way: 404, as for their spots.
+   */
+  async userPhotos(
+    viewerId: string,
+    username: string,
+    cursor: string | undefined,
+    limit = DEFAULT_PAGE_SIZE,
+  ): Promise<ProfilePhotoPageDto> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        username: normalizeUsername(username),
+        status: 'active',
+        onboardedAt: { not: null },
+        ...BlocksService.notBlockedWith(viewerId),
+      },
+      select: { id: true },
+    });
+    if (!user) throw AppException.notFound();
+    return this.profilePhotos(viewerId, user.id, cursor, limit, true);
+  }
+
+  private async profilePhotos(
+    viewerId: string,
+    ownerId: string,
+    cursor: string | undefined,
+    limit: number,
+    publicOnly: boolean,
+  ): Promise<ProfilePhotoPageDto> {
+    const after = cursor ? decodeCursor(cursor) : null;
+    const rows = await this.prisma.$queryRaw<ProfilePhotoRow[]>`
+      SELECT ph.id, ph."createdAt",
+        CASE
+          WHEN ph."markerId" IS NOT NULL THEN 'stop'
+          WHEN ph."placeId" IS NOT NULL AND ${PUBLIC_ALBUM_PLACE} THEN 'place'
+        END AS "shownKind",
+        m."tripId", m."dayId", ph."markerId", coalesce(m."placeId", ph."placeId") AS "placeId",
+        coalesce(m.name, p.name) AS name
+      FROM photos ph
+      LEFT JOIN markers m ON m.id = ph."markerId"
+      LEFT JOIN places p ON p.id = ph."placeId"
+      WHERE ph."uploaderId" = ${ownerId}::uuid AND ph.kind <> 'avatar'
+        AND ph.status = 'ready'
+        ${
+          publicOnly
+            ? Prisma.sql`AND ph.kind = 'place' AND ph."hiddenAt" IS NULL AND ph."placeId" IS NOT NULL AND ${PUBLIC_ALBUM_PLACE}`
+            : Prisma.empty
+        }
+        ${
+          after
+            ? Prisma.sql`AND (ph."createdAt", ph.id) < (${new Date(after.at)}, ${after.id}::uuid)`
+            : Prisma.empty
+        }
+      ORDER BY ph."createdAt" DESC, ph.id DESC
+      LIMIT ${limit + 1}`;
+    const photos = await this.prisma.photo.findMany({
+      where: { id: { in: rows.map((row) => row.id) } },
+      include: PHOTO_INCLUDE,
+    });
+    const byId = new Map(photos.map((photo) => [photo.id, photo]));
+    const liked = await likedAmong(this.prisma, viewerId, {
+      type: 'photo',
+      ids: photos.map((photo) => photo.id),
+    });
+    // Rows read in one statement; a photo deleted in between is left out of this page.
+    return toPage(
+      rows.filter((row) => byId.has(row.id)),
+      limit,
+      (row) => ({ at: row.createdAt.toISOString(), id: row.id }),
+      (row): ProfilePhotoDto =>
+        Object.assign(
+          toPhotoDto(byId.get(row.id)!, this.storage, new Set(), liked),
+          {
+            shownIn:
+              row.shownKind && row.placeId && row.name !== null
+                ? {
+                    kind: row.shownKind,
+                    tripId: row.shownKind === 'stop' ? row.tripId : null,
+                    dayId: row.shownKind === 'stop' ? row.dayId : null,
+                    markerId: row.shownKind === 'stop' ? row.markerId : null,
+                    placeId: row.placeId,
+                    name: row.name,
+                  }
+                : null,
+          },
+        ),
+    );
+  }
+
+  /**
+   * Only the uploader deletes a photo (Two worlds, 2026-12-13), besides
+   * moderation and account deletion. A trip owner takes a member's photo off
+   * the trip instead (`removeFromTrip`). Files are deleted by the worker after
+   * the commit.
    */
   async delete(userId: string, photoId: string): Promise<void> {
     const photo = await this.findPhoto(photoId);
     if (photo.uploaderId !== userId) {
-      if (!photo.tripId) throw AppException.forbidden();
-      await this.access.assert(userId, photo.tripId, 'edit_content');
+      // Someone who can't see it learns nothing.
+      if (photo.markerId) {
+        await this.access.assertForMarker(userId, photo.markerId, 'view');
+      } else if (photo.placeId && photo.kind === 'place') {
+        await this.places.assertVisible(this.prisma, userId, photo.placeId);
+      } else {
+        throw AppException.notFound();
+      }
+      throw AppException.forbidden();
     }
     await this.remove(userId, photo);
   }
 
   /**
+   * The trip owner takes someone's photo off a stop of their trip: it isn't
+   * deleted, it waits in its uploader's profile, shown nowhere. No notice.
+   * Their own photos the owner deletes instead.
+   */
+  async removeFromTrip(
+    userId: string,
+    markerId: string,
+    photoId: string,
+  ): Promise<void> {
+    const { trip } = await this.access.assertForMarker(
+      userId,
+      markerId,
+      'manage',
+    );
+    const changes = await this.prisma.$transaction(async (tx) => {
+      await lockTrip(tx, trip.id);
+      const photo = await tx.photo.findFirst({
+        where: { id: photoId, markerId },
+        select: { uploaderId: true },
+      });
+      if (!photo) throw AppException.notFound();
+      if (photo.uploaderId === userId) throw AppException.forbidden();
+      await takeOffTrip(tx, { id: photoId });
+      return refreshStopCovers(tx, [markerId]);
+    });
+    // To the trip it is gone; its uploader keeps it.
+    this.events.emit(
+      DomainEvents.PHOTO_DELETED,
+      domainEvent(
+        DomainEvents.PHOTO_DELETED,
+        userId,
+        { photoId, markerId, coverPhotoId: await this.coverOf(markerId) },
+        trip.id,
+      ),
+    );
+    announceCovers(this.events, userId, changes);
+  }
+
+  /**
    * Deletes a photo without an access check (moderation, account deletion,
-   * and delete above). Stops that had it as their cover (this one, and other
-   * trips that picked it) go back to their place's image. Returns false when
-   * it was already gone.
+   * and delete above). A stop that had it as its cover takes its next best
+   * photo. Returns false when it was already gone.
    */
   async remove(actorId: string, target: string | PhotoRef): Promise<boolean> {
     const photo =
@@ -582,30 +658,39 @@ export class PhotosService {
     }
     const { markerId, tripId } = photo;
 
-    const coverPhotoId = await this.prisma.$transaction(async (tx) => {
+    const changes = await this.prisma.$transaction(async (tx) => {
       await lockTrip(tx, tripId);
-      const marker = await tx.marker.findUniqueOrThrow({
-        where: { id: markerId },
-        select: { coverPhotoId: true },
-      });
       const { count } = await tx.photo.deleteMany({ where: { id: photo.id } });
       if (count === 0) return undefined;
-      // A deleted cover isn't replaced: the pin goes back to the place's image.
-      return marker.coverPhotoId === photo.id ? null : marker.coverPhotoId;
+      return refreshStopCovers(tx, [markerId]);
     });
 
-    if (coverPhotoId === undefined) return false;
+    if (changes === undefined) return false;
     await this.jobs.deleteFiles([photo.id]);
     this.events.emit(
       DomainEvents.PHOTO_DELETED,
       domainEvent(
         DomainEvents.PHOTO_DELETED,
         actorId,
-        { photoId: photo.id, markerId, coverPhotoId },
+        {
+          photoId: photo.id,
+          markerId,
+          coverPhotoId: await this.coverOf(markerId),
+        },
         tripId,
       ),
     );
+    announceCovers(this.events, actorId, changes);
     return true;
+  }
+
+  /** The stop's cover now, for photo.deleted (null: its place's image). */
+  private async coverOf(markerId: string): Promise<string | null> {
+    const marker = await this.prisma.marker.findUnique({
+      where: { id: markerId },
+      select: { coverPhotoId: true },
+    });
+    return marker?.coverPhotoId ?? null;
   }
 
   private async findPhoto(photoId: string): Promise<PhotoWithUploader> {
