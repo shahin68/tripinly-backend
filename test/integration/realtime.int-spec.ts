@@ -332,7 +332,10 @@ describe('Realtime (integration)', () => {
         (event.data as { placeId: string }).placeId === placeId;
 
       await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
-      await viewer.waitFor('place.changed', ofPlace);
+      expect((await viewer.waitFor('place.changed', ofPlace)).data).toEqual({
+        placeId,
+        change: 'flames',
+      });
       // An OpenStreetMap place takes comments too: the open place hears them.
       const { body: comment } = await as(stranger)
         .post(`/v1/places/${placeId}/comments`)
@@ -349,6 +352,11 @@ describe('Realtime (integration)', () => {
         'place.changed',
         () => viewer.events('place.changed').length >= 3,
       );
+      expect(
+        viewer
+          .events('place.changed')
+          .map((event) => (event.data as { change: string }).change),
+      ).toEqual(['flames', 'comments', 'comments']);
       expect(elsewhere.events('place.changed')).toHaveLength(0);
 
       expect(await viewer.emit('place.unsubscribe', { placeId })).toEqual({

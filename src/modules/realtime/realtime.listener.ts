@@ -169,48 +169,67 @@ export class RealtimeListener {
   )
   onPlaceOpen(event: DomainEvent): Promise<void> {
     return this.safely(event, async () => {
-      const placeId = await this.openPlaceOf(event);
-      if (!placeId) return;
-      await this.publisher.toPlace(placeId, {
+      const place = await this.openPlaceOf(event);
+      if (!place) return;
+      await this.publisher.toPlace(place.placeId, {
         event: PLACE_CHANGED,
         tripId: null,
         actorId: event.actorId,
         at: event.at,
-        data: { placeId },
+        data: place,
       });
     });
   }
 
-  /** The place whose room hears [event]: a spot comment's or public album photo's, or the place itself. */
-  private async openPlaceOf(event: DomainEvent): Promise<string | null> {
+  /**
+   * The place whose room hears [event], and what changed on it: `flames`, `comments` (one, or a like on one),
+   * `photos` (its public album, or a like on one) or `spot` (its state or an edit).
+   */
+  private async openPlaceOf(
+    event: DomainEvent,
+  ): Promise<{ placeId: string; change: string } | null> {
     const data = event.data as {
       placeId?: string | null;
       photo?: { placeId: string | null; markerId: string | null };
       targetType?: string;
       targetId?: string;
     };
-    if (event.event === DomainEvents.LIKE_COUNT_CHANGED) {
-      if (data.targetType === 'comment' && data.targetId) {
-        const comment = await this.prisma.comment.findUnique({
-          where: { id: data.targetId },
-          select: { placeId: true },
-        });
-        return comment?.placeId ?? null;
+    const of = (placeId: string | null | undefined, change: string) =>
+      placeId ? { placeId, change } : null;
+    switch (event.event) {
+      case DomainEvents.LIKE_COUNT_CHANGED: {
+        if (data.targetType === 'comment' && data.targetId) {
+          const comment = await this.prisma.comment.findUnique({
+            where: { id: data.targetId },
+            select: { placeId: true },
+          });
+          return of(comment?.placeId, 'comments');
+        }
+        if (data.targetType === 'photo' && data.targetId) {
+          const photo = await this.prisma.photo.findUnique({
+            where: { id: data.targetId },
+            select: { placeId: true, markerId: true },
+          });
+          return of(photo && !photo.markerId ? photo.placeId : null, 'photos');
+        }
+        return null;
       }
-      if (data.targetType === 'photo' && data.targetId) {
-        const photo = await this.prisma.photo.findUnique({
-          where: { id: data.targetId },
-          select: { placeId: true, markerId: true },
-        });
-        return photo && !photo.markerId ? photo.placeId : null;
-      }
-      return null;
+      case DomainEvents.PHOTO_READY:
+        // A public album photo has no stop; a trip photo stays in its trip room.
+        return of(
+          data.photo && !data.photo.markerId ? data.photo.placeId : null,
+          'photos',
+        );
+      case DomainEvents.PHOTO_DELETED:
+        return of(data.placeId, 'photos');
+      case DomainEvents.PLACE_HOT_CHANGED:
+        return of(data.placeId, 'flames');
+      case DomainEvents.SPOT_COMMENT_CREATED:
+      case DomainEvents.COMMENT_DELETED:
+        return of(data.placeId, 'comments');
+      default:
+        return of(data.placeId, 'spot');
     }
-    if (event.event === DomainEvents.PHOTO_READY) {
-      // A public album photo has no stop; a trip photo stays in its trip room.
-      return data.photo && !data.photo.markerId ? data.photo.placeId : null;
-    }
-    return data.placeId ?? null;
   }
 
   /**
