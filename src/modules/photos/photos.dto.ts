@@ -1,11 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, IsString, IsUUID, MaxLength, Min } from 'class-validator';
-import type {
-  AppealStatus,
-  Photo,
-  PhotoStatus,
-  ReportReason,
-} from '../../generated/prisma/client';
+import type { Photo, PhotoStatus } from '../../generated/prisma/client';
+import { HiddenInfoDto } from '../moderation/hidden-info';
 import { ImageCreditDto } from '../places/places.dto';
 import {
   toUserSummary,
@@ -134,6 +130,14 @@ export class PhotoDto {
       'Commons images only: show "© author · licence · Wikimedia Commons" with it. Null for photos people uploaded',
   })
   credit: ImageCreditDto | null;
+
+  @ApiProperty({
+    type: HiddenInfoDto,
+    nullable: true,
+    description:
+      "My own photo hidden after reports (only I still see it, wherever it was): why and its appeal, so the apps mark it and offer Appeal (Shahin, 2026-12-13). Null for everything else, and always for someone else's photo",
+  })
+  hidden: HiddenInfoDto | null;
 }
 
 export class UploadUrlResponseDto {
@@ -220,25 +224,6 @@ export class PhotoShownInDto {
   name: string;
 }
 
-/** One of my photos hidden after reports (Shahin, 2026-12-13): why, and its appeal. */
-export class PhotoHiddenDto {
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description:
-      'The reason key (app-config reportReasons), shown as "Hidden after reports for “…”."; null when no reason is known',
-  })
-  reason: ReportReason | null;
-
-  @ApiProperty({
-    enum: ['open', 'upheld', 'restored'],
-    nullable: true,
-    description:
-      'Its appeal, if any: open shows a greyed Appealed, upheld none; null shows Appeal (POST /appeals, targetType photo)',
-  })
-  appealStatus: AppealStatus | null;
-}
-
 /** A photo in a profile's Photos tab. */
 export class ProfilePhotoDto extends PhotoDto {
   @ApiProperty({
@@ -248,14 +233,6 @@ export class ProfilePhotoDto extends PhotoDto {
       'Where it shows now; null when it shows nowhere (its stop, day, trip or place is gone, its uploader left the trip or the owner removed it, or its spot is off the map). Only the uploader ever sees those',
   })
   shownIn: PhotoShownInDto | null;
-
-  @ApiProperty({
-    type: PhotoHiddenDto,
-    nullable: true,
-    description:
-      'Only in my own Photos (GET /me/photos): hidden after reports, so it shows nowhere (shownIn null) until an appeal brings it back; null otherwise (added 2026-12-13)',
-  })
-  hidden: PhotoHiddenDto | null;
 }
 
 export class ProfilePhotoPageDto {
@@ -279,6 +256,7 @@ export function toPhotoDto(
   signer: UrlSigner,
   hiddenUserIds: ReadonlySet<string> = new Set(),
   likedIds: ReadonlySet<string> = new Set(),
+  hiddenInfo: ReadonlyMap<string, HiddenInfoDto> = new Map(),
 ): PhotoDto {
   const keys = photoKeys(photo.id);
   const ready = photo.status === 'ready';
@@ -301,5 +279,6 @@ export function toPhotoDto(
     createdAt: photo.createdAt.toISOString(),
     source: 'user',
     credit: null,
+    hidden: hiddenInfo.get(photo.id) ?? null,
   };
 }

@@ -214,6 +214,7 @@ describe('Place photos and stop deletion (integration)', () => {
         uploader: null,
         createdAt: expect.any(String),
         source: 'commons',
+        hidden: null,
         credit: expect.objectContaining({
           author: 'Jane Doe',
           license: 'CC BY-SA 4.0',
@@ -536,6 +537,19 @@ describe('Place photos and stop deletion (integration)', () => {
         reason: 'spam',
         appealStatus: 'open',
       });
+      // Its public album shows it to me only, marked the same way.
+      const album = await as(owner)
+        .get(`/v1/places/${placeId}/photos`)
+        .expect(200);
+      expect(
+        album.body.find((p: { id: string }) => p.id === placePhoto),
+      ).toMatchObject({ hidden: { reason: 'spam', appealStatus: 'open' } });
+      const strangers = await as(stranger)
+        .get(`/v1/places/${placeId}/photos`)
+        .expect(200);
+      expect(strangers.body.map((p: { id: string }) => p.id)).not.toContain(
+        placePhoto,
+      );
       // Nobody else sees it, in my public photos neither.
       const theirs = await as(stranger)
         .get('/v1/users/owner/photos')

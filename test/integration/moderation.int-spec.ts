@@ -102,6 +102,24 @@ describe('Moderation (integration)', () => {
       .send({ targetType, targetId, reason });
   }
 
+  /** [count] reports on it from accounts old enough to count. */
+  async function reportedByOld(
+    count: number,
+    targetType: string,
+    targetId: string,
+    reason: string,
+    prefix = 'old',
+  ): Promise<void> {
+    const reporters: Session[] = [];
+    for (let i = 0; i < count; i++) {
+      reporters.push(await onboardedUser(app, `${prefix}${i}`));
+    }
+    await oldEnough(app, ...reporters);
+    for (const session of reporters) {
+      await report(session, targetType, targetId, reason).expect(201);
+    }
+  }
+
   async function openReports(): Promise<AdminReport[]> {
     const { body } = await as(admin).get('/v1/admin/reports').expect(200);
     return (body as { items: AdminReport[] }).items;
@@ -394,6 +412,221 @@ describe('Moderation (integration)', () => {
           .status,
       ).toBe('hidden');
       await report(other, 'place_image', image.id).expect(404);
+    });
+  });
+
+  describe('trips hidden after reports', () => {
+    const reportedBy = (count: number, prefix = 'old') =>
+      reportedByOld(count, 'trip', trip.id, 'spam', prefix);
+
+    const mine = async (session: Session) =>
+      (
+        (await as(session).get('/v1/me/trips').expect(200)).body.items as {
+          id: string;
+          hidden: unknown;
+        }[]
+      ).find((item) => item.id === trip.id);
+
+    it('takes the trip off for everyone but its owner, strikes them, and marks it with its appeal', async () => {
+      await as(owner)
+        .post(`/v1/trips/${trip.id}/members`)
+        .send({ username: 'other' })
+        .expect(200);
+      await reportedBy(4);
+      expect((await mine(owner))?.hidden).toBeNull();
+      await reportedBy(1, 'late');
+
+      const row = await prisma.trip.findUniqueOrThrow({
+        where: { id: trip.id },
+      });
+      expect(row.hiddenAt).not.toBeNull();
+      expect(
+        await prisma.userStrike.findMany({
+          where: { userId: owner.userId, removedAt: null },
+          select: { targetType: true, targetId: true, reason: true },
+        }),
+      ).toEqual([{ targetType: 'trip', targetId: trip.id, reason: 'spam' }]);
+
+      // Only its owner still sees it: in the trip, my trips and my own profile, marked with why.
+      const hidden = { reason: 'spam', appealStatus: null };
+      expect(
+        (await as(owner).get(`/v1/trips/${trip.id}`).expect(200)).body.hidden,
+      ).toEqual(hidden);
+      expect((await mine(owner))?.hidden).toEqual(hidden);
+      const profile = await as(owner).get('/v1/users/owner').expect(200);
+      expect(
+        profile.body.trips.find((item: { id: string }) => item.id === trip.id)
+          ?.hidden,
+      ).toEqual(hidden);
+      // Its members and everyone else don't.
+      await as(other).get(`/v1/trips/${trip.id}`).expect(404);
+      expect(await mine(other)).toBeUndefined();
+      await as(reporter).get(`/v1/trips/${trip.id}`).expect(404);
+      const theirs = await as(reporter).get('/v1/users/owner').expect(200);
+      expect(
+        theirs.body.trips.map((item: { id: string }) => item.id),
+      ).not.toContain(trip.id);
+      // A trip that isn't hidden carries no mark.
+      expect(
+        (await as(owner).get(`/v1/trips/${privateTrip.id}`).expect(200)).body
+          .hidden,
+      ).toBeNull();
+
+      // Appeal: only the owner, once, and it brings everything back.
+      await as(other)
+        .post('/v1/appeals')
+        .send({ targetType: 'trip', targetId: trip.id })
+        .expect(404);
+      await as(owner)
+        .post('/v1/appeals')
+        .send({ targetType: 'trip', targetId: privateTrip.id })
+        .expect(404);
+      const appeal = await as(owner)
+        .post('/v1/appeals')
+        .send({ targetType: 'trip', targetId: trip.id, message: 'Just a trip' })
+        .expect(201);
+      expect((await mine(owner))?.hidden).toEqual({
+        reason: 'spam',
+        appealStatus: 'open',
+      });
+      await as(admin)
+        .patch(`/v1/admin/appeals/${appeal.body.id as string}`)
+        .send({ decision: 'restore' })
+        .expect(200);
+      expect((await mine(owner))?.hidden).toBeNull();
+      await as(other).get(`/v1/trips/${trip.id}`).expect(200);
+      expect(
+        await prisma.userStrike.count({
+          where: { userId: owner.userId, removedAt: null },
+        }),
+      ).toBe(0);
+    });
+
+    it('keeps the trip hidden when the appeal is declined', async () => {
+      await reportedBy(5);
+      const appeal = await as(owner)
+        .post('/v1/appeals')
+        .send({ targetType: 'trip', targetId: trip.id })
+        .expect(201);
+      await as(admin)
+        .patch(`/v1/admin/appeals/${appeal.body.id as string}`)
+        .send({ decision: 'uphold' })
+        .expect(200);
+      expect((await mine(owner))?.hidden).toEqual({
+        reason: 'spam',
+        appealStatus: 'upheld',
+      });
+      await as(reporter).get(`/v1/trips/${trip.id}`).expect(404);
+    });
+
+    it('brings the trip back when an admin dismisses the reports that hid it', async () => {
+      await reportedBy(5);
+      const first = await prisma.report.findFirstOrThrow({
+        where: { targetId: trip.id },
+      });
+      await as(admin)
+        .patch(`/v1/admin/reports/${first.id}`)
+        .send({ action: 'dismiss' })
+        .expect(200);
+      expect(
+        (await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } }))
+          .hiddenAt,
+      ).toBeNull();
+      await as(reporter).get(`/v1/trips/${trip.id}`).expect(200);
+    });
+  });
+
+  describe('stops and profiles after reports', () => {
+    const stopOf = async (session: Session) => {
+      const { body } = await as(session)
+        .get(`/v1/trips/${trip.id}`)
+        .expect(200);
+      return (
+        body as { days: { markers: { id: string; hidden: unknown }[] }[] }
+      ).days
+        .flatMap((day) => day.markers)
+        .find((marker) => marker.id === markerId);
+    };
+
+    it('hides a stop for everyone but whoever added it, strikes them, and brings it back on appeal', async () => {
+      await as(owner)
+        .post(`/v1/trips/${trip.id}/members`)
+        .send({ username: 'other' })
+        .expect(200);
+      expect((await stopOf(owner))?.hidden).toBeNull();
+      await reportedByOld(5, 'marker', markerId, 'spam');
+
+      expect(
+        await prisma.userStrike.count({
+          where: {
+            userId: owner.userId,
+            targetType: 'marker',
+            removedAt: null,
+          },
+        }),
+      ).toBe(1);
+      expect((await stopOf(owner))?.hidden).toEqual({
+        reason: 'spam',
+        appealStatus: null,
+      });
+      expect(
+        (await as(owner).get(`/v1/markers/${markerId}`).expect(200)).body
+          .hidden,
+      ).toEqual({ reason: 'spam', appealStatus: null });
+      expect(await stopOf(other)).toBeUndefined();
+      expect(await stopOf(reporter)).toBeUndefined();
+      await as(other).get(`/v1/markers/${markerId}`).expect(404);
+
+      await as(other)
+        .post('/v1/appeals')
+        .send({ targetType: 'marker', targetId: markerId })
+        .expect(404);
+      const appeal = await as(owner)
+        .post('/v1/appeals')
+        .send({ targetType: 'marker', targetId: markerId })
+        .expect(201);
+      expect((await stopOf(owner))?.hidden).toEqual({
+        reason: 'spam',
+        appealStatus: 'open',
+      });
+      await as(admin)
+        .patch(`/v1/admin/appeals/${appeal.body.id as string}`)
+        .send({ decision: 'restore' })
+        .expect(200);
+      expect((await stopOf(owner))?.hidden).toBeNull();
+      expect(await stopOf(other)).toBeDefined();
+      expect(
+        await prisma.userStrike.count({
+          where: { userId: owner.userId, removedAt: null },
+        }),
+      ).toBe(0);
+    });
+
+    it('suspends a profile at once on severe reports; plain reports wait for an admin', async () => {
+      await reportedByOld(5, 'user', other.userId, 'spam');
+      await as(other).get('/v1/me').expect(200);
+
+      await reportedByOld(2, 'user', owner.userId, 'child_safety', 'severe');
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: owner.userId } }))
+          .status,
+      ).toBe('suspended');
+      await as(owner).get('/v1/me').expect(403);
+      expect(
+        await prisma.adminAuditLog.count({
+          where: {
+            action: 'suspend_user',
+            targetId: owner.userId,
+            adminId: null,
+          },
+        }),
+      ).toBe(1);
+      // The reports stay open for an admin.
+      expect(
+        await prisma.report.count({
+          where: { targetId: owner.userId, status: 'open' },
+        }),
+      ).toBe(2);
     });
   });
 

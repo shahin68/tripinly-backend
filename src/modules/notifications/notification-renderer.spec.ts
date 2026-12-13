@@ -357,12 +357,44 @@ describe('NotificationRenderer', () => {
       'One of your photos was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
     );
     expect(renderer.deepLink(photo, context)).toBe('tripinly://me/photos/ph');
+    const trip = paused({ tripId: 't', tripTitle: 'Vienna' });
+    expect(renderer.text(trip, context, 'en').body).toBe(
+      'Vienna was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
+    );
+    expect(renderer.deepLink(trip, context)).toBe('tripinly://trips/t');
+    const stop = paused({ markerId: 'm', stopName: 'Gelato', tripId: 't' });
+    expect(renderer.text(stop, context, 'en').body).toBe(
+      'Gelato was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
+    );
+    expect(renderer.deepLink(stop, context)).toBe('tripinly://markers/m');
     // An admin's strike on the account itself: no item, my profile.
     const account = paused({});
     expect(renderer.text(account, context, 'en').body).toBe(
       'Your star comes back with time.',
     );
     expect(renderer.deepLink(account, context)).toBe('tripinly://users/jonas');
+    const appeal = (status: string) =>
+      row({
+        type: 'appeal_decided',
+        actorId: null,
+        tripId: null,
+        payload: {
+          appealId: 'a',
+          targetType: 'trip',
+          targetId: 't',
+          status,
+          tripTitle: 'Vienna',
+        },
+      });
+    expect(renderer.text(appeal('restored'), context, 'en').body).toBe(
+      'Vienna is back.',
+    );
+    expect(renderer.text(appeal('upheld'), context, 'en').body).toBe(
+      'Vienna stays hidden.',
+    );
+    expect(renderer.deepLink(appeal('restored'), context)).toBe(
+      'tripinly://trips/t',
+    );
     expect(renderer.text(spot, context, 'de').body).toBe(
       'Benchie wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller.',
     );
@@ -418,7 +450,13 @@ describe('NotificationRenderer', () => {
         expect(text.title).not.toContain('push.');
         expect(text.body).not.toContain('push.');
       }
-      for (const targetType of ['place', 'photo', 'user'] as const) {
+      for (const targetType of [
+        'place',
+        'photo',
+        'trip',
+        'marker',
+        'user',
+      ] as const) {
         for (const status of ['restored', 'upheld'] as const) {
           const text = renderer.text(
             row({
@@ -431,6 +469,8 @@ describe('NotificationRenderer', () => {
                 targetId: 'p',
                 status,
                 placeName: 'Benchie',
+                tripTitle: 'Vienna',
+                stopName: 'Gelato',
               },
             }),
             context,

@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import type { Page } from '../../common/pagination/pagination';
 import { LocationDto, MarkerDto } from '../markers/markers.dto';
+import { HiddenInfoDto } from '../moderation/hidden-info';
 import { UserSummaryDto } from '../users/user-summary';
 import { VISIBILITIES, type VisibilityValue } from '../users/users.dto';
 import { MAX_USERNAMES_PER_REQUEST } from './trip-limits';
@@ -242,6 +243,14 @@ export class TripDto {
   })
   pendingJoinRequestCount: number;
 
+  @ApiProperty({
+    type: HiddenInfoDto,
+    nullable: true,
+    description:
+      'My own trip hidden after reports (only I still see it): why and its appeal, so the app marks it and offers Appeal in its menu (Shahin, 2026-12-13). Null otherwise, and always for everyone else',
+  })
+  hidden: HiddenInfoDto | null;
+
   @ApiProperty({ type: [TripDayDto] })
   days: TripDayDto[];
 
@@ -322,6 +331,14 @@ export class TripSummaryDto {
       'In my trips because I saved it (role is viewer then, unless I am also a member)',
   })
   savedByMe: boolean;
+
+  @ApiProperty({
+    type: HiddenInfoDto,
+    nullable: true,
+    description:
+      'My own trip hidden after reports (only I still see it, in my trips and my profile): why and its appeal, shown as a crossed-out eye (Shahin, 2026-12-13). Null otherwise, and always for everyone else',
+  })
+  hidden: HiddenInfoDto | null;
 
   @ApiProperty({
     description: 'When the trip was created (apps show "3 days ago")',
