@@ -6,6 +6,7 @@ import { REDIS } from '../../common/redis/redis.module';
 import {
   REALTIME_NAMESPACE,
   type RealtimeMessage,
+  placeRoom,
   tripRoom,
   userRoom,
 } from './realtime.rooms';
@@ -44,6 +45,17 @@ export class RealtimePublisher {
       : [];
     this.emitter
       .to(tripRoom(message.tripId))
+      .except(excluded)
+      .emit(message.event, message);
+  }
+
+  /** To everyone with this place open, skipping everyone with a block either way with the actor. */
+  async toPlace(placeId: string, message: RealtimeMessage): Promise<void> {
+    const excluded = message.actorId
+      ? (await this.blockedWith(message.actorId)).map(userRoom)
+      : [];
+    this.emitter
+      .to(placeRoom(placeId))
       .except(excluded)
       .emit(message.event, message);
   }

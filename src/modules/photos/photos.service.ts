@@ -689,6 +689,18 @@ export class PhotosService {
       });
       if (count === 0) return false;
       await this.jobs.deleteFiles([photo.id]);
+      // A public album photo: whoever has its place open sees it go (place.changed), and its maker's Spots.
+      if (photo.placeId) {
+        this.events.emit(
+          DomainEvents.PHOTO_DELETED,
+          domainEvent(DomainEvents.PHOTO_DELETED, actorId, {
+            photoId: photo.id,
+            markerId: null,
+            placeId: photo.placeId,
+            coverPhotoId: null,
+          }),
+        );
+      }
       return true;
     }
     const { markerId, tripId } = photo;

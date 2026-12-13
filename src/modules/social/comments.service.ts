@@ -37,6 +37,8 @@ type CommentRef = {
   id: string;
   markerId: string | null;
   tripId: string | null;
+  /** A spot comment's place, for its room (place.changed); absent where unknown. */
+  placeId?: string | null;
 };
 
 /** Where a comment list is: a stop, or a spot on Spotlight (Two worlds, 2026-12-13). */
@@ -397,7 +399,7 @@ export class CommentsService {
   async remove(actorId: string, commentId: string): Promise<boolean> {
     const comment = await this.prisma.comment.findUnique({
       where: { id: commentId },
-      select: { id: true, markerId: true, tripId: true },
+      select: { id: true, markerId: true, tripId: true, placeId: true },
     });
     return !!comment && this.takeDown(actorId, comment, 'removed');
   }
@@ -487,6 +489,7 @@ export class CommentsService {
         {
           commentId: comment.id,
           markerId: comment.markerId,
+          placeId: comment.placeId ?? null,
           deletion,
           commentCount,
         },

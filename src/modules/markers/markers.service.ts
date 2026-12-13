@@ -468,6 +468,7 @@ export class MarkersService {
         domainEvent(DomainEvents.COMMENT_DELETED, userId, {
           commentId,
           markerId: null,
+          placeId,
           deletion: null,
           commentCount: 0,
         }),

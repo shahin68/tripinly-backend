@@ -3,6 +3,15 @@ export const REALTIME_NAMESPACE = '/v1/realtime';
 
 export const userRoom = (userId: string): string => `user:${userId}`;
 export const tripRoom = (tripId: string): string => `trip:${tripId}`;
+/** One place open on someone's screen (its card, details or comments), joined with place.subscribe. */
+export const placeRoom = (placeId: string): string => `place:${placeId}`;
+
+/**
+ * Sent to a place's room (Shahin, 2026-12-13: "Just make the spot I open live"): something people see on it changed,
+ * flames, a comment or its likes, a photo in its public album, its state or an edit (`{ placeId }`). The apps reload
+ * what they show of it. Never for a map of many places.
+ */
+export const PLACE_CHANGED = 'place.changed';
 
 /** Events sent to a user's own room. */
 export const UserEvents = {
