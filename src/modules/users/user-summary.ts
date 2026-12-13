@@ -59,6 +59,7 @@ export function toUserSummary(
     displayName: user.displayName ?? '',
     avatarPhotoId: user.avatarPhotoId,
     avatarThumbUrl: thumbUrl(signer, user.avatarPhotoId),
-    trusted: user.trustedAt !== null,
+    // A row that left the column out (a raw query) has no star, never one for everybody.
+    trusted: user.trustedAt != null,
   };
 }

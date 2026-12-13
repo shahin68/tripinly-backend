@@ -308,6 +308,21 @@ describe('Follows (integration)', () => {
         .expect(201);
     });
 
+    it('shows the trust star only on the people who have it', async () => {
+      // A raw query that left trustedAt out once gave everyone the star (Shahin, 2026-12-13).
+      await prisma.user.update({
+        where: { username: 'eve' },
+        data: { trustedAt: new Date() },
+      });
+      const found = await people(ann, '');
+      const starred = (
+        found.items as unknown as { username: string; trusted: boolean }[]
+      )
+        .filter((p) => p.trusted)
+        .map((p) => p.username);
+      expect(starred).toEqual(['eve']);
+    });
+
     it('ranks friends, follows, people around the point, then the most followed', async () => {
       const near = await people(ann, `?lat=${VIENNA.lat}&lng=${VIENNA.lng}`);
       expect(near.items.map((p) => p.username)).toEqual([

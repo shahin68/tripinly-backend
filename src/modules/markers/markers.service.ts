@@ -25,7 +25,10 @@ import { SpotStateService } from '../places/spot-state.service';
 import { isListed } from '../places/spot-rules';
 import { CUSTOM_SPOT, OTHERS_CONTRIBUTED } from '../places/spot-sql';
 import { refreshStopCovers, takeOffTrip } from '../photos/stop-covers';
-import { releaseUserPlaces } from '../places/user-places';
+import {
+  deletePhotosGoingWithSpots,
+  releaseUserPlaces,
+} from '../places/user-places';
 import { recountLikes } from '../social/counters.service';
 import { TripAccessService } from '../trips/trip-access.service';
 import { TripLimits } from '../trips/trip-limits';
@@ -465,6 +468,7 @@ export class MarkersService {
         domainEvent(DomainEvents.COMMENT_DELETED, userId, {
           commentId,
           markerId: null,
+          placeId,
           deletion: null,
           commentCount: 0,
         }),
@@ -537,7 +541,10 @@ export class MarkersService {
       await lockTrip(tx, trip.id);
       const marker = await tx.marker.findUnique({ where: { id: markerId } });
       if (!marker) return null;
-      // Its photos stay with their uploaders, shown nowhere (Two worlds, 2026-12-13).
+      // My photos go when its private spot goes with it; the rest stay with their uploaders, shown nowhere.
+      const photoIds = await deletePhotosGoingWithSpots(tx, actorId, [
+        markerId,
+      ]);
       await takeOffTrip(tx, { markerId });
       await tx.marker.delete({ where: { id: markerId } });
       await this.popularity.recompute(tx, [marker.placeId]);
@@ -546,10 +553,11 @@ export class MarkersService {
         data: { position: { decrement: 1 } },
       });
       await touchTrip(tx, trip.id);
-      return { dayId: marker.dayId, placeId: marker.placeId };
+      return { dayId: marker.dayId, placeId: marker.placeId, photoIds };
     });
     if (!result) return false;
     await releaseUserPlaces(this.prisma, [result.placeId]);
+    await this.photoJobs.deleteFiles(result.photoIds);
     this.events.emit(
       DomainEvents.MARKER_DELETED,
       domainEvent(
@@ -597,6 +605,7 @@ export class MarkersService {
       }
       const markerIds = deleted.map((m) => m.id);
       await assertConfirmedIfShared(tx, markerIds, userId, confirm);
+      const photoIds = await deletePhotosGoingWithSpots(tx, userId, markerIds);
       await takeOffTrip(tx, { markerId: { in: markerIds } });
       await tx.marker.deleteMany({ where: { id: { in: markerIds } } });
       await this.popularity.recompute(
@@ -615,10 +624,12 @@ export class MarkersService {
       return {
         markerIds,
         placeIds: deleted.map((m) => m.placeId),
+        photoIds,
       };
     });
     if (!result) return;
     await releaseUserPlaces(this.prisma, result.placeIds);
+    await this.photoJobs.deleteFiles(result.photoIds);
     for (const markerId of result.markerIds) {
       this.events.emit(
         DomainEvents.MARKER_DELETED,

@@ -467,6 +467,9 @@ model Place {
   isActive         Boolean                               @default(true)
   importedAt       DateTime?
   /// Likes on public markers here + direct place likes (denormalized).
+  /// Every flame shown on it (hotCount): popularity's rule without the account age, so a young account's flame
+  /// shows but decides nothing (Shahin, 2026-12-13).
+  flameCount       Int                                   @default(0)
   popularity       Int                                   @default(0)
   /// 0–100, set by the OSM import from QRank and OSM tags: how well known the place is (10-maps-places-routing.md).
   prominence       Int                                   @default(0) @db.SmallInt

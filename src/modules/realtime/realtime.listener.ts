@@ -9,7 +9,11 @@ import {
 } from '../../common/events/domain-events';
 import { RealtimePublisher } from './realtime.publisher';
 import type { SpotChange } from '../places/spot-state.service';
-import { type RealtimeMessage, UserEvents } from './realtime.rooms';
+import {
+  PLACE_CHANGED,
+  type RealtimeMessage,
+  UserEvents,
+} from './realtime.rooms';
 import { isListed } from '../places/spot-rules';
 
 /** Trip-room events that go out with the service's data as is. */
@@ -146,6 +150,86 @@ export class RealtimeListener {
         });
       }
     });
+  }
+
+  /**
+   * A place open on someone's screen (Shahin, 2026-12-13: "literally every social change on it should be live"):
+   * flames, a comment, a like on one of its comments or public album photos, a photo coming or going in its public
+   * album, its state or an edit. Its room hears place.changed and reloads; nobody else is told.
+   */
+  @OnDomainEvents(
+    DomainEvents.PLACE_HOT_CHANGED,
+    DomainEvents.SPOT_COMMENT_CREATED,
+    DomainEvents.COMMENT_DELETED,
+    DomainEvents.LIKE_COUNT_CHANGED,
+    DomainEvents.PHOTO_READY,
+    DomainEvents.PHOTO_DELETED,
+    DomainEvents.PLACE_STATE_CHANGED,
+    DomainEvents.SPOT_EDITED,
+  )
+  onPlaceOpen(event: DomainEvent): Promise<void> {
+    return this.safely(event, async () => {
+      const place = await this.openPlaceOf(event);
+      if (!place) return;
+      await this.publisher.toPlace(place.placeId, {
+        event: PLACE_CHANGED,
+        tripId: null,
+        actorId: event.actorId,
+        at: event.at,
+        data: place,
+      });
+    });
+  }
+
+  /**
+   * The place whose room hears [event], and what changed on it: `flames`, `comments` (one, or a like on one),
+   * `photos` (its public album, or a like on one) or `spot` (its state or an edit).
+   */
+  private async openPlaceOf(
+    event: DomainEvent,
+  ): Promise<{ placeId: string; change: string } | null> {
+    const data = event.data as {
+      placeId?: string | null;
+      photo?: { placeId: string | null; markerId: string | null };
+      targetType?: string;
+      targetId?: string;
+    };
+    const of = (placeId: string | null | undefined, change: string) =>
+      placeId ? { placeId, change } : null;
+    switch (event.event) {
+      case DomainEvents.LIKE_COUNT_CHANGED: {
+        if (data.targetType === 'comment' && data.targetId) {
+          const comment = await this.prisma.comment.findUnique({
+            where: { id: data.targetId },
+            select: { placeId: true },
+          });
+          return of(comment?.placeId, 'comments');
+        }
+        if (data.targetType === 'photo' && data.targetId) {
+          const photo = await this.prisma.photo.findUnique({
+            where: { id: data.targetId },
+            select: { placeId: true, markerId: true },
+          });
+          return of(photo && !photo.markerId ? photo.placeId : null, 'photos');
+        }
+        return null;
+      }
+      case DomainEvents.PHOTO_READY:
+        // A public album photo has no stop; a trip photo stays in its trip room.
+        return of(
+          data.photo && !data.photo.markerId ? data.photo.placeId : null,
+          'photos',
+        );
+      case DomainEvents.PHOTO_DELETED:
+        return of(data.placeId, 'photos');
+      case DomainEvents.PLACE_HOT_CHANGED:
+        return of(data.placeId, 'flames');
+      case DomainEvents.SPOT_COMMENT_CREATED:
+      case DomainEvents.COMMENT_DELETED:
+        return of(data.placeId, 'comments');
+      default:
+        return of(data.placeId, 'spot');
+    }
   }
 
   /**

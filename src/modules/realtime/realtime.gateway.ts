@@ -17,8 +17,10 @@ import { AccessTokenService } from '../auth/access-token.service';
 import { toProStatusDto } from '../billing/billing.dto';
 import { EntitlementService } from '../billing/entitlement.service';
 import { ConsentsService } from '../consents/consents.service';
+import { PlaceMatchingService } from '../places/place-matching.service';
 import { TripAccessService } from '../trips/trip-access.service';
 import {
+  placeRoom,
   REALTIME_NAMESPACE,
   type RealtimeMessage,
   tripRoom,
@@ -45,6 +47,7 @@ export interface SubscribeAck {
   ok: boolean;
   tripId?: string;
   markerId?: string;
+  placeId?: string;
   error?: { code: string };
 }
 
@@ -67,6 +70,7 @@ export class RealtimeGateway
     private readonly consents: ConsentsService,
     private readonly viewing: ViewingService,
     private readonly entitlements: EntitlementService,
+    private readonly places: PlaceMatchingService,
   ) {}
 
   afterInit(namespace: Namespace): void {
@@ -184,6 +188,38 @@ export class RealtimeGateway
     return { ok: true, markerId };
   }
 
+  /**
+   * One place is open on screen (its card, details or comments): its social changes come live as place.changed until
+   * place.unsubscribe, a disconnect or the app going to the background (Shahin, 2026-12-13). Only a place the user can
+   * see; never a whole map.
+   */
+  @SubscribeMessage('place.subscribe')
+  async subscribePlace(
+    @ConnectedSocket() socket: AuthedSocket,
+    @MessageBody() body: unknown,
+  ): Promise<SubscribeAck> {
+    const placeId = placeIdOf(body);
+    if (!placeId) return this.fail(socket, ErrorCode.VALIDATION_FAILED);
+    try {
+      await this.places.assertVisible(this.prisma, socket.data.userId, placeId);
+    } catch (error) {
+      return { ok: false, placeId, error: { code: errorCode(error) } };
+    }
+    await socket.join(placeRoom(placeId));
+    return { ok: true, placeId };
+  }
+
+  @SubscribeMessage('place.unsubscribe')
+  async unsubscribePlace(
+    @ConnectedSocket() socket: AuthedSocket,
+    @MessageBody() body: unknown,
+  ): Promise<SubscribeAck> {
+    const placeId = placeIdOf(body);
+    if (!placeId) return this.fail(socket, ErrorCode.VALIDATION_FAILED);
+    await socket.leave(placeRoom(placeId));
+    return { ok: true, placeId };
+  }
+
   private async openView(socket: AuthedSocket, view: View): Promise<void> {
     (socket.data.views ??= new Set()).add(view);
     await this.viewing.open(socket.data.userId, view, socket.id);
@@ -248,6 +284,11 @@ function markerIdOf(body: unknown): string | undefined {
   return typeof markerId === 'string' && isUUID(markerId)
     ? markerId
     : undefined;
+}
+
+function placeIdOf(body: unknown): string | undefined {
+  const placeId = (body as { placeId?: unknown } | null)?.placeId;
+  return typeof placeId === 'string' && isUUID(placeId) ? placeId : undefined;
 }
 
 function errorCode(error: unknown): string {

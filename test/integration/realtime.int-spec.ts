@@ -320,6 +320,71 @@ describe('Realtime (integration)', () => {
     });
   });
 
+  describe('an open place', () => {
+    it('tells whoever has the place open about its flames and comments, and nobody after they close it', async () => {
+      const viewer = await open(editor);
+      const elsewhere = await open(stranger);
+      expect(await viewer.emit('place.subscribe', { placeId })).toEqual({
+        ok: true,
+        placeId,
+      });
+      const ofPlace = (event: { data: unknown }) =>
+        (event.data as { placeId: string }).placeId === placeId;
+
+      await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
+      expect((await viewer.waitFor('place.changed', ofPlace)).data).toEqual({
+        placeId,
+        change: 'flames',
+      });
+      // An OpenStreetMap place takes comments too: the open place hears them.
+      const { body: comment } = await as(stranger)
+        .post(`/v1/places/${placeId}/comments`)
+        .send({ body: 'Lovely' })
+        .expect(201);
+      await viewer.waitFor(
+        'place.changed',
+        () => viewer.events('place.changed').length >= 2,
+      );
+      await as(owner)
+        .put(`/v1/likes/comment/${(comment as { id: string }).id}`)
+        .expect(200);
+      await viewer.waitFor(
+        'place.changed',
+        () => viewer.events('place.changed').length >= 3,
+      );
+      expect(
+        viewer
+          .events('place.changed')
+          .map((event) => (event.data as { change: string }).change),
+      ).toEqual(['flames', 'comments', 'comments']);
+      expect(elsewhere.events('place.changed')).toHaveLength(0);
+
+      expect(await viewer.emit('place.unsubscribe', { placeId })).toEqual({
+        ok: true,
+        placeId,
+      });
+      await as(stranger).delete(`/v1/places/${placeId}/hot`).expect(200);
+      await sleep(300);
+      expect(viewer.events('place.changed')).toHaveLength(3);
+    });
+
+    it('refuses a place the user cannot see, and a bad id', async () => {
+      const { body } = await as(owner)
+        .post(`/v1/days/${privateTrip.days[0].id}/markers`)
+        .send({ name: 'Secret bench', location: { lat: 48.19, lng: 16.35 } })
+        .expect(201);
+      const socket = await open(stranger);
+      expect(
+        await socket.emit('place.subscribe', {
+          placeId: (body as { placeId: string }).placeId,
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+      expect(
+        await socket.emit('place.subscribe', { placeId: 'nope' }),
+      ).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
+    });
+  });
+
   describe('my spots', () => {
     it('tells my devices, and only mine, about a new spot of mine and an edit to it', async () => {
       const phone = await open(owner);

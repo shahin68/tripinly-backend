@@ -3335,7 +3335,7 @@
         ]
       },
       "delete": {
-        "description": "Whoever added the stop, or the trip owner (403 FORBIDDEN for other editors: they use DELETE /markers/{id}/mine). Comments and likes go with it. Its photos stay with their uploaders, shown nowhere (their profile's Photos). When other people's photos, comments or comment likes are on it: 409 STOP_HAS_OTHERS_CONTENT (details.photos, details.comments, details.likes) unless confirm=true. A user-made place that is not a custom spot with its maker (a Photon place, a deleted spot's copy) goes with its last stop (its place photos stay with their uploaders); a custom spot stays until DELETE /places/{id}.",
+        "description": "Whoever added the stop, or the trip owner (403 FORBIDDEN for other editors: they use DELETE /markers/{id}/mine). Comments and likes go with it. Its photos stay with their uploaders, shown nowhere (their profile's Photos), except when a private custom spot (a trip spot never put on Spotlight) goes with it: then the caller's own photos on it are deleted. When other people's photos, comments or comment likes are on it: 409 STOP_HAS_OTHERS_CONTENT (details.photos, details.comments, details.likes) unless confirm=true. A user-made place that is not a custom spot with its maker (a Photon place, a deleted spot's copy) goes with its last stop (its place photos stay with their uploaders), and so does a private custom spot (Shahin, 2026-12-13); any other custom spot stays until DELETE /places/{id}.",
         "operationId": "Markers_delete",
         "parameters": [
           {
@@ -4309,7 +4309,7 @@
     },
     "/v1/places/{id}/comments": {
       "get": {
-        "description": "A custom spot on Spotlight I can see (Two worlds, 2026-12-13); 404 for any other place, also once the spot leaves Spotlight or is hidden (its comments hide with it). Replies: GET /comments/{id}/replies. A stop on the spot keeps its own comments.",
+        "description": "An OpenStreetMap place, or a custom spot on Spotlight I can see (Two worlds and Shahin, 2026-12-13); 404 for any other place, also once the spot leaves Spotlight or is hidden (its comments hide with it). Replies: GET /comments/{id}/replies. A stop on the place keeps its own comments.",
         "operationId": "Social_listSpotComments",
         "parameters": [
           {
@@ -4359,14 +4359,14 @@
             "bearer": []
           }
         ],
-        "summary": "A spot's main comments, most liked first, then newest first",
+        "summary": "A place's main comments, most liked first, then newest first",
         "tags": [
           "social",
           "places"
         ]
       },
       "post": {
-        "description": "Plain text, 1–1000 characters, like a stop comment (Two worlds, 2026-12-13). Anyone who sees the spot; 404 for a place that isn't a custom spot on Spotlight, or a spot by someone I have a block with. With parentId it's a reply. @username mentions of my friends are kept in mentions. Its maker (while they own it) and everyone who commented hear about it in the notification center and by push, grouped per spot; no red dot, no live event.",
+        "description": "Plain text, 1–1000 characters, like a stop comment (Two worlds and Shahin, 2026-12-13). Anyone who sees the place; 404 for a place that is neither an OpenStreetMap place nor a custom spot on Spotlight, or a spot by someone I have a block with. An OSM place has no maker: only the people who commented hear about it, and only reports take others' comments down. With parentId it's a reply. @username mentions of my friends are kept in mentions. Its maker (while they own it) and everyone who commented hear about it in the notification center and by push, grouped per spot; no red dot, no live event.",
         "operationId": "Social_createSpotComment",
         "parameters": [
           {
@@ -4417,7 +4417,7 @@
             "bearer": []
           }
         ],
-        "summary": "Comment on a spot on Spotlight",
+        "summary": "Comment on an OSM place or a spot on Spotlight",
         "tags": [
           "social",
           "places"
@@ -7133,7 +7133,7 @@
           },
           "hasMySpots": {
             "type": "boolean",
-            "description": "The trip has a stop at a spot the viewer made, private or public: deleting the trip says those spots stay in the viewer's Spots (2026-12-05)"
+            "description": "The trip has a stop at a spot the viewer made that is in their Spots (ever on Spotlight; a private trip spot goes with its last stop, 2026-12-13): deleting the trip says those spots stay in the viewer's Spots (2026-12-05)"
           },
           "likeCount": {
             "type": "number"
@@ -7465,6 +7465,10 @@
             "type": "boolean",
             "description": "Only to the spot's maker: reports hid the stop's spot (the small hidden mark after its name). Everyone else sees a normal stop"
           },
+          "spotPrivate": {
+            "type": "boolean",
+            "description": "Only to the spot's maker: the stop's spot is a trip spot, never put on Spotlight. It goes with its last stop, with the photos of whoever deletes that stop (2026-12-13), so the app's delete dialog says so. False for everyone else"
+          },
           "spotMadeById": {
             "type": "string",
             "nullable": true,
@@ -7513,6 +7517,7 @@
           "canMarkHot",
           "spotOnMap",
           "spotHidden",
+          "spotPrivate",
           "spotMadeById",
           "spotPhotoCount",
           "commentCount",
@@ -8896,6 +8901,10 @@
             "type": "boolean",
             "description": "A spot people said is real (approved)"
           },
+          "hot": {
+            "type": "boolean",
+            "description": "A custom spot on Spotlight that is hot now (its card says \"Hot spot\"); false for OSM places and every other spot"
+          },
           "community": {
             "type": "boolean",
             "description": "A community spot: its maker left it. No \"Spot by\", nobody edits or deletes it"
@@ -8906,7 +8915,7 @@
           },
           "commentCount": {
             "type": "number",
-            "description": "Comments on this spot I can see (GET /places/{id}/comments); 0 for places without spot comments"
+            "description": "Comments on this OSM place or spot on Spotlight I can see (GET /places/{id}/comments); 0 for places without comments of their own"
           },
           "attribution": {
             "type": "string",
@@ -8949,6 +8958,7 @@
           "spotDeleted",
           "realQuestion",
           "approved",
+          "hot",
           "community",
           "canAddPhotos",
           "commentCount",

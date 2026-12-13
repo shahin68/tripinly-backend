@@ -372,8 +372,9 @@ export async function toTripSummaries(
 }
 
 /**
- * The trips among `tripIds` with a stop at a spot `userId` made (any state):
- * deleting one says those spots stay in their Spots (Shahin, 2026-12-05).
+ * The trips among `tripIds` with a stop at a spot `userId` made that is in their
+ * Spots: deleting one says those spots stay there (Shahin, 2026-12-05). A trip
+ * spot (private) is not in Spots and goes with its last stop (2026-12-13).
  */
 async function tripsWithMySpots(
   db: Pick<Prisma.TransactionClient, 'marker'>,
@@ -386,7 +387,12 @@ async function tripsWithMySpots(
     where: {
       tripId: { in: tripIds },
       // Custom spots only: an address from search goes with its last stop.
-      place: { createdById: userId, source: 'user', osmType: null },
+      place: {
+        createdById: userId,
+        source: 'user',
+        osmType: null,
+        mapState: { not: 'private' },
+      },
     },
   });
   return new Set(rows.map((row) => row.tripId));

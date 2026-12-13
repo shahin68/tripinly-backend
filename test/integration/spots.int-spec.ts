@@ -638,6 +638,79 @@ describe('Custom spots on the map (integration)', () => {
       );
     });
 
+    it('deletes a trip spot with its last stop and the photos of whoever deleted it', async () => {
+      const privateTrip = await createTrip(alice, 'private');
+      await prisma.tripMember.create({
+        data: { tripId: privateTrip.id, userId: bob.userId, role: 'editor' },
+      });
+      const dayId = privateTrip.days[0].id;
+      const { body: first } = await addStop(alice, dayId, {
+        name: 'Benchie',
+        location: SPOT,
+      }).expect(201);
+      const placeId = first.placeId as string;
+      const { body: second } = await addStop(alice, dayId, {
+        placeId,
+      }).expect(201);
+      expect(second.placeId).toBe(placeId);
+      // The app's delete dialog says the spot goes; the trip's says nothing stays in my Spots.
+      expect(first.spotPrivate).toBe(true);
+      const bobsView = await as(bob)
+        .get(`/v1/trips/${privateTrip.id}`)
+        .expect(200);
+      expect(bobsView.body.days[0].markers[0].spotPrivate).toBe(false);
+      const myTrips = await as(alice).get('/v1/me/trips').expect(200);
+      expect(
+        (myTrips.body.items as { id: string; hasMySpots: boolean }[]).find(
+          (item) => item.id === privateTrip.id,
+        )?.hasMySpots,
+      ).toBe(false);
+      const early = await readyPhoto(app, alice, first.id as string);
+      const mine = await readyPhoto(app, alice, second.id as string);
+      const bobs = await readyPhoto(app, bob, second.id as string);
+      await as(bob)
+        .post(`/v1/markers/${second.id as string}/comments`)
+        .send({ body: 'Nice bench' })
+        .expect(201);
+
+      // Not its last stop: the spot stays and my photo only leaves the trip.
+      await as(alice)
+        .delete(`/v1/markers/${first.id as string}`)
+        .expect(204);
+      expect(await prisma.place.count({ where: { id: placeId } })).toBe(1);
+      expect(
+        await prisma.photo.findUniqueOrThrow({ where: { id: early } }),
+      ).toMatchObject({ markerId: null, tripId: null });
+
+      // Its last stop: the spot goes with its comments and my photos on it. Bob's photo waits in his profile.
+      await as(alice)
+        .delete(`/v1/markers/${second.id as string}`)
+        .query({ confirm: true })
+        .expect(204);
+      expect(await prisma.place.count({ where: { id: placeId } })).toBe(0);
+      expect(await prisma.photo.count({ where: { id: mine } })).toBe(0);
+      expect(
+        await prisma.photo.findUniqueOrThrow({ where: { id: bobs } }),
+      ).toMatchObject({ uploaderId: bob.userId, markerId: null, tripId: null });
+      expect(await prisma.photo.count({ where: { id: early } })).toBe(1);
+      expect(
+        await prisma.comment.count({ where: { tripId: privateTrip.id } }),
+      ).toBe(0);
+    });
+
+    it('keeps a trip spot put on Spotlight after its last stop goes', async () => {
+      const placeId = await aliceSpot();
+      const stop = await prisma.marker.findFirstOrThrow({
+        where: { placeId },
+      });
+      const photo = await readyPhoto(app, alice, stop.id);
+      const view = await as(alice).get(`/v1/trips/${trip.id}`).expect(200);
+      expect(view.body.days[0].markers[0].spotPrivate).toBe(false);
+      await as(alice).delete(`/v1/markers/${stop.id}`).expect(204);
+      expect(await prisma.place.count({ where: { id: placeId } })).toBe(1);
+      expect(await prisma.photo.count({ where: { id: photo } })).toBe(1);
+    });
+
     it('keeps trip photos in the trip and public album photos with their uploaders, whatever happens to the spot', async () => {
       const photo = (id: string) =>
         prisma.photo.findUniqueOrThrow({ where: { id } });
@@ -1101,6 +1174,7 @@ describe('Custom spots on the map (integration)', () => {
         name: 'Benchie',
         isNew: true,
         approved: false,
+        hot: false,
         community: false,
         canAddPhotos: true,
         commentCount: 0,
@@ -1314,16 +1388,63 @@ describe('Custom spots on the map (integration)', () => {
         mapState: 'hot',
         photosOpenAt: expect.any(Date),
       });
+      expect(
+        (await as(bob).get(`/v1/places/${placeId}`).expect(200)).body.hot,
+      ).toBe(true);
       await ask().expect(201);
       // It stays open after the spot cools down.
       await as(fans[0]).delete(`/v1/places/${placeId}/hot`).expect(200);
       expect((await place(placeId)).mapState).toBe('spark');
+      expect(
+        (await as(bob).get(`/v1/places/${placeId}`).expect(200)).body.hot,
+      ).toBe(false);
       await ask().expect(201);
       // Flames once it was hot are others' work: Delete is gone.
       expect(await mySpot(alice, placeId)).toMatchObject({
         canDelete: false,
         canLeave: true,
       });
+    });
+
+    it('takes comments on an OSM place too, which nobody but reports moderates', async () => {
+      const osm = await prisma.place.create({
+        data: {
+          name: 'Stadtpark',
+          normalizedName: 'stadtpark',
+          searchText: 'stadtpark',
+          category: 'park',
+          lat: FAR.lat,
+          lng: FAR.lng,
+          source: 'osm',
+          osmType: 'way',
+          osmId: 77n,
+        },
+      });
+      const { body: comment } = await as(bob)
+        .post(`/v1/places/${osm.id}/comments`)
+        .send({ body: 'Great for a picnic' })
+        .expect(201);
+      expect(comment).toMatchObject({ placeId: osm.id, markerId: null });
+      const listed = await as(alice)
+        .get(`/v1/places/${osm.id}/comments`)
+        .expect(200);
+      // No maker: only its author takes it down.
+      expect(listed.body.items).toEqual([
+        expect.objectContaining({ id: comment.id, canDelete: false }),
+      ]);
+      expect(
+        (await as(alice).get(`/v1/places/${osm.id}`).expect(200)).body
+          .commentCount,
+      ).toBe(1);
+      await as(alice)
+        .put(`/v1/likes/comment/${comment.id as string}`)
+        .expect(200);
+      await as(alice)
+        .delete(`/v1/comments/${comment.id as string}`)
+        .expect(403);
+      await as(bob)
+        .delete(`/v1/comments/${comment.id as string}`)
+        .expect(204);
     });
 
     it('keeps comments on a spot like on a stop; its maker moderates them', async () => {
@@ -1559,8 +1680,14 @@ describe('Custom spots on the map (integration)', () => {
     it('counts flames only from accounts older than APP_MIN_ACCOUNT_DAYS, and the nightly recount adds them later', async () => {
       const placeId = await aliceSpot();
       const young = await onboardedUser(app, 'young');
-      await as(young).put(`/v1/places/${placeId}/hot`).expect(200);
+      const marked = await as(young)
+        .put(`/v1/places/${placeId}/hot`)
+        .expect(200);
       expect((await place(placeId)).popularity).toBe(0);
+      // Everyone still sees the flame (Shahin, 2026-12-13): only the checks leave it out.
+      expect(marked.body.hotCount).toBe(1);
+      const seen = await as(bob).get(`/v1/places/${placeId}`).expect(200);
+      expect(seen.body.hotCount).toBe(1);
       await ageDays(young, 8);
       await new CountersService(
         prisma,

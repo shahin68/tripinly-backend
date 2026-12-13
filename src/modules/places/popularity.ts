@@ -16,9 +16,14 @@ export const PUBLIC_STOP_WHERE = {
  * (the flames stay stored, so a restore is exact), and otherwise counts while it
  * is new, hot or public, or while a visible stop of a public, visible
  * trip has it; a spot only in private trips stays out of every public list.
+ * With [minAccountDays] null it is `flameCount`, what the apps show (hotCount): every
+ * flame, a young account's too, which only the checks leave out (Shahin, 2026-12-13).
  */
-const POPULARITY_OF = (placeId: Prisma.Sql, minAccountDays: number) => {
-  const counted = Prisma.sql`l."userId" IN (
+const POPULARITY_OF = (placeId: Prisma.Sql, minAccountDays: number | null) => {
+  const counted =
+    minAccountDays === null
+      ? Prisma.sql`TRUE`
+      : Prisma.sql`l."userId" IN (
     SELECT u.id FROM users u WHERE u."createdAt" <= now() - make_interval(days => ${minAccountDays}::int))`;
   return Prisma.sql`
   (SELECT CASE
@@ -52,27 +57,29 @@ export async function recomputePopularity(
   const ids = [...new Set(placeIds)];
   if (ids.length === 0) return;
   await tx.$executeRaw`
-    UPDATE places p SET popularity = c.popularity
+    UPDATE places p SET popularity = c.popularity, "flameCount" = c.flames
     FROM (
-      SELECT id, (${POPULARITY_OF(Prisma.sql`target.id`, minAccountDays)})::int AS popularity
+      SELECT id, (${POPULARITY_OF(Prisma.sql`target.id`, minAccountDays)})::int AS popularity,
+        (${POPULARITY_OF(Prisma.sql`target.id`, null)})::int AS flames
       FROM unnest(${ids}::uuid[]) AS target(id)
     ) c
-    WHERE p.id = c.id AND p.popularity <> c.popularity`;
+    WHERE p.id = c.id AND (p.popularity <> c.popularity OR p."flameCount" <> c.flames)`;
 }
 
-/** Nightly: fixes any drift in every place that has or had popularity. */
+/** Nightly: fixes any drift in every place that has or had popularity or flames. */
 export async function recomputeAllPopularity(
   tx: Tx,
   minAccountDays: number,
 ): Promise<number> {
   return tx.$executeRaw`
-    UPDATE places p SET popularity = c.popularity
+    UPDATE places p SET popularity = c.popularity, "flameCount" = c.flames
     FROM (
-      SELECT id, (${POPULARITY_OF(Prisma.sql`candidate.id`, minAccountDays)})::int AS popularity
+      SELECT id, (${POPULARITY_OF(Prisma.sql`candidate.id`, minAccountDays)})::int AS popularity,
+        (${POPULARITY_OF(Prisma.sql`candidate.id`, null)})::int AS flames
       FROM (
-        SELECT id FROM places WHERE popularity > 0 OR "mapState" <> 'private'
+        SELECT id FROM places WHERE popularity > 0 OR "flameCount" > 0 OR "mapState" <> 'private'
         UNION SELECT DISTINCT "targetId" FROM likes WHERE "targetType" = 'place'
       ) candidate
     ) c
-    WHERE p.id = c.id AND p.popularity <> c.popularity`;
+    WHERE p.id = c.id AND (p.popularity <> c.popularity OR p."flameCount" <> c.flames)`;
 }

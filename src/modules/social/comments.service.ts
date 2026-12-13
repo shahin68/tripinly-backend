@@ -21,8 +21,7 @@ import { mentionedUsernames } from './mentions';
 import type { CommentDto } from './social.dto';
 import { StorageService } from '../../common/storage/storage.service';
 import { PlaceMatchingService } from '../places/place-matching.service';
-import { isListed } from '../places/spot-rules';
-import { isCustomSpot } from '../places/spot-sql';
+import { hasPlaceComments } from '../places/spot-rules';
 
 const COMMENT_INCLUDE = {
   author: { select: USER_SUMMARY_SELECT },
@@ -38,6 +37,8 @@ type CommentRef = {
   id: string;
   markerId: string | null;
   tripId: string | null;
+  /** A spot comment's place, for its room (place.changed); absent where unknown. */
+  placeId?: string | null;
 };
 
 /** Where a comment list is: a stop, or a spot on Spotlight (Two worlds, 2026-12-13). */
@@ -77,7 +78,7 @@ export class CommentsService {
     return this.mains(userId, { markerId }, role === 'owner', cursor, limit);
   }
 
-  /** Main comments on a spot on Spotlight, most liked first, then newest first. */
+  /** Main comments on an OSM place or a spot on Spotlight, most liked first, then newest first. */
   async listOnSpot(
     userId: string,
     placeId: string,
@@ -152,8 +153,7 @@ export class CommentsService {
     });
     if (
       !place ||
-      !isCustomSpot(place) ||
-      !isListed(place.mapState) ||
+      !hasPlaceComments(place) ||
       !(await this.places.isVisible(this.prisma, userId, place))
     ) {
       throw AppException.notFound();
@@ -211,8 +211,9 @@ export class CommentsService {
   }
 
   /**
-   * A comment on a spot on Spotlight (Two worlds, 2026-12-13): anyone who sees it, not with a block with its maker.
-   * Its maker and the people who commented hear about it (comments grouped per spot); no trip room, no red dot.
+   * A comment on a spot on Spotlight (Two worlds, 2026-12-13) or an OSM place (Shahin, 2026-12-13): anyone who sees it,
+   * not with a block with its maker. Its maker (an OSM place has none) and the people who commented hear about it
+   * (comments grouped per place); no trip room, no red dot.
    */
   async createOnSpot(
     userId: string,
@@ -398,7 +399,7 @@ export class CommentsService {
   async remove(actorId: string, commentId: string): Promise<boolean> {
     const comment = await this.prisma.comment.findUnique({
       where: { id: commentId },
-      select: { id: true, markerId: true, tripId: true },
+      select: { id: true, markerId: true, tripId: true, placeId: true },
     });
     return !!comment && this.takeDown(actorId, comment, 'removed');
   }
@@ -488,6 +489,7 @@ export class CommentsService {
         {
           commentId: comment.id,
           markerId: comment.markerId,
+          placeId: comment.placeId ?? null,
           deletion,
           commentCount,
         },

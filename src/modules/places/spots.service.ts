@@ -177,7 +177,7 @@ export class SpotsService {
     }
     const weight = voteWeight(
       {
-        trusted: user.trustedAt !== null,
+        trusted: user.trustedAt != null,
         pro: await this.entitlements.isPro(userId),
       },
       {
@@ -562,8 +562,8 @@ export class SpotsService {
     const position = cursor ? decodeCursor(cursor) : undefined;
     // One list (Two worlds, 2026-12-13): hot, approved, new, out of Spotlight, then hidden (for its appeal); newest
     // first in each. Trip spots (private) never show: they live in their trips.
-    // My own spots count every flame from others; others' (all on Spotlight) their popularity.
-    const flames = mine ? OTHERS_FLAMES : Prisma.sql`p.popularity`;
+    // My own spots count every flame from others; others' (all on Spotlight) the flames shown on them.
+    const flames = mine ? OTHERS_FLAMES : Prisma.sql`p."flameCount"`;
     const rank = Prisma.sql`(CASE p."mapState" WHEN 'hot' THEN 5 WHEN 'public' THEN 4 WHEN 'spark' THEN 3 WHEN 'out' THEN 2 WHEN 'hidden' THEN 1 ELSE 0 END)::bigint`;
     const after = position
       ? Prisma.sql`AND (${rank} < ${position.rank ?? 0}::bigint

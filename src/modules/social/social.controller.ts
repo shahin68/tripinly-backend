@@ -90,9 +90,9 @@ export class SocialController {
   @Get('places/:id/comments')
   @ApiTags('places')
   @ApiOperation({
-    summary: "A spot's main comments, most liked first, then newest first",
+    summary: "A place's main comments, most liked first, then newest first",
     description:
-      'A custom spot on Spotlight I can see (Two worlds, 2026-12-13); 404 for any other place, also once the spot leaves Spotlight or is hidden (its comments hide with it). Replies: GET /comments/{id}/replies. A stop on the spot keeps its own comments.',
+      'An OpenStreetMap place, or a custom spot on Spotlight I can see (Two worlds and Shahin, 2026-12-13); 404 for any other place, also once the spot leaves Spotlight or is hidden (its comments hide with it). Replies: GET /comments/{id}/replies. A stop on the place keeps its own comments.',
   })
   @ApiOkResponse({ type: CommentPageDto })
   listSpotComments(
@@ -108,9 +108,9 @@ export class SocialController {
   @Idempotent()
   @Throttle({ default: COMMENT_RATE_LIMIT })
   @ApiOperation({
-    summary: 'Comment on a spot on Spotlight',
+    summary: 'Comment on an OSM place or a spot on Spotlight',
     description:
-      "Plain text, 1–1000 characters, like a stop comment (Two worlds, 2026-12-13). Anyone who sees the spot; 404 for a place that isn't a custom spot on Spotlight, or a spot by someone I have a block with. With parentId it's a reply. @username mentions of my friends are kept in mentions. Its maker (while they own it) and everyone who commented hear about it in the notification center and by push, grouped per spot; no red dot, no live event.",
+      "Plain text, 1–1000 characters, like a stop comment (Two worlds and Shahin, 2026-12-13). Anyone who sees the place; 404 for a place that is neither an OpenStreetMap place nor a custom spot on Spotlight, or a spot by someone I have a block with. An OSM place has no maker: only the people who commented hear about it, and only reports take others' comments down. With parentId it's a reply. @username mentions of my friends are kept in mentions. Its maker (while they own it) and everyone who commented hear about it in the notification center and by push, grouped per spot; no red dot, no live event.",
   })
   @ApiCreatedResponse({ type: CommentDto })
   createSpotComment(

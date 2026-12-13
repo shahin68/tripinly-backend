@@ -79,6 +79,7 @@ import {
   canAddPublicPhoto,
   DAY_MS,
   editableFields,
+  hasPlaceComments,
   isListed,
   LISTED_STATES,
   stateWord,
@@ -166,6 +167,8 @@ export interface PlaceRow {
   lat: number;
   lng: number;
   popularity: number;
+  /** Every flame shown (hotCount), young accounts' too; popularity is what the checks count. */
+  flameCount: number;
   prominence: number;
   /** Selected by PLACE_COLUMNS; absent where a query doesn't need it. */
   brand?: BrandRef | null;
@@ -177,7 +180,7 @@ export interface PlaceRow {
 const BRAND_JSON = Prisma.sql`(SELECT json_build_object('id', b.id, 'name', b.name, 'wikidataId', b."wikidataId", 'logoHash', b."logoHash") FROM brands b WHERE b.id = p."brandId")`;
 
 /** Columns every place list selects (PlaceRow). */
-export const PLACE_COLUMNS = Prisma.sql`p.id, p.name, p.names, p.category, p.lat, p.lng, p.popularity, p.prominence, ${BRAND_JSON} AS brand, p.source, p."mapState"`;
+export const PLACE_COLUMNS = Prisma.sql`p.id, p.name, p.names, p.category, p.lat, p.lng, p.popularity, p."flameCount", p.prominence, ${BRAND_JSON} AS brand, p.source, p."mapState"`;
 
 /**
  * Map, search and discovery reads over our places (geo-discovery skill).
@@ -502,7 +505,7 @@ export class PlacesService {
       cellLat / Math.max(Math.cos((query.lat * Math.PI) / 180), 0.01);
     const [rows, counts] = await Promise.all([
       this.prisma.$queryRaw<(PlaceRow & { distance: number })[]>`
-        SELECT id, name, names, category, lat, lng, popularity, prominence, brand, source, "mapState", distance FROM (
+        SELECT id, name, names, category, lat, lng, popularity, "flameCount", prominence, brand, source, "mapState", distance FROM (
           SELECT * FROM (
             SELECT ${PLACE_COLUMNS}, ST_Distance(p.location, ${point}) AS distance,
                    CASE WHEN ${hotSpot(minLikes)} THEN p.popularity + 1 ELSE 0 END AS hot,
@@ -647,6 +650,7 @@ export class PlacesService {
         lat: true,
         lng: true,
         popularity: true,
+        flameCount: true,
         prominence: true,
         source: true,
         isActive: true,
@@ -770,6 +774,8 @@ export class PlacesService {
       spotDeleted: place.spotDeletedAt !== null,
       realQuestion,
       approved: isSpot && place.approvedAt !== null,
+      // Its card says "Hot spot" (Two worlds, 2026-12-13): a custom spot on Spotlight that is hot now.
+      hot: isSpot && listed && place.mapState === 'hot',
       community: isSpot && place.communityAt !== null,
       // Only places with a public album take photos (Two worlds, 2026-12-13). A brand place only from people with the star.
       canAddPhotos:
@@ -881,7 +887,7 @@ export class PlacesService {
       mapState: PlaceMapState;
     },
   ): Promise<number> {
-    if (!isCustomSpot(place) || !isListed(place.mapState)) return 0;
+    if (!hasPlaceComments(place)) return 0;
     return this.prisma.comment.count({
       where: {
         placeId: place.id,
@@ -1199,7 +1205,7 @@ export class PlacesService {
       SELECT count(*)::int AS count, avg(p.lat) AS lat, avg(p.lng) AS lng,
              (array_agg(json_build_object(
                 'id', p.id, 'name', p.name, 'names', p.names, 'category', p.category,
-                'lat', p.lat, 'lng', p.lng, 'popularity', p.popularity,
+                'lat', p.lat, 'lng', p.lng, 'popularity', p.popularity, 'flameCount', p."flameCount",
                 'prominence', p.prominence, 'brand', ${BRAND_JSON},
                 'source', p.source, 'mapState', p."mapState")
               ORDER BY ${mapTier(minLikes)}, p.popularity DESC, p.id))[1] AS top
@@ -1281,7 +1287,7 @@ export class PlacesService {
       ? Prisma.sql`AND (p.prominence >= ${OSM_NOTABLE_MIN_PROMINENCE} OR p."mapState" = 'public')`
       : Prisma.empty;
     return this.prisma.$queryRaw<PlaceRow[]>`
-      SELECT id, name, names, category, lat, lng, popularity, prominence, brand, source, "mapState" FROM (
+      SELECT id, name, names, category, lat, lng, popularity, "flameCount", prominence, brand, source, "mapState" FROM (
         SELECT ${PLACE_COLUMNS},
                row_number() OVER (
                  PARTITION BY ${mapCell(tileSize(zoom) / OSM_FILL_CELLS_PER_TILE)}
@@ -1635,7 +1641,7 @@ export function toPlaceItem(
     isTripinly:
       row.source === 'user' ? isListed(row.mapState) : row.popularity > 0,
     isNew: row.mapState === 'spark',
-    hotCount: row.popularity,
+    hotCount: row.flameCount,
     prominence: row.prominence,
     coverPhotoId: null,
     coverImageId: null,

@@ -229,7 +229,7 @@ describe('Social (integration)', () => {
       await as(stranger).put(`/v1/places/${pin.body.placeId}/hot`).expect(404);
     });
 
-    it('keeps hot marks when stops move or go, until a custom spot is deleted', async () => {
+    it('keeps hot marks when stops move or go, until the place goes', async () => {
       await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
       const other = await insertPlace(app, {
         name: 'Hofburg',
@@ -245,19 +245,15 @@ describe('Social (integration)', () => {
       await as(owner).delete(`/v1/markers/${markerId}`).expect(204);
       expect(await popularity()).toBe(1);
 
-      // A custom spot outlives its last stop with its hot marks; Delete spot
-      // takes both.
+      // A trip spot never put on Spotlight goes with its last stop, with its
+      // hot marks (Shahin, 2026-12-13).
       const pin = await as(owner)
         .post(`/v1/days/${trip.days[0].id}/markers`)
         .send({ name: 'Hot bench', location: { lat: 48.19, lng: 16.35 } })
         .expect(201);
       await as(stranger).put(`/v1/places/${pin.body.placeId}/hot`).expect(200);
-      expect(await popularity(pin.body.placeId)).toBe(1);
-      await as(owner).delete(`/v1/markers/${pin.body.id}`).expect(204);
-      // Private now, so it counts nothing, but its flame is kept.
-      expect(await popularity(pin.body.placeId)).toBe(0);
       expect(await prisma.like.count()).toBe(2);
-      await as(owner).delete(`/v1/places/${pin.body.placeId}`).expect(204);
+      await as(owner).delete(`/v1/markers/${pin.body.id}`).expect(204);
       expect(
         await prisma.place.findUnique({ where: { id: pin.body.placeId } }),
       ).toBeNull();

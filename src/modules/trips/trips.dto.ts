@@ -304,7 +304,7 @@ export class TripSummaryDto {
 
   @ApiProperty({
     description:
-      "The trip has a stop at a spot the viewer made, private or public: deleting the trip says those spots stay in the viewer's Spots (2026-12-05)",
+      "The trip has a stop at a spot the viewer made that is in their Spots (ever on Spotlight; a private trip spot goes with its last stop, 2026-12-13): deleting the trip says those spots stay in the viewer's Spots (2026-12-05)",
   })
   hasMySpots: boolean;
 
