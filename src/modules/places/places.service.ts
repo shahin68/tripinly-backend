@@ -346,7 +346,7 @@ export class PlacesService {
    * Explore's spots (Shahin 2026-12-03), ranked for one page plus one. Without a phrase: hot spots, new spots
    * and flamed OSM places first, most flames first, newest on ties; then every other listed place, the best
    * known first (prominence), so a picked area is never empty (Shahin 2026-12-06: "showing nothing is worse
-   * than showing something"). With a phrase any listed place whose name matches, the best name match first
+   * than showing something"). New spots only with a phrase. With a phrase any listed place whose name matches, new spots too, the best name match first
    * (exact, starts with, contains), then most flames, then the best known. Flames are counted as of `asOf`
    * (R1): places made and flames given later don't move the list while it is scrolled. `place` keeps the
    * spots near the caller (Near me) or inside a picked place. Coordinates are used for this query only.
@@ -375,8 +375,10 @@ export class PlacesService {
       ${point ? Prisma.sql`ST_Distance(p.location, ${point})` : Prisma.sql`NULL::float8`} AS distance,
       ${tier} AS tier,
       greatest(p.popularity - COALESCE(r.n, 0), 0)::float8 AS value`;
-    // New spots show only on Spotlight (Two worlds, 2026-12-13): Explore lists OSM places, approved and hot spots.
-    const common = Prisma.sql`${inPlace} AND p."createdAt" <= ${asOf} AND NOT ${NEW_SPOT} AND ${notBlockedMaker(userId)}`;
+    // Explore's list shows OSM places, approved and hot spots (Two worlds, 2026-12-13). A search also finds new spots
+    // (Shahin 2026-12-13: they need visibility the most, to get flames and votes).
+    const notNew = match ? Prisma.empty : Prisma.sql`AND NOT ${NEW_SPOT}`;
+    const common = Prisma.sql`${inPlace} AND p."createdAt" <= ${asOf} ${notNew} AND ${notBlockedMaker(userId)}`;
     const afterSort = (sort: Prisma.Sql) =>
       after
         ? Prisma.sql`(${sort} < ${after.sort}::float8 OR (${sort} = ${after.sort}::float8 AND p.id < ${after.id}::uuid))`

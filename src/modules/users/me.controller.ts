@@ -24,7 +24,10 @@ import {
 } from '../../common/auth/auth.decorators';
 import { ConsentsDto, RecordConsentDto } from '../consents/consents.dto';
 import { ConsentsService } from '../consents/consents.service';
+import { I18nLang } from 'nestjs-i18n';
 import { DevicesService } from './devices.service';
+import { StarScreenDto } from './star-screen.dto';
+import { StarScreenService } from './star-screen.service';
 import {
   FcmTokenParamDto,
   MeDto,
@@ -41,6 +44,7 @@ export class MeController {
     private readonly users: UsersService,
     private readonly consents: ConsentsService,
     private readonly devices: DevicesService,
+    private readonly star: StarScreenService,
   ) {}
 
   @Get()
@@ -49,6 +53,20 @@ export class MeController {
   @ApiOkResponse({ type: MeDto })
   getMe(@CurrentUser() user: AuthUser): Promise<MeDto> {
     return this.users.getMe(user.id);
+  }
+
+  @Get('star')
+  @ApiOperation({
+    summary: 'The trusted star screen',
+    description:
+      'Its words and what the star gives, in the Accept-Language language (Shahin 2026-12-13): the list changes here, without an app update. Opened by the earned and back notices (tripinly://me/star) and from my own star.',
+  })
+  @ApiOkResponse({ type: StarScreenDto })
+  getStar(
+    @CurrentUser() user: AuthUser,
+    @I18nLang() lang: string,
+  ): Promise<StarScreenDto> {
+    return this.star.get(user.id, lang);
   }
 
   @Patch()

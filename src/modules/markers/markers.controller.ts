@@ -137,7 +137,7 @@ export class MarkersController {
   @ApiOperation({
     summary: 'Delete my spot for everyone',
     description:
-      "My custom spot in any state, while nobody else added to it (a comment, a vote, a photo, or flames once it was hot; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+      "My custom spot in any state, while nobody else added to it (a comment, a vote or a photo; flames alone never count; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
   })
   @ApiNoContentResponse()
   deleteSpot(

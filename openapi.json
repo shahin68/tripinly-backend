@@ -432,6 +432,34 @@
         ]
       }
     },
+    "/v1/me/star": {
+      "get": {
+        "description": "Its words and what the star gives, in the Accept-Language language (Shahin 2026-12-13): the list changes here, without an app update. Opened by the earned and back notices (tripinly://me/star) and from my own star.",
+        "operationId": "Me_getStar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarScreenDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The trusted star screen",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/v1/me/consents": {
       "get": {
         "operationId": "Me_listConsents",
@@ -2358,7 +2386,7 @@
         ]
       },
       "delete": {
-        "description": "My custom spot in any state, while nobody else added to it (a comment, a vote, a photo, or flames once it was hot; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+        "description": "My custom spot in any state, while nobody else added to it (a comment, a vote or a photo; flames alone never count; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
         "operationId": "Markers_deleteSpot",
         "parameters": [
           {
@@ -4755,7 +4783,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Search phrase, inside the filters as set: trip titles and spot names, the best name match first (exact, starts with, contains), then most liked. Debounce on the client (300 ms). People are searched with GET /users/search",
+            "description": "Search phrase, inside the filters as set: trip titles and spot names (new spots too, which the list without a phrase leaves out), the best name match first (exact, starts with, contains), then most liked. Debounce on the client (300 ms). People are searched with GET /users/search",
             "schema": {
               "minLength": 2,
               "maxLength": 100,
@@ -6781,6 +6809,70 @@
           "welcomeBack"
         ]
       },
+      "StarPerkDto": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "type": "string",
+            "example": "vote",
+            "description": "A plain string, so newer icons never break an older app: star, vote, photo, spot, trip, comment, flame, check. An app that doesn't know one draws check"
+          },
+          "text": {
+            "type": "string",
+            "example": "Your vote on new spots counts 3×"
+          }
+        },
+        "required": [
+          "icon",
+          "text"
+        ]
+      },
+      "StarScreenDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "shown",
+              "paused",
+              "none"
+            ],
+            "description": "shown: the star shows (as `trusted`), the screen celebrates once. paused: earned, then a strike or a suspension paused it, it comes back by itself. none: not earned yet. paused and none draw an outlined star and dimmed perks"
+          },
+          "title": {
+            "type": "string",
+            "example": "You're a star!"
+          },
+          "body": {
+            "type": "string",
+            "example": "People trust your spots and photos."
+          },
+          "perks": {
+            "description": "What the star gives, in order. Only what is true today (a vote weight of 1 is left out)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarPerkDto"
+            }
+          },
+          "footer": {
+            "type": "string",
+            "example": "Keep sharing real places to keep it."
+          },
+          "button": {
+            "type": "string",
+            "example": "Yay!",
+            "description": "The button that closes it"
+          }
+        },
+        "required": [
+          "state",
+          "title",
+          "body",
+          "perks",
+          "footer",
+          "button"
+        ]
+      },
       "UpdateMeDto": {
         "type": "object",
         "properties": {
@@ -8666,7 +8758,7 @@
           },
           "canDelete": {
             "type": "boolean",
-            "description": "Delete spot shows: nobody else added to it (a comment, a vote, a photo, or flames once it was hot). Else canLeave"
+            "description": "Delete spot shows: nobody else added to it (a comment, a vote or a photo; flames alone never count). Else canLeave"
           },
           "canLeave": {
             "type": "boolean",

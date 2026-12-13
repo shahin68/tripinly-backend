@@ -478,8 +478,8 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    anyone can add photos to it from then on. When its days end it stays hot at the bar, approved if approved, else it
    goes out of Spotlight (the maker gets "<name> left Spotlight"). Out never comes back; only its maker still sees it in
    their Spots. Votes send no notices. It stays in every trip that has it.
-   **Delete or leave:** the maker deletes a spot only while nobody else added to it (a comment, a vote, a photo, or
-   flames once it was hot). After that they can only **leave** it: their name, photos and comments go and it becomes a
+   **Delete or leave:** the maker deletes a spot only while nobody else added to it (a comment, a vote or a photo;
+   flames alone never count). After that they can only **leave** it: their name, photos and comments go and it becomes a
    community spot nobody edits; one that isn't hot ranks after every other pin. Account deletion does the same.
 6. **The trust star** (2026-12-13). Stars are earned, never bought: someone earns a small star on their avatar when
    their account is older than `APP_TRUST_MIN_ACCOUNT_DAYS` (Pro or not), they have no strike that still counts, and

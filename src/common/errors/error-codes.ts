@@ -64,7 +64,7 @@ export const ErrorCode = {
   SPOT_VOTE_CLOSED: 'SPOT_VOTE_CLOSED',
   /** My account is younger than APP_MIN_ACCOUNT_DAYS: no vote yet (403). */
   VOTE_ACCOUNT_TOO_NEW: 'VOTE_ACCOUNT_TOO_NEW',
-  /** Others added to this spot (a comment, a vote, a photo or flames once hot): the maker can only leave it (409). */
+  /** Others added to this spot (a comment, a vote or a photo; flames alone never count): the maker can only leave it (409). */
   SPOT_HAS_CONTRIBUTIONS: 'SPOT_HAS_CONTRIBUTIONS',
   /** Nobody else added to this spot: the maker deletes it instead of leaving (409). */
   SPOT_NO_CONTRIBUTIONS: 'SPOT_NO_CONTRIBUTIONS',
