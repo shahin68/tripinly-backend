@@ -762,7 +762,7 @@ describe('Notifications (integration)', () => {
         title: 'Megkaptad a megbízhatósági csillagot ⭐',
         data: {
           type: 'trust_star',
-          deepLink: 'tripinly://users/editor',
+          deepLink: 'tripinly://me/star',
           channel: 'likes',
         },
       });

@@ -489,7 +489,7 @@ export class MarkersService {
   /**
    * DELETE /places/{id}: my custom spot goes for everyone (Shahin, 2026-11-30),
    * in any state, while nobody else added to it (Two worlds, 2026-12-13: a
-   * comment, a vote, a photo, or flames once it was hot; else 409
+   * comment, a vote or a photo, never flames alone; else 409
    * SPOT_HAS_CONTRIBUTIONS and I can only leave it). My own stops on it go
    * with everything on them; everyone else's stay in their trips on a copy
    * nobody can edit or share, which goes with its last stop (Shahin,

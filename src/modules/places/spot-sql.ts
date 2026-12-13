@@ -64,16 +64,15 @@ export function mapTier(bar: number): Prisma.Sql {
 }
 
 /**
- * Over `places p`: someone other than its maker added to the spot (Two worlds, 2026-12-13): a comment, a vote, a public
- * photo, or flames once it was hot. Then its maker can only leave it, not delete it. Adding it to a trip doesn't count.
+ * Over `places p`: someone other than its maker added to the spot (Two worlds, 2026-12-13): a comment, a vote or a
+ * public photo. Then its maker can only leave it, not delete it. Flames alone never count, even once it was hot
+ * (Shahin, 2026-12-13: "the owner can delete it if the spot has only flames"), nor adding it to a trip.
  */
 export const OTHERS_CONTRIBUTED = Prisma.sql`(
   EXISTS (SELECT 1 FROM comments c WHERE c."placeId" = p.id AND c.deletion IS NULL
     AND c."authorId" IS DISTINCT FROM p."createdById")
   OR EXISTS (SELECT 1 FROM place_votes v WHERE v."placeId" = p.id AND v."userId" IS DISTINCT FROM p."createdById")
-  OR EXISTS (SELECT 1 FROM photos ph WHERE ph."placeId" = p.id AND ph."uploaderId" IS DISTINCT FROM p."createdById")
-  OR (p."photosOpenAt" IS NOT NULL AND EXISTS (SELECT 1 FROM likes l
-    WHERE l."targetType" = 'place' AND l."targetId" = p.id AND l."userId" IS DISTINCT FROM p."createdById")))`;
+  OR EXISTS (SELECT 1 FROM photos ph WHERE ph."placeId" = p.id AND ph."uploaderId" IS DISTINCT FROM p."createdById"))`;
 
 /** Places among these made by someone with a block with the viewer, either way: never shown to them. */
 export async function blockedMakerPlaceIds(

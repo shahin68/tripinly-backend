@@ -1365,6 +1365,31 @@ describe('Custom spots on the map (integration)', () => {
         .expect(201);
     });
 
+    it('lets its maker delete a hot spot that only has flames from others', async () => {
+      const placeId = await aliceSpot();
+      const fans: Session[] = [];
+      for (let i = 0; i < 5; i++) {
+        fans.push(await onboardedUser(app, `flamer${i}`));
+      }
+      await oldEnough(app, ...fans);
+      for (const fan of fans) {
+        await as(fan).put(`/v1/places/${placeId}/hot`).expect(200);
+      }
+      expect(await place(placeId)).toMatchObject({
+        mapState: 'hot',
+        photosOpenAt: expect.any(Date),
+      });
+      // Flames alone never count (Shahin, 2026-12-13): it can still go.
+      expect(await mySpot(alice, placeId)).toMatchObject({
+        canDelete: true,
+        canLeave: false,
+      });
+      await as(alice).delete(`/v1/places/${placeId}`).expect(204);
+      expect(
+        await prisma.place.findUnique({ where: { id: placeId } }),
+      ).toBeNull();
+    });
+
     it('opens a spot’s public album to everyone once it was hot', async () => {
       const placeId = await aliceSpot();
       const ask = () =>
