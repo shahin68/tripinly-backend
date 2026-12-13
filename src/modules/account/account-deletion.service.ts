@@ -15,7 +15,7 @@ import { closeReportsOnMissingTargets } from '../moderation/report-targets';
 import { EmailService } from '../notifications/email/email.service';
 import { PhotoJobsService } from '../photos/photos.queue';
 import { PhotosService } from '../photos/photos.service';
-import { recomputePopularity } from '../places/popularity';
+import { PopularityService } from '../places/popularity.service';
 import { CUSTOM_SPOT, OTHERS_CONTRIBUTED } from '../places/spot-sql';
 import { SpotStateService } from '../places/spot-state.service';
 import { CommentsService } from '../social/comments.service';
@@ -58,6 +58,7 @@ export class AccountDeletionService {
     private readonly events: EventEmitter2,
     private readonly idempotency: IdempotencyStore,
     private readonly spots: SpotStateService,
+    private readonly popularity: PopularityService,
     config: ConfigService<Env, true>,
   ) {
     this.encryptionKey = Buffer.from(
@@ -278,7 +279,7 @@ export class AccountDeletionService {
         for (const type of LIKE_TYPES) {
           await recountLikes(tx, type, idsOf(type));
         }
-        await recomputePopularity(tx, idsOf('place'));
+        await this.popularity.recompute(tx, idsOf('place'));
         // A spot they flamed can drop below the bar and leave the map.
         return this.spots.afterFlames(tx, idsOf('place'));
       });

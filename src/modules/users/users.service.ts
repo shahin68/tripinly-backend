@@ -16,6 +16,7 @@ import { REDIS } from '../../common/redis/redis.module';
 import { StorageService } from '../../common/storage/storage.service';
 import { Prisma, type User } from '../../generated/prisma/client';
 import { EntitlementService } from '../billing/entitlement.service';
+import { LimitsService } from '../billing/limits.service';
 import { toProStatusDto } from '../billing/billing.dto';
 import { ConsentsService } from '../consents/consents.service';
 import { shareWaitDays } from '../places/spot-rules';
@@ -108,6 +109,7 @@ export class UsersService {
     private readonly events: EventEmitter2,
     private readonly config: ConfigService<Env, true>,
     private readonly covers: PlaceCoversService,
+    private readonly limits: LimitsService,
   ) {}
 
   async getMe(userId: string): Promise<MeDto> {
@@ -470,12 +472,17 @@ export class UsersService {
     const missingConsents = await this.consents.missingRequired(user.id);
     const missingFields = missingProfileFields(user);
     const pro = toProStatusDto(await this.entitlements.status(user.id));
+    const [skipsSpotWait, tripMaxDays] = await Promise.all([
+      this.limits.skipsSpotWait(user.id),
+      this.limits.tripMaxDays(user.id),
+    ]);
     return {
       id: user.id,
       username: user.username,
       displayName: user.displayName,
       avatarPhotoId: user.avatarPhotoId,
       avatarThumbUrl: thumbUrl(this.storage, user.avatarPhotoId),
+      trusted: user.trustedAt !== null,
       birthDate: user.birthDate ? toCalendarDate(user.birthDate) : null,
       locale: user.locale,
       defaultTripVisibility: user.defaultTripVisibility,
@@ -490,12 +497,18 @@ export class UsersService {
       },
       entitlements: pro.entitlements,
       proExpiresAt: pro.proExpiresAt,
-      spotShareWaitDays: shareWaitDays(
-        user.firstSpotOnMapAt,
-        user.createdAt,
-        this.config.get('APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS', { infer: true }),
-        new Date(),
-      ),
+      // Pro or trusted: no first-spot wait (Two worlds, 2026-12-13).
+      spotShareWaitDays: skipsSpotWait
+        ? null
+        : shareWaitDays(
+            user.firstSpotOnMapAt,
+            user.createdAt,
+            this.config.get('APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS', {
+              infer: true,
+            }),
+            new Date(),
+          ),
+      tripMaxDays,
       welcomeBack,
     };
   }

@@ -9,16 +9,21 @@ export const PUBLIC_STOP_WHERE = {
 } satisfies Prisma.MarkerWhereInput;
 
 /**
- * A place's popularity is its flames (E1). An OSM place counts all of them. A
- * custom spot never counts its maker's own flame, counts nothing while hidden
+ * A place's popularity is its flames (E1), only those from accounts older than
+ * [minAccountDays] (APP_MIN_ACCOUNT_DAYS, Two worlds 2026-12-13: as with reports;
+ * the nightly fix counts them once the account is old enough). An OSM place counts
+ * all of those. A custom spot never counts its maker's own flame, counts nothing while hidden
  * (the flames stay stored, so a restore is exact), and otherwise counts while it
  * is new, hot or public, or while a visible stop of a public, visible
  * trip has it; a spot only in private trips stays out of every public list.
  */
-const POPULARITY_OF = (placeId: Prisma.Sql) => Prisma.sql`
+const POPULARITY_OF = (placeId: Prisma.Sql, minAccountDays: number) => {
+  const counted = Prisma.sql`l."userId" IN (
+    SELECT u.id FROM users u WHERE u."createdAt" <= now() - make_interval(days => ${minAccountDays}::int))`;
+  return Prisma.sql`
   (SELECT CASE
     WHEN p.source = 'osm' THEN
-      (SELECT count(*) FROM likes l WHERE l."targetType" = 'place' AND l."targetId" = p.id)
+      (SELECT count(*) FROM likes l WHERE l."targetType" = 'place' AND l."targetId" = p.id AND ${counted})
     WHEN p."mapState" = 'hidden' THEN 0
     WHEN p."mapState" IN ('spark', 'hot', 'public') OR EXISTS (
       SELECT 1 FROM markers m JOIN trips t ON t.id = m."tripId"
@@ -26,9 +31,10 @@ const POPULARITY_OF = (placeId: Prisma.Sql) => Prisma.sql`
         AND t.visibility = 'public' AND t."hiddenAt" IS NULL)
     THEN (SELECT count(*) FROM likes l
           WHERE l."targetType" = 'place' AND l."targetId" = p.id
-            AND l."userId" IS DISTINCT FROM p."createdById")
+            AND l."userId" IS DISTINCT FROM p."createdById" AND ${counted})
     ELSE 0 END
   FROM places p WHERE p.id = ${placeId})`;
+};
 
 /**
  * Recomputes `places.popularity` for the given places. Call it in the same
@@ -41,24 +47,28 @@ const POPULARITY_OF = (placeId: Prisma.Sql) => Prisma.sql`
 export async function recomputePopularity(
   tx: Tx,
   placeIds: Iterable<string>,
+  minAccountDays: number,
 ): Promise<void> {
   const ids = [...new Set(placeIds)];
   if (ids.length === 0) return;
   await tx.$executeRaw`
     UPDATE places p SET popularity = c.popularity
     FROM (
-      SELECT id, (${POPULARITY_OF(Prisma.sql`target.id`)})::int AS popularity
+      SELECT id, (${POPULARITY_OF(Prisma.sql`target.id`, minAccountDays)})::int AS popularity
       FROM unnest(${ids}::uuid[]) AS target(id)
     ) c
     WHERE p.id = c.id AND p.popularity <> c.popularity`;
 }
 
 /** Nightly: fixes any drift in every place that has or had popularity. */
-export async function recomputeAllPopularity(tx: Tx): Promise<number> {
+export async function recomputeAllPopularity(
+  tx: Tx,
+  minAccountDays: number,
+): Promise<number> {
   return tx.$executeRaw`
     UPDATE places p SET popularity = c.popularity
     FROM (
-      SELECT id, (${POPULARITY_OF(Prisma.sql`candidate.id`)})::int AS popularity
+      SELECT id, (${POPULARITY_OF(Prisma.sql`candidate.id`, minAccountDays)})::int AS popularity
       FROM (
         SELECT id FROM places WHERE popularity > 0 OR "mapState" <> 'private'
         UNION SELECT DISTINCT "targetId" FROM likes WHERE "targetType" = 'place'

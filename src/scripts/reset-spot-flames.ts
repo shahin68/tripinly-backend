@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
 import { CoreModule } from '../common/core.module';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { recomputePopularity } from '../modules/places/popularity';
+import { PopularityService } from '../modules/places/popularity.service';
 
 @Module({ imports: [CoreModule] })
 class ResetScriptModule {}
@@ -29,6 +29,7 @@ async function main(): Promise<void> {
   app.useLogger(app.get(Logger));
   try {
     const prisma = app.get(PrismaService);
+    const popularity = app.get(PopularityService);
     const spots = await prisma.place.findMany({
       where: { source: 'user', osmType: null },
       select: { id: true },
@@ -41,7 +42,7 @@ async function main(): Promise<void> {
       const notified = await tx.notification.deleteMany({
         where: { type: 'place_hot', placeId: { in: ids } },
       });
-      await recomputePopularity(tx, ids);
+      await popularity.recompute(tx, ids);
       return [deleted.count, notified.count];
     });
     app

@@ -26,13 +26,13 @@ import {
 import { COMMONS_ORDER } from '../places/places.service';
 import { likedAmong } from '../social/liked';
 import { normalizeUsername } from '../users/username';
+import { LimitsService } from '../billing/limits.service';
 import { TripAccessService } from '../trips/trip-access.service';
 import { lockTrip } from '../trips/trips.service';
 import { Prisma, type PhotoStatus } from '../../generated/prisma/client';
 import { photoKeys } from './photo-keys';
 import {
   MAX_PHOTO_BYTES,
-  MAX_PHOTOS_PER_MARKER,
   MAX_PLACE_GALLERY,
   PHOTO_INCLUDE,
   PHOTO_MIME_TYPES,
@@ -90,6 +90,7 @@ export class PhotosService {
     private readonly places: PlaceMatchingService,
     private readonly config: ConfigService<Env, true>,
     private readonly events: EventEmitter2,
+    private readonly limits: LimitsService,
   ) {}
 
   async requestUpload(
@@ -104,6 +105,8 @@ export class PhotosService {
       'edit_content',
     );
     assertUploadable(input);
+    // Pro has no visible cap here, only a hidden one (APP_PRO_PHOTOS_PER_STOP).
+    const maxPerStop = await this.limits.photosPerStop(userId);
 
     const photo = await this.prisma.$transaction(async (tx) => {
       await lockTrip(tx, trip.id);
@@ -111,13 +114,11 @@ export class PhotosService {
       const count = await tx.photo.count({
         where: { markerId, status: { not: 'failed' } },
       });
-      if (count >= MAX_PHOTOS_PER_MARKER) {
+      if (count >= maxPerStop) {
         throw new AppException(
           ErrorCode.PHOTO_LIMIT_REACHED,
           HttpStatus.UNPROCESSABLE_ENTITY,
-          {
-            max: MAX_PHOTOS_PER_MARKER,
-          },
+          { max: maxPerStop },
         );
       }
       const last = await tx.photo.aggregate({
@@ -164,6 +165,10 @@ export class PhotosService {
         communityAt: true,
       },
     });
+    const me = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { trustedAt: true },
+    });
     if (
       !canAddPublicPhoto(
         {
@@ -173,13 +178,14 @@ export class PhotosService {
           photosOpen:
             target.photosOpenAt !== null || target.communityAt !== null,
         },
-        { id: userId, trusted: false },
+        { id: userId, trusted: me.trustedAt !== null },
       )
     ) {
       throw AppException.forbidden();
     }
     assertUploadable(input);
-    const max = this.config.get('APP_PLACE_PHOTO_DAILY_LIMIT', { infer: true });
+    // Pro has no visible daily limit, only a hidden one (APP_PRO_PHOTO_DAILY_LIMIT).
+    const max = await this.limits.placePhotoDailyLimit(userId);
 
     const photo = await this.prisma.$transaction(async (tx) => {
       // The place lock keeps a user place from being removed (with its photos) mid-upload,

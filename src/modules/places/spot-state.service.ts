@@ -17,7 +17,7 @@ import {
 } from '../../generated/prisma/client';
 import { normalizePlaceName } from './normalize-name';
 import { IN_VIEW_CACHE_VERSION_KEY } from './places-cache';
-import { recomputePopularity } from './popularity';
+import { PopularityService } from './popularity.service';
 import {
   DAY_MS,
   effectiveBar,
@@ -30,6 +30,7 @@ import {
   type VoteBars,
 } from './spot-rules';
 import { CUSTOM_SPOT, LISTED, notBlockedMaker } from './spot-sql';
+import { TrustService } from '../users/trust.service';
 
 /** The columns of a [LifeRow]. */
 const LIFE_COLUMNS = Prisma.sql`id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "sparkUntil",
@@ -55,6 +56,13 @@ export interface SpotChange {
 }
 
 /** What putting a spot on the map came to. */
+/** Who is sharing, as LimitsService works it out: Pro or trusted skip the first-spot wait; Pro has its own hidden cap. */
+export interface ShareLimits {
+  skipsWait: boolean;
+  /** Spots within APP_SPOT_MAP_COOLDOWN_HOURS; 0 = no cap. */
+  cap: number;
+}
+
 export type PublishResult =
   | { kind: 'published'; change: SpotChange }
   /** Spots with a similar name nearby (their ids); nothing changed. */
@@ -106,6 +114,8 @@ export class SpotStateService {
     @Inject(REDIS) private readonly redis: Redis,
     private readonly events: EventEmitter2,
     private readonly storage: StorageService,
+    private readonly popularity: PopularityService,
+    private readonly trust: TrustService,
   ) {}
 
   /** Today's bar (APP_PLACE_RANK_MIN_HOT_COUNT). */
@@ -192,15 +202,17 @@ export class SpotStateService {
    * every spot (Shahin, 2026-12-04): hot at the bar, else public but off the
    * map until it has them. Runs the similar-spot check on a first share
    * unless `confirmed` (Mine is new; a spot on the map before passed it then),
-   * then the limits: a new account's one spot in its first week, and the
-   * hidden cap, which only a spot going on the map new counts toward.
+   * then the limits: a new account's one spot in its first week (unless
+   * `limits.skipsWait`, Pro or trusted), and the hidden cap (`limits.cap`, Pro's
+   * own number), which only a spot going on the map new counts toward. The
+   * caller works the limits out (LimitsService), so the worker needs no billing.
    * Returns what happened; only `published` changed anything.
    */
   async publish(
     tx: Tx,
     userId: string,
     placeId: string,
-    options: { confirmed: boolean },
+    options: { confirmed: boolean; limits: ShareLimits },
   ): Promise<PublishResult> {
     const [row] = await tx.$queryRaw<LifeRow[]>`
       SELECT ${LIFE_COLUMNS} FROM places
@@ -217,9 +229,11 @@ export class SpotStateService {
     const bar = this.bar();
     // Popularity counts flames only once the spot is on the map: count them as they will be.
     const [{ flames }] = await tx.$queryRaw<{ flames: number }[]>`
-      SELECT count(*)::int AS flames FROM likes
-      WHERE "targetType" = 'place' AND "targetId" = ${row.id}::uuid
-        AND "userId" IS DISTINCT FROM ${userId}::uuid`;
+      SELECT count(*)::int AS flames FROM likes l
+      JOIN users u ON u.id = l."userId"
+      WHERE l."targetType" = 'place' AND l."targetId" = ${row.id}::uuid
+        AND l."userId" IS DISTINCT FROM ${userId}::uuid
+        AND u."createdAt" <= now() - make_interval(days => ${this.config.get('APP_MIN_ACCOUNT_DAYS', { infer: true })}::int)`;
     const hotBar = row.hotBar ?? bar;
     // On the map before (a spot taken off the map before Two worlds): it passed the check then.
     const sharedBefore = row.sparkUntil !== null;
@@ -240,7 +254,13 @@ export class SpotStateService {
     const share =
       sharedBefore && to !== 'spark'
         ? 'more'
-        : await this.takeShare(tx, userId, row.id, sharedBefore);
+        : await this.takeShare(
+            tx,
+            userId,
+            row.id,
+            sharedBefore,
+            options.limits,
+          );
     if (share === 'wait' || share === 'cooldown') return { kind: share };
 
     const change = await this.move(tx, row, to, 'faded', now, {
@@ -252,7 +272,7 @@ export class SpotStateService {
       wentPublicAt: now,
     });
     // Trip album photos stay in their trips; the spot's public album starts with what was added to it (Two worlds, 2026-12-13).
-    await recomputePopularity(tx, [row.id]);
+    await this.popularity.recompute(tx, [row.id]);
     return {
       kind: 'published',
       change: { ...change, flames, firstShare: share === 'first' },
@@ -306,10 +326,12 @@ export class SpotStateService {
         where: { id: row.id },
         data: { approvedAt: now },
       });
+      // An approved spot is others confirming its maker's work: it can bring the star.
+      if (row.createdById) await this.trust.refresh([row.createdById], tx);
     }
     if (outcome.state === row.mapState) return { kind: 'voted', change: null };
     const change = await this.move(tx, row, outcome.state, 'votes', now);
-    await recomputePopularity(tx, [row.id]);
+    await this.popularity.recompute(tx, [row.id]);
     return { kind: 'voted', change };
   }
 
@@ -365,7 +387,7 @@ export class SpotStateService {
         hiddenFromState: row.mapState,
       },
     });
-    await recomputePopularity(tx, [row.id]);
+    await this.popularity.recompute(tx, [row.id]);
     return { ...this.change(row, 'hidden'), flames: 0, reason };
   }
 
@@ -399,7 +421,7 @@ export class SpotStateService {
             : undefined,
       },
     });
-    await recomputePopularity(tx, [row.id]);
+    await this.popularity.recompute(tx, [row.id]);
     const [after] = await tx.$queryRaw<{ popularity: number }[]>`
       SELECT popularity FROM places WHERE id = ${row.id}::uuid`;
     const restored: SpotChange = {
@@ -475,7 +497,7 @@ export class SpotStateService {
           row.approvedAt !== null,
         );
         out.push(await this.move(tx, row, to, 'faded', now));
-        if (to === 'out') await recomputePopularity(tx, [row.id]);
+        if (to === 'out') await this.popularity.recompute(tx, [row.id]);
       }
       // Today's bar for every spot that counts (a lower bar can make some hot, a higher one is capped by their own).
       const counted = await tx.$queryRaw<{ id: string }[]>`
@@ -556,6 +578,7 @@ export class SpotStateService {
     userId: string,
     placeId: string,
     sharedBefore: boolean,
+    limits: ShareLimits,
   ): Promise<'wait' | 'cooldown' | 'first' | 'more'> {
     const [user] = await tx.$queryRaw<
       { firstSpotOnMapAt: Date | null; createdAt: Date }[]
@@ -564,12 +587,13 @@ export class SpotStateService {
     const now = new Date();
     if (
       !sharedBefore &&
+      !limits.skipsWait &&
       user &&
       this.shareWaitDays(user.firstSpotOnMapAt, user.createdAt, now) !== null
     ) {
       return 'wait';
     }
-    const cap = this.config.get('APP_SPOT_MAP_CAP', { infer: true });
+    const cap = limits.cap;
     if (cap > 0) {
       const hours = this.config.get('APP_SPOT_MAP_COOLDOWN_HOURS', {
         infer: true,
@@ -661,7 +685,7 @@ export class SpotStateService {
       // Its public photos lose the place and wait with their uploaders, shown nowhere (Two worlds, 2026-12-13);
       // the likes trigger removes the flames on it.
       await tx.place.delete({ where: { id: placeId } });
-      await recomputePopularity(tx, copies);
+      await this.popularity.recompute(tx, copies);
       return {
         markerIds,
         change: {

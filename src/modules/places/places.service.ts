@@ -695,6 +695,7 @@ export class PlacesService {
       mySpot,
       realQuestion,
       commentCount,
+      viewer,
     ] = await Promise.all([
       this.personalize(userId, [toPlaceItem(place, lang, this.brands)]),
       this.placeTripPhotos(userId, place.id),
@@ -721,6 +722,12 @@ export class PlacesService {
       isMine ? this.mySpot(userId, place) : null,
       this.realQuestion(userId, place),
       this.spotCommentCount(userId, place),
+      place.brandId !== null
+        ? this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { trustedAt: true },
+          })
+        : null,
     ]);
     const isSpot = isCustomSpot(place);
     const listed = place.source === 'osm' || isListed(place.mapState);
@@ -764,7 +771,7 @@ export class PlacesService {
       realQuestion,
       approved: isSpot && place.approvedAt !== null,
       community: isSpot && place.communityAt !== null,
-      // Only places with a public album take photos (Two worlds, 2026-12-13). Trust comes with the star (phase 4).
+      // Only places with a public album take photos (Two worlds, 2026-12-13). A brand place only from people with the star.
       canAddPhotos:
         listed &&
         place.spotDeletedAt === null &&
@@ -776,7 +783,7 @@ export class PlacesService {
             photosOpen:
               place.photosOpenAt !== null || place.communityAt !== null,
           },
-          { id: userId, trusted: false },
+          { id: userId, trusted: viewer?.trustedAt != null },
         ),
       commentCount,
       attribution:

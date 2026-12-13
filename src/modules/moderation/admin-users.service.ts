@@ -5,6 +5,7 @@ import type { ReportReason } from '../../generated/prisma/client';
 import { AutoModerationService } from './auto-moderation.service';
 import { ModerationService } from './moderation.service';
 import type { AdminStrikeDto } from './reports.dto';
+import { TrustService } from '../users/trust.service';
 
 /**
  * An admin strikes or suspends anyone, any time, with or without a report
@@ -17,6 +18,7 @@ export class AdminUsersService {
     private readonly prisma: PrismaService,
     private readonly moderation: ModerationService,
     private readonly autoModeration: AutoModerationService,
+    private readonly trust: TrustService,
   ) {}
 
   /** One strike against the account itself; APP_MAP_STRIKES_TO_SUSPEND of them suspend it, as always. */
@@ -45,6 +47,7 @@ export class AdminUsersService {
         },
       }),
     ]);
+    await this.trust.clear(userId);
     let suspended = user.status === 'suspended';
     if (!suspended && (await this.autoModeration.strikesReached(userId))) {
       await this.moderation.suspendUser(adminId, userId);

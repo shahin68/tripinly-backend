@@ -111,3 +111,14 @@ export async function onboardedUser(
   await acceptRequiredConsents(app, session);
   return session;
 }
+
+/** Accounts old enough that their flames, counted reports and votes count (APP_MIN_ACCOUNT_DAYS, 7 by default). */
+export async function oldEnough(
+  app: INestApplication,
+  ...sessions: Session[]
+): Promise<void> {
+  await app.get(PrismaService).user.updateMany({
+    where: { id: { in: sessions.map((session) => session.userId) } },
+    data: { createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) },
+  });
+}

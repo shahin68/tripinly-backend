@@ -50,6 +50,7 @@ describe('NotificationRenderer', () => {
           displayName: 'Jonas',
           avatarPhotoId: null,
           avatarThumbUrl: null,
+          trusted: false,
         },
       ],
     ]),
@@ -192,6 +193,7 @@ describe('NotificationRenderer', () => {
             displayName: 'Anna',
             avatarPhotoId: null,
             avatarThumbUrl: null,
+            trusted: false,
           },
         ],
         [
@@ -202,6 +204,7 @@ describe('NotificationRenderer', () => {
             displayName: 'Mia',
             avatarPhotoId: null,
             avatarThumbUrl: null,
+            trusted: false,
           },
         ],
       ]),

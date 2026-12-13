@@ -76,9 +76,12 @@ export class MembersService {
       });
       if (existing) return { member: existing, created: false };
       const count = await tx.tripMember.count({ where: { tripId } });
-      if (count >= this.trips.maxMembers()) {
-        throw limitReached('members', this.trips.maxMembers());
-      }
+      const { ownerId } = await tx.trip.findUniqueOrThrow({
+        where: { id: tripId },
+        select: { ownerId: true },
+      });
+      const max = await this.trips.maxMembers(ownerId);
+      if (count >= max) throw limitReached('members', max);
       const member = await tx.tripMember.create({
         data: { tripId, userId: memberId, role: 'editor', addedById },
         include: { user: { select: USER_SUMMARY_SELECT } },
@@ -119,7 +122,11 @@ export class MembersService {
       usernames,
       'usernames',
     );
-    const max = this.trips.maxMembers();
+    const { ownerId } = await this.prisma.trip.findUniqueOrThrow({
+      where: { id: tripId },
+      select: { ownerId: true },
+    });
+    const max = await this.trips.maxMembers(ownerId);
     const { members, createdIds } = await this.prisma.$transaction(
       async (tx) => {
         await lockTrip(tx, tripId);

@@ -186,8 +186,12 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches                                  |
 | `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                                               |
 | `APP_TRIP_MAX_DAYS`             | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day              |
+| `APP_PRO_TRIP_MAX_MEMBERS`      | 200     | 2–1000    |     | Pro's hidden safety cap on people in one trip. The owner's Pro decides; Pro never sees it |
+| `APP_PRO_TRIP_MAX_DAYS`         | 365     | 1–365     |     | Pro's hidden safety cap on days in one trip. The owner's Pro decides (`GET /me` `tripMaxDays`) |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker** |
 | `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                                                 |
+| `APP_PRO_PHOTO_DAILY_LIMIT`     | 200     | 1–10000   |     | Pro's hidden safety cap on place photos a day. Pro never sees a limit |
+| `APP_PRO_PHOTOS_PER_STOP`       | 200     | 30–1000   |     | Pro's hidden safety cap on photos in one stop's trip album when a Pro person adds one (everyone else stops at 30) |
 | `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                          |
 | `APP_EXPLORE_MIN_PER_KIND`      | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are    |
 
@@ -203,6 +207,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90                 | How long a new spot has on Spotlight to get approved or hot. **Also on the worker** (its 15-minute check uses it)                |
 | `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | A new account's first days: one spot on the map until the account is this old, then no wait                                       |
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)     | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown                     |
+| `APP_PRO_SPOT_MAP_CAP`              | 100     | 0–10000 (0 = off)    | Pro's hidden spam limit on spots in the same window. Pro and trusted people also skip the first-week wait |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168                | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…". **Also on the worker** |
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                                         |
 | `APP_SPOT_NEARBY_CHECK_MAX`         | 15      | 1–50                 | Most spots that check lists, the maker's own first                                                                                |
@@ -210,8 +215,8 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_SPOT_VOTE_YES_SCORE`           | 5       | 1–1000               | "Is this spot real?": the weighed Yes score that approves a spot. Approval sticks until a rename or a new kind                    |
 | `APP_SPOT_VOTE_NO_SCORE`            | 5       | 1–1000               | The weighed No score that takes a spot not yet approved out of Spotlight for good                                                 |
 | `APP_VOTE_WEIGHT_PRO`               | 2       | 1–10                 | What a Pro member's vote counts (everyone else counts 1)                                                                          |
-| `APP_VOTE_WEIGHT_TRUSTED`           | 3       | 1–10                 | What a trusted member's vote counts. Trusted and Pro: the higher of the two (the star comes with phase 4)                          |
-| `APP_MIN_ACCOUNT_DAYS`              | 7       | 0–90 (0 = off)       | The one minimum account age: younger accounts' reports don't count toward hiding (they still reach the admin queue) and they aren't asked "Is this spot real?". Replaces `APP_REPORT_MIN_ACCOUNT_DAYS` (delete that one) |
+| `APP_VOTE_WEIGHT_TRUSTED`           | 3       | 1–10                 | What a vote from someone with the trust star counts. Trusted and Pro: the higher of the two, never added |
+| `APP_MIN_ACCOUNT_DAYS`              | 7       | 0–90 (0 = off)       | The one minimum account age: younger accounts' reports don't count toward hiding (they still reach the admin queue), they aren't asked "Is this spot real?", and their flames don't count (popularity, the hot bar) until they are old enough; the nightly recount adds them then. Replaces `APP_REPORT_MIN_ACCOUNT_DAYS` (delete that one). **Also on the worker** |
 | `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100                | Counted reports that hide a spot or photo                                                                                         |
 | `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20                 | Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker                        |
 | `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20                 | Hidden spots or photos (strikes) that suspend the maker                                                                           |
@@ -232,6 +237,13 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_SPOT_TRIAL_DAYS`                  | 14                                           | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                           |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`         | 5                                            | 1–100000                              | The same value as on the api: the 15-minute check and the flame pushes use the bar                                                                         |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`          | 24                                           | 1–168                                 | The same value as on the api: the 15-minute check clears old shares from the hidden cap's window                                                           |
+| `APP_TRUST_MIN_ACCOUNT_DAYS`           | 30                                           | 0–365                                 | The trust star: how old an account must be before it can get the star (section 8a) |
+| `APP_TRUST_PRO_MIN_ACCOUNT_DAYS`       | 14                                           | 0–365                                 | The same for Pro, so Pro reaches the star sooner (0 = at once once the rest is met) |
+| `APP_TRUST_MIN_APPROVED_SPOTS`         | 1                                            | 0–100                                 | One way others confirm their work: this many of their spots approved by votes (or the photo likes below) |
+| `APP_TRUST_MIN_PHOTO_LIKES`            | 10                                           | 0–10000                               | The other way: this many likes in total on their shown photos |
+| `APP_MIN_ACCOUNT_DAYS`                 | 7                                            | 0–90                                  | The same value as on the api: the nightly recount counts flames once accounts are this old |
+| `APP_MAP_STRIKE_EXPIRY_DAYS`           | 365                                          | 30–3650                               | The same value as on the api: a strike younger than this keeps the star away |
+| `DEV_ACCOUNTS_PRO`                     | `false`                                      | `true` / `false`                      | The same value as on the api: dev accounts count as Pro for the star's account age |
 | `OSM_IMPORT_ENABLED`                   | `false`                                      | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                          |
 | `OSM_IMPORT_CRON`                      | `0 3 2 * *`                                  | cron, UTC                             | When the monthly import runs                                                                                                                               |
 | `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary`              | Geofabrik paths                       | Which regions are imported                                                                                                                                 |
@@ -320,6 +332,7 @@ written again on every worker start; the transit builder's is a Railway cron.
 | OSM import                       | `OSM_IMPORT_CRON` (default 03:00 on the 2nd, monthly); first load of a new region on start | worker, `OSM_IMPORT_ENABLED`        | Loads each region's places from Geofabrik into `places`; failed runs retry after 10, 20, 40 min       |
 | Wikimedia images and brand logos | daily 04:30, recheck Sundays 05:00, and on every worker start                              | worker, `PLACE_IMAGES_SYNC_ENABLED` | Copies place images and brand logos into R2 at one request a second                                   |
 | Counters rebuild                 | daily 03:40                                                                                | worker                              | Recounts likes, flames, comments, so a missed update can't drift for long                             |
+| Trust star                       | daily 04:00, and for one person after a spot approval or a photo like                       | worker                              | Sets or clears everyone's star (section 8a)                                                           |
 | Account sweep                    | hourly at :17                                                                              | worker                              | Keeps stuck deletions moving, deletes expired data exports (7 days) and gives up on exports stuck 6 h |
 | Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day   |
 | Photo cleanup                    | hourly at :17 (only with R2 set)                                                           | worker                              | Removes uploads never finished and failed photos, rows first, then files                              |
@@ -467,11 +480,20 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    **Delete or leave:** the maker deletes a spot only while nobody else added to it (a comment, a vote, a photo, or
    flames once it was hot). After that they can only **leave** it: their name, photos and comments go and it becomes a
    community spot nobody edits; one that isn't hot ranks after every other pin. Account deletion does the same.
-6. **Reports.** Reports count only from accounts older than `APP_MIN_ACCOUNT_DAYS`. At
+6. **The trust star** (2026-12-13). Someone gets a small star on their avatar when their account is older than
+   `APP_TRUST_MIN_ACCOUNT_DAYS` (Pro: `APP_TRUST_PRO_MIN_ACCOUNT_DAYS`), they have no strike that still counts, and
+   others confirmed their work: `APP_TRUST_MIN_APPROVED_SPOTS` of their spots approved, or `APP_TRUST_MIN_PHOTO_LIKES`
+   likes on their photos. The worker checks everyone nightly (04:00 UTC) and one person right after a spot of theirs is
+   approved or a photo of theirs is liked. A strike or a suspension takes the star away at once; a lost condition takes
+   it away at the next check. With the star: their vote counts `APP_VOTE_WEIGHT_TRUSTED`, they skip the first-week
+   wait for spots, and they can add photos to brand places. **Pro** has no visible limits: no first-week wait, and only
+   hidden safety caps (`APP_PRO_…`) on spots, place photos, photos per stop, trip members and trip days.
+   Flames from accounts younger than `APP_MIN_ACCOUNT_DAYS` are kept but don't count until the account is old enough.
+7. **Reports.** Reports count only from accounts older than `APP_MIN_ACCOUNT_DAYS`. At
    `APP_MAP_REPORTS_TO_HIDE` counted reports (or `APP_MAP_SEVERE_REPORTS_TO_HIDE` severe ones) a spot or photo is
    hidden and its maker gets a strike. `APP_MAP_STRIKES_TO_SUSPEND` strikes within `APP_MAP_STRIKE_EXPIRY_DAYS`, or a
    severe hide, suspend the account (signed out everywhere). Every report also reaches the admin queue.
-7. **Appeals.** The maker can appeal a hidden spot or photo once, and a suspended person can appeal from the sign-in
+8. **Appeals.** The maker can appeal a hidden spot or photo once, and a suspended person can appeal from the sign-in
    screen (up to `APP_APPEAL_MAX_CHARS`). An admin restores or upholds it on `/v1/admin/appeals`; the answer arrives as a
    row in the notification center (a suspended person gets an email).
 

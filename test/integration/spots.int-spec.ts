@@ -2,13 +2,18 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { SpotStateService } from '../../src/modules/places/spot-state.service';
+import { CountersService } from '../../src/modules/social/counters.service';
+import { PopularityService } from '../../src/modules/places/popularity.service';
+import { TrustService } from '../../src/modules/users/trust.service';
 import {
+  oldEnough,
   onboardedUser,
   publishLegalDocuments,
   resetState,
   type Session,
 } from '../utils/auth-helpers';
 import { api, type TripBody } from '../utils/api';
+import { insertPlace } from '../utils/places';
 import { createTestApp } from '../utils/create-test-app';
 import {
   jpegWithGps,
@@ -893,6 +898,7 @@ describe('Custom spots on the map (integration)', () => {
       for (let i = 0; i < 5; i++) {
         flamers.push(await onboardedUser(app, `fan${i}`));
       }
+      await oldEnough(app, ...flamers);
       for (const fan of flamers.slice(0, 4)) {
         await as(fan).put(`/v1/places/${placeId}/hot`).expect(200);
       }
@@ -1291,7 +1297,10 @@ describe('Custom spots on the map (integration)', () => {
       const fans: Session[] = [];
       for (let i = 0; i < 5; i++) {
         fans.push(await onboardedUser(app, `fan${i}`));
-        await as(fans[i]).put(`/v1/places/${placeId}/hot`).expect(200);
+      }
+      await oldEnough(app, ...fans);
+      for (const fan of fans) {
+        await as(fan).put(`/v1/places/${placeId}/hot`).expect(200);
       }
       expect(await place(placeId)).toMatchObject({
         mapState: 'hot',
@@ -1354,6 +1363,146 @@ describe('Custom spots on the map (integration)', () => {
         .post(`/v1/places/${stop.placeId as string}/comments`)
         .send({ body: 'Hi' })
         .expect(404);
+    });
+  });
+
+  describe('trust and Pro', () => {
+    const trust = () => app.get(TrustService);
+    const trusted = async (session: Session) =>
+      (await as(session).get('/v1/me').expect(200)).body.trusted as boolean;
+    const ageDays = (session: Session, days: number) =>
+      prisma.user.update({
+        where: { id: session.userId },
+        data: { createdAt: new Date(Date.now() - days * DAY_MS) },
+      });
+
+    it('gives the star once others confirmed the work of an old enough account, and a strike takes it away', async () => {
+      const placeId = await aliceSpot();
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { approvedAt: new Date() },
+      });
+      // Too young (APP_TRUST_MIN_ACCOUNT_DAYS 30).
+      await ageDays(alice, 29);
+      await trust().refresh(null);
+      expect(await trusted(alice)).toBe(false);
+      await ageDays(alice, 31);
+      expect(await trust().refresh(null)).toBe(1);
+      expect(await trusted(alice)).toBe(true);
+      // Everywhere a person is shown.
+      const seen = await as(bob).get(`/v1/users/alice`).expect(200);
+      expect(seen.body.user).toMatchObject({ trusted: true });
+
+      await as(admin)
+        .post(`/v1/admin/users/${alice.userId}/strike`)
+        .send({ reason: 'spam' })
+        .expect(201);
+      expect(await trusted(alice)).toBe(false);
+      // Not back while the strike counts.
+      await trust().refresh(null);
+      expect(await trusted(alice)).toBe(false);
+    });
+
+    it('counts likes on photos for the star, and lets Pro reach it at 14 days', async () => {
+      await ageDays(bob, 20);
+      const placeId = await aliceSpot();
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { photosOpenAt: new Date() },
+      });
+      const photoId = await readyPlacePhoto(app, bob, placeId);
+      await prisma.photo.update({
+        where: { id: photoId },
+        data: { likeCount: 9 },
+      });
+      // A like is checked at once: the tenth makes it, but bob is too young without Pro.
+      const fan = await onboardedUser(app, 'fan');
+      await as(fan).put(`/v1/likes/photo/${photoId}`).expect(200);
+      expect(await trusted(bob)).toBe(false);
+      await prisma.entitlement.create({
+        data: { userId: bob.userId, feature: 'routes', source: 'manual' },
+      });
+      await as(fan).delete(`/v1/likes/photo/${photoId}`).expect(200);
+      await as(fan).put(`/v1/likes/photo/${photoId}`).expect(200);
+      expect(await trusted(bob)).toBe(true);
+    });
+
+    it('weighs a trusted vote 3 and lets trusted people add to brand places', async () => {
+      const placeId = await aliceSpot();
+      await ageDays(bob, 40);
+      await prisma.user.update({
+        where: { id: bob.userId },
+        data: { trustedAt: new Date() },
+      });
+      await as(bob)
+        .post(`/v1/places/${placeId}/vote`)
+        .send({ real: true })
+        .expect(200);
+      expect(
+        await prisma.placeVote.findFirstOrThrow({
+          where: { placeId, userId: bob.userId },
+        }),
+      ).toMatchObject({ weight: 3 });
+
+      const brand = await prisma.brand.create({
+        data: { name: 'Zara', wikidataId: 'Q147662' },
+      });
+      const shopId = await insertPlace(app, {
+        name: 'Zara',
+        lat: 48.21,
+        lng: 16.37,
+        category: 'shopping',
+      });
+      await prisma.place.update({
+        where: { id: shopId },
+        data: { brandId: brand.id },
+      });
+      const canAdd = async (session: Session) =>
+        (await as(session).get(`/v1/places/${shopId}`).expect(200)).body
+          .canAddPhotos as boolean;
+      expect(await canAdd(bob)).toBe(true);
+      expect(await canAdd(alice)).toBe(false);
+    });
+
+    it('lets Pro and trusted people share spots without the first-week wait', async () => {
+      await aliceSpot();
+      expect(
+        (await as(alice).get('/v1/me').expect(200)).body.spotShareWaitDays,
+      ).toBeGreaterThan(0);
+      await prisma.entitlement.create({
+        data: { userId: alice.userId, feature: 'routes', source: 'manual' },
+      });
+      expect(
+        (await as(alice).get('/v1/me').expect(200)).body.spotShareWaitDays,
+      ).toBeNull();
+      await makeSpot(alice, { name: 'Gelato corner', location: FAR }).expect(
+        201,
+      );
+      await makeSpot(bob, {
+        name: 'Kiosk',
+        location: { lat: 48.23, lng: 16.37 },
+      }).expect(201);
+      await prisma.user.update({
+        where: { id: bob.userId },
+        data: { trustedAt: new Date() },
+      });
+      await makeSpot(bob, {
+        name: 'Bakery',
+        location: { lat: 48.25, lng: 16.37 },
+      }).expect(201);
+    });
+
+    it('counts flames only from accounts older than APP_MIN_ACCOUNT_DAYS, and the nightly recount adds them later', async () => {
+      const placeId = await aliceSpot();
+      const young = await onboardedUser(app, 'young');
+      await as(young).put(`/v1/places/${placeId}/hot`).expect(200);
+      expect((await place(placeId)).popularity).toBe(0);
+      await ageDays(young, 8);
+      await new CountersService(
+        prisma,
+        app.get(PopularityService),
+      ).recountAll();
+      expect((await place(placeId)).popularity).toBe(1);
     });
   });
 

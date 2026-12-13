@@ -27,6 +27,12 @@ export class UserSummaryDto {
     description: 'Signed 256 px square thumb of the profile photo, or null',
   })
   avatarThumbUrl: string | null;
+
+  @ApiProperty({
+    description:
+      'The trust star (Two worlds, 2026-12-13): an account old enough, with no active strike, whose work others confirmed (an approved spot or likes on its photos). The apps draw a small star on the avatar',
+  })
+  trusted: boolean;
 }
 
 export const USER_SUMMARY_SELECT = {
@@ -34,11 +40,12 @@ export const USER_SUMMARY_SELECT = {
   username: true,
   displayName: true,
   avatarPhotoId: true,
+  trustedAt: true,
 } as const;
 
 export type UserSummaryRow = Pick<
   User,
-  'id' | 'username' | 'displayName' | 'avatarPhotoId'
+  'id' | 'username' | 'displayName' | 'avatarPhotoId' | 'trustedAt'
 >;
 
 /** Only onboarded users appear to others, so username and displayName are set. */
@@ -52,5 +59,6 @@ export function toUserSummary(
     displayName: user.displayName ?? '',
     avatarPhotoId: user.avatarPhotoId,
     avatarThumbUrl: thumbUrl(signer, user.avatarPhotoId),
+    trusted: user.trustedAt !== null,
   };
 }

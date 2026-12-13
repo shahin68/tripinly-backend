@@ -8,13 +8,14 @@ import { BlocksService } from '../moderation/blocks.service';
 import { PlaceMatchingService } from '../places/place-matching.service';
 import { isListed } from '../places/spot-rules';
 import { isCustomSpot } from '../places/spot-sql';
-import { recomputePopularity } from '../places/popularity';
+import { PopularityService } from '../places/popularity.service';
 import {
   type SpotChange,
   SpotStateService,
 } from '../places/spot-state.service';
 import { announceCovers, refreshStopCovers } from '../photos/stop-covers';
 import { TripAccessService } from '../trips/trip-access.service';
+import { TrustService } from '../users/trust.service';
 import type {
   HotStateDto,
   LikeStateDto,
@@ -58,6 +59,8 @@ export class LikesService {
     private readonly places: PlaceMatchingService,
     private readonly events: EventEmitter2,
     private readonly spots: SpotStateService,
+    private readonly popularity: PopularityService,
+    private readonly trust: TrustService,
   ) {}
 
   like(
@@ -96,6 +99,14 @@ export class LikesService {
     return { targetType, targetId, liked, likeCount };
   }
 
+  private async trustUploaderOf(photoId: string): Promise<void> {
+    const photo = await this.prisma.photo.findUnique({
+      where: { id: photoId },
+      select: { uploaderId: true },
+    });
+    if (photo) await this.trust.refresh([photo.uploaderId]);
+  }
+
   /** Stores or removes the like and returns the target's new count. */
   private async change(
     userId: string,
@@ -131,7 +142,7 @@ export class LikesService {
             : [];
         let spotChanges: SpotChange[] = [];
         if (changed && target.placeId) {
-          await recomputePopularity(tx, [target.placeId]);
+          await this.popularity.recompute(tx, [target.placeId]);
           // A custom spot at its bar becomes hot; a hot one below it is new again in its days, else public.
           spotChanges = await this.spots.afterFlames(tx, [target.placeId]);
         }
@@ -144,6 +155,8 @@ export class LikesService {
       });
     await this.spots.announce(userId, spotChanges);
     announceCovers(this.events, userId, coverChanges);
+    // Likes on someone's photos are others confirming their work: they can bring the star.
+    if (changed && targetType === 'photo') await this.trustUploaderOf(targetId);
 
     if (changed && targetType === 'place') {
       this.events.emit(

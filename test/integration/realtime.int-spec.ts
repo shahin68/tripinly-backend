@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import {
   devSignIn,
+  oldEnough,
   onboardedUser,
   publishLegalDocuments,
   resetState,
@@ -49,6 +50,7 @@ describe('Realtime (integration)', () => {
     owner = await onboardedUser(app, 'owner');
     editor = await onboardedUser(app, 'editor');
     stranger = await onboardedUser(app, 'stranger');
+    await oldEnough(app, owner, editor, stranger);
     placeId = await insertPlace(app, {
       name: 'Albertina',
       lat: 48.2046,

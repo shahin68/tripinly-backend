@@ -22,7 +22,7 @@ import { MarkersService } from '../markers/markers.service';
 import { thumbUrl } from '../photos/photo-keys';
 import { PhotosService } from '../photos/photos.service';
 import { placeImageThumbUrl } from '../places/place-image-keys';
-import { recomputePopularity } from '../places/popularity';
+import { PopularityService } from '../places/popularity.service';
 import { SpotStateService } from '../places/spot-state.service';
 import { CommentsService } from '../social/comments.service';
 import { lockTrip, TripsService, userPlaceIds } from '../trips/trips.service';
@@ -39,6 +39,7 @@ import type {
   ReviewAction,
   ReviewReportDto,
 } from './reports.dto';
+import { TrustService } from '../users/trust.service';
 
 type ReportWithReporter = Report & {
   reporter: { id: string; username: string | null } | null;
@@ -61,6 +62,8 @@ export class ModerationService {
     private readonly revocations: SessionRevocationService,
     private readonly events: EventEmitter2,
     private readonly spots: SpotStateService,
+    private readonly popularity: PopularityService,
+    private readonly trust: TrustService,
   ) {}
 
   /** Oldest first, so nothing waits forever. */
@@ -130,6 +133,7 @@ export class ModerationService {
               reason: report.reason,
             },
           });
+          await this.trust.clear(info.ownerId);
         }
         break;
       case 'delete_content':
@@ -219,7 +223,7 @@ export class ModerationService {
             where: { id: ref.targetId, hiddenAt: null },
             data: { hiddenAt: now },
           });
-          await recomputePopularity(
+          await this.popularity.recompute(
             tx,
             await userPlaceIds(tx, { tripId: ref.targetId }),
           );
@@ -232,7 +236,7 @@ export class ModerationService {
             data: { hiddenAt: now },
             select: { placeId: true },
           });
-          await recomputePopularity(tx, [marker.placeId]);
+          await this.popularity.recompute(tx, [marker.placeId]);
         });
         return;
       case 'photo':
@@ -315,6 +319,14 @@ export class ModerationService {
     } else {
       return;
     }
+    const struck = await this.prisma.userStrike.findMany({
+      where: {
+        targetType: ref.targetType,
+        targetId: ref.targetId,
+        removedAt: null,
+      },
+      select: { userId: true },
+    });
     await this.prisma.userStrike.updateMany({
       where: {
         targetType: ref.targetType,
@@ -323,6 +335,8 @@ export class ModerationService {
       },
       data: { removedAt: new Date() },
     });
+    // Without that strike the star may come back.
+    await this.trust.refresh([...new Set(struck.map((row) => row.userId))]);
   }
 
   /** A suspended account active again; the app greets it once (GET /me welcomeBack). */
@@ -343,6 +357,7 @@ export class ModerationService {
     ]);
     if (count === 0) return;
     await this.revocations.clear(userId);
+    await this.trust.refresh([userId]);
     // Their spots are back on the map.
     await this.spots.dropMapCache();
   }
@@ -381,7 +396,7 @@ export class ModerationService {
     if (user.role === 'admin') throw AppException.forbidden();
     await this.prisma.user.update({
       where: { id: userId },
-      data: { status: 'suspended' },
+      data: { status: 'suspended', trustedAt: null },
     });
     await this.refreshTokens.revokeAll(userId);
     await this.revocations.revoke(userId, ErrorCode.ACCOUNT_SUSPENDED);

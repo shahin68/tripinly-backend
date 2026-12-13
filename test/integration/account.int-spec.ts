@@ -19,6 +19,7 @@ import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing
 import { PhotosWorkerModule } from '../../src/modules/photos/photos-worker.module';
 import {
   devSignIn,
+  oldEnough,
   onboardedUser,
   publishLegalDocuments,
   resetState,
@@ -297,6 +298,7 @@ describe('Account deletion and export (integration)', () => {
         .send({ body: 'Yes', parentId: askedId })
         .expect(201);
       await as(alice).put(`/v1/likes/trip/${carols.id}`).expect(200);
+      await oldEnough(app, alice, carol);
       await as(alice).put(`/v1/places/${placeId}/hot`).expect(200);
       await as(carol).put(`/v1/places/${placeId}/hot`).expect(200);
       expect(

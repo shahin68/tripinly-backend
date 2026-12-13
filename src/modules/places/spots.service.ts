@@ -54,8 +54,13 @@ import {
   OTHERS_CONTRIBUTED,
   OTHERS_FLAMES,
 } from './spot-sql';
-import { type PublishResult, SpotStateService } from './spot-state.service';
+import {
+  type PublishResult,
+  type ShareLimits,
+  SpotStateService,
+} from './spot-state.service';
 import { EntitlementService } from '../billing/entitlement.service';
+import { LimitsService } from '../billing/limits.service';
 import type {
   CreateSpotDto,
   MySpotPinsDto,
@@ -89,6 +94,7 @@ export class SpotsService {
     private readonly brands: BrandPolicy,
     private readonly events: EventEmitter2,
     private readonly entitlements: EntitlementService,
+    private readonly limits: LimitsService,
   ) {}
 
   /**
@@ -117,6 +123,7 @@ export class SpotsService {
         throw await this.similarFound(userId, similar, lang);
       }
     }
+    const limits = await this.shareLimits(userId);
     const result = await this.prisma.$transaction(async (tx) => {
       const normalizedName = normalizePlaceName(input.name);
       const place = await tx.place.create({
@@ -134,6 +141,7 @@ export class SpotsService {
       });
       const published = await this.spots.publish(tx, userId, place.id, {
         confirmed: true,
+        limits,
       });
       // Over a limit nothing is saved: the transaction rolls back.
       if (published.kind !== 'published') {
@@ -148,7 +156,7 @@ export class SpotsService {
   /**
    * One answer to "Is this spot real?" (POST /places/{id}/vote): someone who sees the spot, their account old enough
    * (403 VOTE_ACCOUNT_TOO_NEW), not its maker, once, while it isn't approved (else 409 SPOT_VOTE_CLOSED). Weighed as
-   * given: the higher of Pro APP_VOTE_WEIGHT_PRO and trusted APP_VOTE_WEIGHT_TRUSTED (the star, phase 4), everyone else 1.
+   * given: the higher of Pro APP_VOTE_WEIGHT_PRO and trusted APP_VOTE_WEIGHT_TRUSTED (the star), everyone else 1.
    */
   async vote(
     userId: string,
@@ -159,7 +167,7 @@ export class SpotsService {
     await this.matching.assertVisible(this.prisma, userId, placeId);
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { createdAt: true },
+      select: { createdAt: true, trustedAt: true },
     });
     if (!this.places.oldEnoughToVote(user.createdAt)) {
       throw new AppException(
@@ -168,7 +176,10 @@ export class SpotsService {
       );
     }
     const weight = voteWeight(
-      { trusted: false, pro: await this.entitlements.isPro(userId) },
+      {
+        trusted: user.trustedAt !== null,
+        pro: await this.entitlements.isPro(userId),
+      },
       {
         trusted: this.config.get('APP_VOTE_WEIGHT_TRUSTED', { infer: true }),
         pro: this.config.get('APP_VOTE_WEIGHT_PRO', { infer: true }),
@@ -293,6 +304,15 @@ export class SpotsService {
     }));
   }
 
+  /** The share limits for this person (Pro or trusted skip the wait, Pro has its own hidden cap). */
+  private async shareLimits(userId: string): Promise<ShareLimits> {
+    const [skipsWait, cap] = await Promise.all([
+      this.limits.skipsSpotWait(userId),
+      this.limits.spotMapCap(userId),
+    ]);
+    return { skipsWait, cap };
+  }
+
   /**
    * Public on (POST /places/{id}/publish): the similar-spot check unless
    * confirmed, then the share limits. Only a private spot; after its days it
@@ -304,8 +324,9 @@ export class SpotsService {
     confirmed: boolean,
     lang: string,
   ): Promise<PlaceDetailDto> {
+    const limits = await this.shareLimits(userId);
     const result = await this.prisma.$transaction((tx) =>
-      this.spots.publish(tx, userId, placeId, { confirmed }),
+      this.spots.publish(tx, userId, placeId, { confirmed, limits }),
     );
     await this.settle(userId, placeId, result, lang);
     return this.places.get(userId, placeId, lang);

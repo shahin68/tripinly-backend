@@ -13,7 +13,7 @@ import { BlocksService } from '../moderation/blocks.service';
 import { takeDownComments } from '../social/comment-deletion';
 import { closeReportsOnMissingTargets } from '../moderation/report-targets';
 import { PhotoJobsService } from '../photos/photos.queue';
-import { recomputePopularity } from '../places/popularity';
+import { PopularityService } from '../places/popularity.service';
 import { likedAmong } from '../social/liked';
 import {
   PlaceMatchingService,
@@ -62,6 +62,7 @@ export class MarkersService {
     private readonly covers: PlaceCoversService,
     private readonly spotState: SpotStateService,
     private readonly config: ConfigService<Env, true>,
+    private readonly popularity: PopularityService,
   ) {}
 
   async create(
@@ -128,7 +129,7 @@ export class MarkersService {
           include: MARKER_INCLUDE,
         });
         // A user-made place's likes count once a public trip has it.
-        await recomputePopularity(tx, [place.id]);
+        await this.popularity.recompute(tx, [place.id]);
         await touchTrip(tx, trip.id);
         return created;
       }),
@@ -239,7 +240,7 @@ export class MarkersService {
         data,
         include: MARKER_INCLUDE,
       });
-      await recomputePopularity(tx, movedPlaces);
+      await this.popularity.recompute(tx, movedPlaces);
       await touchTrip(tx, trip.id);
       return { updated, leftPlaceId };
     });
@@ -451,7 +452,7 @@ export class MarkersService {
         where: { id: { in: photos.map((photo) => photo.id) } },
       });
       await this.spotState.makeCommunity(tx, placeId);
-      await recomputePopularity(tx, [placeId]);
+      await this.popularity.recompute(tx, [placeId]);
       return {
         photoIds: photos.map((photo) => photo.id),
         commentIds: [...greyed, ...gone],
@@ -539,7 +540,7 @@ export class MarkersService {
       // Its photos stay with their uploaders, shown nowhere (Two worlds, 2026-12-13).
       await takeOffTrip(tx, { markerId });
       await tx.marker.delete({ where: { id: markerId } });
-      await recomputePopularity(tx, [marker.placeId]);
+      await this.popularity.recompute(tx, [marker.placeId]);
       await tx.marker.updateMany({
         where: { dayId: marker.dayId, position: { gt: marker.position } },
         data: { position: { decrement: 1 } },
@@ -598,7 +599,7 @@ export class MarkersService {
       await assertConfirmedIfShared(tx, markerIds, userId, confirm);
       await takeOffTrip(tx, { markerId: { in: markerIds } });
       await tx.marker.deleteMany({ where: { id: { in: markerIds } } });
-      await recomputePopularity(
+      await this.popularity.recompute(
         tx,
         deleted.map((m) => m.placeId),
       );
@@ -677,7 +678,7 @@ export class MarkersService {
         },
         include: MARKER_INCLUDE,
       });
-      await recomputePopularity(tx, [source.placeId]);
+      await this.popularity.recompute(tx, [source.placeId]);
       await touchTrip(tx, trip.id);
       return created;
     });

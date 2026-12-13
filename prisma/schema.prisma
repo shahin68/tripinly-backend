@@ -67,6 +67,10 @@ model User {
   notificationsSeenAt   DateTime?
   /// When this person's first custom spot went on the public map; the next one waits APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS after it.
   firstSpotOnMapAt      DateTime?
+  /// The star (Two worlds, 2026-12-13): set by the trust job when the account is old enough (APP_TRUST_MIN_ACCOUNT_DAYS,
+  /// Pro APP_TRUST_PRO_MIN_ACCOUNT_DAYS), has no active strike, and others confirmed its work (APP_TRUST_MIN_APPROVED_SPOTS
+  /// approved spots or APP_TRUST_MIN_PHOTO_LIKES likes on its photos); cleared by the job, and at once by a strike.
+  trustedAt             DateTime?
   /// When an admin last restored this suspended account on appeal; the app greets once after it.
   restoredAt            DateTime?
   /// The profile photo: a ready photo with no stop and no place. Optional; null shows the letter avatar.

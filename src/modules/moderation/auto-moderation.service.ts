@@ -12,6 +12,7 @@ import { DAY_MS } from '../places/spot-rules';
 import { SpotStateService } from '../places/spot-state.service';
 import { ModerationService } from './moderation.service';
 import { SEVERE_REASONS } from './reports.dto';
+import { TrustService } from '../users/trust.service';
 
 /** What auto-hiding looks at: a custom spot or a photo. */
 type HideableType = Extract<ReportTargetType, 'place' | 'photo'>;
@@ -35,6 +36,7 @@ export class AutoModerationService {
     private readonly config: ConfigService<Env, true>,
     private readonly spots: SpotStateService,
     private readonly moderation: ModerationService,
+    private readonly trust: TrustService,
   ) {}
 
   /** After a new report: hides, strikes and suspends when the counts say so. Never fails the report. */
@@ -110,6 +112,8 @@ export class AutoModerationService {
         },
       }),
     ]);
+    // A strike takes the star away at once.
+    await this.trust.clear(target.makerId);
 
     if (severeHit || (await this.strikesReached(target.makerId))) {
       await this.moderation.suspendUser(target.makerId, target.makerId);

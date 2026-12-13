@@ -72,6 +72,12 @@ export class MeDto {
   avatarThumbUrl: string | null;
 
   @ApiProperty({
+    description:
+      'My trust star, as UserSummary.trusted shows it to others (Two worlds, 2026-12-13)',
+  })
+  trusted: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     example: '1995-04-12',
@@ -116,9 +122,15 @@ export class MeDto {
     nullable: true,
     example: 7,
     description:
-      'A new account shares one spot in its first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days (Shahin, 2026-11-30): once that spot is on the map, the days left until the account is that old (rounded up), so the app greys out Public on a spot never on the map and says "you can share more after N days" (never a date). Null: I can share',
+      'A new account shares one spot in its first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days (Shahin, 2026-11-30): once that spot is on the map, the days left until the account is that old (rounded up), so the app greys out Public on a spot never on the map and says "you can share more after N days" (never a date). Null: I can share. Always null for Pro or trusted people, who skip the wait (Two worlds, 2026-12-13)',
   })
   spotShareWaitDays: number | null;
+
+  @ApiProperty({
+    description:
+      "Most days in a trip I own (Two worlds, 2026-12-13): APP_TRIP_MAX_DAYS, or Pro's hidden APP_PRO_TRIP_MAX_DAYS. The date picker greys out the days past it (app-config tripMaxDays is the free number, for before sign-in)",
+  })
+  tripMaxDays: number;
 
   @ApiProperty({
     description:

@@ -658,6 +658,51 @@ describe('Trips, days and members (integration)', () => {
         spy.mockRestore();
       }
     });
+
+    it("gives a Pro owner's trips the much higher hidden caps for members and days", async () => {
+      const config = app.get(ConfigService);
+      const get = config.get.bind(config);
+      const caps: Record<string, number> = {
+        APP_TRIP_MAX_MEMBERS: 2,
+        APP_PRO_TRIP_MAX_MEMBERS: 3,
+        APP_TRIP_MAX_DAYS: 2,
+        APP_PRO_TRIP_MAX_DAYS: 4,
+      };
+      const spy = jest
+        .spyOn(config, 'get')
+        .mockImplementation((key: string, options?: unknown) =>
+          key in caps ? caps[key] : get(key, options as never),
+        );
+      try {
+        await prisma.entitlement.create({
+          data: { userId: owner.userId, feature: 'routes', source: 'manual' },
+        });
+        const me = await as(owner).get('/v1/me').expect(200);
+        expect(me.body.tripMaxDays).toBe(4);
+        const trip = (
+          await as(owner)
+            .post('/v1/trips')
+            .send({
+              title: 'T',
+              startDate: '2026-10-09',
+              endDate: '2026-10-12',
+              memberUsernames: ['editor', 'stranger'],
+            })
+            .expect(201)
+        ).body as TripBody;
+        expect(trip.days).toHaveLength(4);
+        const limited = await as(owner)
+          .post(`/v1/trips/${trip.id}/days`)
+          .expect(422);
+        expect(limited.body.error.details).toMatchObject({ max: 4 });
+        // Three people, over the free cap of 2: the trip is the Pro owner's.
+        expect(
+          await prisma.tripMember.count({ where: { tripId: trip.id } }),
+        ).toBe(3);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   describe('invites', () => {

@@ -29,7 +29,8 @@ import { coverPeople } from '../markers/markers.dto';
 import { PlaceCoversService } from '../places/place-covers.service';
 import { takeOffTrip } from '../photos/stop-covers';
 import { releaseUserPlaces } from '../places/user-places';
-import { recomputePopularity } from '../places/popularity';
+import { LimitsService } from '../billing/limits.service';
+import { PopularityService } from '../places/popularity.service';
 import { likedAmong } from '../social/liked';
 import { normalizeUsername } from '../users/username';
 import { TripAccessService } from './trip-access.service';
@@ -84,20 +85,25 @@ export class TripsService {
     private readonly storage: StorageService,
     private readonly config: ConfigService<Env, true>,
     private readonly covers: PlaceCoversService,
+    private readonly popularity: PopularityService,
+    private readonly limits: LimitsService,
   ) {}
 
-  /** Most people in one trip, owner included (APP_TRIP_MAX_MEMBERS). */
-  maxMembers(): number {
-    return this.config.get('APP_TRIP_MAX_MEMBERS', { infer: true });
+  /** Most people in one trip, owner included: APP_TRIP_MAX_MEMBERS, or Pro's hidden cap for a Pro owner. */
+  maxMembers(ownerId: string): Promise<number> {
+    return this.limits.tripMaxMembers(ownerId);
   }
 
-  /** Most days in one trip (APP_TRIP_MAX_DAYS). */
-  maxDays(): number {
-    return this.config.get('APP_TRIP_MAX_DAYS', { infer: true });
+  /** Most days in one trip: APP_TRIP_MAX_DAYS, or Pro's hidden cap for a Pro owner. */
+  maxDays(ownerId: string): Promise<number> {
+    return this.limits.tripMaxDays(ownerId);
   }
 
   async create(userId: string, input: CreateTripDto): Promise<TripDto> {
-    const { startDate, endDate, dayCount } = this.resolveNewDates(input);
+    const { startDate, endDate, dayCount } = this.resolveNewDates(
+      input,
+      await this.maxDays(userId),
+    );
     const owner = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { defaultTripVisibility: true },
@@ -107,8 +113,9 @@ export class TripsService {
       input.memberUsernames ?? [],
       'memberUsernames',
     );
-    if (editorIds.length + 1 > this.maxMembers()) {
-      throw limitReached('members', this.maxMembers());
+    const maxMembers = await this.maxMembers(userId);
+    if (editorIds.length + 1 > maxMembers) {
+      throw limitReached('members', maxMembers);
     }
 
     const tripId = await this.prisma.$transaction(async (tx) => {
@@ -265,7 +272,7 @@ export class TripsService {
       }
       // A user-made place's likes count only while a public trip has it.
       if (changed.visibility) {
-        await recomputePopularity(tx, await userPlaceIds(tx, { tripId }));
+        await this.popularity.recompute(tx, await userPlaceIds(tx, { tripId }));
       }
     });
 
@@ -304,7 +311,7 @@ export class TripsService {
       const placeIds = await userPlaceIds(tx, { tripId });
       const { count } = await tx.trip.deleteMany({ where: { id: tripId } });
       if (count === 0) return null;
-      await recomputePopularity(tx, placeIds);
+      await this.popularity.recompute(tx, placeIds);
       return { placeIds: stops.map((stop) => stop.placeId) };
     });
     if (!removed) return;
@@ -390,8 +397,9 @@ export class TripsService {
       await lockTrip(tx, tripId);
       const trip = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
       const count = await tx.tripDay.count({ where: { tripId } });
-      if (count >= this.maxDays()) {
-        throw limitReached('days', this.maxDays());
+      const maxDays = await this.maxDays(trip.ownerId);
+      if (count >= maxDays) {
+        throw limitReached('days', maxDays);
       }
       const day = await tx.tripDay.create({
         data: { tripId, position: count },
@@ -454,7 +462,7 @@ export class TripsService {
       await takeOffTrip(tx, { marker: { dayId } });
       const placeIds = await userPlaceIds(tx, { dayId });
       await tx.tripDay.delete({ where: { id: dayId } });
-      await recomputePopularity(tx, placeIds);
+      await this.popularity.recompute(tx, placeIds);
       await shiftDaysUp(tx, trip.id, day.position);
       const current = await tx.trip.findUniqueOrThrow({
         where: { id: trip.id },
@@ -477,7 +485,10 @@ export class TripsService {
   }
 
   /** Every trip has dates (Shahin 2026-12-03); without an end date it has one day. */
-  private resolveNewDates(input: CreateTripDto): {
+  private resolveNewDates(
+    input: CreateTripDto,
+    maxDays: number,
+  ): {
     startDate: Date;
     endDate: Date;
     dayCount: number;
@@ -490,7 +501,7 @@ export class TripsService {
     const dayCount = endDate ? daysBetween(startDate, endDate) + 1 : 1;
     if (dayCount < 1)
       throw AppException.validation({ endDate: ['beforeStartDate'] });
-    if (dayCount > this.maxDays()) throw limitReached('days', this.maxDays());
+    if (dayCount > maxDays) throw limitReached('days', maxDays);
     return { startDate, endDate: addDays(startDate, dayCount - 1), dayCount };
   }
 
@@ -526,7 +537,8 @@ export class TripsService {
       target = daysBetween(startDate, endDate) + 1;
       if (target < 1)
         throw AppException.validation({ endDate: ['beforeStartDate'] });
-      if (target > this.maxDays()) throw limitReached('days', this.maxDays());
+      const maxDays = await this.maxDays(trip.ownerId);
+      if (target > maxDays) throw limitReached('days', maxDays);
     }
 
     if (target > dayCount) {

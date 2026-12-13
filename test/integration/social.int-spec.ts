@@ -9,7 +9,9 @@ import { REDIS } from '../../src/common/redis/redis.module';
 import { saveBorders } from '../../src/modules/osm-import/borders';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import { CountersService } from '../../src/modules/social/counters.service';
+import { PopularityService } from '../../src/modules/places/popularity.service';
 import {
+  oldEnough,
   onboardedUser,
   publishLegalDocuments,
   resetState,
@@ -62,6 +64,7 @@ describe('Social (integration)', () => {
     owner = await onboardedUser(app, 'owner');
     editor = await onboardedUser(app, 'editor');
     stranger = await onboardedUser(app, 'stranger');
+    await oldEnough(app, owner, editor, stranger);
     placeId = await insertPlace(app, { name: 'Albertina', ...ALBERTINA });
     trip = await createTrip(owner, 'Vienna', 'public', ['editor']);
     markerId = await addMarker(owner, trip.days[0].id, placeId);
@@ -1486,6 +1489,7 @@ describe('Social (integration)', () => {
       await likePhoto(stranger, photoId);
       await likePhoto(editor, photoId);
       await likePhoto(other, photoId);
+      await oldEnough(app, other);
       await as(other).put(`/v1/places/${placeId}/hot`).expect(200);
 
       const item = await inViewItem(stranger);
@@ -1676,7 +1680,10 @@ describe('Social (integration)', () => {
         data: { likeCount: 3 },
       });
 
-      const fixed = await new CountersService(prisma).recountAll();
+      const fixed = await new CountersService(
+        prisma,
+        app.get(PopularityService),
+      ).recountAll();
       expect(fixed).toMatchObject({
         'trips.likeCount': 1,
         'markers.commentCount': 1,

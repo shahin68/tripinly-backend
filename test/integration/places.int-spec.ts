@@ -10,6 +10,7 @@ import { PLACE_AREAS_QUEUE } from '../../src/modules/places/place-areas.queue';
 import { PlaceAreasService } from '../../src/modules/places/place-areas.service';
 import { IN_VIEW_CACHE_VERSION_KEY } from '../../src/modules/places/places-cache';
 import {
+  oldEnough,
   onboardedUser,
   publishLegalDocuments,
   resetState,
@@ -1512,6 +1513,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.371,
       });
       await insertPlace(app, { name: 'OSM only', lat: 48.207, lng: 16.372 });
+      await oldEnough(app, alice, bob);
       for (const session of [alice, bob]) {
         await as(session).put(`/v1/places/${inTrip}/hot`).expect(200);
       }
@@ -2008,6 +2010,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         displayName: expect.any(String),
         avatarPhotoId: null,
         avatarThumbUrl: null,
+        trusted: false,
       });
 
       // Bob's public trip keeps the spot visible; Alice's private one doesn't name her.
