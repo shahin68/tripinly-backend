@@ -15,6 +15,7 @@ import type {
   ModerationAction,
   Report,
   ReportReason,
+  ReportTargetType,
 } from '../../generated/prisma/client';
 import { RefreshTokenService } from '../auth/refresh-token.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
@@ -40,6 +41,14 @@ import type {
   ReviewReportDto,
 } from './reports.dto';
 import { TrustService } from '../users/trust.service';
+
+/** A photo, trip or stop just hidden after reports, for its owner's notice (DomainEvents.CONTENT_HIDDEN). */
+export interface ContentHidden {
+  ownerId: string;
+  targetType: 'photo' | 'trip' | 'marker';
+  targetId: string;
+  reason: ReportReason;
+}
 
 type ReportWithReporter = Report & {
   reporter: { id: string; username: string | null } | null;
@@ -137,6 +146,12 @@ export class ModerationService {
               reason: report.reason,
             },
           });
+          this.announceHidden(
+            info.ownerId,
+            ref.targetType,
+            ref.targetId,
+            report.reason,
+          );
           await this.trust.refresh([info.ownerId]);
         }
         break;
@@ -335,6 +350,30 @@ export class ModerationService {
     });
     // Without that strike the star may come back.
     await this.trust.refresh([...new Set(struck.map((row) => row.userId))]);
+  }
+
+  /**
+   * Tells the owner of a photo, trip or stop just hidden after reports (a spot tells its maker through its own move):
+   * a notice they can open to see why and appeal (Shahin, 2026-12-13).
+   */
+  announceHidden(
+    ownerId: string,
+    targetType: ReportTargetType,
+    targetId: string,
+    reason: ReportReason,
+  ): void {
+    if (
+      targetType !== 'photo' &&
+      targetType !== 'trip' &&
+      targetType !== 'marker'
+    ) {
+      return;
+    }
+    const data: ContentHidden = { ownerId, targetType, targetId, reason };
+    this.events.emit(
+      DomainEvents.CONTENT_HIDDEN,
+      domainEvent(DomainEvents.CONTENT_HIDDEN, ownerId, data),
+    );
   }
 
   /**

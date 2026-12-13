@@ -400,6 +400,46 @@ describe('NotificationRenderer', () => {
     );
   });
 
+  it('tells me my photo, trip or stop was hidden and opens it, where its Appeal is', () => {
+    const hidden = (payload: object) =>
+      row({
+        type: 'content_hidden',
+        actorId: null,
+        tripId: null,
+        payload: { reason: 'spam', ...payload },
+      });
+    const photo = hidden({ targetType: 'photo', targetId: 'ph' });
+    expect(renderer.text(photo, context, 'en')).toEqual({
+      title: 'Your photo was hidden after reports',
+      body: 'Open it to see why and appeal.',
+    });
+    expect(renderer.deepLink(photo, context)).toBe('tripinly://me/photos/ph');
+    const trip = hidden({ targetType: 'trip', targetId: 't', name: 'Vienna' });
+    expect(renderer.text(trip, context, 'en')).toEqual({
+      title: 'Your trip was hidden after reports',
+      body: 'Vienna. Open it to see why and appeal.',
+    });
+    expect(renderer.deepLink(trip, context)).toBe('tripinly://trips/t');
+    const stop = hidden({
+      targetType: 'marker',
+      targetId: 'm',
+      name: 'Gelato',
+    });
+    expect(renderer.text(stop, context, 'en')).toEqual({
+      title: 'Your stop was hidden after reports',
+      body: 'Gelato. Open it to see why and appeal.',
+    });
+    expect(renderer.deepLink(stop, context)).toBe('tripinly://markers/m');
+    for (const lang of ['de', 'hu']) {
+      for (const item of [photo, trip, stop]) {
+        const text = renderer.text(item, context, lang);
+        expect(text.title).not.toContain('content_hidden');
+        expect(text.body).not.toContain('content_hidden');
+        expect(text.title).not.toBe(renderer.text(item, context, 'en').title);
+      }
+    }
+  });
+
   it('tells a spot creator their spot is getting hot', () => {
     const hot = row({
       type: 'place_hot',

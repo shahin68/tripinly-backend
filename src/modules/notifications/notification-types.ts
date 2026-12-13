@@ -31,6 +31,7 @@ export const NOTIFICATION_TYPES = [
   'appeal_decided',
   'trip_made_public',
   'trust_star',
+  'content_hidden',
 ] as const satisfies readonly NotificationType[];
 
 /**
@@ -120,6 +121,8 @@ export const SETTING_FOR_TYPE = {
   trip_made_public: 'addedToTrip',
   // The star is others confirming my work, like flames and likes.
   trust_star: 'likesGrouped',
+  // Told like a hidden spot.
+  content_hidden: 'likesGrouped',
 } as const satisfies Record<
   NotificationType,
   keyof Omit<NotificationSettings, 'userId' | 'updatedAt'>
@@ -195,6 +198,18 @@ export interface AppealPayload {
   tripTitle?: string;
   /** The stop's name, for a stop. */
   stopName?: string;
+}
+
+/** What a content_hidden notice is about: my photo, trip or stop (a spot has spot_hidden). */
+export const HIDDEN_CONTENT_TYPES = ['photo', 'trip', 'marker'] as const;
+export type HiddenContentType = (typeof HIDDEN_CONTENT_TYPES)[number];
+
+/** content_hidden: my photo, trip or stop hidden after reports, why, and its name (a trip's title, a stop's name). */
+export interface ContentHiddenPayload {
+  targetType: HiddenContentType;
+  targetId: string;
+  reason: ReportReason;
+  name?: string;
 }
 
 /** trust_star: my star was earned, paused by a strike, or is back (the row's actor is me, so it shows my star). */

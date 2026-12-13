@@ -13,6 +13,7 @@ import {
 import type {
   AppealPayload,
   CommentPayload,
+  ContentHiddenPayload,
   LikesPayload,
   MembershipPayload,
   PlaceHotPayload,
@@ -320,6 +321,18 @@ export class NotificationRenderer {
           }),
         };
       }
+      case 'content_hidden': {
+        const payload = row.payload as unknown as ContentHiddenPayload;
+        const item =
+          payload.targetType === 'marker' ? 'stop' : payload.targetType;
+        return {
+          title: this.t(`push.content_hidden.title_${item}`, lang, args),
+          body: this.t(`push.content_hidden.body_${item}`, lang, {
+            ...args,
+            name: payload.name ?? '',
+          }),
+        };
+      }
       case 'appeal_decided': {
         const payload = row.payload as unknown as AppealPayload;
         const item =
@@ -407,6 +420,16 @@ export class NotificationRenderer {
       case 'spot_days_over':
       case 'spot_hidden':
         return `tripinly://places/${(row.payload as unknown as SpotPayload).placeId}`;
+      // My hidden photo opens in my Photos, a trip or stop on its map: each with why and Appeal.
+      case 'content_hidden': {
+        const payload = row.payload as unknown as ContentHiddenPayload;
+        if (payload.targetType === 'photo') {
+          return `tripinly://me/photos/${payload.targetId}`;
+        }
+        return payload.targetType === 'marker'
+          ? `tripinly://markers/${payload.targetId}`
+          : `tripinly://trips/${payload.targetId}`;
+      }
       case 'appeal_decided': {
         const payload = row.payload as unknown as AppealPayload;
         if (payload.targetType === 'place') {

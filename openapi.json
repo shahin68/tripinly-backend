@@ -11005,7 +11005,8 @@
               "spot_hidden",
               "appeal_decided",
               "trip_made_public",
-              "trust_star"
+              "trust_star",
+              "content_hidden"
             ]
           },
           "actor": {
@@ -11059,6 +11060,16 @@
             "nullable": true,
             "description": "trust_star rows: my star was earned, paused by a strike, or is back; the row shows a star instead of a face (added 2026-12-13). Null for other types"
           },
+          "hiddenItem": {
+            "type": "string",
+            "enum": [
+              "photo",
+              "trip",
+              "stop"
+            ],
+            "nullable": true,
+            "description": "content_hidden rows: my photo, trip or stop hidden after reports; the row shows a crossed-out eye instead of a face (added 2026-12-13). Null for other types"
+          },
           "aboutComments": {
             "type": "boolean",
             "description": "About the stop's comments (a new comment or a like on one): its \"new\" mark clears when the comments are seen (added 2026-11-05)"
@@ -11108,6 +11119,7 @@
           "markerId",
           "spot",
           "trustStar",
+          "hiddenItem",
           "aboutComments",
           "newsKind",
           "count",

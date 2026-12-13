@@ -153,7 +153,7 @@
   },
   "spot_hidden": {
     "title": "Dein Spot wurde nach Meldungen ausgeblendet",
-    "body": "{place}. Öffne ihn, um den Grund zu sehen."
+    "body": "{place}. Öffne ihn, um den Grund zu sehen und Einspruch zu erheben."
   },
   "appeal_decided": {
     "title_restored": "Dein Einspruch wurde angenommen",
@@ -184,5 +184,13 @@
     "title_back": "Dein Vertrauensstern ist zurück ⭐",
     "body_back": "Schön, dass er wieder da ist! 🎉 Alle sehen ihn wieder neben deinem Namen.",
     "body_paused_stop": "{stop} wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller."
+  },
+  "content_hidden": {
+    "title_photo": "Dein Foto wurde nach Meldungen ausgeblendet",
+    "body_photo": "Öffne es, um den Grund zu sehen und Einspruch zu erheben.",
+    "title_trip": "Deine Reise wurde nach Meldungen ausgeblendet",
+    "body_trip": "{name}. Öffne sie, um den Grund zu sehen und Einspruch zu erheben.",
+    "title_stop": "Dein Stopp wurde nach Meldungen ausgeblendet",
+    "body_stop": "{name}. Öffne ihn, um den Grund zu sehen und Einspruch zu erheben."
   }
 }

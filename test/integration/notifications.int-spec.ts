@@ -816,6 +816,31 @@ describe('Notifications (integration)', () => {
     });
   });
 
+  describe('hidden after reports', () => {
+    it('tells me my trip was hidden, in the center only, and opens it where its Appeal is', async () => {
+      push.reset();
+      await worker.get(NotificationPlanner).plan({
+        kind: 'content_hidden',
+        ownerId: owner.userId,
+        targetType: 'trip',
+        targetId: trip.id,
+        reason: 'spam',
+      });
+      const { items } = await list(owner);
+      expect(items[0]).toMatchObject({
+        type: 'content_hidden',
+        hiddenItem: 'trip',
+        title: 'Your trip was hidden after reports',
+        body: 'Vienna. Open it to see why and appeal.',
+        deepLink: `tripinly://trips/${trip.id}`,
+        actor: null,
+      });
+      await sleep(500);
+      expect(push.to(OWNER_PHONE)).toEqual([]);
+      expect(push.to(OWNER_TABLET)).toEqual([]);
+    });
+  });
+
   describe('collaborator changes', () => {
     it('pushes every change at once', async () => {
       await addMarker(editor);

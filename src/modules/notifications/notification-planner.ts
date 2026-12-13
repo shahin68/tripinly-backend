@@ -25,6 +25,7 @@ import {
   type SpotNoticeType,
   type SpotPayload,
   type TripChangesPayload,
+  type ContentHiddenPayload,
   type TrustStarPayload,
 } from './notification-types';
 import { effectiveBar, isAlmostHot } from '../places/spot-rules';
@@ -94,6 +95,8 @@ export class NotificationPlanner {
         return this.appealDecided(input.appealId);
       case 'trust_star':
         return this.trustStar(input);
+      case 'content_hidden':
+        return this.contentHidden(input);
       case 'trip_made_public':
         return this.tripMadePublic(input);
     }
@@ -767,6 +770,51 @@ export class NotificationPlanner {
       actorId: input.userId,
       payload: payload as unknown as Prisma.InputJsonObject,
     });
+  }
+
+  /**
+   * "Your photo / trip / stop was hidden after reports" to its owner, center only like a hidden spot (Shahin,
+   * 2026-12-13: "whatever that was reported and got hidden should land in notifications center where the user can
+   * appeal"). A tap opens it, where its red line says why and offers Appeal.
+   */
+  private async contentHidden(
+    input: Extract<PlanInput, { kind: 'content_hidden' }>,
+  ): Promise<void> {
+    const recipient = await this.prisma.user.findUnique({
+      where: { id: input.ownerId },
+      select: { status: true },
+    });
+    if (recipient?.status !== 'active') return;
+    const name =
+      input.targetType === 'trip'
+        ? (
+            await this.prisma.trip.findUnique({
+              where: { id: input.targetId },
+              select: { title: true },
+            })
+          )?.title
+        : input.targetType === 'marker'
+          ? (
+              await this.prisma.marker.findUnique({
+                where: { id: input.targetId },
+                select: { name: true },
+              })
+            )?.name
+          : undefined;
+    const payload: ContentHiddenPayload = {
+      targetType: input.targetType,
+      targetId: input.targetId,
+      reason: input.reason,
+      ...(name !== undefined && { name }),
+    };
+    await this.immediate(
+      {
+        recipientId: input.ownerId,
+        type: 'content_hidden',
+        payload: payload as unknown as Prisma.InputJsonObject,
+      },
+      false,
+    );
   }
 
   /** The spot or photo behind my newest strike that still counts; nothing for a strike against the account itself. */
