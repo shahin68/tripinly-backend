@@ -7,12 +7,13 @@ import { FollowsController } from './follows.controller';
 import { FollowsService } from './follows.service';
 import { MeController } from './me.controller';
 import { UsersController } from './users.controller';
+import { StarScreenService } from './star-screen.service';
 import { UsersService } from './users.service';
 
 @Module({
   imports: [ConsentsModule, ModerationModule, PlaceCoversModule],
   controllers: [MeController, UsersController, FollowsController],
-  providers: [UsersService, DevicesService, FollowsService],
+  providers: [UsersService, DevicesService, FollowsService, StarScreenService],
   exports: [UsersService, DevicesService, FollowsService],
 })
 export class UsersModule {}

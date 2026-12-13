@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Du bist ein Star!",
+    "body": "Andere vertrauen deinen Spots und Fotos.",
+    "footer": "Teile weiter echte Orte, dann bleibt er.",
+    "button": "Juhu!"
+  },
+  "paused": {
+    "title": "Dein Stern ist pausiert",
+    "body": "Etwas, das du geteilt hast, wurde nach Meldungen ausgeblendet. Dein Stern kommt mit der Zeit zurück.",
+    "footer": "Mit einem Einspruch geht es schneller.",
+    "button": "Verstanden"
+  },
+  "none": {
+    "title": "Hol dir den Vertrauensstern",
+    "body": "Teile echte Orte und gute Fotos. Andere merken das.",
+    "footer": "Er kommt, wenn anderen deine Spots oder Fotos gefallen.",
+    "button": "Verstanden"
+  },
+  "perks": {
+    "star": "Alle sehen deinen Stern",
+    "vote": "Deine Stimme bei neuen Spots zählt {weight}×",
+    "brand_photos": "Füge Fotos zu Ketten-Läden hinzu"
+  }
+}

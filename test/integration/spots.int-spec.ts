@@ -1559,6 +1559,48 @@ describe('Custom spots on the map (integration)', () => {
       }
     });
 
+    it('shows the star screen from the server, in my language, with only what is true', async () => {
+      // Shahin 2026-12-13: the list changes on the backend, without an app update.
+      const screen = async (lang = 'en') =>
+        (
+          await as(alice)
+            .get('/v1/me/star')
+            .set('Accept-Language', lang)
+            .expect(200)
+        ).body;
+      expect(await screen()).toEqual({
+        state: 'none',
+        title: 'Earn the trusted star',
+        body: 'Share real places and good photos. People will notice.',
+        perks: [
+          { icon: 'star', text: 'Everyone sees your star' },
+          { icon: 'vote', text: 'Your vote on new spots counts 3×' },
+          { icon: 'photo', text: 'Add photos to chain places' },
+        ],
+        footer: 'It comes once people love your spots or photos.',
+        button: 'Got it',
+      });
+      const now = new Date();
+      await prisma.user.update({
+        where: { id: alice.userId },
+        data: { trustEarnedAt: now, trustedAt: now },
+      });
+      expect(await screen()).toMatchObject({
+        state: 'shown',
+        title: "You're a star!",
+        button: 'Yay!',
+      });
+      expect((await screen('de')).title).toBe('Du bist ein Star!');
+      await prisma.user.update({
+        where: { id: alice.userId },
+        data: { trustedAt: null },
+      });
+      expect(await screen()).toMatchObject({
+        state: 'paused',
+        title: 'Your star is paused',
+      });
+    });
+
     it('counts likes on photos for the star, Pro or not, and tells a suspended account nothing', async () => {
       const placeId = await aliceSpot();
       await prisma.place.update({

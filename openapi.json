@@ -432,6 +432,34 @@
         ]
       }
     },
+    "/v1/me/star": {
+      "get": {
+        "description": "Its words and what the star gives, in the Accept-Language language (Shahin 2026-12-13): the list changes here, without an app update. Opened by the earned and back notices (tripinly://me/star) and from my own star.",
+        "operationId": "Me_getStar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarScreenDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The trusted star screen",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/v1/me/consents": {
       "get": {
         "operationId": "Me_listConsents",
@@ -6779,6 +6807,93 @@
           "spotShareWaitDays",
           "tripMaxDays",
           "welcomeBack"
+        ]
+      },
+      "TrustStarState": {
+        "type": "string",
+        "enum": [
+          "shown",
+          "paused",
+          "none"
+        ],
+        "description": "shown: the star shows (as `trusted`), the screen celebrates once. paused: earned, then a strike or a suspension paused it, it comes back by itself. none: not earned yet. paused and none draw an outlined star and dimmed perks"
+      },
+      "StarPerkIcon": {
+        "type": "string",
+        "enum": [
+          "star",
+          "vote",
+          "photo",
+          "spot",
+          "trip",
+          "comment",
+          "flame",
+          "check"
+        ]
+      },
+      "StarPerkDto": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StarPerkIcon"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "example": "Your vote on new spots counts 3×"
+          }
+        },
+        "required": [
+          "icon",
+          "text"
+        ]
+      },
+      "StarScreenDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "shown: the star shows (as `trusted`), the screen celebrates once. paused: earned, then a strike or a suspension paused it, it comes back by itself. none: not earned yet. paused and none draw an outlined star and dimmed perks",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrustStarState"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "example": "You're a star!"
+          },
+          "body": {
+            "type": "string",
+            "example": "People trust your spots and photos."
+          },
+          "perks": {
+            "description": "What the star gives, in order. Only what is true today (a vote weight of 1 is left out)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarPerkDto"
+            }
+          },
+          "footer": {
+            "type": "string",
+            "example": "Keep sharing real places to keep it."
+          },
+          "button": {
+            "type": "string",
+            "example": "Yay!",
+            "description": "The button that closes it"
+          }
+        },
+        "required": [
+          "state",
+          "title",
+          "body",
+          "perks",
+          "footer",
+          "button"
         ]
       },
       "UpdateMeDto": {

@@ -367,12 +367,26 @@ describe('NotificationRenderer', () => {
       'Gelato was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
     );
     expect(renderer.deepLink(stop, context)).toBe('tripinly://markers/m');
-    // An admin's strike on the account itself: no item, my profile.
+    // An admin's strike on the account itself: no item, the star screen.
     const account = paused({});
     expect(renderer.text(account, context, 'en').body).toBe(
       'Your star comes back with time.',
     );
-    expect(renderer.deepLink(account, context)).toBe('tripinly://users/jonas');
+    expect(renderer.deepLink(account, context)).toBe('tripinly://me/star');
+    // Earned and back open the star screen too (Shahin 2026-12-13).
+    for (const change of ['earned', 'back']) {
+      expect(
+        renderer.deepLink(
+          row({
+            type: 'trust_star',
+            actorId: JONAS,
+            tripId: null,
+            payload: { change },
+          }),
+          context,
+        ),
+      ).toBe('tripinly://me/star');
+    }
     const appeal = (status: string) =>
       row({
         type: 'appeal_decided',

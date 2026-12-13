@@ -383,14 +383,17 @@ export class NotificationRenderer {
     switch (row.type) {
       case 'followed':
       case 'became_friends':
-      // My own profile, where the star shows; paused opens what was reported, where its Appeal is.
+      // The star screen (Shahin 2026-12-13); paused opens what was reported, where its Appeal is.
       case 'trust_star': {
         const star = row.payload as unknown as TrustStarPayload;
-        if (row.type === 'trust_star' && star.change === 'paused') {
-          if (star.placeId) return `tripinly://places/${star.placeId}`;
-          if (star.markerId) return `tripinly://markers/${star.markerId}`;
-          if (star.tripId) return `tripinly://trips/${star.tripId}`;
-          if (star.photoId) return `tripinly://me/photos/${star.photoId}`;
+        if (row.type === 'trust_star') {
+          if (star.change === 'paused') {
+            if (star.placeId) return `tripinly://places/${star.placeId}`;
+            if (star.markerId) return `tripinly://markers/${star.markerId}`;
+            if (star.tripId) return `tripinly://trips/${star.tripId}`;
+            if (star.photoId) return `tripinly://me/photos/${star.photoId}`;
+          }
+          return 'tripinly://me/star';
         }
         if (row.type === 'followed' && shownActorIds(row).length > 1) {
           return 'tripinly://me/followers';

@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Sztár vagy!",
+    "body": "Mások megbíznak a helyeidben és fotóidban.",
+    "footer": "Ossz meg továbbra is valódi helyeket, és megmarad.",
+    "button": "Juhú!"
+  },
+  "paused": {
+    "title": "A csillagod szünetel",
+    "body": "Valamit, amit megosztottál, jelentések után elrejtettünk. A csillagod idővel visszajön.",
+    "footer": "Fellebbezéssel hamarabb visszakapod.",
+    "button": "Értem"
+  },
+  "none": {
+    "title": "Szerezd meg a megbízhatósági csillagot",
+    "body": "Ossz meg valódi helyeket és jó fotókat. Mások észreveszik.",
+    "footer": "Akkor jön, ha másoknak tetszenek a helyeid vagy fotóid.",
+    "button": "Értem"
+  },
+  "perks": {
+    "star": "Mindenki látja a csillagodat",
+    "vote": "Az új helyekre adott szavazatod {weight}× számít",
+    "brand_photos": "Adj fotókat üzletláncok helyeihez"
+  }
+}
