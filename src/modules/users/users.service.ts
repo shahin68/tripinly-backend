@@ -273,12 +273,12 @@ export class UsersService {
     const [rows, [{ total }]] = await Promise.all([
       this.prisma.$queryRaw<PersonRow[]>`
         SELECT * FROM (
-          SELECT id, username, "displayName", "avatarPhotoId", "isFollowing", "followsMe", followers,
+          SELECT id, username, "displayName", "avatarPhotoId", "trustedAt", "isFollowing", "followsMe", followers,
             CASE WHEN "isFollowing" AND "followsMe" THEN 0
                  WHEN "isFollowing" OR "followsMe" THEN 1
                  WHEN near THEN 2 ELSE 3 END AS tier
           FROM (
-            SELECT u.id, u.username, u."displayName", u."avatarPhotoId",
+            SELECT u.id, u.username, u."displayName", u."avatarPhotoId", u."trustedAt",
               EXISTS (SELECT 1 FROM follows f WHERE f."followerId" = ${userId}::uuid AND f."followeeId" = u.id) AS "isFollowing",
               EXISTS (SELECT 1 FROM follows f WHERE f."followerId" = u.id AND f."followeeId" = ${userId}::uuid) AS "followsMe",
               (SELECT count(*)::int FROM follows f JOIN users fu ON fu.id = f."followerId"
@@ -482,7 +482,7 @@ export class UsersService {
       displayName: user.displayName,
       avatarPhotoId: user.avatarPhotoId,
       avatarThumbUrl: thumbUrl(this.storage, user.avatarPhotoId),
-      trusted: user.trustedAt !== null,
+      trusted: user.trustedAt != null,
       birthDate: user.birthDate ? toCalendarDate(user.birthDate) : null,
       locale: user.locale,
       defaultTripVisibility: user.defaultTripVisibility,

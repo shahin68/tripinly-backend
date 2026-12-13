@@ -177,7 +177,7 @@ export class SpotsService {
     }
     const weight = voteWeight(
       {
-        trusted: user.trustedAt !== null,
+        trusted: user.trustedAt != null,
         pro: await this.entitlements.isPro(userId),
       },
       {
