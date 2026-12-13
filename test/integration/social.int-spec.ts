@@ -1324,6 +1324,30 @@ describe('Social (integration)', () => {
       ]);
     });
 
+    it('finds new spots in a search, never private or out ones (Shahin 2026-12-13)', async () => {
+      // New spots need visibility the most: Explore's list leaves them out, a search finds them.
+      for (const [name, mapState] of [
+        ['Swan pond', 'spark'],
+        ['Swan corner', 'private'],
+        ['Swan bench', 'out'],
+      ] as const) {
+        await insertPlace(app, {
+          name,
+          lat: 48.3,
+          lng: 16.41,
+          source: 'user',
+          mapState,
+          createdById: owner.userId,
+        });
+      }
+      const names = async (query: string) =>
+        (await explore(stranger, `kind=spots&${query}`)).items.map(
+          (item) => item.spot!.name,
+        );
+      expect(await names('q=swan')).toEqual(['Swan pond']);
+      expect(await names('limit=50')).not.toContain('Swan pond');
+    });
+
     it('mixes trips and spots under All, each kind with its share of a page', async () => {
       const big = await publicTrip('Big');
       const mid = await publicTrip('Mid');

@@ -16,7 +16,7 @@ export interface PlaceSeed {
   tags?: Record<string, string>;
   osmId?: number;
   /** Custom spots only: where it is on the map, and its maker (listed while new, hot or public with an active maker). */
-  mapState?: 'private' | 'spark' | 'hot' | 'public' | 'hidden';
+  mapState?: 'private' | 'spark' | 'hot' | 'public' | 'hidden' | 'out';
   createdById?: string;
 }
 

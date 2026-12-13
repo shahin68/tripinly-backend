@@ -147,7 +147,7 @@ export class ExploreQueryDto {
     maxLength: 100,
     example: 'sperl',
     description:
-      'Search phrase, inside the filters as set: trip titles and spot names, the best name match first (exact, starts with, contains), then most liked. Debounce on the client (300 ms). People are searched with GET /users/search',
+      'Search phrase, inside the filters as set: trip titles and spot names (new spots too, which the list without a phrase leaves out), the best name match first (exact, starts with, contains), then most liked. Debounce on the client (300 ms). People are searched with GET /users/search',
   })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() || undefined : value,

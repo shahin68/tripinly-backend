@@ -4755,7 +4755,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Search phrase, inside the filters as set: trip titles and spot names, the best name match first (exact, starts with, contains), then most liked. Debounce on the client (300 ms). People are searched with GET /users/search",
+            "description": "Search phrase, inside the filters as set: trip titles and spot names (new spots too, which the list without a phrase leaves out), the best name match first (exact, starts with, contains), then most liked. Debounce on the client (300 ms). People are searched with GET /users/search",
             "schema": {
               "minLength": 2,
               "maxLength": 100,
