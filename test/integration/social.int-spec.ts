@@ -1312,9 +1312,9 @@ describe('Social (integration)', () => {
         cursor = page.nextCursor;
       } while (cursor);
       // Albertina (prominence 0) is the stop every test starts with.
+      // A new spot shows only on Spotlight (Two worlds, 2026-12-13).
       expect(names).toEqual([
         'Flamed',
-        'New spot',
         'Known 0',
         'Known 1',
         'Known 2',

@@ -10,6 +10,20 @@ export const LISTED = Prisma.sql`(p.source = 'osm' OR (p."mapState" IN ('spark',
   AND EXISTS (SELECT 1 FROM users maker WHERE maker.id = p."createdById" AND maker.status = 'active')))`;
 
 /**
+ * Which map a read is for (Two worlds, Shahin 2026-12-13): a trip map shows only places people can rely on (OSM places
+ * and hot spots), Spotlight every listed spot.
+ */
+export const MAP_SCOPES = ['trip', 'spotlight'] as const;
+export type MapScope = (typeof MAP_SCOPES)[number];
+
+/** [LISTED] places on one map: on a trip map only OSM places and hot spots, on Spotlight every listed place. */
+export function listedOn(map: MapScope): Prisma.Sql {
+  return map === 'spotlight'
+    ? LISTED
+    : Prisma.sql`(${LISTED} AND (p.source = 'osm' OR p."mapState" = 'hot'))`;
+}
+
+/**
  * A custom spot over `places p`: a place a user made on the map. A place picked from address search keeps its
  * OpenStreetMap link (osmType) and is no spot: it has no maker's states, isn't in its picker's Spots and goes with its
  * last stop (02-domain-rules.md, "A user-made place").

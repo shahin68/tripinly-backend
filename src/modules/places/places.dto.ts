@@ -24,6 +24,7 @@ import type {
   ReportReason,
 } from '../../generated/prisma/client';
 import type { EditableField, SpotStateWord } from './spot-rules';
+import { MAP_SCOPES, type MapScope } from './spot-sql';
 import {
   LocationDto,
   OSM_TYPES,
@@ -102,6 +103,16 @@ export class InViewQueryDto extends BboxQueryDto {
   @Min(10)
   @Max(200)
   limit?: number;
+
+  @ApiPropertyOptional({
+    enum: MAP_SCOPES,
+    default: 'trip',
+    description:
+      '`trip`: a trip map, only OSM places and hot spots. `spotlight`: Spotlight, every listed spot too (new and approved ones). Part of the cache key',
+  })
+  @IsOptional()
+  @IsIn(MAP_SCOPES)
+  map?: MapScope;
 }
 
 /** Squares in one tiles request; a phone view plus the ring around it fits. */
@@ -115,6 +126,7 @@ export class TilesQueryDto extends PickType(InViewQueryDto, [
   'zoom',
   'categories',
   'limit',
+  'map',
 ] as const) {
   @ApiProperty({
     example: '13/4469/2840,13/4470/2840',
@@ -279,6 +291,16 @@ export class SearchQueryDto {
   @IsOptional()
   @IsIn(SEARCH_SCOPES)
   scope?: SearchScope;
+
+  @ApiPropertyOptional({
+    enum: MAP_SCOPES,
+    default: 'trip',
+    description:
+      '`trip`: a trip map, only OSM places and hot spots. `spotlight`: Spotlight, every listed spot too (new and approved ones). Our places only; Photon results are the same on both',
+  })
+  @IsOptional()
+  @IsIn(MAP_SCOPES)
+  map?: MapScope;
 
   @ApiPropertyOptional({
     example: 48.2082,
