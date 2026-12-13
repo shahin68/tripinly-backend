@@ -1946,6 +1946,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         spotDeleted: false,
         realQuestion: null,
         approved: false,
+        hot: false,
         community: false,
         canAddPhotos: true,
         commentCount: 0,

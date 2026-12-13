@@ -1101,6 +1101,7 @@ describe('Custom spots on the map (integration)', () => {
         name: 'Benchie',
         isNew: true,
         approved: false,
+        hot: false,
         community: false,
         canAddPhotos: true,
         commentCount: 0,
@@ -1314,10 +1315,16 @@ describe('Custom spots on the map (integration)', () => {
         mapState: 'hot',
         photosOpenAt: expect.any(Date),
       });
+      expect(
+        (await as(bob).get(`/v1/places/${placeId}`).expect(200)).body.hot,
+      ).toBe(true);
       await ask().expect(201);
       // It stays open after the spot cools down.
       await as(fans[0]).delete(`/v1/places/${placeId}/hot`).expect(200);
       expect((await place(placeId)).mapState).toBe('spark');
+      expect(
+        (await as(bob).get(`/v1/places/${placeId}`).expect(200)).body.hot,
+      ).toBe(false);
       await ask().expect(201);
       // Flames once it was hot are others' work: Delete is gone.
       expect(await mySpot(alice, placeId)).toMatchObject({

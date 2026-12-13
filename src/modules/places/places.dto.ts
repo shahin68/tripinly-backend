@@ -1106,6 +1106,12 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
 
   @ApiProperty({
     description:
+      'A custom spot on Spotlight that is hot now (its card says "Hot spot"); false for OSM places and every other spot',
+  })
+  hot: boolean;
+
+  @ApiProperty({
+    description:
       'A community spot: its maker left it. No "Spot by", nobody edits or deletes it',
   })
   community: boolean;

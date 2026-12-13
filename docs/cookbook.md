@@ -243,7 +243,6 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_TRUST_MIN_PHOTO_LIKES`            | 10                                           | 0–10000                               | The other way: this many likes in total on their shown photos                                                                                              |
 | `APP_MIN_ACCOUNT_DAYS`                 | 7                                            | 0–90                                  | The same value as on the api: the nightly recount counts flames once accounts are this old                                                                 |
 | `APP_MAP_STRIKE_EXPIRY_DAYS`           | 365                                          | 30–3650                               | The same value as on the api: a strike younger than this pauses the star; it is back when the strike gets older                                            |
-| `DEV_ACCOUNTS_PRO`                     | `false`                                      | `true` / `false`                      | The same value as on the api (the worker's Pro checks)                                                                                                     |
 | `OSM_IMPORT_ENABLED`                   | `false`                                      | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                          |
 | `OSM_IMPORT_CRON`                      | `0 3 2 * *`                                  | cron, UTC                             | When the monthly import runs                                                                                                                               |
 | `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary`              | Geofabrik paths                       | Which regions are imported                                                                                                                                 |
@@ -316,6 +315,8 @@ Off by default; on in production only after the legal review (logos are trademar
 Off: nothing new is imported or copied; what is already there stays. See section 7.
 
 ### Developer accounts: `DEV_AUTH_ENABLED`, `DEV_AUTH_SECRET`, `DEV_ACCOUNTS_PRO` (api, staging only)
+
+`DEV_ACCOUNTS_PRO` goes on the **api only**, never on the worker and never as a shared variable: it needs `DEV_AUTH_ENABLED` on the same service, so the worker refuses to start with it (seen 2026-12-13). The worker never checks Pro.
 
 Let the testers sign in without Google or Apple, and give them Pro. Refused by the api in production; switch all three
 off in the production environment.

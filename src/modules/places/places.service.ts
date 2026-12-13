@@ -770,6 +770,8 @@ export class PlacesService {
       spotDeleted: place.spotDeletedAt !== null,
       realQuestion,
       approved: isSpot && place.approvedAt !== null,
+      // Its card says "Hot spot" (Two worlds, 2026-12-13): a custom spot on Spotlight that is hot now.
+      hot: isSpot && listed && place.mapState === 'hot',
       community: isSpot && place.communityAt !== null,
       // Only places with a public album take photos (Two worlds, 2026-12-13). A brand place only from people with the star.
       canAddPhotos:
