@@ -1942,6 +1942,11 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         isMine: false,
         mySpot: null,
         spotDeleted: false,
+        realQuestion: null,
+        approved: false,
+        community: false,
+        canAddPhotos: true,
+        commentCount: 0,
         attribution: '© OpenStreetMap contributors',
       });
     });

@@ -396,7 +396,7 @@ describe('Place photos and stop deletion (integration)', () => {
       await as(stranger).put(`/v1/likes/photo/${photo}`).expect(404);
     });
 
-    it('stays with a custom spot after its last stop goes, and with its uploader after Delete spot', async () => {
+    it('stays with a custom spot after its last stop goes, and keeps it from being deleted', async () => {
       const spot = { name: 'Hot bench', location: { lat: 48.2, lng: 16.36 } };
       const mine = await addStop(owner, spot);
       const other = (
@@ -418,8 +418,9 @@ describe('Place photos and stop deletion (integration)', () => {
       expect(theirs.placeId).toBe(mine.placeId);
       await prisma.place.update({
         where: { id: mine.placeId },
-        data: { mapState: 'public' },
+        data: { mapState: 'hot', photosOpenAt: new Date() },
       });
+      // Once it was hot anyone adds public photos (Two worlds, 2026-12-13).
       const photo = await readyPlacePhoto(app, editor, mine.placeId);
 
       await as(owner).delete(`/v1/markers/${mine.id}`).expect(204);
@@ -430,17 +431,16 @@ describe('Place photos and stop deletion (integration)', () => {
       expect(await prisma.place.count({ where: { id: mine.placeId } })).toBe(1);
       expect(await prisma.photo.count({ where: { id: photo } })).toBe(1);
 
-      await as(owner).delete(`/v1/places/${mine.placeId}`).expect(204);
-      expect(await prisma.place.count({ where: { id: mine.placeId } })).toBe(0);
-      // The photo is the editor's: it waits in their profile, shown nowhere.
+      // Someone else's photo is their work: the maker can't delete the spot, only leave it.
+      const refused = await as(owner)
+        .delete(`/v1/places/${mine.placeId}`)
+        .expect(409);
+      expect(refused.body.error.code).toBe('SPOT_HAS_CONTRIBUTIONS');
+      await as(owner).post(`/v1/places/${mine.placeId}/leave`).expect(204);
       expect(
         await prisma.photo.findUniqueOrThrow({ where: { id: photo } }),
-      ).toMatchObject({ kind: 'place', placeId: null });
+      ).toMatchObject({ kind: 'place', placeId: mine.placeId });
       expect(await queuedDeletes()).not.toContain(photo);
-      const theirPhotos = await as(editor).get('/v1/me/photos').expect(200);
-      expect(theirPhotos.body.items).toEqual([
-        expect.objectContaining({ id: photo, shownIn: null }),
-      ]);
       // OSM places stay without stops.
       expect(await prisma.place.count({ where: { id: placeId } })).toBe(1);
     });

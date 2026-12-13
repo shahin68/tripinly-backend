@@ -6,6 +6,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
 import { PlaceMatchingService } from '../places/place-matching.service';
+import { isListed } from '../places/spot-rules';
+import { isCustomSpot } from '../places/spot-sql';
 import { recomputePopularity } from '../places/popularity';
 import {
   type SpotChange,
@@ -217,6 +219,7 @@ export class LikesService {
           where: { id: targetId },
           select: {
             markerId: true,
+            placeId: true,
             hiddenAt: true,
             authorId: true,
             deletion: true,
@@ -224,9 +227,15 @@ export class LikesService {
         });
         // A deleted comment's grey line takes no likes.
         if (!comment || comment.deletion) throw AppException.notFound();
+        if (comment.placeId) {
+          // A spot comment: whoever sees the spot on Spotlight (Two worlds, 2026-12-13).
+          await this.assertSpotShown(userId, comment.placeId);
+          await this.assertShown(userId, comment.authorId, comment.hiddenAt);
+          return { tripId: null, placeId: null };
+        }
         const { trip } = await this.access.assertForMarker(
           userId,
-          comment.markerId,
+          comment.markerId!,
           'like',
         );
         await this.assertShown(userId, comment.authorId, comment.hiddenAt);
@@ -259,6 +268,31 @@ export class LikesService {
   }
 
   /** Content hidden by moderation or posted by someone with a block with the caller reads as missing. */
+  /** A custom spot on Spotlight the viewer sees, else not found (its comments hide with it). */
+  private async assertSpotShown(
+    userId: string,
+    placeId: string,
+  ): Promise<void> {
+    const place = await this.prisma.place.findUnique({
+      where: { id: placeId },
+      select: {
+        id: true,
+        source: true,
+        osmType: true,
+        mapState: true,
+        createdById: true,
+      },
+    });
+    if (
+      !place ||
+      !isCustomSpot(place) ||
+      !isListed(place.mapState) ||
+      !(await this.places.isVisible(this.prisma, userId, place))
+    ) {
+      throw AppException.notFound();
+    }
+  }
+
   private async assertShown(
     userId: string,
     authorId: string | null,

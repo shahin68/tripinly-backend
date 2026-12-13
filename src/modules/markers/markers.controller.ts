@@ -137,7 +137,7 @@ export class MarkersController {
   @ApiOperation({
     summary: 'Delete my spot for everyone',
     description:
-      "My custom spot in any state (new, hot, public, private, hidden): it leaves every map with its flames, gallery photos and description. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+      "My custom spot in any state, while nobody else added to it (a comment, a vote, a photo, or flames once it was hot; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
   })
   @ApiNoContentResponse()
   deleteSpot(
@@ -145,6 +145,22 @@ export class MarkersController {
     @Param() { id }: IdParamDto,
   ): Promise<void> {
     return this.markers.deleteSpot(user.id, id);
+  }
+
+  @Post('places/:id/leave')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiTags('places')
+  @ApiOperation({
+    summary: 'Leave my spot',
+    description:
+      'Two worlds (2026-12-13): my spot on Spotlight, or out of it, that others added to (else 409 SPOT_NO_CONTRIBUTIONS: delete it instead). My name goes, my comments on it and my public photos of it are deleted (a comment with replies stays as a grey line), and it stays for the others as a community spot: no "Spot by", nobody edits or deletes it, reports still work. My stops on it stay in my trips. 404 for a place that is not my spot.',
+  })
+  @ApiNoContentResponse()
+  leaveSpot(
+    @CurrentUser() user: AuthUser,
+    @Param() { id }: IdParamDto,
+  ): Promise<void> {
+    return this.markers.leaveSpot(user.id, id);
   }
 
   @Delete('markers/:id')

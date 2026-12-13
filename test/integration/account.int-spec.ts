@@ -196,6 +196,49 @@ describe('Account deletion and export (integration)', () => {
       ).toBe(0);
     });
 
+    it('leaves a spot others added to as a community spot, with its maker gone', async () => {
+      const alice = await onboardedUser(app, 'alice');
+      const bob = await onboardedUser(app, 'bob');
+      const { body: spot } = await as(alice)
+        .post('/v1/spots')
+        .send({
+          name: 'Benchie',
+          category: 'viewpoint',
+          location: { lat: 48.2, lng: 16.37 },
+        })
+        .expect(201);
+      const spotId = spot.id as string;
+      await as(alice)
+        .post(`/v1/places/${spotId}/comments`)
+        .send({ body: 'Mine' })
+        .expect(201);
+      const { body: comment } = await as(bob)
+        .post(`/v1/places/${spotId}/comments`)
+        .send({ body: 'Lovely' })
+        .expect(201);
+
+      await as(alice).delete('/v1/me').expect(202);
+      await eventually(
+        async () =>
+          (await prisma.user.count({ where: { id: alice.userId } })) === 0,
+        10_000,
+        'alice deleted',
+      );
+      expect(
+        await prisma.place.findUniqueOrThrow({ where: { id: spotId } }),
+      ).toMatchObject({
+        createdById: null,
+        communityAt: expect.any(Date),
+        mapState: 'spark',
+      });
+      expect(await prisma.comment.count({ where: { placeId: spotId } })).toBe(
+        1,
+      );
+      expect(
+        await prisma.comment.count({ where: { id: comment.id as string } }),
+      ).toBe(1);
+    });
+
     it('works while a consent is still owed', async () => {
       const newcomer = await devSignIn(app, 'newcomer', 'Newcomer');
       await as(newcomer).delete('/v1/me').expect(202);

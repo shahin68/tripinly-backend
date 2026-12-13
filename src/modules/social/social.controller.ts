@@ -87,11 +87,46 @@ export class SocialController {
     return this.comments.create(user.id, id, body.body, body.parentId);
   }
 
+  @Get('places/:id/comments')
+  @ApiTags('places')
+  @ApiOperation({
+    summary: "A spot's main comments, most liked first, then newest first",
+    description:
+      'A custom spot on Spotlight I can see (Two worlds, 2026-12-13); 404 for any other place, also once the spot leaves Spotlight or is hidden (its comments hide with it). Replies: GET /comments/{id}/replies. A stop on the spot keeps its own comments.',
+  })
+  @ApiOkResponse({ type: CommentPageDto })
+  listSpotComments(
+    @CurrentUser() user: AuthUser,
+    @Param() { id }: IdParamDto,
+    @Query() query: PageQueryDto,
+  ): Promise<CommentPageDto> {
+    return this.comments.listOnSpot(user.id, id, query.cursor, query.limit);
+  }
+
+  @Post('places/:id/comments')
+  @ApiTags('places')
+  @Idempotent()
+  @Throttle({ default: COMMENT_RATE_LIMIT })
+  @ApiOperation({
+    summary: 'Comment on a spot on Spotlight',
+    description:
+      "Plain text, 1–1000 characters, like a stop comment (Two worlds, 2026-12-13). Anyone who sees the spot; 404 for a place that isn't a custom spot on Spotlight, or a spot by someone I have a block with. With parentId it's a reply. @username mentions of my friends are kept in mentions. Its maker (while they own it) and everyone who commented hear about it in the notification center and by push, grouped per spot; no red dot, no live event.",
+  })
+  @ApiCreatedResponse({ type: CommentDto })
+  createSpotComment(
+    @CurrentUser() user: AuthUser,
+    @Param() { id }: IdParamDto,
+    @Body() body: CreateCommentDto,
+  ): Promise<CommentDto> {
+    return this.comments.createOnSpot(user.id, id, body.body, body.parentId);
+  }
+
   @Delete('comments/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Delete a comment',
-    description: 'The author or the trip owner. Idempotent.',
+    description:
+      'The author, the trip owner, or on a spot comment the spot maker while they own it. Idempotent.',
   })
   @ApiNoContentResponse()
   deleteComment(

@@ -383,6 +383,52 @@ describe('Notifications (integration)', () => {
       expect(old).toMatchObject({ id: group.id, count: 3, read: true });
     });
 
+    it("tells a spot's maker and its commenters about comments on the spot, grouped per spot", async () => {
+      const { body: spot } = await as(owner)
+        .post('/v1/spots')
+        .send({
+          name: 'DC Flats',
+          category: 'viewpoint',
+          location: { lat: 48.23, lng: 16.41 },
+        })
+        .expect(201);
+      const spotId = spot.id as string;
+      const comment = (session: Session, body: string) =>
+        as(session)
+          .post(`/v1/places/${spotId}/comments`)
+          .send({ body })
+          .expect(201);
+      await comment(stranger, 'one');
+      await comment(stranger, 'two');
+      await eventually(async () => (await list(owner)).items[0]?.count === 2);
+      expect((await list(owner)).items[0]).toMatchObject({
+        title: 'stranger commented 2 times on DC Flats',
+        body: 'two',
+        deepLink: `tripinly://places/${spotId}/comments`,
+      });
+      await eventually(
+        () =>
+          push
+            .to(OWNER_TABLET)
+            .filter((m) => m.data.type === 'comment_on_marker').length === 2,
+        5000,
+        'spot comment pushes',
+      );
+      // Someone who commented hears about the next one; the editor, not on it, doesn't.
+      await comment(owner, 'thanks');
+      await eventually(
+        async () =>
+          (await prisma.notification.count({
+            where: { recipientId: stranger.userId, placeId: spotId },
+          })) === 1,
+      );
+      expect(
+        await prisma.notification.count({
+          where: { recipientId: editor.userId, placeId: spotId },
+        }),
+      ).toBe(0);
+    });
+
     it('keeps the notification when the comment is deleted, without its text', async () => {
       const markerId = await addMarker(owner);
       const { body } = await as(stranger)

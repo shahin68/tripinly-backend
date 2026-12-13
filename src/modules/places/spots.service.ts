@@ -12,7 +12,11 @@ import {
 } from '../../common/pagination/pagination';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
-import { Prisma, type ReportReason } from '../../generated/prisma/client';
+import {
+  Prisma,
+  type ReportReason,
+  type SpotOutReason,
+} from '../../generated/prisma/client';
 import { MARKER_INCLUDE, toMarkerDto } from '../markers/markers.dto';
 import { BlocksService } from '../moderation/blocks.service';
 import { thumbUrl } from '../photos/photo-keys';
@@ -35,21 +39,25 @@ import {
   PlacesService,
   toPlaceItem,
 } from './places.service';
-import { editableFields, type EditableField } from './spot-rules';
+import {
+  editableFields,
+  type EditableField,
+  isListed,
+  voteWeight,
+} from './spot-rules';
 import {
   CUSTOM_SPOT,
   LISTED,
   makersTripTitles,
   ownersTrips,
   notBlockedMaker,
+  OTHERS_CONTRIBUTED,
   OTHERS_FLAMES,
 } from './spot-sql';
-import {
-  type PublishResult,
-  type SpotChange,
-  SpotStateService,
-} from './spot-state.service';
+import { type PublishResult, SpotStateService } from './spot-state.service';
+import { EntitlementService } from '../billing/entitlement.service';
 import type {
+  CreateSpotDto,
   MySpotPinsDto,
   ProfileSpotDto,
   ProfileSpotPageDto,
@@ -61,8 +69,6 @@ import type {
 import { BrandPolicy } from './brands';
 
 const SIMILAR_PHOTOS = 3;
-/** Spaces the list groups apart in one sortable number: no spot gets anywhere near a billion flames. */
-const SPOT_GROUP_STEP = 1_000_000_000;
 
 /**
  * A custom spot's own endpoints (02-domain-rules.md, "Custom spots on the
@@ -82,7 +88,101 @@ export class SpotsService {
     private readonly storage: StorageService,
     private readonly brands: BrandPolicy,
     private readonly events: EventEmitter2,
+    private readonly entitlements: EntitlementService,
   ) {}
+
+  /**
+   * A spot made on Spotlight (POST /spots, Two worlds 2026-12-13): public at once, outside any trip. The similar-spot
+   * check unless confirmed, then the share limits; a refusal saves nothing. Never a brand: brand places come only from
+   * OpenStreetMap.
+   */
+  async create(
+    userId: string,
+    input: CreateSpotDto,
+    lang: string,
+  ): Promise<PlaceDetailDto> {
+    const maxDescription = this.config.get('APP_SPOT_DESCRIPTION_MAX_CHARS', {
+      infer: true,
+    });
+    if (input.description && input.description.length > maxDescription) {
+      throw AppException.validation({ description: ['tooLong'] });
+    }
+    const point = { lat: input.location.lat, lng: input.location.lng };
+    if (!input.confirmed) {
+      const similar = await this.spots.similarIds(this.prisma, userId, {
+        name: input.name,
+        ...point,
+      });
+      if (similar.length > 0) {
+        throw await this.similarFound(userId, similar, lang);
+      }
+    }
+    const result = await this.prisma.$transaction(async (tx) => {
+      const normalizedName = normalizePlaceName(input.name);
+      const place = await tx.place.create({
+        data: {
+          name: input.name,
+          normalizedName,
+          searchText: normalizedName,
+          category: input.category,
+          ...point,
+          source: 'user',
+          createdById: userId,
+          description: input.description || null,
+        },
+        select: { id: true },
+      });
+      const published = await this.spots.publish(tx, userId, place.id, {
+        confirmed: true,
+      });
+      // Over a limit nothing is saved: the transaction rolls back.
+      if (published.kind !== 'published') {
+        throw await this.refusal(userId, place.id, published, lang);
+      }
+      return { placeId: place.id, change: published.change };
+    });
+    await this.spots.announce(userId, [result.change]);
+    return this.places.get(userId, result.placeId, lang);
+  }
+
+  /**
+   * One answer to "Is this spot real?" (POST /places/{id}/vote): someone who sees the spot, their account old enough
+   * (403 VOTE_ACCOUNT_TOO_NEW), not its maker, once, while it isn't approved (else 409 SPOT_VOTE_CLOSED). Weighed as
+   * given: the higher of Pro APP_VOTE_WEIGHT_PRO and trusted APP_VOTE_WEIGHT_TRUSTED (the star, phase 4), everyone else 1.
+   */
+  async vote(
+    userId: string,
+    placeId: string,
+    real: boolean,
+    lang: string,
+  ): Promise<PlaceDetailDto> {
+    await this.matching.assertVisible(this.prisma, userId, placeId);
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { createdAt: true },
+    });
+    if (!this.places.oldEnoughToVote(user.createdAt)) {
+      throw new AppException(
+        ErrorCode.VOTE_ACCOUNT_TOO_NEW,
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    const weight = voteWeight(
+      { trusted: false, pro: await this.entitlements.isPro(userId) },
+      {
+        trusted: this.config.get('APP_VOTE_WEIGHT_TRUSTED', { infer: true }),
+        pro: this.config.get('APP_VOTE_WEIGHT_PRO', { infer: true }),
+      },
+    );
+    const result = await this.prisma.$transaction((tx) =>
+      this.spots.vote(tx, userId, placeId, real, weight),
+    );
+    if (result.kind === 'closed') {
+      throw new AppException(ErrorCode.SPOT_VOTE_CLOSED, HttpStatus.CONFLICT);
+    }
+    if (result.change) await this.spots.announce(userId, [result.change]);
+    return this.places.get(userId, placeId, lang);
+  }
 
   /** The similar-spot check before a new spot or a rename (POST /places/similar). */
   async similar(
@@ -213,8 +313,9 @@ export class SpotsService {
 
   /**
    * Edit spot (PATCH /places/{id}): only its maker, only what its state allows
-   * (editableFields), a rename checked for similar spots, and the Public
-   * switch. All or nothing: any refusal leaves the spot as it was.
+   * (editableFields), a rename checked for similar spots. A new name or kind
+   * on Spotlight asks "Is this spot real?" again (Two worlds, 2026-12-13). All
+   * or nothing: any refusal leaves the spot as it was.
    */
   async update(
     userId: string,
@@ -228,8 +329,8 @@ export class SpotsService {
     if (input.description && input.description.length > maxDescription) {
       throw AppException.validation({ description: ['tooLong'] });
     }
-    const { changes, renamedStops, details, limited } =
-      await this.prisma.$transaction(async (tx) => {
+    const { renamedStops, details } = await this.prisma.$transaction(
+      async (tx) => {
         const [place] = await tx.$queryRaw<
           {
             id: string;
@@ -276,8 +377,7 @@ export class SpotsService {
           }
         }
         const renamed = wants[0][1];
-        let checked = input.confirmed ?? false;
-        if (renamed && !checked) {
+        if (renamed && !input.confirmed) {
           const similar = await this.spots.similarIds(tx, userId, {
             name: input.name!,
             lat: place.lat,
@@ -285,14 +385,8 @@ export class SpotsService {
             excludePlaceId: place.id,
           });
           if (similar.length > 0) {
-            return {
-              changes: [],
-              renamedStops: [],
-              details: { similar },
-              limited: undefined,
-            };
+            return { renamedStops: [], details: { similar } };
           }
-          checked = true;
         }
         const data: Prisma.PlaceUpdateInput = {};
         if (renamed) {
@@ -326,52 +420,24 @@ export class SpotsService {
           });
         }
 
-        const changes: SpotChange[] = [];
-        let refused: Exclude<PublishResult, { kind: 'published' }> | undefined;
-        if (
-          input.public === true &&
-          place.mapState !== 'spark' &&
-          place.mapState !== 'hot'
-        ) {
-          const result = await this.spots.publish(tx, userId, place.id, {
-            confirmed: checked,
-          });
-          if (result.kind === 'published') changes.push(result.change);
-          else refused = result;
-        } else if (input.public === false) {
-          const change = await this.spots.unpublish(tx, userId, place.id);
-          if (change) changes.push(change);
-        }
-        // Over a share limit the rest of the edit is kept and the spot stays private (Shahin, 2026-11-30);
-        // any other refusal keeps nothing.
-        const limited =
-          refused?.kind === 'wait' || refused?.kind === 'cooldown'
-            ? refused
-            : undefined;
-        if (refused && !limited) {
-          throw await this.refusal(userId, place.id, refused, lang);
+        // A new name or kind on Spotlight asks "Is this spot real?" again; it stays where it is meanwhile (Two worlds).
+        if ((renamed || wants[1][1]) && isListed(place.mapState)) {
+          await this.spots.askAgain(tx, place.id);
         }
         return {
-          changes,
           renamedStops: stops.map((stop) => stop.id),
           details: null,
-          limited,
         };
-      });
+      },
+    );
     if (details) throw await this.similarFound(userId, details.similar, lang);
-    await this.spots.announce(userId, changes);
-    if (changes.length === 0) await this.spots.dropMapCache();
+    await this.spots.dropMapCache();
     await this.announceStops(userId, renamedStops);
     // My Spots list on every device of mine shows the edit (Shahin, 2026-11-30).
     this.events.emit(
       DomainEvents.SPOT_EDITED,
       domainEvent(DomainEvents.SPOT_EDITED, userId, { placeId }),
     );
-    if (limited) {
-      throw await this.refusal(userId, placeId, limited, lang, {
-        saved: true,
-      });
-    }
     return this.places.get(userId, placeId, lang);
   }
 
@@ -473,18 +539,18 @@ export class SpotsService {
   ): Promise<ProfileSpotPageDto> {
     const mine = viewerId === makerId;
     const position = cursor ? decodeCursor(cursor) : undefined;
-    // Hot spots first, then new on the map, then public, then hidden, then private; most flames first in each (Shahin, 2026-12-01; hidden its own group 2026-12-04, so the app's section titles stay true).
-    // My own spots count every flame from others, private ones too; others' (all on the map) their popularity.
+    // One list (Two worlds, 2026-12-13): hot, approved, new, out of Spotlight, then hidden (for its appeal); newest
+    // first in each. Trip spots (private) never show: they live in their trips.
+    // My own spots count every flame from others; others' (all on Spotlight) their popularity.
     const flames = mine ? OTHERS_FLAMES : Prisma.sql`p.popularity`;
-    const rank = Prisma.sql`((CASE p."mapState" WHEN 'hot' THEN 4 WHEN 'spark' THEN 3 WHEN 'public' THEN 2 WHEN 'hidden' THEN 1 ELSE 0 END)::bigint * ${SPOT_GROUP_STEP}::bigint + ${flames})`;
+    const rank = Prisma.sql`(CASE p."mapState" WHEN 'hot' THEN 5 WHEN 'public' THEN 4 WHEN 'spark' THEN 3 WHEN 'out' THEN 2 WHEN 'hidden' THEN 1 ELSE 0 END)::bigint`;
     const after = position
       ? Prisma.sql`AND (${rank} < ${position.rank ?? 0}::bigint
           OR (${rank} = ${position.rank ?? 0}::bigint AND p."createdAt" < ${new Date(position.at)})
           OR (${rank} = ${position.rank ?? 0}::bigint AND p."createdAt" = ${new Date(position.at)} AND p.id < ${position.id}::uuid))`
       : Prisma.empty;
-    // Mine: every spot of mine, private ones too (Shahin, 2026-12-01: a spot taken off the map stays in the list).
     const which = mine
-      ? Prisma.sql`TRUE`
+      ? Prisma.sql`p."mapState" <> 'private'`
       : Prisma.sql`${LISTED} AND ${notBlockedMaker(viewerId)}`;
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & {
@@ -492,12 +558,14 @@ export class SpotsService {
         hiddenReason: ReportReason | null;
         sparkUntil: Date | null;
         hotBar: number | null;
+        outReason: SpotOutReason | null;
         flames: number;
+        contributed: boolean;
         listRank: bigint;
       })[]
     >`
-      SELECT ${PLACE_COLUMNS}, p."createdAt", p."hiddenReason", p."sparkUntil", p."hotBar",
-        ${flames} AS flames, ${rank} AS "listRank"
+      SELECT ${PLACE_COLUMNS}, p."createdAt", p."hiddenReason", p."sparkUntil", p."hotBar", p."outReason",
+        ${flames} AS flames, ${mine ? OTHERS_CONTRIBUTED : Prisma.sql`FALSE`} AS contributed, ${rank} AS "listRank"
       FROM places p
       WHERE ${CUSTOM_SPOT} AND p."createdById" = ${makerId}::uuid AND ${which} ${after}
       ORDER BY "listRank" DESC, p."createdAt" DESC, p.id DESC
@@ -559,6 +627,8 @@ export class SpotsService {
                 hiddenReason: row.hiddenReason,
                 sparkUntil: row.sparkUntil,
                 createdAt: row.createdAt,
+                outReason: row.outReason,
+                contributed: row.contributed,
               },
               {
                 bar,
@@ -637,6 +707,12 @@ export class SpotsService {
         );
       case 'not_allowed':
         return AppException.notFound();
+      case 'cant_return':
+        return new AppException(
+          ErrorCode.SPOT_CANT_RETURN,
+          HttpStatus.CONFLICT,
+          details,
+        );
     }
   }
 

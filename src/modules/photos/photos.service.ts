@@ -48,6 +48,8 @@ import {
 } from './photos.dto';
 import { PhotoJobsService } from './photos.queue';
 import { announceCovers, refreshStopCovers, takeOffTrip } from './stop-covers';
+import { canAddPublicPhoto } from '../places/spot-rules';
+import { isCustomSpot } from '../places/spot-sql';
 
 /** A row of a profile's Photos tab: where the photo shows now (`shownKind` null: nowhere). */
 interface ProfilePhotoRow {
@@ -149,6 +151,33 @@ export class PhotosService {
     // A trip spot (not on the map) has no public album: its photos go in trip albums (Two worlds, 2026-12-13).
     if (!(await hasPublicAlbum(this.prisma, placeId)))
       throw AppException.forbidden();
+    // Who adds depends on the place: anyone on an OSM place and an open spot, only its maker on a new or approved
+    // spot, only trusted people on a brand place (spot-rules canAddPublicPhoto).
+    const target = await this.prisma.place.findUniqueOrThrow({
+      where: { id: placeId },
+      select: {
+        source: true,
+        osmType: true,
+        brandId: true,
+        createdById: true,
+        photosOpenAt: true,
+        communityAt: true,
+      },
+    });
+    if (
+      !canAddPublicPhoto(
+        {
+          isSpot: isCustomSpot(target),
+          isBrand: target.brandId !== null,
+          makerId: target.createdById,
+          photosOpen:
+            target.photosOpenAt !== null || target.communityAt !== null,
+        },
+        { id: userId, trusted: false },
+      )
+    ) {
+      throw AppException.forbidden();
+    }
     assertUploadable(input);
     const max = this.config.get('APP_PLACE_PHOTO_DAILY_LIMIT', { infer: true });
 

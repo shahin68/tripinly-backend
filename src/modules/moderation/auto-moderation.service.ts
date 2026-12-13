@@ -21,7 +21,7 @@ type HideableType = Extract<ReportTargetType, 'place' | 'photo'>;
  * appeals"): a custom spot or a photo is hidden at APP_MAP_REPORTS_TO_HIDE
  * counted reports, or at APP_MAP_SEVERE_REPORTS_TO_HIDE severe ones, which
  * also suspend its maker at once until reviewed. Only reports from accounts
- * older than APP_REPORT_MIN_ACCOUNT_DAYS count; every report still reaches the
+ * older than APP_MIN_ACCOUNT_DAYS count; every report still reaches the
  * admin queue. Each hidden item is a strike against its maker; strikes expire
  * after APP_MAP_STRIKE_EXPIRY_DAYS, and APP_MAP_STRIKES_TO_SUSPEND of them
  * suspend the account. Nobody is shown these numbers.
@@ -56,7 +56,7 @@ export class AutoModerationService {
     const target = await this.target(type, targetId);
     if (!target || target.hidden || !target.makerId) return;
 
-    const minAge = this.config.get('APP_REPORT_MIN_ACCOUNT_DAYS', {
+    const minAge = this.config.get('APP_MIN_ACCOUNT_DAYS', {
       infer: true,
     });
     const reports = await this.prisma.report.findMany({

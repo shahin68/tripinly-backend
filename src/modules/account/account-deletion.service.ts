@@ -16,6 +16,7 @@ import { EmailService } from '../notifications/email/email.service';
 import { PhotoJobsService } from '../photos/photos.queue';
 import { PhotosService } from '../photos/photos.service';
 import { recomputePopularity } from '../places/popularity';
+import { CUSTOM_SPOT, OTHERS_CONTRIBUTED } from '../places/spot-sql';
 import { SpotStateService } from '../places/spot-state.service';
 import { CommentsService } from '../social/comments.service';
 import { recountLikes } from '../social/counters.service';
@@ -226,22 +227,36 @@ export class AccountDeletionService {
   }
 
   /**
-   * Every custom spot they made goes, hot ones too, with its photos (Shahin,
-   * 2026-11-29). Other people's stops on it stay in their trips, on one
-   * private copy of the spot (name, kind, point, brand; not the maker's
-   * description) that nobody can edit or put on the map (Shahin, 2026-11-30).
-   * Their stop photos stay with the stop. Places from Photon
-   * (with an OSM id) are shared by everyone and only lose their maker.
+   * Their spots follow the leave rule (Two worlds, 2026-12-13): one others
+   * added to (on Spotlight or out of it) stays for them as a community spot
+   * with no maker; every other one goes, hot ones too. Other people's stops on
+   * a deleted spot stay in their trips, on one private copy of the spot (name,
+   * kind, point, brand; not the maker's description) that nobody can edit or
+   * put on the map (Shahin, 2026-11-30). Their own photos and comments are
+   * deleted with the account anyway. Places from Photon (with an OSM id) are
+   * shared by everyone and only lose their maker.
    */
   private async deleteOwnSpots(userId: string): Promise<void> {
     for (;;) {
-      const spots = await this.prisma.place.findMany({
-        where: { source: 'user', createdById: userId, osmType: null },
-        select: { id: true },
-        take: BATCH,
-      });
+      const spots = await this.prisma.$queryRaw<
+        { id: string; staysForOthers: boolean }[]
+      >`
+        SELECT p.id, (${OTHERS_CONTRIBUTED}
+          AND p."mapState" IN ('spark', 'hot', 'public', 'out')) AS "staysForOthers"
+        FROM places p
+        WHERE ${CUSTOM_SPOT} AND p."createdById" = ${userId}::uuid
+        LIMIT ${BATCH}`;
       if (spots.length === 0) return;
-      for (const spot of spots) await this.spots.deleteSpot(userId, spot.id);
+      for (const spot of spots) {
+        if (spot.staysForOthers) {
+          await this.prisma.$transaction((tx) =>
+            this.spots.makeCommunity(tx, spot.id),
+          );
+        } else {
+          await this.spots.deleteSpot(userId, spot.id);
+        }
+      }
+      await this.spots.dropMapCache();
     }
   }
 

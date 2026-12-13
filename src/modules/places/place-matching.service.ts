@@ -159,13 +159,14 @@ export class PlaceMatchingService {
   }
 
   /**
-   * Whoever can see a place can flame it (E1), except a hidden spot and a
-   * private one that no public trip has (a spot only in private trips).
+   * Whoever can see a place can flame it (E1), except a hidden spot, one out of
+   * Spotlight and a private one that no public trip has (a spot only in private trips).
    */
   async isLikeable(db: Tx, userId: string, place: PlaceRef): Promise<boolean> {
     if (!(await this.isVisible(db, userId, place))) return false;
     if (place.source === 'osm') return true;
-    if (place.mapState === 'hidden') return false;
+    // Hidden after reports, or out of Spotlight (Two worlds, 2026-12-13): no flames.
+    if (place.mapState === 'hidden' || place.mapState === 'out') return false;
     if (place.mapState !== 'private') return true;
     const stop = await db.marker.findFirst({
       where: { placeId: place.id, ...PUBLIC_STOP_WHERE },

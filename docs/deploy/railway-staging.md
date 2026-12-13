@@ -165,14 +165,18 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_TRIP_MAX_MEMBERS`              | 50      | ≥ 2       | Most people in one trip, owner included                                                                             |
 | `APP_TRIP_MAX_DAYS`                 | 20      | 1–365     | Most days in one trip: its dates at creation, a change of dates, Add day (`LIMIT_REACHED`, `resource: days`)        |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`      | 5       | 1–100000  | The flame bar: flames from which a place is a hot spot and ranks by them; a custom spot needs it to stay on the map |
-| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90      | Days a new spot stays on the map to gather flames. **Also on the worker**                                           |
+| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90      | Days a new spot has on Spotlight to get approved or hot, else it goes out. **Also on the worker**                   |
 | `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90      | A new account's first days: one spot on the map until it is this old, then no wait (0 = no wait)                    |
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000    | Hidden cap: spots one person can put on the map within the cooldown window (0 = off)                                |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168     | The rolling window of `APP_SPOT_MAP_CAP`                                                                            |
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500    | How far around a new spot the similar-spot check looks                                                              |
 | `APP_SPOT_NEARBY_CHECK_MAX`         | 15      | 1–50      | Most spots the similar-spot check lists (the maker's own first)                                                     |
 | `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000   | Longest spot description (app-config `spotDescriptionMaxChars`)                                                     |
-| `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90      | Reports from accounts younger than this don't count toward hiding                                                   |
+| `APP_SPOT_VOTE_YES_SCORE`           | 5       | 1–1000    | "Is this spot real?": the weighed Yes score that approves a spot (2026-12-13)                                       |
+| `APP_SPOT_VOTE_NO_SCORE`            | 5       | 1–1000    | The weighed No score that takes a spot not yet approved out of Spotlight                                            |
+| `APP_VOTE_WEIGHT_PRO`               | 2       | 1–10      | What a Pro member's vote counts                                                                                     |
+| `APP_VOTE_WEIGHT_TRUSTED`           | 3       | 1–10      | What a trusted member's vote counts (the trusted star comes in phase 4)                                             |
+| `APP_MIN_ACCOUNT_DAYS`              | 7       | 0–90      | The one minimum account age: younger accounts' reports don't count toward hiding and they can't vote on spots       |
 | `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100     | Counted reports that hide a spot or photo and give its maker a strike                                               |
 | `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20      | Counted severe reports that hide it and suspend its maker                                                           |
 | `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20      | Strikes within the expiry that suspend an account                                                                   |

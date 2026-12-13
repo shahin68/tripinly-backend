@@ -366,8 +366,8 @@ describe('NotificationRenderer', () => {
       body: 'Benchie is one flame away from being a hot spot.',
     });
     expect(renderer.text(spot('spot_days_over', {}), context, 'en')).toEqual({
-      title: 'Benchie’s promoted days are over',
-      body: 'It stays public on the map. More flames help it show first.',
+      title: 'Benchie left Spotlight',
+      body: "It wasn't approved in time. It stays in your trips.",
     });
     expect(renderer.deepLink(spot('spot_hidden', {}), context)).toBe(
       'tripinly://places/p',

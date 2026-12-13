@@ -331,6 +331,10 @@ export class NotificationRenderer {
     if (aboutComments && row.markerId) {
       return `tripinly://markers/${row.markerId}/comments`;
     }
+    // A spot's comments on Spotlight (Two worlds, 2026-12-13).
+    if (aboutComments && row.placeId) {
+      return `tripinly://places/${row.placeId}/comments`;
+    }
     switch (row.type) {
       case 'followed':
       case 'became_friends': {

@@ -2312,7 +2312,7 @@
         ]
       },
       "patch": {
-        "description": "Name, kind and description while private, new or public; only the description once hot; nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. `public` switches it on or off the map (see POST /places/{id}/publish). All or nothing, except over a share limit: 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.saved true, the rest of the edit saved and the spot still private. 404 for a spot not mine.",
+        "description": "Name, kind and description anytime while I own it, nothing while hidden (409 SPOT_NOT_EDITABLE, details.field). The place never moves. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed. On Spotlight a new name or kind asks \"Is this spot real?\" again: approval, scores and votes go, and the spot keeps its state meanwhile (Two worlds, 2026-12-13). All or nothing. 404 for a spot not mine (a community spot has no maker).",
         "operationId": "Spots_update",
         "parameters": [
           {
@@ -2358,7 +2358,7 @@
         ]
       },
       "delete": {
-        "description": "My custom spot in any state (new, hot, public, private, hidden): it leaves every map with its flames, gallery photos and description. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+        "description": "My custom spot in any state, while nobody else added to it (a comment, a vote, a photo, or flames once it was hot; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
         "operationId": "Markers_deleteSpot",
         "parameters": [
           {
@@ -2648,7 +2648,7 @@
     },
     "/v1/places/similar": {
       "post": {
-        "description": "Before a new custom spot (Public on or off) and a rename: OSM places and spots on the map within APP_SPOT_NEARBY_CHECK_METERS with a similar name. No matches: no sheet. The point is used for this check only. Saving checks again unless confirmed when the spot goes on the map (POST /days/{id}/markers with putOnMap, POST /places/{id}/publish) and on a rename (PATCH /places/{id}).",
+        "description": "Before a new spot on Spotlight, Put on Spotlight and a rename: OSM places and spots on Spotlight within APP_SPOT_NEARBY_CHECK_METERS with a similar name. No matches: no sheet. The point is used for this check only. Saving checks again unless confirmed (POST /spots, POST /places/{id}/publish, PATCH /places/{id}). A trip spot runs no check (Two worlds, 2026-12-13).",
         "operationId": "Spots_similar",
         "parameters": [],
         "requestBody": {
@@ -2684,9 +2684,95 @@
         ]
       }
     },
+    "/v1/spots": {
+      "post": {
+        "description": "Two worlds (2026-12-13): the only way to make a public spot. Outside any trip, on Spotlight at once: new for APP_SPOT_TRIAL_DAYS, until people approve it (\"Is this spot real?\"). 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared; 429 SPOT_MAP_COOLDOWN at the hidden cap. A refusal saves nothing. Never a brand. Answers the spot with mySpot.",
+        "operationId": "Spots_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSpotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make a spot on Spotlight",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/places/{id}/vote": {
+      "post": {
+        "description": "Once per person and spot, not its maker, while it is on Spotlight and not approved (else 409 SPOT_VOTE_CLOSED); 403 VOTE_ACCOUNT_TOO_NEW for an account younger than APP_MIN_ACCOUNT_DAYS. Weighed as given: the higher of APP_VOTE_WEIGHT_TRUSTED (trusted) and APP_VOTE_WEIGHT_PRO (Pro) the person has, everyone else 1. The Yes score (APP_SPOT_VOTE_YES_SCORE) approves the spot for good; before that the No score (APP_SPOT_VOTE_NO_SCORE) takes it out of Spotlight. Nobody is told. Answers the spot.",
+        "operationId": "Spots_vote",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoteSpotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer \"Is this spot real?\"",
+        "tags": [
+          "places"
+        ]
+      }
+    },
     "/v1/places/{id}/publish": {
       "post": {
-        "description": "A private spot of mine goes public: new on the map for what is left of its APP_SPOT_TRIAL_DAYS days (counted from its first share, never restarting), hot at once with enough flames; with its days over, hot with enough flames, else public (on the map, ranked by flames; 2026-12-04). 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 404 for a spot not mine. Answers the spot with mySpot.",
+        "description": "A trip spot of mine (private) goes on Spotlight: new for APP_SPOT_TRIAL_DAYS, hot at once with enough flames (Two worlds, 2026-12-13). Its name, place, kind and description go public; its trip albums stay in the trips, so its public album starts empty; the stops keep pointing at it. 409 SIMILAR_SPOTS_FOUND (details.matches) unless confirmed; 403 SPOT_MAP_LIMIT in the first APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS days of a new account once its one spot was shared (not for a spot that was on the map before, mySpot.sharedBefore); 429 SPOT_MAP_COOLDOWN at the hidden cap; 409 SPOT_CANT_RETURN for a spot out of Spotlight; 404 for a spot not mine. Answers the spot with mySpot.",
         "operationId": "Spots_publish",
         "parameters": [
           {
@@ -2726,7 +2812,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put my spot on the map (Public on)",
+        "summary": "Put my trip spot on Spotlight",
         "tags": [
           "places"
         ]
@@ -2802,7 +2888,7 @@
     },
     "/v1/me/spots": {
       "get": {
-        "description": "Every spot of mine, private ones too (only in my trips, never shared or taken off the map), hot spots first, then new on the map, then public, then hidden, then private, most flames first in each, each with mySpot: its state word and Appeal.",
+        "description": "One list (Two worlds, 2026-12-13): hot, approved, new, out of Spotlight, then hidden, newest first in each, each with mySpot: its state word, Delete or Leave, and Appeal. Trip spots never show: they live in their trips. Spots I left are not mine any more.",
         "operationId": "Spots_mine",
         "parameters": [
           {
@@ -2890,7 +2976,7 @@
     },
     "/v1/users/{username}/spots": {
       "get": {
-        "description": "Their spots on the map (new, hot or public), hot ones first, then new, then public, most flames first in each. Unknown users and users with a block either way: 404.",
+        "description": "Their spots on Spotlight: hot, approved, then new, newest first in each. Unknown users and users with a block either way: 404.",
         "operationId": "Spots_ofUser",
         "parameters": [
           {
@@ -3288,6 +3374,38 @@
         "summary": "Delete a marker with everything on it",
         "tags": [
           "markers"
+        ]
+      }
+    },
+    "/v1/places/{id}/leave": {
+      "post": {
+        "description": "Two worlds (2026-12-13): my spot on Spotlight, or out of it, that others added to (else 409 SPOT_NO_CONTRIBUTIONS: delete it instead). My name goes, my comments on it and my public photos of it are deleted (a comment with replies stays as a grey line), and it stays for the others as a community spot: no \"Spot by\", nobody edits or deletes it, reports still work. My stops on it stay in my trips. 404 for a place that is not my spot.",
+        "operationId": "Markers_leaveSpot",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Leave my spot",
+        "tags": [
+          "markers",
+          "places"
         ]
       }
     },
@@ -4189,9 +4307,126 @@
         ]
       }
     },
+    "/v1/places/{id}/comments": {
+      "get": {
+        "description": "A custom spot on Spotlight I can see (Two worlds, 2026-12-13); 404 for any other place, also once the spot leaves Spotlight or is hidden (its comments hide with it). Replies: GET /comments/{id}/replies. A stop on the spot keeps its own comments.",
+        "operationId": "Social_listSpotComments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A spot's main comments, most liked first, then newest first",
+        "tags": [
+          "social",
+          "places"
+        ]
+      },
+      "post": {
+        "description": "Plain text, 1–1000 characters, like a stop comment (Two worlds, 2026-12-13). Anyone who sees the spot; 404 for a place that isn't a custom spot on Spotlight, or a spot by someone I have a block with. With parentId it's a reply. @username mentions of my friends are kept in mentions. Its maker (while they own it) and everyone who commented hear about it in the notification center and by push, grouped per spot; no red dot, no live event.",
+        "operationId": "Social_createSpotComment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A client-generated UUID, new per action and reused on its retries. For 24 hours a retry with the same key and body returns the first response (header `Idempotent-Replayed: true`); the same key with a different request answers 422 IDEMPOTENCY_KEY_REUSED, and while the first is still running 409 IDEMPOTENCY_KEY_IN_PROGRESS.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Comment on a spot on Spotlight",
+        "tags": [
+          "social",
+          "places"
+        ]
+      }
+    },
     "/v1/comments/{id}": {
       "delete": {
-        "description": "The author or the trip owner. Idempotent.",
+        "description": "The author, the trip owner, or on a spot comment the spot maker while they own it. Idempotent.",
         "operationId": "Social_deleteComment",
         "parameters": [
           {
@@ -5884,6 +6119,11 @@
               "SPOT_MAP_LIMIT",
               "SPOT_MAP_COOLDOWN",
               "SPOT_NOT_EDITABLE",
+              "SPOT_CANT_RETURN",
+              "SPOT_VOTE_CLOSED",
+              "VOTE_ACCOUNT_TOO_NEW",
+              "SPOT_HAS_CONTRIBUTIONS",
+              "SPOT_NO_CONTRIBUTIONS",
               "ALREADY_APPEALED",
               "APPEAL_TOKEN_INVALID",
               "APP_UPDATE_REQUIRED",
@@ -8328,18 +8568,36 @@
               "noticed",
               "almost",
               "hot",
-              "public",
+              "approved",
+              "out",
               "hidden"
             ],
-            "description": "The spot's state as a word, never a number: private (never shared, or Public off), new (promoted on the map for its days; no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot, public (after its days, below its bar: still on the map, ranked by flames among all places; was off, 2026-12-04), hidden (after reports)"
+            "description": "The spot's state as a word, never a number (Two worlds, 2026-12-13): private (a trip spot, only in its trips), new (on Spotlight for its days; no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot (on trip maps too), approved (people said it is real: stays on Spotlight), out (left Spotlight: faded or voted not real, see outReason; only I see it), hidden (after reports)"
           },
           "isPublic": {
             "type": "boolean",
-            "description": "Public is on: the spot is on the map, new, hot or public (2026-12-04). Edit spot shows the switch on"
+            "description": "The spot is on Spotlight: new, approved or hot"
           },
           "canPublish": {
             "type": "boolean",
-            "description": "Public can be switched on: any private spot. With days left it goes on the map new (or hot with enough flames); with its days over (daysLeft 0) it goes back hot with enough flames, else public. Subject to GET /me spotShareWaitDays unless sharedBefore"
+            "description": "Put on Spotlight shows: a trip spot of mine (private). Never for an out spot. Subject to GET /me spotShareWaitDays unless sharedBefore"
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "Delete spot shows: nobody else added to it (a comment, a vote, a photo, or flames once it was hot). Else canLeave"
+          },
+          "canLeave": {
+            "type": "boolean",
+            "description": "Leave this spot shows: others added to it and it is on Spotlight or out. Leaving removes my name and takes my comments off it; it stays for them as a community spot"
+          },
+          "outReason": {
+            "type": "string",
+            "enum": [
+              "faded",
+              "votes"
+            ],
+            "nullable": true,
+            "description": "Why it is out of Spotlight: faded (not approved in its days) or votes (voted not real); null unless out"
           },
           "sharedBefore": {
             "type": "boolean",
@@ -8347,7 +8605,7 @@
           },
           "editableFields": {
             "type": "array",
-            "description": "What Edit spot may change: everything while private, new or public; only the description once hot; nothing while hidden",
+            "description": "What Edit spot may change: name, kind and description anytime, nothing while hidden. A name or kind change on Spotlight asks \"Is this spot real?\" again",
             "items": {
               "type": "string",
               "enum": [
@@ -8396,6 +8654,9 @@
           "state",
           "isPublic",
           "canPublish",
+          "canDelete",
+          "canLeave",
+          "outReason",
           "sharedBefore",
           "editableFields",
           "hiddenReason",
@@ -8404,6 +8665,24 @@
           "madeAt",
           "tripTitle",
           "myTripCount"
+        ]
+      },
+      "RealQuestionDto": {
+        "type": "object",
+        "properties": {
+          "canVote": {
+            "type": "boolean",
+            "description": "I can still answer (POST /places/{id}/vote); false once I did"
+          },
+          "myVote": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "My answer: true Yes, false No, null not answered"
+          }
+        },
+        "required": [
+          "canVote",
+          "myVote"
         ]
       },
       "PlaceDetailDto": {
@@ -8583,6 +8862,32 @@
             "type": "boolean",
             "description": "The spot's maker deleted it: this is the copy that keeps other people's stops. No one can edit it or put it on the map, and it goes for good once its last stop is removed (added 2026-11-30)"
           },
+          "realQuestion": {
+            "nullable": true,
+            "description": "A spot on Spotlight not yet approved, seen by someone who may answer (not its maker, account at least APP_MIN_ACCOUNT_DAYS old); null otherwise",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RealQuestionDto"
+              }
+            ]
+          },
+          "approved": {
+            "type": "boolean",
+            "description": "A spot people said is real (approved)"
+          },
+          "community": {
+            "type": "boolean",
+            "description": "A community spot: its maker left it. No \"Spot by\", nobody edits or deletes it"
+          },
+          "canAddPhotos": {
+            "type": "boolean",
+            "description": "I may add public photos here (POST /places/{id}/photos/upload-url): anyone on an OSM place and on a spot that was ever hot or is a community spot, only trusted people on a brand place, only its maker on a new or approved spot"
+          },
+          "commentCount": {
+            "type": "number",
+            "description": "Comments on this spot I can see (GET /places/{id}/comments); 0 for places without spot comments"
+          },
           "attribution": {
             "type": "string",
             "nullable": true,
@@ -8622,6 +8927,11 @@
           "isMine",
           "mySpot",
           "spotDeleted",
+          "realQuestion",
+          "approved",
+          "community",
+          "canAddPhotos",
+          "commentCount",
           "attribution"
         ]
       },
@@ -8877,6 +9187,52 @@
           "attribution"
         ]
       },
+      "CreateSpotDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Benchie"
+          },
+          "category": {
+            "type": "string",
+            "example": "viewpoint",
+            "description": "A key from app-config `placeKinds`"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "At most APP_SPOT_DESCRIPTION_MAX_CHARS (app-config spotDescriptionMaxChars), else VALIDATION_FAILED"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mine is new: skip the similar-spot check (the person saw the matches)"
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "location"
+        ]
+      },
+      "VoteSpotDto": {
+        "type": "object",
+        "properties": {
+          "real": {
+            "type": "boolean",
+            "description": "true: Yes, it is real. false: No"
+          }
+        },
+        "required": [
+          "real"
+        ]
+      },
       "PublishSpotDto": {
         "type": "object",
         "properties": {
@@ -8894,22 +9250,18 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "description": "While private, new or public. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it"
+            "description": "Anytime but hidden. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it. On Spotlight a new name or kind asks \"Is this spot real?\" again: approval, scores and votes go"
           },
           "category": {
             "type": "string",
             "example": "viewpoint",
-            "description": "A key from app-config `placeKinds`; while private, new or public"
+            "description": "A key from app-config `placeKinds`; anytime but hidden"
           },
           "description": {
             "type": "string",
             "nullable": true,
             "maxLength": 1000,
             "description": "Any time but hidden; null or empty removes it. At most APP_SPOT_DESCRIPTION_MAX_CHARS (app-config spotDescriptionMaxChars), else VALIDATION_FAILED"
-          },
-          "public": {
-            "type": "boolean",
-            "description": "The Public switch. true makes a private spot public as POST /places/{id}/publish does, with the similar-spot check on a first share only and the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN; only a spot going on the map new is counted); false makes a new, hot or off-map spot private, keeping its flames"
           },
           "confirmed": {
             "type": "boolean",
@@ -9165,12 +9517,12 @@
           "putOnMap": {
             "type": "boolean",
             "default": false,
-            "description": "A new custom spot only: Public on (\"Share it on the map for everyone\"). The stop is saved either way; over a share limit the answer is 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.markerId, and the spot stays private"
+            "description": "Ignored (Two worlds, 2026-12-13): a spot made in a trip is a trip spot, only in its trips; Put on Spotlight is POST /places/{id}/publish, and POST /spots makes a spot on Spotlight. Still accepted so older app builds that send it are not refused"
           },
           "newSpotConfirmed": {
             "type": "boolean",
             "default": false,
-            "description": "Mine is new: skip the similar-spot check. Without it, a new custom spot with putOnMap and similar spots nearby answers 409 SIMILAR_SPOTS_FOUND (details.matches) and nothing is saved"
+            "description": "Ignored with putOnMap (Two worlds, 2026-12-13): a trip spot runs no similar-spot check. Still accepted for older app builds"
           },
           "position": {
             "type": "number",
@@ -9791,7 +10143,15 @@
           },
           "markerId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "The stop it is on; null on a spot comment"
+          },
+          "placeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The spot on Spotlight it is on (Two worlds, 2026-12-13); null on a stop comment"
           },
           "body": {
             "type": "string",
@@ -9814,7 +10174,7 @@
               "removed"
             ],
             "nullable": true,
-            "description": "Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies."
+            "description": "Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner, the maker of the spot or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies."
           },
           "likeCount": {
             "type": "number"
@@ -9824,7 +10184,7 @@
           },
           "canDelete": {
             "type": "boolean",
-            "description": "I wrote it, or I own the trip"
+            "description": "I wrote it, or I own the trip (on a spot: it's my spot)"
           },
           "parentId": {
             "type": "string",
@@ -9850,6 +10210,7 @@
         "required": [
           "id",
           "markerId",
+          "placeId",
           "body",
           "author",
           "deletion",

@@ -13,6 +13,7 @@ import {
   Prisma,
   type PlaceMapState,
   type ReportReason,
+  type SpotOutReason,
 } from '../../generated/prisma/client';
 import { normalizePlaceName } from './normalize-name';
 import { IN_VIEW_CACHE_VERSION_KEY } from './places-cache';
@@ -24,9 +25,15 @@ import {
   shareWaitDays,
   stateAfterFlames,
   stateAfterTrial,
+  stateAfterVotes,
   stateWhenPublished,
+  type VoteBars,
 } from './spot-rules';
 import { CUSTOM_SPOT, LISTED, notBlockedMaker } from './spot-sql';
+
+/** The columns of a [LifeRow]. */
+const LIFE_COLUMNS = Prisma.sql`id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "sparkUntil",
+  "approvedAt", "photosOpenAt"`;
 
 type Tx = Prisma.TransactionClient;
 
@@ -41,6 +48,8 @@ export interface SpotChange {
   flames: number;
   /** Hidden after reports: why. */
   reason?: ReportReason;
+  /** Out of Spotlight: why (faded at the end of its days, or voted not real). */
+  outReason?: SpotOutReason;
   /** The maker's first spot on the map: a new account waits out its first week (me.changed). */
   firstShare?: boolean;
 }
@@ -55,7 +64,9 @@ export type PublishResult =
   /** The hidden cap is reached. */
   | { kind: 'cooldown' }
   /** Not a spot this person may put on the map (not theirs, OSM, hidden or already on it). */
-  | { kind: 'not_allowed' };
+  | { kind: 'not_allowed' }
+  /** It left Spotlight for good (faded or voted out): it can't be put on Spotlight again. */
+  | { kind: 'cant_return' };
 
 interface SpotRow {
   id: string;
@@ -66,6 +77,13 @@ interface SpotRow {
   mapState: PlaceMapState;
   popularity: number;
   hotBar: number | null;
+}
+
+/** A spot row with what decides its life on Spotlight. */
+interface LifeRow extends SpotRow {
+  sparkUntil: Date | null;
+  approvedAt: Date | null;
+  photosOpenAt: Date | null;
 }
 
 /** How similar two names must be for the check (pg_trgm word similarity, either way). */
@@ -111,35 +129,59 @@ export class SpotStateService {
 
   /**
    * After flames on these places changed (and popularity was recomputed in
-   * the same transaction): spots at their bar become hot; a hot spot below it
-   * is new again while its days last, else public: still on the map, ranked by
-   * its flames (Shahin, 2026-12-04).
+   * the same transaction): spots at their bar become hot, which opens their
+   * public album to anyone for good; a hot spot below it is new again while its
+   * days last, else it stays when approved and fades out of Spotlight when not
+   * (Two worlds, 2026-12-13).
    */
   async afterFlames(tx: Tx, placeIds: Iterable<string>): Promise<SpotChange[]> {
     const ids = [...new Set(placeIds)];
     if (ids.length === 0) return [];
-    const rows = await tx.$queryRaw<(SpotRow & { sparkUntil: Date | null })[]>`
-      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "sparkUntil" FROM places
+    const rows = await tx.$queryRaw<LifeRow[]>`
+      SELECT ${LIFE_COLUMNS} FROM places
       WHERE id = ANY(${ids}::uuid[]) AND source = 'user'
         AND "mapState" IN ('spark', 'hot', 'public')
       FOR UPDATE`;
     const changes: SpotChange[] = [];
-    const now = Date.now();
+    const now = new Date();
     for (const row of rows) {
       const to = stateAfterFlames(
         row.mapState,
         row.popularity,
         effectiveBar(row.hotBar, this.bar()),
-        row.sparkUntil !== null && row.sparkUntil.getTime() > now,
+        row.sparkUntil !== null && row.sparkUntil > now,
+        row.approvedAt !== null,
       );
       if (to === row.mapState) continue;
-      await tx.place.update({
-        where: { id: row.id },
-        data: { mapState: to },
-      });
-      changes.push(this.change(row, to));
+      changes.push(await this.move(tx, row, to, 'faded', now));
     }
     return changes;
+  }
+
+  /**
+   * Moves a spot to [to]: hot opens its public album for good (photosOpenAt), out keeps why ([outReason]).
+   */
+  private async move(
+    tx: Tx,
+    row: LifeRow,
+    to: PlaceMapState,
+    outReason: SpotOutReason,
+    now: Date,
+    data: Prisma.PlaceUpdateInput = {},
+  ): Promise<SpotChange> {
+    await tx.place.update({
+      where: { id: row.id },
+      data: {
+        ...data,
+        mapState: to,
+        ...(to === 'hot' && row.photosOpenAt === null && { photosOpenAt: now }),
+        ...(to === 'out' && { outReason }),
+      },
+    });
+    return {
+      ...this.change(row, to),
+      ...(to === 'out' && { outReason }),
+    };
   }
 
   /**
@@ -160,10 +202,14 @@ export class SpotStateService {
     placeId: string,
     options: { confirmed: boolean },
   ): Promise<PublishResult> {
-    const [row] = await tx.$queryRaw<(SpotRow & { sparkUntil: Date | null })[]>`
-      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar", "sparkUntil" FROM places
+    const [row] = await tx.$queryRaw<LifeRow[]>`
+      SELECT ${LIFE_COLUMNS} FROM places
       WHERE id = ${placeId}::uuid AND source = 'user' AND "osmType" IS NULL AND "isActive"
+        AND "spotDeletedAt" IS NULL
       FOR UPDATE`;
+    if (row?.createdById === userId && row.mapState === 'out') {
+      return { kind: 'cant_return' };
+    }
     if (!row || row.createdById !== userId || row.mapState !== 'private') {
       return { kind: 'not_allowed' };
     }
@@ -175,12 +221,10 @@ export class SpotStateService {
       WHERE "targetType" = 'place' AND "targetId" = ${row.id}::uuid
         AND "userId" IS DISTINCT FROM ${userId}::uuid`;
     const hotBar = row.hotBar ?? bar;
-    // On the map before: it passed the check then, so putting it back is a plain toggle (Shahin, 2026-12-01).
+    // On the map before (a spot taken off the map before Two worlds): it passed the check then.
     const sharedBefore = row.sparkUntil !== null;
-    const daysOver = row.sparkUntil !== null && row.sparkUntil <= now;
-    const to = daysOver
-      ? stateAfterTrial(flames, effectiveBar(hotBar, bar))
-      : stateWhenPublished(flames, effectiveBar(hotBar, bar));
+    // Put on Spotlight: new for APP_SPOT_TRIAL_DAYS (fresh days, Two worlds 2026-12-13), or hot at once.
+    const to = stateWhenPublished(flames, effectiveBar(hotBar, bar));
     if (!options.confirmed && !sharedBefore) {
       const similar = await this.similarIds(tx, userId, {
         name: row.name,
@@ -199,57 +243,106 @@ export class SpotStateService {
         : await this.takeShare(tx, userId, row.id, sharedBefore);
     if (share === 'wait' || share === 'cooldown') return { kind: share };
 
-    await tx.place.update({
-      where: { id: row.id },
-      data: {
-        mapState: to,
-        hotBar,
-        // Days only from the first share; else what is left.
-        sparkUntil:
-          row.sparkUntil === null
-            ? new Date(
-                now.getTime() +
-                  this.config.get('APP_SPOT_TRIAL_DAYS', { infer: true }) *
-                    DAY_MS,
-              )
-            : undefined,
-        wentPublicAt: now,
-      },
+    const change = await this.move(tx, row, to, 'faded', now, {
+      hotBar,
+      sparkUntil: new Date(
+        now.getTime() +
+          this.config.get('APP_SPOT_TRIAL_DAYS', { infer: true }) * DAY_MS,
+      ),
+      wentPublicAt: now,
     });
     // Trip album photos stay in their trips; the spot's public album starts with what was added to it (Two worlds, 2026-12-13).
     await recomputePopularity(tx, [row.id]);
     return {
       kind: 'published',
-      change: {
-        ...this.change(row, to),
-        flames,
-        firstShare: share === 'first',
-      },
+      change: { ...change, flames, firstShare: share === 'first' },
     };
   }
 
   /**
-   * The maker turns Public off (any time: new, hot or public): private again, off the map; its flames stay stored for a later share, and its days keep running (sparkUntil stays).
+   * One answer to "Is this spot real?" (Two worlds, 2026-12-13), weighed as given ([weight]): the scores move, and the
+   * Yes score approves the spot for good, or before that the No score takes it out of Spotlight. Only a spot on
+   * Spotlight not yet approved, not by its maker, once per person: else `closed`.
    */
-  async unpublish(
+  async vote(
     tx: Tx,
     userId: string,
     placeId: string,
-  ): Promise<SpotChange | null> {
-    const [row] = await tx.$queryRaw<SpotRow[]>`
-      SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar" FROM places
+    real: boolean,
+    weight: number,
+  ): Promise<
+    { kind: 'voted'; change: SpotChange | null } | { kind: 'closed' }
+  > {
+    const [row] = await tx.$queryRaw<LifeRow[]>`
+      SELECT ${LIFE_COLUMNS} FROM places
       WHERE id = ${placeId}::uuid AND source = 'user' AND "osmType" IS NULL
+        AND "mapState" IN ('spark', 'hot', 'public')
       FOR UPDATE`;
-    if (!row || row.createdById !== userId) return null;
-    if (!['spark', 'hot', 'public'].includes(row.mapState)) return null;
-    await tx.place.update({
-      where: { id: row.id },
-      data: { mapState: 'private' },
-    });
+    if (!row || row.approvedAt !== null || row.createdById === userId) {
+      return { kind: 'closed' };
+    }
+    const added = await tx.$executeRaw`
+      INSERT INTO place_votes (id, "placeId", "userId", real, weight)
+      VALUES (gen_random_uuid(), ${placeId}::uuid, ${userId}::uuid, ${real}, ${weight})
+      ON CONFLICT ("placeId", "userId") DO NOTHING`;
+    if (added === 0) return { kind: 'closed' };
+    const [scores] = await tx.$queryRaw<
+      { yesScore: number; noScore: number }[]
+    >`
+      UPDATE places SET
+        "yesScore" = "yesScore" + ${real ? weight : 0},
+        "noScore" = "noScore" + ${real ? 0 : weight}
+      WHERE id = ${placeId}::uuid
+      RETURNING "yesScore", "noScore"`;
+    const outcome = stateAfterVotes(
+      row.mapState,
+      scores.yesScore,
+      scores.noScore,
+      this.voteBars(),
+    );
+    const now = new Date();
+    if (outcome.approve) {
+      await tx.place.update({
+        where: { id: row.id },
+        data: { approvedAt: now },
+      });
+    }
+    if (outcome.state === row.mapState) return { kind: 'voted', change: null };
+    const change = await this.move(tx, row, outcome.state, 'votes', now);
     await recomputePopularity(tx, [row.id]);
-    const [after] = await tx.$queryRaw<{ popularity: number }[]>`
-      SELECT popularity FROM places WHERE id = ${row.id}::uuid`;
-    return { ...this.change(row, 'private'), flames: after.popularity };
+    return { kind: 'voted', change };
+  }
+
+  /**
+   * Its maker leaves the spot (or deletes their account) after others added to it (Two worlds, 2026-12-13): no maker,
+   * a community spot nobody edits or deletes, whose public album is open to anyone from now on. Its state stays: a new
+   * one still needs approval in its days, and a community spot that isn't hot ranks after every other pin.
+   */
+  async makeCommunity(tx: Tx, placeId: string): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE places SET "createdById" = NULL, "communityAt" = now(),
+        "photosOpenAt" = coalesce("photosOpenAt", now()), "updatedAt" = now()
+      WHERE id = ${placeId}::uuid`;
+  }
+
+  /** The scores that decide "Is this spot real?". */
+  voteBars(): VoteBars {
+    return {
+      yes: this.config.get('APP_SPOT_VOTE_YES_SCORE', { infer: true }),
+      no: this.config.get('APP_SPOT_VOTE_NO_SCORE', { infer: true }),
+    };
+  }
+
+  /**
+   * A name or kind change on a spot on Spotlight: "Is this spot real?" asks again (Two worlds, 2026-12-13). Approval,
+   * scores and votes go; the spot keeps its state during the new vote.
+   */
+  async askAgain(tx: Tx, placeId: string): Promise<void> {
+    await tx.placeVote.deleteMany({ where: { placeId } });
+    await tx.place.update({
+      where: { id: placeId },
+      data: { approvedAt: null, yesScore: 0, noScore: 0 },
+    });
   }
 
   /** Hides a spot after reports, keeping the state an appeal restores. */
@@ -369,22 +462,20 @@ export class SpotStateService {
   async check(now = new Date()): Promise<{ changed: number }> {
     const bar = this.bar();
     const changes = await this.prisma.$transaction(async (tx) => {
-      const ended = await tx.$queryRaw<SpotRow[]>`
-        SELECT id, name, lat, lng, "createdById", "mapState", popularity, "hotBar" FROM places
+      const ended = await tx.$queryRaw<LifeRow[]>`
+        SELECT ${LIFE_COLUMNS} FROM places
         WHERE source = 'user' AND "mapState" = 'spark' AND "sparkUntil" <= ${now}
         FOR UPDATE SKIP LOCKED`;
       const out: SpotChange[] = [];
       for (const row of ended) {
+        // Hot stays, approved stays, the rest fades out of Spotlight (Two worlds, 2026-12-13).
         const to = stateAfterTrial(
           row.popularity,
           effectiveBar(row.hotBar, bar),
+          row.approvedAt !== null,
         );
-        await tx.place.update({
-          where: { id: row.id },
-          // sparkUntil stays: the spot's days are over for good, whatever Public does later.
-          data: { mapState: to },
-        });
-        out.push(this.change(row, to));
+        out.push(await this.move(tx, row, to, 'faded', now));
+        if (to === 'out') await recomputePopularity(tx, [row.id]);
       }
       // Today's bar for every spot that counts (a lower bar can make some hot, a higher one is capped by their own).
       const counted = await tx.$queryRaw<{ id: string }[]>`

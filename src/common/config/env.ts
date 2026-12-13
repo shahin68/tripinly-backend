@@ -225,6 +225,19 @@ export const envSchema = z
       .min(0)
       .max(90)
       .default(7),
+    /** "Is this spot real?" (Two worlds, 2026-12-13): the weighed Yes score that approves a spot. Api. */
+    APP_SPOT_VOTE_YES_SCORE: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .default(5),
+    /** The weighed No score that takes a spot out of Spotlight before it is approved. Api. */
+    APP_SPOT_VOTE_NO_SCORE: z.coerce.number().int().min(1).max(1000).default(5),
+    /** What a Pro user's vote weighs (everyone else 1). Api. */
+    APP_VOTE_WEIGHT_PRO: z.coerce.number().int().min(1).max(10).default(2),
+    /** What a trusted person's vote weighs (the star). Trusted and Pro: the higher of the two. Api. */
+    APP_VOTE_WEIGHT_TRUSTED: z.coerce.number().int().min(1).max(10).default(3),
     /** Hidden cap: spots one person can put on the map within APP_SPOT_MAP_COOLDOWN_HOURS (0 = off). Never shown. */
     APP_SPOT_MAP_CAP: z.coerce.number().int().min(0).max(1000).default(20),
     /** The rolling window of APP_SPOT_MAP_CAP, in hours. */
@@ -255,13 +268,11 @@ export const envSchema = z
       .min(50)
       .max(1000)
       .default(200),
-    /** Reports from accounts younger than this many days don't count toward hiding. */
-    APP_REPORT_MIN_ACCOUNT_DAYS: z.coerce
-      .number()
-      .int()
-      .min(0)
-      .max(90)
-      .default(7),
+    /**
+     * The one minimum account age, in days (Shahin, 2026-12-13): younger accounts' reports don't count toward hiding,
+     * and they don't see "Is this spot real?" (their votes are refused). Api.
+     */
+    APP_MIN_ACCOUNT_DAYS: z.coerce.number().int().min(0).max(90).default(7),
     /** Counted reports that hide a spot or photo and give its maker a strike. */
     APP_MAP_REPORTS_TO_HIDE: z.coerce.number().int().min(1).max(100).default(5),
     /** Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker. */

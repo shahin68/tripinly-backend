@@ -22,6 +22,7 @@ import type {
   AppealStatus,
   PlaceCategory,
   ReportReason,
+  SpotOutReason,
 } from '../../generated/prisma/client';
 import type { EditableField, SpotStateWord } from './spot-rules';
 import { MAP_SCOPES, type MapScope } from './spot-sql';
@@ -867,23 +868,51 @@ export class PlaceTagsDto {
 /** The maker's own view of their custom spot (02-domain-rules.md, "Custom spots on the map"). */
 export class MySpotDto {
   @ApiProperty({
-    enum: ['private', 'new', 'noticed', 'almost', 'hot', 'public', 'hidden'],
+    enum: [
+      'private',
+      'new',
+      'noticed',
+      'almost',
+      'hot',
+      'approved',
+      'out',
+      'hidden',
+    ],
     description:
-      "The spot's state as a word, never a number: private (never shared, or Public off), new (promoted on the map for its days; no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot, public (after its days, below its bar: still on the map, ranked by flames among all places; was off, 2026-12-04), hidden (after reports)",
+      "The spot's state as a word, never a number (Two worlds, 2026-12-13): private (a trip spot, only in its trips), new (on Spotlight for its days; no flames from others yet), noticed (new, with flames), almost (new, one flame from hot), hot (on trip maps too), approved (people said it is real: stays on Spotlight), out (left Spotlight: faded or voted not real, see outReason; only I see it), hidden (after reports)",
   })
   state: SpotStateWord;
 
   @ApiProperty({
-    description:
-      'Public is on: the spot is on the map, new, hot or public (2026-12-04). Edit spot shows the switch on',
+    description: 'The spot is on Spotlight: new, approved or hot',
   })
   isPublic: boolean;
 
   @ApiProperty({
     description:
-      'Public can be switched on: any private spot. With days left it goes on the map new (or hot with enough flames); with its days over (daysLeft 0) it goes back hot with enough flames, else public. Subject to GET /me spotShareWaitDays unless sharedBefore',
+      'Put on Spotlight shows: a trip spot of mine (private). Never for an out spot. Subject to GET /me spotShareWaitDays unless sharedBefore',
   })
   canPublish: boolean;
+
+  @ApiProperty({
+    description:
+      'Delete spot shows: nobody else added to it (a comment, a vote, a photo, or flames once it was hot). Else canLeave',
+  })
+  canDelete: boolean;
+
+  @ApiProperty({
+    description:
+      'Leave this spot shows: others added to it and it is on Spotlight or out. Leaving removes my name and takes my comments off it; it stays for them as a community spot',
+  })
+  canLeave: boolean;
+
+  @ApiProperty({
+    enum: ['faded', 'votes'],
+    nullable: true,
+    description:
+      'Why it is out of Spotlight: faded (not approved in its days) or votes (voted not real); null unless out',
+  })
+  outReason: SpotOutReason | null;
 
   @ApiProperty({
     description:
@@ -895,7 +924,7 @@ export class MySpotDto {
     enum: ['name', 'category', 'description'],
     isArray: true,
     description:
-      'What Edit spot may change: everything while private, new or public; only the description once hot; nothing while hidden',
+      'What Edit spot may change: name, kind and description anytime, nothing while hidden. A name or kind change on Spotlight asks "Is this spot real?" again',
   })
   editableFields: EditableField[];
 
@@ -942,6 +971,22 @@ export class MySpotDto {
       'How many trips have a stop of mine on it, tripTitle first: Delete spot takes those stops with it, and its dialog names them (added 2026-12-04)',
   })
   myTripCount: number;
+}
+
+/** "Is this spot real?" for this viewer (Two worlds, 2026-12-13). */
+export class RealQuestionDto {
+  @ApiProperty({
+    description:
+      'I can still answer (POST /places/{id}/vote); false once I did',
+  })
+  canVote: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'My answer: true Yes, false No, null not answered',
+  })
+  myVote: boolean | null;
 }
 
 export class PlaceDetailDto extends PickType(PlaceItemDto, [
@@ -1047,6 +1092,35 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
       "The spot's maker deleted it: this is the copy that keeps other people's stops. No one can edit it or put it on the map, and it goes for good once its last stop is removed (added 2026-11-30)",
   })
   spotDeleted: boolean;
+
+  @ApiProperty({
+    type: () => RealQuestionDto,
+    nullable: true,
+    description:
+      'A spot on Spotlight not yet approved, seen by someone who may answer (not its maker, account at least APP_MIN_ACCOUNT_DAYS old); null otherwise',
+  })
+  realQuestion: RealQuestionDto | null;
+
+  @ApiProperty({ description: 'A spot people said is real (approved)' })
+  approved: boolean;
+
+  @ApiProperty({
+    description:
+      'A community spot: its maker left it. No "Spot by", nobody edits or deletes it',
+  })
+  community: boolean;
+
+  @ApiProperty({
+    description:
+      'I may add public photos here (POST /places/{id}/photos/upload-url): anyone on an OSM place and on a spot that was ever hot or is a community spot, only trusted people on a brand place, only its maker on a new or approved spot',
+  })
+  canAddPhotos: boolean;
+
+  @ApiProperty({
+    description:
+      'Comments on this spot I can see (GET /places/{id}/comments); 0 for places without spot comments',
+  })
+  commentCount: number;
 
   @ApiProperty({
     type: String,

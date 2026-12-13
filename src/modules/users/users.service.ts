@@ -355,9 +355,11 @@ export class UsersService {
           source: 'user',
           osmType: null,
           createdById: user.id,
-          ...(user.id !== viewerId && {
-            mapState: { in: ['spark', 'hot', 'public'] },
-          }),
+          // Trip spots (private) live in their trips, never in the list (Two worlds, 2026-12-13).
+          mapState:
+            user.id === viewerId
+              ? { not: 'private' }
+              : { in: ['spark', 'hot', 'public'] },
         },
       }),
       this.follows.stateFor(viewerId, user.id),

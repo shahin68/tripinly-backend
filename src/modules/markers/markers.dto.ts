@@ -197,7 +197,7 @@ export class CreateMarkerDto {
   @ApiPropertyOptional({
     default: false,
     description:
-      'A new custom spot only: Public on ("Share it on the map for everyone"). The stop is saved either way; over a share limit the answer is 403 SPOT_MAP_LIMIT or 429 SPOT_MAP_COOLDOWN with details.markerId, and the spot stays private',
+      'Ignored (Two worlds, 2026-12-13): a spot made in a trip is a trip spot, only in its trips; Put on Spotlight is POST /places/{id}/publish, and POST /spots makes a spot on Spotlight. Still accepted so older app builds that send it are not refused',
   })
   @IsOptional()
   @IsBoolean()
@@ -206,7 +206,7 @@ export class CreateMarkerDto {
   @ApiPropertyOptional({
     default: false,
     description:
-      'Mine is new: skip the similar-spot check. Without it, a new custom spot with putOnMap and similar spots nearby answers 409 SIMILAR_SPOTS_FOUND (details.matches) and nothing is saved',
+      'Ignored with putOnMap (Two worlds, 2026-12-13): a trip spot runs no similar-spot check. Still accepted for older app builds',
   })
   @IsOptional()
   @IsBoolean()

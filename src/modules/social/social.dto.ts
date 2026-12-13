@@ -87,8 +87,22 @@ export class CommentDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
 
-  @ApiProperty({ format: 'uuid' })
-  markerId: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The stop it is on; null on a spot comment',
+  })
+  markerId: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The spot on Spotlight it is on (Two worlds, 2026-12-13); null on a stop comment',
+  })
+  placeId: string | null;
 
   @ApiProperty({ description: 'Empty on a deleted comment' })
   body: string;
@@ -104,7 +118,7 @@ export class CommentDto {
     enum: ['deleted', 'removed'],
     nullable: true,
     description:
-      'Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies.',
+      'Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner, the maker of the spot or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies.',
   })
   deletion: 'deleted' | 'removed' | null;
 
@@ -114,7 +128,9 @@ export class CommentDto {
   @ApiProperty()
   likedByMe: boolean;
 
-  @ApiProperty({ description: 'I wrote it, or I own the trip' })
+  @ApiProperty({
+    description: "I wrote it, or I own the trip (on a spot: it's my spot)",
+  })
   canDelete: boolean;
 
   @ApiProperty({

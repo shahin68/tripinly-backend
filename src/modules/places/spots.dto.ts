@@ -101,12 +101,61 @@ export class PublishSpotDto {
   confirmed?: boolean;
 }
 
+/** A spot made on Spotlight (POST /spots, Two worlds 2026-12-13): public at once, outside any trip. */
+export class CreateSpotDto {
+  @ApiProperty({ minLength: 1, maxLength: 120, example: 'Benchie' })
+  @Transform(trim)
+  @IsString()
+  @Length(1, 120)
+  name: string;
+
+  @ApiProperty({
+    type: String,
+    example: 'viewpoint',
+    description: 'A key from app-config `placeKinds`',
+  })
+  @IsIn(PLACE_CATEGORIES)
+  category: (typeof PLACE_CATEGORIES)[number];
+
+  @ApiProperty({ type: LocationDto })
+  @ValidateNested()
+  @Type(() => LocationDto)
+  location: LocationDto;
+
+  @ApiPropertyOptional({
+    maxLength: DESCRIPTION_MAX,
+    description:
+      'At most APP_SPOT_DESCRIPTION_MAX_CHARS (app-config spotDescriptionMaxChars), else VALIDATION_FAILED',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(DESCRIPTION_MAX)
+  description?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Mine is new: skip the similar-spot check (the person saw the matches)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmed?: boolean;
+}
+
+/** One answer to "Is this spot real?". */
+export class VoteSpotDto {
+  @ApiProperty({ description: 'true: Yes, it is real. false: No' })
+  @IsBoolean()
+  real: boolean;
+}
+
 export class UpdateSpotDto {
   @ApiPropertyOptional({
     minLength: 1,
     maxLength: 120,
     description:
-      'While private, new or public. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it',
+      'Anytime but hidden. A rename runs the similar-spot check (409 SIMILAR_SPOTS_FOUND) unless confirmed; my own stops with the old name follow it. On Spotlight a new name or kind asks "Is this spot real?" again: approval, scores and votes go',
   })
   @IsOptional()
   @Transform(trim)
@@ -117,8 +166,7 @@ export class UpdateSpotDto {
   @ApiPropertyOptional({
     type: String,
     example: 'viewpoint',
-    description:
-      'A key from app-config `placeKinds`; while private, new or public',
+    description: 'A key from app-config `placeKinds`; anytime but hidden',
   })
   @IsOptional()
   @IsIn(PLACE_CATEGORIES)
@@ -137,14 +185,6 @@ export class UpdateSpotDto {
   @IsString()
   @MaxLength(DESCRIPTION_MAX)
   description?: string | null;
-
-  @ApiPropertyOptional({
-    description:
-      'The Public switch. true makes a private spot public as POST /places/{id}/publish does, with the similar-spot check on a first share only and the share limits (403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN; only a spot going on the map new is counted); false makes a new, hot or off-map spot private, keeping its flames',
-  })
-  @IsOptional()
-  @IsBoolean()
-  public?: boolean;
 
   @ApiPropertyOptional({
     default: false,

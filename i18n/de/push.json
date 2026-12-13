@@ -132,8 +132,8 @@
     "body": "Du kannst die Reise nicht mehr sehen."
   },
   "spot_on_map": {
-    "title": "Dein Spot ist auf der Karte",
-    "body": "{place} ist auf der Karte. Mit Flammen erscheint er zuerst."
+    "title": "Dein Spot ist auf Spotlight",
+    "body": "{place} ist auf Spotlight. Andere können sagen, ob es ihn gibt, und Flammen geben."
   },
   "spot_noticed": {
     "title": "Dein Spot wird entdeckt",
@@ -144,12 +144,12 @@
     "body": "{place} ist nur eine Flamme von einem Hot Spot entfernt."
   },
   "spot_hot": {
-    "title": "Dein Spot ist ein Hot Spot auf der Karte",
-    "body": "{place} ist jetzt ein Hot Spot. Toller Fund! Name und Art können nicht mehr bearbeitet werden."
+    "title": "Dein Spot ist ein Hot Spot",
+    "body": "{place} ist jetzt ein Hot Spot. Er erscheint auch auf Reisekarten. Toller Fund!"
   },
   "spot_days_over": {
-    "title": "Die hervorgehobenen Tage von {place} sind vorbei",
-    "body": "Er bleibt öffentlich auf der Karte. Mehr Flammen helfen ihm, zuerst zu erscheinen."
+    "title": "{place} hat Spotlight verlassen",
+    "body": "Er wurde nicht rechtzeitig bestätigt. Er bleibt in deinen Reisen."
   },
   "spot_hidden": {
     "title": "Dein Spot wurde nach Meldungen ausgeblendet",

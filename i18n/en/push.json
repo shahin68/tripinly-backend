@@ -132,8 +132,8 @@
     "body": "You can't see the trip any more."
   },
   "spot_on_map": {
-    "title": "Your spot is on the map",
-    "body": "{place} is on the map. Flames help it show first."
+    "title": "Your spot is on Spotlight",
+    "body": "{place} is on Spotlight. People can say if it's real and give it flames."
   },
   "spot_noticed": {
     "title": "Your spot is getting noticed",
@@ -144,12 +144,12 @@
     "body": "{place} is one flame away from being a hot spot."
   },
   "spot_hot": {
-    "title": "Your spot is a hot spot on the map",
-    "body": "{place} is a hot spot now. Nice find! Its name and kind can no longer be edited."
+    "title": "Your spot is a hot spot",
+    "body": "{place} is a hot spot now. It shows on trip maps too. Nice find!"
   },
   "spot_days_over": {
-    "title": "{place}’s promoted days are over",
-    "body": "It stays public on the map. More flames help it show first."
+    "title": "{place} left Spotlight",
+    "body": "It wasn't approved in time. It stays in your trips."
   },
   "spot_hidden": {
     "title": "Your spot was hidden after reports",

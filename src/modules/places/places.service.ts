@@ -14,6 +14,7 @@ import {
   type PlaceMapState,
   type PlaceSource,
   type ReportReason,
+  type SpotOutReason,
 } from '../../generated/prisma/client';
 import { EntitlementService } from '../billing/entitlement.service';
 import { PremiumFeature } from '../billing/entitlements';
@@ -70,10 +71,12 @@ import {
   mapTier,
   NEW_SPOT,
   notBlockedMaker,
+  OTHERS_CONTRIBUTED,
   OTHERS_FLAMES,
 } from './spot-sql';
 import { placeImageKeys } from './place-image-keys';
 import {
+  canAddPublicPhoto,
   DAY_MS,
   editableFields,
   isListed,
@@ -97,6 +100,7 @@ import {
   type InViewQueryDto,
   type InViewResponseDto,
   type MySpotDto,
+  type RealQuestionDto,
   type NearbyPlaceDto,
   OSM_ATTRIBUTION,
   type PlaceClusterDto,
@@ -656,7 +660,12 @@ export class PlacesService {
         sparkUntil: true,
         hotBar: true,
         spotDeletedAt: true,
+        approvedAt: true,
+        photosOpenAt: true,
+        communityAt: true,
+        outReason: true,
         createdAt: true,
+        brandId: true,
         brand: {
           select: { id: true, name: true, wikidataId: true, logoHash: true },
         },
@@ -684,6 +693,8 @@ export class PlacesService {
       tripCount,
       topTrips,
       mySpot,
+      realQuestion,
+      commentCount,
     ] = await Promise.all([
       this.personalize(userId, [toPlaceItem(place, lang, this.brands)]),
       this.placeTripPhotos(userId, place.id),
@@ -708,7 +719,11 @@ export class PlacesService {
           })
         : [],
       isMine ? this.mySpot(userId, place) : null,
+      this.realQuestion(userId, place),
+      this.spotCommentCount(userId, place),
     ]);
+    const isSpot = isCustomSpot(place);
+    const listed = place.source === 'osm' || isListed(place.mapState);
     const tripCovers = (
       await toTripSummaries(
         this.prisma,
@@ -746,6 +761,24 @@ export class PlacesService {
       isMine,
       mySpot: mySpot?.dto ?? null,
       spotDeleted: place.spotDeletedAt !== null,
+      realQuestion,
+      approved: isSpot && place.approvedAt !== null,
+      community: isSpot && place.communityAt !== null,
+      // Only places with a public album take photos (Two worlds, 2026-12-13). Trust comes with the star (phase 4).
+      canAddPhotos:
+        listed &&
+        place.spotDeletedAt === null &&
+        canAddPublicPhoto(
+          {
+            isSpot,
+            isBrand: place.brandId !== null,
+            makerId: place.createdById,
+            photosOpen:
+              place.photosOpenAt !== null || place.communityAt !== null,
+          },
+          { id: userId, trusted: false },
+        ),
+      commentCount,
       attribution:
         place.source === 'osm' || place.osmId ? OSM_ATTRIBUTION : null,
     };
@@ -785,6 +818,80 @@ export class PlacesService {
     return toUserSummary(maker, this.storage);
   }
 
+  /**
+   * "Is this spot real?" for this viewer (Two worlds, 2026-12-13): a custom spot on Spotlight not yet approved, not
+   * their own, their account at least APP_MIN_ACCOUNT_DAYS old; null otherwise.
+   */
+  private async realQuestion(
+    userId: string,
+    place: {
+      id: string;
+      source: PlaceSource;
+      osmType: string | null;
+      mapState: PlaceMapState;
+      createdById: string | null;
+      approvedAt: Date | null;
+    },
+  ): Promise<RealQuestionDto | null> {
+    if (
+      !isCustomSpot(place) ||
+      !isListed(place.mapState) ||
+      place.approvedAt !== null ||
+      place.createdById === userId
+    ) {
+      return null;
+    }
+    const [user, vote] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { createdAt: true },
+      }),
+      this.prisma.placeVote.findUnique({
+        where: { placeId_userId: { placeId: place.id, userId } },
+        select: { real: true },
+      }),
+    ]);
+    if (vote) return { canVote: false, myVote: vote.real };
+    if (!user || !this.oldEnoughToVote(user.createdAt)) return null;
+    return { canVote: true, myVote: null };
+  }
+
+  /** The account is at least APP_MIN_ACCOUNT_DAYS old. */
+  oldEnoughToVote(createdAt: Date, now = new Date()): boolean {
+    const days = this.config.get('APP_MIN_ACCOUNT_DAYS', {
+      infer: true,
+    });
+    return now.getTime() - createdAt.getTime() >= days * DAY_MS;
+  }
+
+  /** Comments on a custom spot on Spotlight that the viewer sees; 0 for every other place. */
+  private async spotCommentCount(
+    userId: string,
+    place: {
+      id: string;
+      source: PlaceSource;
+      osmType: string | null;
+      mapState: PlaceMapState;
+    },
+  ): Promise<number> {
+    if (!isCustomSpot(place) || !isListed(place.mapState)) return 0;
+    return this.prisma.comment.count({
+      where: {
+        placeId: place.id,
+        deletion: null,
+        AND: [
+          { OR: [{ hiddenAt: null }, { authorId: userId }] },
+          {
+            OR: [
+              { authorId: null },
+              { author: BlocksService.notBlockedWith(userId) },
+            ],
+          },
+        ],
+      },
+    });
+  }
+
   /** The maker's own view of their spot (MySpotDto). */
   private async mySpot(
     userId: string,
@@ -795,21 +902,23 @@ export class PlacesService {
       hotBar: number | null;
       hiddenReason: ReportReason | null;
       sparkUntil: Date | null;
+      outReason: SpotOutReason | null;
       createdAt: Date;
     },
   ): Promise<{ dto: MySpotDto; flames: number }> {
-    const [appeal, titles, [{ flames }]] = await Promise.all([
+    const [appeal, titles, [{ flames, contributed }]] = await Promise.all([
       this.prisma.appeal.findFirst({
         where: { targetType: 'place', targetId: place.id },
         orderBy: { createdAt: 'desc' },
         select: { status: true },
       }),
       makersTripTitles(this.prisma, userId, [place.id]),
-      this.prisma.$queryRaw<{ flames: number }[]>`
-        SELECT ${OTHERS_FLAMES} AS flames FROM places p WHERE p.id = ${place.id}::uuid`,
+      this.prisma.$queryRaw<{ flames: number; contributed: boolean }[]>`
+        SELECT ${OTHERS_FLAMES} AS flames, ${OTHERS_CONTRIBUTED} AS contributed
+        FROM places p WHERE p.id = ${place.id}::uuid`,
     ]);
     const dto = mySpotOf(
-      { ...place, flames },
+      { ...place, flames, contributed },
       {
         bar: this.spotState.bar(),
         appealStatus: appeal?.status ?? null,
@@ -906,6 +1015,7 @@ export class PlacesService {
       places.map((p) => {
         const shows =
           p.mapState !== 'hidden' &&
+          p.mapState !== 'out' &&
           (p.source === 'osm' ||
             p.mapState !== 'private' ||
             withPublicStop.has(p.id));
@@ -1566,6 +1676,9 @@ export function mySpotOf(
     hiddenReason: ReportReason | null;
     sparkUntil: Date | null;
     createdAt: Date;
+    outReason: SpotOutReason | null;
+    /** Someone else added to it (OTHERS_CONTRIBUTED). */
+    contributed: boolean;
   },
   options: {
     bar: number;
@@ -1585,8 +1698,13 @@ export function mySpotOf(
     state: stateWord(place.mapState, place.popularity, options.bar),
     // New, hot or public after its days: on the map, ranked (Shahin, 2026-12-04).
     isPublic: LISTED_STATES.some((state) => state === place.mapState),
-    // Any private spot can be public again: new while its days last, then hot or public by its flames.
+    // Put on Spotlight: a trip spot of mine; an out spot never comes back (Two worlds, 2026-12-13).
     canPublish: isPrivate,
+    canDelete: !place.contributed,
+    canLeave:
+      place.contributed &&
+      (isListed(place.mapState) || place.mapState === 'out'),
+    outReason: place.mapState === 'out' ? place.outReason : null,
     sharedBefore: place.sparkUntil !== null,
     editableFields: editableFields(place.mapState),
     hiddenReason: place.mapState === 'hidden' ? place.hiddenReason : null,

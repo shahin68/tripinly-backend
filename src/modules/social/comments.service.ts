@@ -20,6 +20,9 @@ import { likedAmong } from './liked';
 import { mentionedUsernames } from './mentions';
 import type { CommentDto } from './social.dto';
 import { StorageService } from '../../common/storage/storage.service';
+import { PlaceMatchingService } from '../places/place-matching.service';
+import { isListed } from '../places/spot-rules';
+import { isCustomSpot } from '../places/spot-sql';
 
 const COMMENT_INCLUDE = {
   author: { select: USER_SUMMARY_SELECT },
@@ -30,11 +33,23 @@ type CommentWithAuthor = Prisma.CommentGetPayload<{
   include: typeof COMMENT_INCLUDE;
 }>;
 
+/** A comment and where it is: a stop (markerId, tripId) or a spot. */
+type CommentRef = {
+  id: string;
+  markerId: string | null;
+  tripId: string | null;
+};
+
+/** Where a comment list is: a stop, or a spot on Spotlight (Two worlds, 2026-12-13). */
+type Target = { markerId: string } | { placeId: string };
+
 /**
- * Plain-text comments on markers: main comments and one level of replies.
- * Anyone who can see a public trip may comment; comments from people with a
- * block with the viewer are left out, and nobody can comment on the markers
- * of someone they have a block with. A comment may @mention the trip's people.
+ * Plain-text comments on markers and on spots on Spotlight: main comments and
+ * one level of replies. Anyone who can see a public trip, or a spot on
+ * Spotlight, may comment; comments from people with a block with the viewer
+ * are left out, and nobody can comment on the markers or spots of someone they
+ * have a block with. A stop comment may @mention the trip's people, a spot
+ * comment my friends.
  */
 @Injectable()
 export class CommentsService {
@@ -44,9 +59,10 @@ export class CommentsService {
     private readonly blocks: BlocksService,
     private readonly events: EventEmitter2,
     private readonly storage: StorageService,
+    private readonly places: PlaceMatchingService,
   ) {}
 
-  /** Main comments, most liked first, then newest first. */
+  /** Main comments on a stop, most liked first, then newest first. */
   async list(
     userId: string,
     markerId: string,
@@ -58,12 +74,39 @@ export class CommentsService {
       markerId,
       'view',
     );
+    return this.mains(userId, { markerId }, role === 'owner', cursor, limit);
+  }
+
+  /** Main comments on a spot on Spotlight, most liked first, then newest first. */
+  async listOnSpot(
+    userId: string,
+    placeId: string,
+    cursor?: string,
+    limit = DEFAULT_PAGE_SIZE,
+  ): Promise<Page<CommentDto>> {
+    const spot = await this.spot(userId, placeId);
+    return this.mains(
+      userId,
+      { placeId },
+      spot.makerId === userId,
+      cursor,
+      limit,
+    );
+  }
+
+  private async mains(
+    userId: string,
+    target: Target,
+    canModerate: boolean,
+    cursor: string | undefined,
+    limit: number,
+  ): Promise<Page<CommentDto>> {
     const position = cursor ? decodeCursor(cursor) : undefined;
     const rank = position?.rank ?? 0;
     const at = position && new Date(position.at);
     const rows = await this.prisma.comment.findMany({
       where: {
-        markerId,
+        ...target,
         parentId: null,
         ...this.shownTo(userId),
         ...(position &&
@@ -81,11 +124,57 @@ export class CommentsService {
       take: limit + 1,
       include: COMMENT_INCLUDE,
     });
-    return this.page(userId, role, rows, limit, (row) => ({
+    return this.page(userId, canModerate, rows, limit, (row) => ({
       at: row.createdAt.toISOString(),
       id: row.id,
       rank: row.likeCount,
     }));
+  }
+
+  /**
+   * A spot whose comments the viewer may read and write: a custom spot on Spotlight they can see (not one made by
+   * someone with a block with them). Comments hide with the spot when it leaves Spotlight or is hidden.
+   */
+  private async spot(
+    userId: string,
+    placeId: string,
+  ): Promise<{ makerId: string | null; name: string }> {
+    const place = await this.prisma.place.findFirst({
+      where: { id: placeId, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        source: true,
+        osmType: true,
+        mapState: true,
+        createdById: true,
+      },
+    });
+    if (
+      !place ||
+      !isCustomSpot(place) ||
+      !isListed(place.mapState) ||
+      !(await this.places.isVisible(this.prisma, userId, place))
+    ) {
+      throw AppException.notFound();
+    }
+    return { makerId: place.createdById, name: place.name };
+  }
+
+  /** Whether the viewer may take others' comments down where [comment] is: the trip owner, or the spot's maker. */
+  private async canModerate(
+    userId: string,
+    comment: { markerId: string | null; placeId: string | null },
+  ): Promise<boolean> {
+    if (comment.placeId) {
+      return (await this.spot(userId, comment.placeId)).makerId === userId;
+    }
+    const { role } = await this.access.assertForMarker(
+      userId,
+      comment.markerId!,
+      'view',
+    );
+    return role === 'owner';
   }
 
   /** A main comment's replies, oldest first. */
@@ -96,11 +185,7 @@ export class CommentsService {
     limit = DEFAULT_PAGE_SIZE,
   ): Promise<Page<CommentDto>> {
     const parent = await this.shownComment(userId, commentId);
-    const { role } = await this.access.assertForMarker(
-      userId,
-      parent.markerId,
-      'view',
-    );
+    const canModerate = await this.canModerate(userId, parent);
     const position = cursor ? decodeCursor(cursor) : undefined;
     const rows = await this.prisma.comment.findMany({
       where: {
@@ -119,10 +204,70 @@ export class CommentsService {
       take: limit + 1,
       include: COMMENT_INCLUDE,
     });
-    return this.page(userId, role, rows, limit, (row) => ({
+    return this.page(userId, canModerate, rows, limit, (row) => ({
       at: row.createdAt.toISOString(),
       id: row.id,
     }));
+  }
+
+  /**
+   * A comment on a spot on Spotlight (Two worlds, 2026-12-13): anyone who sees it, not with a block with its maker.
+   * Its maker and the people who commented hear about it (comments grouped per spot); no trip room, no red dot.
+   */
+  async createOnSpot(
+    userId: string,
+    placeId: string,
+    body: string,
+    parentId?: string,
+  ): Promise<CommentDto> {
+    const spot = await this.spot(userId, placeId);
+    const parent = parentId
+      ? await this.shownComment(userId, parentId)
+      : undefined;
+    if (parent && parent.placeId !== placeId) throw AppException.notFound();
+    const mainId = parent ? (parent.parentId ?? parent.id) : null;
+    const mentionIds = await this.mentionable(userId, null, body);
+
+    const comment = await this.prisma.$transaction(async (tx) => {
+      // Holds off a concurrent spot delete until the comment is in.
+      const rows = await tx.$queryRaw<unknown[]>`
+        SELECT 1 FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
+      if (rows.length === 0) throw AppException.notFound();
+      if (mainId) {
+        const main = await tx.$queryRaw<unknown[]>`
+          SELECT 1 FROM comments WHERE id = ${mainId}::uuid FOR UPDATE`;
+        if (main.length === 0) throw AppException.notFound();
+      }
+      return tx.comment.create({
+        data: {
+          placeId,
+          authorId: userId,
+          parentId: mainId,
+          body,
+          mentions: { create: mentionIds.map((id) => ({ userId: id })) },
+        },
+        include: COMMENT_INCLUDE,
+      });
+    });
+    this.events.emit(
+      DomainEvents.SPOT_COMMENT_CREATED,
+      domainEvent(DomainEvents.SPOT_COMMENT_CREATED, userId, {
+        commentId: comment.id,
+        placeId,
+        makerId: spot.makerId,
+        body,
+        parentId: mainId,
+        mentionIds,
+      }),
+    );
+    return toCommentDto(
+      comment,
+      userId,
+      spot.makerId === userId,
+      new Set(),
+      new Map(),
+      this.storage,
+    );
   }
 
   async create(
@@ -217,23 +362,28 @@ export class CommentsService {
   }
 
   /**
-   * The author (even after leaving the trip) or the trip owner. It stays as a
-   * grey line (Shahin, 2026-12-01): `deleted` by its writer, `removed` by the
-   * owner. A comment already down is not found.
+   * The author (even after leaving the trip) or the trip owner, on a spot its
+   * maker. It stays as a grey line (Shahin, 2026-12-01): `deleted` by its
+   * writer, `removed` by the owner or maker. A comment already down is not found.
    */
   async delete(userId: string, commentId: string): Promise<void> {
     const comment = await this.prisma.comment.findFirst({
       where: { id: commentId, deletion: null },
-      select: { id: true, markerId: true, tripId: true, authorId: true },
+      select: {
+        id: true,
+        markerId: true,
+        tripId: true,
+        placeId: true,
+        authorId: true,
+      },
     });
     if (!comment) throw AppException.notFound();
-    if (comment.authorId !== userId) {
-      const { role } = await this.access.assertForMarker(
-        userId,
-        comment.markerId,
-        'view',
-      );
-      if (role !== 'owner') throw AppException.forbidden();
+    // The trip owner, or the spot's maker while they own it (Two worlds, 2026-12-13).
+    if (
+      comment.authorId !== userId &&
+      !(await this.canModerate(userId, comment))
+    ) {
+      throw AppException.forbidden();
     }
     const deletion = comment.authorId === userId ? 'deleted' : 'removed';
     if (!(await this.takeDown(userId, comment, deletion))) {
@@ -260,12 +410,7 @@ export class CommentsService {
    */
   async erase(
     userId: string,
-    comment: {
-      id: string;
-      markerId: string;
-      tripId: string;
-      parentId: string | null;
-    },
+    comment: CommentRef & { parentId: string | null },
   ): Promise<void> {
     const repliedByOthers =
       comment.parentId === null &&
@@ -290,10 +435,14 @@ export class CommentsService {
       });
       // Its replies go with it (the foreign key cascades).
       await tx.comment.deleteMany({ where: { id: comment.id } });
-      await countOff(
-        tx,
-        rows.filter((row) => row.deletion === null).map(() => comment.markerId),
-      );
+      if (comment.markerId) {
+        await countOff(
+          tx,
+          rows
+            .filter((row) => row.deletion === null)
+            .map(() => comment.markerId!),
+        );
+      }
       return {
         events: rows.map((row) => ({ id: row.id, deletion: null })),
         commentCount: await commentCountOf(tx, comment.markerId),
@@ -311,7 +460,7 @@ export class CommentsService {
 
   private async takeDown(
     actorId: string,
-    comment: { id: string; markerId: string; tripId: string },
+    comment: CommentRef,
     deletion: CommentDeletion,
   ): Promise<boolean> {
     const commentCount = await this.prisma.$transaction(async (tx) =>
@@ -324,10 +473,10 @@ export class CommentsService {
     return true;
   }
 
-  /** Per comment: [deletion] null when it is gone for good, and the stop's comment count now. */
+  /** Per comment: [deletion] null when it is gone for good, and the stop's comment count now (0 on a spot). */
   private emitDeleted(
     actorId: string,
-    comment: { id: string; markerId: string; tripId: string },
+    comment: CommentRef,
     deletion: CommentDeletion | null,
     commentCount: number,
   ): void {
@@ -342,7 +491,7 @@ export class CommentsService {
           deletion,
           commentCount,
         },
-        comment.tripId,
+        comment.tripId ?? undefined,
       ),
     );
   }
@@ -369,10 +518,15 @@ export class CommentsService {
   private async shownComment(
     userId: string,
     commentId: string,
-  ): Promise<{ id: string; markerId: string; parentId: string | null }> {
+  ): Promise<{
+    id: string;
+    markerId: string | null;
+    placeId: string | null;
+    parentId: string | null;
+  }> {
     const comment = await this.prisma.comment.findFirst({
       where: { id: commentId, ...this.shownTo(userId) },
-      select: { id: true, markerId: true, parentId: true },
+      select: { id: true, markerId: true, placeId: true, parentId: true },
     });
     if (!comment) throw AppException.notFound();
     return comment;
@@ -382,12 +536,12 @@ export class CommentsService {
    * The people the body @mentions who may be: the trip's people (owner and
    * members) and, on a public trip, my friends too (Shahin, 2026-12-01: "members
    * and friends even if they're not in the trip"); a private trip's mention
-   * never reaches someone who can't see it. Never me, nor anyone with a block
-   * with me.
+   * never reaches someone who can't see it. On a spot ([trip] null) my friends.
+   * Never me, nor anyone with a block with me.
    */
   private async mentionable(
     userId: string,
-    trip: { id: string; visibility: string },
+    trip: { id: string; visibility: string } | null,
     body: string,
   ): Promise<string[]> {
     const usernames = mentionedUsernames(body);
@@ -402,10 +556,12 @@ export class CommentsService {
         username: { in: usernames },
         status: 'active',
         ...BlocksService.notBlockedWith(userId),
-        OR: [
-          { memberships: { some: { tripId: trip.id } } },
-          ...(trip.visibility === 'public' ? [friend] : []),
-        ],
+        OR: trip
+          ? [
+              { memberships: { some: { tripId: trip.id } } },
+              ...(trip.visibility === 'public' ? [friend] : []),
+            ]
+          : [friend],
       },
       select: { id: true },
     });
@@ -414,7 +570,7 @@ export class CommentsService {
 
   private async page(
     userId: string,
-    role: string | null,
+    canModerate: boolean,
     rows: CommentWithAuthor[],
     limit: number,
     position: (row: CommentWithAuthor) => CursorPosition,
@@ -441,7 +597,7 @@ export class CommentsService {
       replyCounts.map((group) => [group.parentId!, group._count._all]),
     );
     return toPage(rows, limit, position, (row) =>
-      toCommentDto(row, userId, role === 'owner', liked, counts, this.storage),
+      toCommentDto(row, userId, canModerate, liked, counts, this.storage),
     );
   }
 }
@@ -450,7 +606,7 @@ export class CommentsService {
 function toCommentDto(
   comment: CommentWithAuthor,
   viewerId: string,
-  viewerOwnsTrip: boolean,
+  canModerate: boolean,
   likedIds: ReadonlySet<string>,
   replyCounts: ReadonlyMap<string, number>,
   signer: UrlSigner,
@@ -459,12 +615,13 @@ function toCommentDto(
   return {
     id: comment.id,
     markerId: comment.markerId,
+    placeId: comment.placeId,
     body: up ? comment.body : '',
     author: up && comment.author ? toUserSummary(comment.author, signer) : null,
     deletion: comment.deletion,
     likeCount: up ? comment.likeCount : 0,
     likedByMe: up && likedIds.has(comment.id),
-    canDelete: up && (viewerOwnsTrip || comment.authorId === viewerId),
+    canDelete: up && (canModerate || comment.authorId === viewerId),
     parentId: comment.parentId,
     replyCount: replyCounts.get(comment.id) ?? 0,
     mentions: up
