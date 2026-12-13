@@ -13,10 +13,10 @@ export class SocialScheduler implements OnApplicationBootstrap {
       { pattern: '40 3 * * *', tz: 'UTC' },
       { name: SocialJobs.RECOUNT },
     );
-    // After the recount, so photo likes and approved spots are current.
+    // After the recount, so photo likes and approved spots are current; in the morning (Europe), since a star back pushes.
     await this.queue.upsertJobScheduler(
       'social-trust',
-      { pattern: '0 4 * * *', tz: 'UTC' },
+      { pattern: '0 9 * * *', tz: 'UTC' },
       { name: SocialJobs.TRUST },
     );
   }

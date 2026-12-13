@@ -133,7 +133,7 @@ export class ModerationService {
               reason: report.reason,
             },
           });
-          await this.trust.clear(info.ownerId);
+          await this.trust.refresh([info.ownerId]);
         }
         break;
       case 'delete_content':

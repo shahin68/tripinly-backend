@@ -742,6 +742,68 @@ describe('Notifications (integration)', () => {
     });
   });
 
+  describe('trust star', () => {
+    it('tells me when I earn the star, when a strike pauses it and when it is back, with a push each time', async () => {
+      push.reset();
+      const planner = worker.get(NotificationPlanner);
+      await planner.plan({
+        kind: 'trust_star',
+        userId: editor.userId,
+        change: 'earned',
+      });
+      const [message] = await eventually(
+        () =>
+          push.to(EDITOR_PHONE).length ? push.to(EDITOR_PHONE) : undefined,
+        5000,
+        'star push',
+      );
+      expect(message).toMatchObject({
+        title: 'Megkaptad a megbízhatósági csillagot ⭐',
+        data: {
+          type: 'trust_star',
+          deepLink: 'tripinly://users/editor',
+          channel: 'likes',
+        },
+      });
+      await planner.plan({
+        kind: 'trust_star',
+        userId: editor.userId,
+        change: 'paused',
+      });
+      await planner.plan({
+        kind: 'trust_star',
+        userId: editor.userId,
+        change: 'back',
+      });
+      const { items } = await list(editor);
+      // Each its own row, newest first, with me as its face (my star shows on it).
+      expect(items.slice(0, 3)).toMatchObject([
+        {
+          type: 'trust_star',
+          title: 'Your trusted star is back ⭐',
+          body: 'Welcome back! 🎉 Everyone sees it next to your name again.',
+        },
+        {
+          type: 'trust_star',
+          title: 'Your trusted star is paused',
+          body: 'It comes back with time if nothing else of yours is hidden.',
+        },
+        {
+          type: 'trust_star',
+          trustStar: 'earned',
+          title: 'You earned the trusted star ⭐',
+          body: 'Congrats! 🎉 People trust your spots and photos. Everyone sees the star next to your name.',
+          actors: [{ id: editor.userId }],
+        },
+      ]);
+      await eventually(
+        () => (push.to(EDITOR_PHONE).length === 3 ? true : undefined),
+        5000,
+        'three star pushes',
+      );
+    });
+  });
+
   describe('collaborator changes', () => {
     it('pushes every change at once', async () => {
       await addMarker(editor);

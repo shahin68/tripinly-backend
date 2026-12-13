@@ -18,6 +18,7 @@ import type {
   PlaceHotPayload,
   SpotPayload,
   TripChangesPayload,
+  TrustStarPayload,
 } from './notification-types';
 import { COMMENT_TYPES, SPOT_TYPES, shownActorIds } from './notification-types';
 import { StorageService } from '../../common/storage/storage.service';
@@ -294,6 +295,13 @@ export class NotificationRenderer {
           body: this.t(`push.${row.type}.body`, lang, spot),
         };
       }
+      case 'trust_star': {
+        const { change } = row.payload as unknown as TrustStarPayload;
+        return {
+          title: this.t(`push.trust_star.title_${change}`, lang, args),
+          body: this.t(`push.trust_star.body_${change}`, lang, args),
+        };
+      }
       case 'appeal_decided': {
         const payload = row.payload as unknown as AppealPayload;
         const item =
@@ -337,7 +345,9 @@ export class NotificationRenderer {
     }
     switch (row.type) {
       case 'followed':
-      case 'became_friends': {
+      case 'became_friends':
+      // My own profile, where the star shows.
+      case 'trust_star': {
         if (row.type === 'followed' && shownActorIds(row).length > 1) {
           return 'tripinly://me/followers';
         }

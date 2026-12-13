@@ -47,7 +47,7 @@ export class AdminUsersService {
         },
       }),
     ]);
-    await this.trust.clear(userId);
+    await this.trust.refresh([userId]);
     let suspended = user.status === 'suspended';
     if (!suspended && (await this.autoModeration.strikesReached(userId))) {
       await this.moderation.suspendUser(adminId, userId);

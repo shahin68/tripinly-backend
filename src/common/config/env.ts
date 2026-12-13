@@ -247,20 +247,13 @@ export const envSchema = z
     APP_VOTE_WEIGHT_PRO: z.coerce.number().int().min(1).max(10).default(2),
     /** What a trusted person's vote weighs (the star). Trusted and Pro: the higher of the two. Api. */
     APP_VOTE_WEIGHT_TRUSTED: z.coerce.number().int().min(1).max(10).default(3),
-    /** Trust star (Two worlds, 2026-12-13): days an account must be older than. Worker (the trust job). */
+    /** Trust star (Two worlds, 2026-12-13): days an account must be older than to earn it, Pro or not. Worker (the trust job). */
     APP_TRUST_MIN_ACCOUNT_DAYS: z.coerce
       .number()
       .int()
       .min(0)
       .max(365)
       .default(30),
-    /** The same for a Pro account (Shahin, 2026-12-13: 14, may go down to 0). Worker. */
-    APP_TRUST_PRO_MIN_ACCOUNT_DAYS: z.coerce
-      .number()
-      .int()
-      .min(0)
-      .max(365)
-      .default(14),
     /** Trust star: approved spots that count as others confirming the person's work (or the photo likes below). Worker. */
     APP_TRUST_MIN_APPROVED_SPOTS: z.coerce
       .number()

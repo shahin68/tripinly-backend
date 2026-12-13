@@ -45,6 +45,8 @@ export const DomainEvents = {
   SPOT_EDITED: 'spot.edited',
   /** An appeal was answered (upheld or restored); data `{ appealId }`. Notifications tell whoever sent it. */
   APPEAL_DECIDED: 'appeal.decided',
+  /** Someone's trust star was earned, paused or is back; data TrustChange. Notifications tell them. */
+  TRUST_CHANGED: 'trust.changed',
   MEMBER_ADDED: 'member.added',
   MEMBER_REMOVED: 'member.removed',
   USER_BLOCKED: 'user.blocked',

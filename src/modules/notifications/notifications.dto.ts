@@ -23,6 +23,8 @@ import {
   type NewsKind,
   NOTIFICATION_TYPES,
   shownActorIds,
+  TRUST_STAR_CHANGES,
+  type TrustStarPayload,
 } from './notification-types';
 
 export class NotificationTripDto {
@@ -80,6 +82,14 @@ export class NotificationDto {
       'The custom spot of a spot notice (spot_*), while it exists (added 2026-11-29)',
   })
   spot: NotificationSpotDto | null;
+
+  @ApiProperty({
+    enum: TRUST_STAR_CHANGES,
+    nullable: true,
+    description:
+      'trust_star rows: my star was earned, paused by a strike, or is back; the row shows a star instead of a face (added 2026-12-13). Null for other types',
+  })
+  trustStar: TrustStarPayload['change'] | null;
 
   @ApiProperty({
     description:
@@ -303,6 +313,10 @@ export function toNotificationDto(
     trip: trip ? { id: trip.id, title: trip.title } : null,
     markerId: row.markerId,
     spot: spotOf(row, context),
+    trustStar:
+      row.type === 'trust_star'
+        ? (row.payload as unknown as TrustStarPayload).change
+        : null,
     aboutComments: isAboutComments(row),
     newsKind: newsKind(row),
     count: row.count,

@@ -168,5 +168,13 @@
   "trip_made_public": {
     "title": "{trip} is public now",
     "body": "{actor} made it public. Anyone on Tripinly can see it and its plans now."
+  },
+  "trust_star": {
+    "title_earned": "You earned the trusted star ⭐",
+    "body_earned": "Congrats! 🎉 People trust your spots and photos. Everyone sees the star next to your name.",
+    "title_paused": "Your trusted star is paused",
+    "body_paused": "It comes back with time if nothing else of yours is hidden.",
+    "title_back": "Your trusted star is back ⭐",
+    "body_back": "Welcome back! 🎉 Everyone sees it next to your name again."
   }
 }

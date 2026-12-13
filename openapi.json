@@ -10915,7 +10915,8 @@
               "spot_days_over",
               "spot_hidden",
               "appeal_decided",
-              "trip_made_public"
+              "trip_made_public",
+              "trust_star"
             ]
           },
           "actor": {
@@ -10958,6 +10959,16 @@
                 "$ref": "#/components/schemas/NotificationSpotDto"
               }
             ]
+          },
+          "trustStar": {
+            "type": "string",
+            "enum": [
+              "earned",
+              "paused",
+              "back"
+            ],
+            "nullable": true,
+            "description": "trust_star rows: my star was earned, paused by a strike, or is back; the row shows a star instead of a face (added 2026-12-13). Null for other types"
           },
           "aboutComments": {
             "type": "boolean",
@@ -11007,6 +11018,7 @@
           "trip",
           "markerId",
           "spot",
+          "trustStar",
           "aboutComments",
           "newsKind",
           "count",

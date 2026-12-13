@@ -4,7 +4,15 @@ import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { SpotStateService } from '../../src/modules/places/spot-state.service';
 import { CountersService } from '../../src/modules/social/counters.service';
 import { PopularityService } from '../../src/modules/places/popularity.service';
-import { TrustService } from '../../src/modules/users/trust.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  type DomainEvent,
+  DomainEvents,
+} from '../../src/common/events/domain-events';
+import {
+  type TrustChange,
+  TrustService,
+} from '../../src/modules/users/trust.service';
 import {
   oldEnough,
   onboardedUser,
@@ -1376,35 +1384,61 @@ describe('Custom spots on the map (integration)', () => {
         data: { createdAt: new Date(Date.now() - days * DAY_MS) },
       });
 
-    it('gives the star once others confirmed the work of an old enough account, and a strike takes it away', async () => {
-      const placeId = await aliceSpot();
-      await prisma.place.update({
-        where: { id: placeId },
-        data: { approvedAt: new Date() },
-      });
-      // Too young (APP_TRUST_MIN_ACCOUNT_DAYS 30).
-      await ageDays(alice, 29);
-      await trust().refresh(null);
-      expect(await trusted(alice)).toBe(false);
-      await ageDays(alice, 31);
-      expect(await trust().refresh(null)).toBe(1);
-      expect(await trusted(alice)).toBe(true);
-      // Everywhere a person is shown.
-      const seen = await as(bob).get(`/v1/users/alice`).expect(200);
-      expect(seen.body.user).toMatchObject({ trusted: true });
+    it('gives the star once others confirmed the work of an old enough account, a strike pauses it until it stops counting', async () => {
+      const changes: TrustChange[] = [];
+      const listener = (event: DomainEvent<TrustChange>) =>
+        changes.push(event.data);
+      app.get(EventEmitter2).on(DomainEvents.TRUST_CHANGED, listener);
+      try {
+        const placeId = await aliceSpot();
+        await prisma.place.update({
+          where: { id: placeId },
+          data: { approvedAt: new Date() },
+        });
+        // Too young (APP_TRUST_MIN_ACCOUNT_DAYS 30).
+        await ageDays(alice, 29);
+        await trust().refresh(null);
+        expect(await trusted(alice)).toBe(false);
+        await ageDays(alice, 31);
+        expect(await trust().refresh(null)).toBe(1);
+        expect(await trusted(alice)).toBe(true);
+        // Everywhere a person is shown.
+        const seen = await as(bob).get(`/v1/users/alice`).expect(200);
+        expect(seen.body.user).toMatchObject({ trusted: true });
+        // Earned and kept: the spot that earned it going away doesn't take it.
+        await prisma.place.update({
+          where: { id: placeId },
+          data: { approvedAt: null },
+        });
+        expect(await trust().refresh(null)).toBe(0);
+        expect(await trusted(alice)).toBe(true);
 
-      await as(admin)
-        .post(`/v1/admin/users/${alice.userId}/strike`)
-        .send({ reason: 'spam' })
-        .expect(201);
-      expect(await trusted(alice)).toBe(false);
-      // Not back while the strike counts.
-      await trust().refresh(null);
-      expect(await trusted(alice)).toBe(false);
+        await as(admin)
+          .post(`/v1/admin/users/${alice.userId}/strike`)
+          .send({ reason: 'spam' })
+          .expect(201);
+        expect(await trusted(alice)).toBe(false);
+        // Not back while the strike counts.
+        await trust().refresh(null);
+        expect(await trusted(alice)).toBe(false);
+        // Back once it stops counting (APP_MAP_STRIKE_EXPIRY_DAYS 365), without earning it again.
+        await prisma.userStrike.updateMany({
+          where: { userId: alice.userId },
+          data: { createdAt: new Date(Date.now() - 366 * DAY_MS) },
+        });
+        expect(await trust().refresh(null)).toBe(1);
+        expect(await trusted(alice)).toBe(true);
+        expect(changes).toEqual([
+          { userId: alice.userId, change: 'earned' },
+          { userId: alice.userId, change: 'paused' },
+          { userId: alice.userId, change: 'back' },
+        ]);
+      } finally {
+        app.get(EventEmitter2).off(DomainEvents.TRUST_CHANGED, listener);
+      }
     });
 
-    it('counts likes on photos for the star, and lets Pro reach it at 14 days', async () => {
-      await ageDays(bob, 20);
+    it('counts likes on photos for the star, Pro or not, and tells a suspended account nothing', async () => {
       const placeId = await aliceSpot();
       await prisma.place.update({
         where: { id: placeId },
@@ -1415,16 +1449,46 @@ describe('Custom spots on the map (integration)', () => {
         where: { id: photoId },
         data: { likeCount: 9 },
       });
-      // A like is checked at once: the tenth makes it, but bob is too young without Pro.
-      const fan = await onboardedUser(app, 'fan');
-      await as(fan).put(`/v1/likes/photo/${photoId}`).expect(200);
-      expect(await trusted(bob)).toBe(false);
+      // Pro reaches it at the same age as anyone (Shahin, 2026-12-13: stars aren't bought).
       await prisma.entitlement.create({
         data: { userId: bob.userId, feature: 'routes', source: 'manual' },
       });
+      await ageDays(bob, 20);
+      // A like is checked at once: the tenth makes it, but bob is too young.
+      const fan = await onboardedUser(app, 'fan');
+      await as(fan).put(`/v1/likes/photo/${photoId}`).expect(200);
+      expect(await trusted(bob)).toBe(false);
+      await ageDays(bob, 31);
       await as(fan).delete(`/v1/likes/photo/${photoId}`).expect(200);
       await as(fan).put(`/v1/likes/photo/${photoId}`).expect(200);
       expect(await trusted(bob)).toBe(true);
+      // Kept when likes go down again.
+      await as(fan).delete(`/v1/likes/photo/${photoId}`).expect(200);
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: bob.userId } }))
+          .trustedAt,
+      ).not.toBeNull();
+
+      const changes: TrustChange[] = [];
+      const listener = (event: DomainEvent<TrustChange>) =>
+        changes.push(event.data);
+      app.get(EventEmitter2).on(DomainEvents.TRUST_CHANGED, listener);
+      try {
+        await prisma.user.update({
+          where: { id: bob.userId },
+          data: { status: 'suspended' },
+        });
+        expect(await trust().refresh([bob.userId])).toBe(1);
+        expect(changes).toEqual([]);
+        await prisma.user.update({
+          where: { id: bob.userId },
+          data: { status: 'active' },
+        });
+        await trust().refresh([bob.userId]);
+        expect(changes).toEqual([{ userId: bob.userId, change: 'back' }]);
+      } finally {
+        app.get(EventEmitter2).off(DomainEvents.TRUST_CHANGED, listener);
+      }
     });
 
     it('weighs a trusted vote 3 and lets trusted people add to brand places', async () => {

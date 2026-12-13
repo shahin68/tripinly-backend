@@ -13,7 +13,8 @@ All tables have `id uuid` (primary key) and `createdAt`; mutable tables also hav
 - `role` (`user` | `admin`), `status` (`active` | `suspended` | `deleting`)
 - `onboardedAt` (null until profile + consents complete)
 - `avatarPhotoId` → photos (nullable, unique, `SET NULL`): the profile photo, a ready photo with no stop and no place; null shows the letter avatar
-- `trustedAt` (nullable; Two worlds phase 4, 2026-12-13, migration `20261213140000_trust_star`): the trust star, set and cleared by `TrustService` (nightly in the worker, and for one person after a spot approval or a photo like); a strike or a suspension clears it at once. `UserSummaryDto.trusted` = not null
+- `trustedAt` (nullable; Two worlds phase 4, 2026-12-13, migration `20261213140000_trust_star`): the trust star as shown, set while it is earned and the account is active with no counting strike, by `TrustService` (daily in the worker, and for one person after a spot approval, a photo like or a strike). `UserSummaryDto.trusted` = not null
+- `trustEarnedAt` (nullable; migration `20261213150000_trust_star_kept`, Shahin 2026-12-13): when the star was first earned; never cleared, so the star comes back after a strike stops counting without being earned again
 
 **auth_identities** — user → users, `provider` (`google` | `apple` | `dev`; `dev` only exists where `DEV_AUTH_ENABLED`), `providerSubject`, `email` (as given by provider), `appleRefreshToken` (encrypted, needed to revoke on deletion). Unique (`provider`, `providerSubject`).
 

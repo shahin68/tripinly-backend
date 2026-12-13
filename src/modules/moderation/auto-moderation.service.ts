@@ -112,8 +112,8 @@ export class AutoModerationService {
         },
       }),
     ]);
-    // A strike takes the star away at once.
-    await this.trust.clear(target.makerId);
+    // A strike pauses the star at once.
+    await this.trust.refresh([target.makerId]);
 
     if (severeHit || (await this.strikesReached(target.makerId))) {
       await this.moderation.suspendUser(target.makerId, target.makerId);

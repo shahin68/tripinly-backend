@@ -7,6 +7,7 @@ import {
   DomainEvents,
 } from '../../common/events/domain-events';
 import type { SpotChange } from '../places/spot-state.service';
+import type { TrustChange } from '../users/trust.service';
 import {
   NotificationJobs,
   NOTIFICATIONS_QUEUE,
@@ -14,8 +15,8 @@ import {
 } from './notifications.queue';
 
 /**
- * A custom spot's moves and appeal answers → plan jobs. Runs in the api (flames,
- * shares, reports, appeals) and the worker (the 15-minute check), each for the
+ * A custom spot's moves, appeal answers and trust star changes → plan jobs. Runs in the api (flames,
+ * shares, reports, appeals, likes) and the worker (the 15-minute check, the nightly trust check), each for the
  * events raised in its own process.
  */
 @Injectable()
@@ -46,6 +47,15 @@ export class SpotNoticesListener {
     return this.enqueue({
       kind: 'appeal_decided',
       appealId: event.data.appealId,
+    });
+  }
+
+  @OnEvent(DomainEvents.TRUST_CHANGED)
+  onTrustChanged(event: DomainEvent<TrustChange>): Promise<void> {
+    return this.enqueue({
+      kind: 'trust_star',
+      userId: event.data.userId,
+      change: event.data.change,
     });
   }
 

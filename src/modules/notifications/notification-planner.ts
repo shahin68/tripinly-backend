@@ -25,6 +25,7 @@ import {
   type SpotNoticeType,
   type SpotPayload,
   type TripChangesPayload,
+  type TrustStarPayload,
 } from './notification-types';
 import { effectiveBar, isAlmostHot } from '../places/spot-rules';
 import {
@@ -91,6 +92,8 @@ export class NotificationPlanner {
         return this.spotChanged(input);
       case 'appeal_decided':
         return this.appealDecided(input.appealId);
+      case 'trust_star':
+        return this.trustStar(input);
       case 'trip_made_public':
         return this.tripMadePublic(input);
     }
@@ -729,6 +732,22 @@ export class NotificationPlanner {
       },
       false,
     );
+  }
+
+  /**
+   * "You earned the trusted star", "Your trusted star is paused", "Your trusted star is back" (Shahin, 2026-12-13): a
+   * push and a center row, me as the actor so the row shows my avatar with its star; a tap opens my profile.
+   */
+  private async trustStar(
+    input: Extract<PlanInput, { kind: 'trust_star' }>,
+  ): Promise<void> {
+    const payload: TrustStarPayload = { change: input.change };
+    await this.immediate({
+      recipientId: input.userId,
+      type: 'trust_star',
+      actorId: input.userId,
+      payload: payload as unknown as Prisma.InputJsonObject,
+    });
   }
 
   /**

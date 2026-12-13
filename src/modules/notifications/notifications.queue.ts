@@ -104,6 +104,12 @@ export type PlanInput =
     }
   | { kind: 'appeal_decided'; appealId: string }
   | {
+      /** My trust star changed (TrustService). */
+      kind: 'trust_star';
+      userId: string;
+      change: 'earned' | 'paused' | 'back';
+    }
+  | {
       /** The owner made a trip public: its members hear it (Shahin, 2026-12-03). */
       kind: 'trip_made_public';
       actorId: string;

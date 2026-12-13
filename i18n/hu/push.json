@@ -168,5 +168,13 @@
   "trip_made_public": {
     "title": "{trip} most már nyilvános",
     "body": "{actor} nyilvánossá tette. Mostantól a Tripinlyn bárki láthatja, és a terveit is."
+  },
+  "trust_star": {
+    "title_earned": "Megkaptad a megbízhatósági csillagot ⭐",
+    "body_earned": "Gratulálunk! 🎉 Mások megbíznak a helyeidben és fotóidban. Mindenki látja a csillagot a neved mellett.",
+    "title_paused": "A megbízhatósági csillagod szünetel",
+    "body_paused": "Idővel visszajön, ha mást nem rejtenek el tőled.",
+    "title_back": "Visszakaptad a megbízhatósági csillagot ⭐",
+    "body_back": "Örülünk, hogy újra a tiéd! 🎉 Mindenki újra látja a neved mellett."
   }
 }

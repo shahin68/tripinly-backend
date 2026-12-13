@@ -237,13 +237,12 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_SPOT_TRIAL_DAYS`                  | 14                                           | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                           |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`         | 5                                            | 1–100000                              | The same value as on the api: the 15-minute check and the flame pushes use the bar                                                                         |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`          | 24                                           | 1–168                                 | The same value as on the api: the 15-minute check clears old shares from the hidden cap's window                                                           |
-| `APP_TRUST_MIN_ACCOUNT_DAYS`           | 30                                           | 0–365                                 | The trust star: how old an account must be before it can get the star (section 8a) |
-| `APP_TRUST_PRO_MIN_ACCOUNT_DAYS`       | 14                                           | 0–365                                 | The same for Pro, so Pro reaches the star sooner (0 = at once once the rest is met) |
+| `APP_TRUST_MIN_ACCOUNT_DAYS`           | 30                                           | 0–365                                 | The trust star: how old an account must be before it can earn the star, Pro or not (section 8a) |
 | `APP_TRUST_MIN_APPROVED_SPOTS`         | 1                                            | 0–100                                 | One way others confirm their work: this many of their spots approved by votes (or the photo likes below) |
 | `APP_TRUST_MIN_PHOTO_LIKES`            | 10                                           | 0–10000                               | The other way: this many likes in total on their shown photos |
 | `APP_MIN_ACCOUNT_DAYS`                 | 7                                            | 0–90                                  | The same value as on the api: the nightly recount counts flames once accounts are this old |
-| `APP_MAP_STRIKE_EXPIRY_DAYS`           | 365                                          | 30–3650                               | The same value as on the api: a strike younger than this keeps the star away |
-| `DEV_ACCOUNTS_PRO`                     | `false`                                      | `true` / `false`                      | The same value as on the api: dev accounts count as Pro for the star's account age |
+| `APP_MAP_STRIKE_EXPIRY_DAYS`           | 365                                          | 30–3650                               | The same value as on the api: a strike younger than this pauses the star; it is back when the strike gets older |
+| `DEV_ACCOUNTS_PRO`                     | `false`                                      | `true` / `false`                      | The same value as on the api (the worker's Pro checks) |
 | `OSM_IMPORT_ENABLED`                   | `false`                                      | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                          |
 | `OSM_IMPORT_CRON`                      | `0 3 2 * *`                                  | cron, UTC                             | When the monthly import runs                                                                                                                               |
 | `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary`              | Geofabrik paths                       | Which regions are imported                                                                                                                                 |
@@ -332,7 +331,7 @@ written again on every worker start; the transit builder's is a Railway cron.
 | OSM import                       | `OSM_IMPORT_CRON` (default 03:00 on the 2nd, monthly); first load of a new region on start | worker, `OSM_IMPORT_ENABLED`        | Loads each region's places from Geofabrik into `places`; failed runs retry after 10, 20, 40 min       |
 | Wikimedia images and brand logos | daily 04:30, recheck Sundays 05:00, and on every worker start                              | worker, `PLACE_IMAGES_SYNC_ENABLED` | Copies place images and brand logos into R2 at one request a second                                   |
 | Counters rebuild                 | daily 03:40                                                                                | worker                              | Recounts likes, flames, comments, so a missed update can't drift for long                             |
-| Trust star                       | daily 04:00, and for one person after a spot approval or a photo like                       | worker                              | Sets or clears everyone's star (section 8a)                                                           |
+| Trust star                       | daily 09:00, and for one person after a spot approval, a photo like or a strike            | worker                              | Earns, pauses or brings back stars, with a push each (section 8a)                                     |
 | Account sweep                    | hourly at :17                                                                              | worker                              | Keeps stuck deletions moving, deletes expired data exports (7 days) and gives up on exports stuck 6 h |
 | Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day   |
 | Photo cleanup                    | hourly at :17 (only with R2 set)                                                           | worker                              | Removes uploads never finished and failed photos, rows first, then files                              |
@@ -480,12 +479,14 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    **Delete or leave:** the maker deletes a spot only while nobody else added to it (a comment, a vote, a photo, or
    flames once it was hot). After that they can only **leave** it: their name, photos and comments go and it becomes a
    community spot nobody edits; one that isn't hot ranks after every other pin. Account deletion does the same.
-6. **The trust star** (2026-12-13). Someone gets a small star on their avatar when their account is older than
-   `APP_TRUST_MIN_ACCOUNT_DAYS` (Pro: `APP_TRUST_PRO_MIN_ACCOUNT_DAYS`), they have no strike that still counts, and
+6. **The trust star** (2026-12-13). Stars are earned, never bought: someone earns a small star on their avatar when
+   their account is older than `APP_TRUST_MIN_ACCOUNT_DAYS` (Pro or not), they have no strike that still counts, and
    others confirmed their work: `APP_TRUST_MIN_APPROVED_SPOTS` of their spots approved, or `APP_TRUST_MIN_PHOTO_LIKES`
-   likes on their photos. The worker checks everyone nightly (04:00 UTC) and one person right after a spot of theirs is
-   approved or a photo of theirs is liked. A strike or a suspension takes the star away at once; a lost condition takes
-   it away at the next check. With the star: their vote counts `APP_VOTE_WEIGHT_TRUSTED`, they skip the first-week
+   likes on their photos. Once earned it is kept: fewer likes or a deleted spot never take it away. Only a strike
+   (paused until it is older than `APP_MAP_STRIKE_EXPIRY_DAYS`) or a suspension (paused until let back in) hides it.
+   The worker checks everyone daily (09:00 UTC, a morning push in Europe) and one person right after a spot approval,
+   a photo like or a strike. Each change pushes and goes to the notification center ("You earned the trusted star ⭐",
+   "Your trusted star is paused", "Your trusted star is back ⭐"); a suspended account hears nothing. With the star: their vote counts `APP_VOTE_WEIGHT_TRUSTED`, they skip the first-week
    wait for spots, and they can add photos to brand places. **Pro** has no visible limits: no first-week wait, and only
    hidden safety caps (`APP_PRO_…`) on spots, place photos, photos per stop, trip members and trip days.
    Flames from accounts younger than `APP_MIN_ACCOUNT_DAYS` are kept but don't count until the account is old enough.
