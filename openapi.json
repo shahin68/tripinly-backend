@@ -6814,16 +6814,8 @@
         "properties": {
           "icon": {
             "type": "string",
-            "enum": [
-              "star",
-              "vote",
-              "photo",
-              "spot",
-              "trip",
-              "comment",
-              "flame",
-              "check"
-            ]
+            "example": "vote",
+            "description": "A plain string, so newer icons never break an older app: star, vote, photo, spot, trip, comment, flame, check. An app that doesn't know one draws check"
           },
           "text": {
             "type": "string",
