@@ -12,7 +12,7 @@ import {
 } from '../utils/auth-helpers';
 import { api, type TripBody } from '../utils/api';
 import { createTestApp } from '../utils/create-test-app';
-import { jpegWithGps, readyPhoto } from '../utils/photos';
+import { jpegWithGps, readyPhoto, readyPlacePhoto } from '../utils/photos';
 import { insertPlace } from '../utils/places';
 import {
   connect,
@@ -382,6 +382,112 @@ describe('Realtime (integration)', () => {
       expect(
         await socket.emit('place.subscribe', { placeId: 'nope' }),
       ).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
+    });
+    it('tells the open place about its public album photos and likes on them, and leaves them out once deleted', async () => {
+      const viewer = await open(editor);
+      await viewer.emit('place.subscribe', { placeId });
+      const changes = () =>
+        viewer
+          .events('place.changed')
+          .map((event) => (event.data as { change: string }).change);
+
+      const photoId = await readyPlacePhoto(app, stranger, placeId);
+      await viewer.waitFor('place.changed', () => changes().length >= 1);
+      await as(owner).put(`/v1/likes/photo/${photoId}`).expect(200);
+      await viewer.waitFor('place.changed', () => changes().length >= 2);
+      await as(stranger).delete(`/v1/photos/${photoId}`).expect(204);
+      await viewer.waitFor('place.changed', () => changes().length >= 3);
+      expect(changes()).toEqual(['photos', 'photos', 'photos']);
+    });
+
+    it('never tells the open place about what happens on trip stops there', async () => {
+      const viewer = await open(stranger);
+      await viewer.emit('place.subscribe', { placeId });
+      // A private trip's stop at the same place: its photos and comments stay in the trip.
+      const markerId = await addMarker(owner, privateTrip);
+      const photoId = await readyPhoto(app, owner, markerId);
+      await as(editor).put(`/v1/likes/photo/${photoId}`).expect(200);
+      const { body: comment } = await as(editor)
+        .post(`/v1/markers/${markerId}/comments`)
+        .send({ body: 'Secret plan' })
+        .expect(201);
+      const commentId = (comment as { id: string }).id;
+      await as(owner).put(`/v1/likes/comment/${commentId}`).expect(200);
+      await as(editor).delete(`/v1/comments/${commentId}`).expect(204);
+      await as(owner).delete(`/v1/photos/${photoId}`).expect(204);
+      await sleep(400);
+      expect(viewer.events('place.changed')).toEqual([]);
+    });
+
+    it('tells the open place when one of its comments is deleted', async () => {
+      const viewer = await open(editor);
+      await viewer.emit('place.subscribe', { placeId });
+      const { body: comment } = await as(stranger)
+        .post(`/v1/places/${placeId}/comments`)
+        .send({ body: 'Wrong place' })
+        .expect(201);
+      await viewer.waitFor('place.changed');
+      await as(stranger)
+        .delete(`/v1/comments/${(comment as { id: string }).id}`)
+        .expect(204);
+      await viewer.waitFor(
+        'place.changed',
+        () => viewer.events('place.changed').length >= 2,
+      );
+      expect(
+        viewer
+          .events('place.changed')
+          .map((event) => (event.data as { change: string }).change),
+      ).toEqual(['comments', 'comments']);
+    });
+
+    it('tells the open spot about an edit by its maker', async () => {
+      const { body: spot } = await as(owner)
+        .post('/v1/spots')
+        .send({
+          name: 'Benchie',
+          category: 'viewpoint',
+          location: { lat: 48.2, lng: 16.37 },
+        })
+        .expect(201);
+      const spotId = (spot as { id: string }).id;
+      const viewer = await open(stranger);
+      expect(await viewer.emit('place.subscribe', { placeId: spotId })).toEqual(
+        { ok: true, placeId: spotId },
+      );
+      await as(owner)
+        .patch(`/v1/places/${spotId}`)
+        .send({ description: 'Sunset view' })
+        .expect(200);
+      expect((await viewer.waitFor('place.changed')).data).toEqual({
+        placeId: spotId,
+        change: 'spot',
+      });
+    });
+
+    it('never tells me about changes by someone I have a block with', async () => {
+      const viewer = await open(editor);
+      await viewer.emit('place.subscribe', { placeId });
+      await as(editor).post(`/v1/users/${stranger.userId}/block`).expect(204);
+
+      await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
+      await sleep(400);
+      expect(viewer.events('place.changed')).toEqual([]);
+      await as(owner).put(`/v1/places/${placeId}/hot`).expect(200);
+      expect((await viewer.waitFor('place.changed')).actorId).toBe(
+        owner.userId,
+      );
+    });
+
+    it('forgets the open place when the app disconnects', async () => {
+      const viewer = await open(editor);
+      await viewer.emit('place.subscribe', { placeId });
+      viewer.close();
+      // The app comes back (foreground, new connection) with no place open yet.
+      const back = await open(editor);
+      await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
+      await sleep(400);
+      expect(back.events('place.changed')).toEqual([]);
     });
   });
 
