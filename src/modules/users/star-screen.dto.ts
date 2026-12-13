@@ -14,6 +14,7 @@ export const STAR_PERK_ICONS = [
 export type StarPerkIcon = (typeof STAR_PERK_ICONS)[number];
 
 export class StarPerkDto {
+  @ApiProperty({ enum: STAR_PERK_ICONS })
   icon: StarPerkIcon;
 
   @ApiProperty({ example: 'Your vote on new spots counts 3×' })

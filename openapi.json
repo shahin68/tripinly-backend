@@ -6812,12 +6812,26 @@
       "StarPerkDto": {
         "type": "object",
         "properties": {
+          "icon": {
+            "type": "string",
+            "enum": [
+              "star",
+              "vote",
+              "photo",
+              "spot",
+              "trip",
+              "comment",
+              "flame",
+              "check"
+            ]
+          },
           "text": {
             "type": "string",
             "example": "Your vote on new spots counts 3×"
           }
         },
         "required": [
+          "icon",
           "text"
         ]
       },
