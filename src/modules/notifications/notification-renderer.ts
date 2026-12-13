@@ -296,10 +296,22 @@ export class NotificationRenderer {
         };
       }
       case 'trust_star': {
-        const { change } = row.payload as unknown as TrustStarPayload;
+        const payload = row.payload as unknown as TrustStarPayload;
+        // Paused names what was reported: my spot, my photo, or neither (an admin's strike on the account).
+        const item =
+          payload.change !== 'paused'
+            ? ''
+            : payload.placeId
+              ? '_place'
+              : payload.photoId
+                ? '_photo'
+                : '';
         return {
-          title: this.t(`push.trust_star.title_${change}`, lang, args),
-          body: this.t(`push.trust_star.body_${change}`, lang, args),
+          title: this.t(`push.trust_star.title_${payload.change}`, lang, args),
+          body: this.t(`push.trust_star.body_${payload.change}${item}`, lang, {
+            ...args,
+            place: payload.placeName ?? '',
+          }),
         };
       }
       case 'appeal_decided': {
@@ -346,8 +358,13 @@ export class NotificationRenderer {
     switch (row.type) {
       case 'followed':
       case 'became_friends':
-      // My own profile, where the star shows.
+      // My own profile, where the star shows; paused opens what was reported, where its Appeal is.
       case 'trust_star': {
+        const star = row.payload as unknown as TrustStarPayload;
+        if (row.type === 'trust_star' && star.change === 'paused') {
+          if (star.placeId) return `tripinly://places/${star.placeId}`;
+          if (star.photoId) return `tripinly://me/photos/${star.photoId}`;
+        }
         if (row.type === 'followed' && shownActorIds(row).length > 1) {
           return 'tripinly://me/followers';
         }

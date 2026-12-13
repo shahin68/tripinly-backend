@@ -10004,6 +10004,30 @@
           "name"
         ]
       },
+      "PhotoHiddenDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason key (app-config reportReasons), shown as \"Hidden after reports for “…”.\"; null when no reason is known"
+          },
+          "appealStatus": {
+            "type": "string",
+            "enum": [
+              "open",
+              "upheld",
+              "restored"
+            ],
+            "nullable": true,
+            "description": "Its appeal, if any: open shows a greyed Appealed, upheld none; null shows Appeal (POST /appeals, targetType photo)"
+          }
+        },
+        "required": [
+          "reason",
+          "appealStatus"
+        ]
+      },
       "ProfilePhotoDto": {
         "type": "object",
         "properties": {
@@ -10105,6 +10129,16 @@
                 "$ref": "#/components/schemas/PhotoShownInDto"
               }
             ]
+          },
+          "hidden": {
+            "nullable": true,
+            "description": "Only in my own Photos (GET /me/photos): hidden after reports, so it shows nowhere (shownIn null) until an appeal brings it back; null otherwise (added 2026-12-13)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhotoHiddenDto"
+              }
+            ]
           }
         },
         "required": [
@@ -10124,7 +10158,8 @@
           "createdAt",
           "source",
           "credit",
-          "shownIn"
+          "shownIn",
+          "hidden"
         ]
       },
       "ProfilePhotoPageDto": {

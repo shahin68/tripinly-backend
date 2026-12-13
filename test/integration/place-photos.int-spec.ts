@@ -501,6 +501,49 @@ describe('Place photos and stop deletion (integration)', () => {
       await as(stranger).get('/v1/users/owner/photos').expect(404);
       await as(owner).get('/v1/users/stranger/photos').expect(404);
     });
+
+    it('shows me my photo hidden after reports, with why and its appeal, shown nowhere', async () => {
+      const placePhoto = await readyPlacePhoto(app, owner, placeId);
+      await prisma.photo.update({
+        where: { id: placePhoto },
+        data: { hiddenAt: new Date() },
+      });
+      await prisma.userStrike.create({
+        data: {
+          userId: owner.userId,
+          targetType: 'photo',
+          targetId: placePhoto,
+          reason: 'spam',
+        },
+      });
+      const hidden = async () =>
+        (await as(owner).get('/v1/me/photos').expect(200)).body.items.find(
+          (p: { id: string }) => p.id === placePhoto,
+        );
+      expect(await hidden()).toMatchObject({
+        shownIn: null,
+        hidden: { reason: 'spam', appealStatus: null },
+      });
+      await as(owner)
+        .post('/v1/appeals')
+        .send({
+          targetType: 'photo',
+          targetId: placePhoto,
+          message: 'It is mine',
+        })
+        .expect(201);
+      expect((await hidden()).hidden).toEqual({
+        reason: 'spam',
+        appealStatus: 'open',
+      });
+      // Nobody else sees it, in my public photos neither.
+      const theirs = await as(stranger)
+        .get('/v1/users/owner/photos')
+        .expect(200);
+      expect(theirs.body.items.map((p: { id: string }) => p.id)).not.toContain(
+        placePhoto,
+      );
+    });
   });
 
   describe('stop deletion', () => {

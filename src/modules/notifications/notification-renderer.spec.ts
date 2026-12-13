@@ -338,6 +338,36 @@ describe('NotificationRenderer', () => {
     });
   });
 
+  it('says what a paused star was paused by and opens it, where its Appeal is', () => {
+    const paused = (payload: object) =>
+      row({
+        type: 'trust_star',
+        actorId: JONAS,
+        tripId: null,
+        payload: { change: 'paused', ...payload },
+      });
+    const spot = paused({ placeId: 'p', placeName: 'Benchie' });
+    expect(renderer.text(spot, context, 'en')).toEqual({
+      title: 'Your trusted star is paused',
+      body: 'Benchie was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
+    });
+    expect(renderer.deepLink(spot, context)).toBe('tripinly://places/p');
+    const photo = paused({ photoId: 'ph' });
+    expect(renderer.text(photo, context, 'en').body).toBe(
+      'One of your photos was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
+    );
+    expect(renderer.deepLink(photo, context)).toBe('tripinly://me/photos/ph');
+    // An admin's strike on the account itself: no item, my profile.
+    const account = paused({});
+    expect(renderer.text(account, context, 'en').body).toBe(
+      'Your star comes back with time.',
+    );
+    expect(renderer.deepLink(account, context)).toBe('tripinly://users/jonas');
+    expect(renderer.text(spot, context, 'de').body).toBe(
+      'Benchie wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller.',
+    );
+  });
+
   it('tells a spot creator their spot is getting hot', () => {
     const hot = row({
       type: 'place_hot',

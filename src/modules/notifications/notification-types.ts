@@ -198,6 +198,13 @@ export const TRUST_STAR_CHANGES = ['earned', 'paused', 'back'] as const;
 
 export interface TrustStarPayload {
   change: (typeof TRUST_STAR_CHANGES)[number];
+  /**
+   * paused: what was reported and hidden (Shahin, 2026-12-13: "It should point exactly to the reported item"), from its
+   * strike: my spot (with its name) or my photo. Neither for a strike an admin gave the account itself.
+   */
+  placeId?: string;
+  placeName?: string;
+  photoId?: string;
 }
 
 /**

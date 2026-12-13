@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
@@ -765,6 +766,16 @@ describe('Notifications (integration)', () => {
           channel: 'likes',
         },
       });
+      // Paused by a hidden photo: it says so and opens that photo, where its Appeal is.
+      const photoId = randomUUID();
+      await prisma.userStrike.create({
+        data: {
+          userId: editor.userId,
+          targetType: 'photo',
+          targetId: photoId,
+          reason: 'spam',
+        },
+      });
       await planner.plan({
         kind: 'trust_star',
         userId: editor.userId,
@@ -786,7 +797,8 @@ describe('Notifications (integration)', () => {
         {
           type: 'trust_star',
           title: 'Your trusted star is paused',
-          body: 'It comes back with time if nothing else of yours is hidden.',
+          body: 'One of your photos was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
+          deepLink: `tripinly://me/photos/${photoId}`,
         },
         {
           type: 'trust_star',

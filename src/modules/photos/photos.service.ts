@@ -29,7 +29,12 @@ import { normalizeUsername } from '../users/username';
 import { LimitsService } from '../billing/limits.service';
 import { TripAccessService } from '../trips/trip-access.service';
 import { lockTrip } from '../trips/trips.service';
-import { Prisma, type PhotoStatus } from '../../generated/prisma/client';
+import {
+  Prisma,
+  type AppealStatus,
+  type PhotoStatus,
+  type ReportReason,
+} from '../../generated/prisma/client';
 import { photoKeys } from './photo-keys';
 import {
   MAX_PHOTO_BYTES,
@@ -61,6 +66,9 @@ interface ProfilePhotoRow {
   markerId: string | null;
   placeId: string | null;
   name: string | null;
+  isHidden: boolean;
+  hiddenReason: ReportReason | null;
+  appealStatus: AppealStatus | null;
 }
 
 /** The parts of a photo that say where it belongs. */
@@ -556,7 +564,12 @@ export class PhotosService {
           WHEN ph."placeId" IS NOT NULL AND ${PUBLIC_ALBUM_PLACE} THEN 'place'
         END AS "shownKind",
         m."tripId", m."dayId", ph."markerId", coalesce(m."placeId", ph."placeId") AS "placeId",
-        coalesce(m.name, p.name) AS name
+        coalesce(m.name, p.name) AS name,
+        ph."hiddenAt" IS NOT NULL AS "isHidden",
+        (SELECT s.reason FROM user_strikes s WHERE s."targetType" = 'photo' AND s."targetId" = ph.id
+          ORDER BY s."createdAt" DESC LIMIT 1) AS "hiddenReason",
+        (SELECT a.status FROM appeals a WHERE a."targetType" = 'photo' AND a."targetId" = ph.id
+          ORDER BY a."createdAt" DESC LIMIT 1) AS "appealStatus"
       FROM photos ph
       LEFT JOIN markers m ON m.id = ph."markerId"
       LEFT JOIN places p ON p.id = ph."placeId"
@@ -592,8 +605,16 @@ export class PhotosService {
         Object.assign(
           toPhotoDto(byId.get(row.id)!, this.storage, new Set(), liked),
           {
+            // A hidden photo shows nowhere; only I see it, with why and its appeal.
+            hidden:
+              !publicOnly && row.isHidden
+                ? {
+                    reason: row.hiddenReason,
+                    appealStatus: row.appealStatus,
+                  }
+                : null,
             shownIn:
-              row.shownKind && row.placeId && row.name !== null
+              !row.isHidden && row.shownKind && row.placeId && row.name !== null
                 ? {
                     kind: row.shownKind,
                     tripId: row.shownKind === 'stop' ? row.tripId : null,

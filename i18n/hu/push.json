@@ -173,7 +173,9 @@
     "title_earned": "Megkaptad a megbízhatósági csillagot ⭐",
     "body_earned": "Gratulálunk! 🎉 Mások megbíznak a helyeidben és fotóidban. Mindenki látja a csillagot a neved mellett.",
     "title_paused": "A megbízhatósági csillagod szünetel",
-    "body_paused": "Idővel visszajön, ha mást nem rejtenek el tőled.",
+    "body_paused": "A csillagod idővel visszajön.",
+    "body_paused_place": "A(z) {place} helyet jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod.",
+    "body_paused_photo": "Az egyik fotódat jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod.",
     "title_back": "Visszakaptad a megbízhatósági csillagot ⭐",
     "body_back": "Örülünk, hogy újra a tiéd! 🎉 Mindenki újra látja a neved mellett."
   }

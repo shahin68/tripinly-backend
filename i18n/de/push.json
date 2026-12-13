@@ -173,7 +173,9 @@
     "title_earned": "Du hast den Vertrauensstern bekommen ⭐",
     "body_earned": "Glückwunsch! 🎉 Andere vertrauen deinen Spots und Fotos. Alle sehen den Stern neben deinem Namen.",
     "title_paused": "Dein Vertrauensstern ist pausiert",
-    "body_paused": "Er kommt mit der Zeit zurück, wenn nichts weiteres von dir ausgeblendet wird.",
+    "body_paused": "Dein Stern kommt mit der Zeit zurück.",
+    "body_paused_place": "{place} wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller.",
+    "body_paused_photo": "Eines deiner Fotos wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller.",
     "title_back": "Dein Vertrauensstern ist zurück ⭐",
     "body_back": "Schön, dass er wieder da ist! 🎉 Alle sehen ihn wieder neben deinem Namen."
   }
