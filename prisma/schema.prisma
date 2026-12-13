@@ -67,6 +67,13 @@ model User {
   notificationsSeenAt   DateTime?
   /// When this person's first custom spot went on the public map; the next one waits APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS after it.
   firstSpotOnMapAt      DateTime?
+  /// The star as shown (Two worlds, 2026-12-13): set while the star is earned (trustEarnedAt) and the account is active
+  /// with no strike younger than APP_MAP_STRIKE_EXPIRY_DAYS; a strike or suspension pauses it, the trust check brings it back.
+  trustedAt             DateTime?
+  /// When the star was first earned: an account older than APP_TRUST_MIN_ACCOUNT_DAYS (Pro or not), no active strike, and
+  /// others confirmed its work (APP_TRUST_MIN_APPROVED_SPOTS approved spots or APP_TRUST_MIN_PHOTO_LIKES photo likes).
+  /// Never cleared: the star is earned once and kept (Shahin, 2026-12-13).
+  trustEarnedAt         DateTime?
   /// When an admin last restored this suspended account on appeal; the app greets once after it.
   restoredAt            DateTime?
   /// The profile photo: a ready photo with no stop and no place. Optional; null shows the letter avatar.
@@ -86,6 +93,7 @@ model User {
   invitesCreated       TripInvite[]
   markersCreated       Marker[]
   placesCreated        Place[]
+  placeVotes           PlaceVote[]
   photosUploaded       Photo[]
   comments             Comment[]
   commentMentions      CommentMention[]
@@ -414,6 +422,17 @@ enum PlaceMapState {
   public
   /// Hidden after reports until its review or appeal is over.
   hidden
+  /// Out of Spotlight (Two worlds, 2026-12-13): faded at the end of its days without approval, or voted not real.
+  /// Only its maker sees it; it can't be put on Spotlight again.
+  out
+}
+
+/// Why a spot is out of Spotlight.
+enum SpotOutReason {
+  /// Not approved (and not hot) at the end of its APP_SPOT_TRIAL_DAYS.
+  faded
+  /// The No score reached APP_SPOT_VOTE_NO_SCORE before approval.
+  votes
 }
 
 /// OSM POIs and user-created places. Never Google data.
@@ -477,6 +496,19 @@ model Place {
   hiddenFromState  PlaceMapState?
   /// Set on the copy that keeps other people's stops after the maker deleted the spot: no maker, nobody can edit it or put it on the map, and it goes once its last stop does (Shahin, 2026-11-30).
   spotDeletedAt    DateTime?
+  /// When "Is this spot real?" reached APP_SPOT_VOTE_YES_SCORE: approved, kept on Spotlight after its days. Sticks,
+  /// except a name or kind change by its maker clears it with the scores and votes (Two worlds, 2026-12-13).
+  approvedAt       DateTime?
+  /// Weighed Yes and No votes on "Is this spot real?" (place_votes, each with its weight at vote time).
+  yesScore         Int                                   @default(0)
+  noScore          Int                                   @default(0)
+  /// Set the first time the spot is hot or becomes a community spot, never cleared: from then anyone adds public photos.
+  photosOpenAt     DateTime?
+  /// Its maker left it (POST /places/{id}/leave, or account deletion with others' contributions): no maker, nobody
+  /// edits or deletes it, reports still work.
+  communityAt      DateTime?
+  /// Why it is out of Spotlight (mapState out).
+  outReason        SpotOutReason?
   createdAt        DateTime                              @default(now())
   updatedAt        DateTime                              @updatedAt
 
@@ -487,6 +519,8 @@ model Place {
   photos        Photo[]
   notifications Notification[]
   mapUses       SpotMapUse[]
+  votes         PlaceVote[]
+  comments      Comment[]
 
   @@unique([osmType, osmId])
   @@index([location], type: Gist)
@@ -504,6 +538,24 @@ model Place {
   @@index([mapState, sparkUntil])
   @@index([location], map: "places_location_listed_spots_idx", type: Gist, where: raw("(\"mapState\" = ANY (ARRAY['spark'::\"PlaceMapState\", 'hot'::\"PlaceMapState\", 'public'::\"PlaceMapState\"]))"))
   @@map("places")
+}
+
+/// One answer to "Is this spot real?": one per person and spot, with the weight it had when given (1, Pro
+/// APP_VOTE_WEIGHT_PRO, trusted APP_VOTE_WEIGHT_TRUSTED), so a score never changes later.
+model PlaceVote {
+  id        String   @id @default(uuid()) @db.Uuid
+  placeId   String   @db.Uuid
+  userId    String   @db.Uuid
+  real      Boolean
+  weight    Int      @db.SmallInt
+  createdAt DateTime @default(now())
+
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([placeId, userId])
+  @@index([userId])
+  @@map("place_votes")
 }
 
 /// One custom spot put on the map (first time or again), for the hidden cap (APP_SPOT_MAP_CAP per
@@ -612,8 +664,7 @@ model PlaceImage {
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
-  place   Place    @relation(fields: [placeId], references: [id], onDelete: Cascade)
-  coverOf Marker[]
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
 
   @@unique([placeId, commonsTitle])
   @@index([placeId, status, rank])
@@ -638,10 +689,9 @@ model Marker {
   position           Int
   createdById        String?                               @db.Uuid
   copiedFromMarkerId String?                               @db.Uuid
-  /// The cover the trip picked from the stop's photo grid: one of its photos or a popular photo of the place, which other trips may pick too. With no cover, the pin shows the place's image.
+  /// The stop's own best photo, kept by the server (refreshStopCovers): the trip owner's most liked, then members',
+  /// first uploaded on a tie (Two worlds, 2026-12-13). Nobody picks it. With none, the pin shows the place's image.
   coverPhotoId       String?                               @db.Uuid
-  /// Or the place's Commons image the trip picked as the cover.
-  coverImageId       String?                               @db.Uuid
   commentCount       Int                                   @default(0)
   hiddenAt           DateTime?
   createdAt          DateTime                              @default(now())
@@ -655,7 +705,6 @@ model Marker {
   copies        Marker[]       @relation("MarkerCopies")
   photos        Photo[]        @relation("MarkerPhotos")
   coverPhoto    Photo?         @relation("MarkerCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
-  coverImage    PlaceImage?    @relation(fields: [coverImageId], references: [id], onDelete: SetNull)
   comments      Comment[]
   notifications Notification[]
 
@@ -664,7 +713,6 @@ model Marker {
   @@index([placeId])
   @@index([createdById])
   @@index([coverPhotoId])
-  @@index([coverImageId])
   @@index([location], type: Gist)
   @@map("markers")
 }
@@ -713,17 +761,17 @@ enum OsmImportStatus {
 /// admin_level 2-10), so Explore can keep exactly the places inside a picked one (Shahin, 2026-12-06: no country
 /// mixups). Replaced by every import of its region; geometry simplified to about 10 m.
 model AreaBorder {
-  id         String           @id @default(uuid()) @db.Uuid
-  osmType    OsmType
-  osmId      BigInt
-  name       String
-  adminLevel Int
+  id          String           @id @default(uuid()) @db.Uuid
+  osmType     OsmType
+  osmId       BigInt
+  name        String
+  adminLevel  Int
   /// A country border's ISO 3166-1 alpha-2 code (OSM tag ISO3166-1), so Explore finds it from a country code alone.
   countryCode String?
   /// The import region that last saw it (e.g. europe/hungary).
-  region     String
-  updatedAt  DateTime         @default(now())
-  parts      AreaBorderPart[]
+  region      String
+  updatedAt   DateTime         @default(now())
+  parts       AreaBorderPart[]
 
   @@unique([osmType, osmId])
   @@index([region])
@@ -770,15 +818,24 @@ enum PhotoStatus {
   failed
 }
 
+/// What a photo is (Two worlds, 2026-12-13): a trip photo in a stop's trip album, a place photo in a place's public
+/// album, or a profile photo. Every photo belongs to its uploader: a deleted stop, trip or place (or leaving a trip)
+/// only takes it off, and it waits in their profile's Photos tab, shown nowhere.
+enum PhotoKind {
+  trip
+  place
+  avatar
+}
+
 /// Storage keys derive from the id: photos/{id}/original, thumb.webp, display.webp.
-/// A trip photo (on a marker) or a place photo (on a place, no trip); exactly one of markerId and placeId is set.
 model Photo {
   id         String      @id @default(uuid()) @db.Uuid
+  kind       PhotoKind
+  /// A trip photo's stop; null once the stop, day or trip is gone, the uploader left the trip, or the owner removed it.
   markerId   String?     @db.Uuid
-  /// Denormalized from the marker for access checks and cleanup; null for place photos.
+  /// Denormalized from the marker for access checks; null for place and profile photos, and once off its trip.
   tripId     String?     @db.Uuid
-  /// Place photos only: stays until its uploader deletes it, or the (user-made) place goes.
-  /// A photo with neither a marker nor a place is a profile photo (`users.avatarPhotoId` once ready).
+  /// A place photo's place; null once the place is deleted.
   placeId    String?     @db.Uuid
   /// Restrict: account deletion removes a user's photos (and their files) first.
   uploaderId String      @db.Uuid
@@ -798,9 +855,9 @@ model Photo {
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
 
-  marker   Marker?  @relation("MarkerPhotos", fields: [markerId], references: [id], onDelete: Cascade)
-  trip     Trip?    @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  place    Place?   @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  marker   Marker?  @relation("MarkerPhotos", fields: [markerId], references: [id], onDelete: SetNull)
+  trip     Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  place    Place?   @relation(fields: [placeId], references: [id], onDelete: SetNull)
   uploader User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
   coverOf  Marker[] @relation("MarkerCover")
   avatarOf User?    @relation("UserAvatar")
@@ -822,11 +879,15 @@ enum CommentDeletion {
 }
 
 /// Comments on markers (flat list, plain text).
+/// A comment on a stop (markerId + tripId) or on a spot on Spotlight (placeId), never both (a check in the
+/// migration; Two worlds, 2026-12-13).
 model Comment {
   id        String           @id @default(uuid()) @db.Uuid
-  markerId  String           @db.Uuid
+  markerId  String?          @db.Uuid
   /// Denormalized from the marker for access checks.
-  tripId    String           @db.Uuid
+  tripId    String?          @db.Uuid
+  /// A spot comment: the spot on Spotlight it is on.
+  placeId   String?          @db.Uuid
   /// Null only on a deleted comment whose writer deleted their account (it stays for the replies under it).
   authorId  String?          @db.Uuid
   /// The main comment this one replies to; null for a main comment. Replies are one level deep.
@@ -839,8 +900,9 @@ model Comment {
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
-  marker   Marker           @relation(fields: [markerId], references: [id], onDelete: Cascade)
-  trip     Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  marker   Marker?          @relation(fields: [markerId], references: [id], onDelete: Cascade)
+  trip     Trip?            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  place    Place?           @relation(fields: [placeId], references: [id], onDelete: Cascade)
   author   User?            @relation(fields: [authorId], references: [id], onDelete: Cascade)
   parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies  Comment[]        @relation("CommentReplies")
@@ -848,6 +910,7 @@ model Comment {
 
   @@index([markerId, createdAt, id])
   @@index([markerId, likeCount, createdAt, id])
+  @@index([placeId, likeCount, createdAt, id])
   @@index([parentId, createdAt, id])
   @@index([tripId])
   @@index([authorId])
@@ -941,6 +1004,8 @@ enum NotificationType {
   spot_hidden
   appeal_decided
   trip_made_public
+  /// My trust star was earned, paused by a strike, or is back (payload change).
+  trust_star
 }
 
 /// In-app notifications (docs/knowledge/05-realtime-and-notifications.md).

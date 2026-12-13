@@ -14,6 +14,7 @@ import {
   type PlaceMapState,
   type PlaceSource,
   type ReportReason,
+  type SpotOutReason,
 } from '../../generated/prisma/client';
 import { EntitlementService } from '../billing/entitlement.service';
 import { PremiumFeature } from '../billing/entitlements';
@@ -64,14 +65,18 @@ import {
   hotSpot,
   isCustomSpot,
   LISTED,
+  listedOn,
+  type MapScope,
   makersTripTitles,
   mapTier,
   NEW_SPOT,
   notBlockedMaker,
+  OTHERS_CONTRIBUTED,
   OTHERS_FLAMES,
 } from './spot-sql';
 import { placeImageKeys } from './place-image-keys';
 import {
+  canAddPublicPhoto,
   DAY_MS,
   editableFields,
   isListed,
@@ -95,6 +100,7 @@ import {
   type InViewQueryDto,
   type InViewResponseDto,
   type MySpotDto,
+  type RealQuestionDto,
   type NearbyPlaceDto,
   OSM_ATTRIBUTION,
   type PlaceClusterDto,
@@ -261,7 +267,7 @@ export class PlacesService {
   /** In-view for one area, the same for every viewer and cached for everyone. */
   private async placesIn(
     requested: Bbox,
-    query: Pick<InViewQueryDto, 'zoom' | 'categories' | 'limit'> & {
+    query: Pick<InViewQueryDto, 'zoom' | 'categories' | 'limit' | 'map'> & {
       q?: string;
     },
     lang: string,
@@ -269,19 +275,27 @@ export class PlacesService {
     const zoom = Math.floor(query.zoom);
     const bbox = snapBbox(requested, zoom);
     const limit = query.limit ?? DEFAULT_IN_VIEW_LIMIT;
-    if (query.q) return this.placesNamed(bbox, query.q, limit, lang);
+    const map = query.map ?? 'trip';
+    if (query.q) return this.placesNamed(bbox, query.q, limit, lang, map);
     const categories = query.categories?.length
       ? [...query.categories].sort()
       : undefined;
 
-    const key = await this.inViewCacheKey(bbox, zoom, categories, limit, lang);
+    const key = await this.inViewCacheKey(
+      bbox,
+      zoom,
+      categories,
+      limit,
+      lang,
+      map,
+    );
     // The cache is shared by everyone; covers and hotByMe are per viewer.
     const cached = key ? await this.cacheGet<InViewResponseDto>(key) : null;
     const result =
       cached ??
       (zoom >= OSM_FILL_MIN_ZOOM
-        ? await this.inViewDetailed(bbox, zoom, categories, limit, lang)
-        : await this.inViewOverview(bbox, zoom, categories, limit, lang));
+        ? await this.inViewDetailed(bbox, zoom, categories, limit, lang, map)
+        : await this.inViewOverview(bbox, zoom, categories, limit, lang, map));
     if (key && !cached) {
       await this.cacheSet(key, result, IN_VIEW_CACHE_TTL_SECONDS);
     }
@@ -304,7 +318,7 @@ export class PlacesService {
       : Prisma.empty;
     const rows = await this.prisma.$queryRaw<PlaceRow[]>`
       SELECT ${PLACE_COLUMNS} FROM places p
-      WHERE p."isActive" AND p.popularity > 0 AND ${LISTED} AND ${notBlockedMaker(userId)}
+      WHERE p."isActive" AND p.popularity > 0 AND ${listedOn('trip')} AND ${notBlockedMaker(userId)}
         ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${exclude}
       ORDER BY p.popularity DESC, p.id
       LIMIT ${query.limit ?? 20}`;
@@ -339,7 +353,9 @@ export class PlacesService {
     filter: ExploreSpotFilter,
   ): Promise<ExploreSpotRow[]> {
     const { asOf, place, after, limit } = filter;
-    const match = filter.q ? this.nameMatch(filter.q, undefined) : null;
+    const match = filter.q
+      ? this.nameMatch(filter.q, undefined, 'spotlight')
+      : null;
     if (filter.q && !match) return [];
     const point =
       place?.near &&
@@ -356,7 +372,8 @@ export class PlacesService {
       ${point ? Prisma.sql`ST_Distance(p.location, ${point})` : Prisma.sql`NULL::float8`} AS distance,
       ${tier} AS tier,
       greatest(p.popularity - COALESCE(r.n, 0), 0)::float8 AS value`;
-    const common = Prisma.sql`${inPlace} AND p."createdAt" <= ${asOf} AND ${notBlockedMaker(userId)}`;
+    // New spots show only on Spotlight (Two worlds, 2026-12-13): Explore lists OSM places, approved and hot spots.
+    const common = Prisma.sql`${inPlace} AND p."createdAt" <= ${asOf} AND NOT ${NEW_SPOT} AND ${notBlockedMaker(userId)}`;
     const afterSort = (sort: Prisma.Sql) =>
       after
         ? Prisma.sql`(${sort} < ${after.sort}::float8 OR (${sort} = ${after.sort}::float8 AND p.id < ${after.id}::uuid))`
@@ -373,7 +390,7 @@ export class PlacesService {
         WHERE ${afterSort(Prisma.sql`p.sort`)}
         ORDER BY p.sort DESC, p.id DESC LIMIT ${limit + 1}`;
     } else {
-      // Ranked: flamed places and new spots, above 1 (flames are whole numbers, the date adds less than one).
+      // Ranked: flamed places, above 1 (flames are whole numbers, the date adds less than one).
       // The rest: prominence / 1000, below 0.11, in the order of places_explore_rest_idx.
       const listed = Prisma.sql`p."isActive" AND ${LISTED} ${osmPinsFilter(this.osmPins())}`;
       const rankedSort = Prisma.sql`1 + p.value + extract(epoch FROM p."createdAt") / 1e11`;
@@ -384,11 +401,11 @@ export class PlacesService {
           ? Prisma.sql`true`
           : Prisma.sql`(p.prominence < ${restProminence} OR (p.prominence = ${restProminence} AND p.id < ${after!.id}::uuid))`;
       const restColumns = Prisma.sql`${columns(Prisma.sql`0`)}, (p.prominence / 1000.0)::float8 AS sort`;
-      const restWhere = Prisma.sql`${listed} AND NOT ${NEW_SPOT} ${common}`;
+      const restWhere = Prisma.sql`${listed} ${common}`;
       const ranked = Prisma.sql`
         (SELECT * FROM (SELECT *, ${rankedSort} AS sort FROM (
           SELECT ${columns(Prisma.sql`0`)} FROM places p LEFT JOIN recent r ON r.id = p.id
-          WHERE ${listed} AND (p.popularity > 0 OR ${NEW_SPOT}) ${common}) p) p
+          WHERE ${listed} AND p.popularity > 0 ${common}) p) p
          WHERE ${afterSort(Prisma.sql`p.sort`)}
          ORDER BY p.sort DESC, p.id DESC LIMIT ${limit + 1})`;
       if (!place) {
@@ -473,7 +490,8 @@ export class PlacesService {
     const notThePin = query.excludePlaceId
       ? Prisma.sql`AND p.id <> ${query.excludePlaceId}::uuid`
       : Prisma.empty;
-    const inCircle = Prisma.sql`p."isActive" AND ${LISTED} AND ${notBlockedMaker(userId)}
+    // Around opens only on trip maps: what they show (Two worlds, 2026-12-13).
+    const inCircle = Prisma.sql`p."isActive" AND ${listedOn('trip')} AND ${notBlockedMaker(userId)}
       ${osmPinsFilter(this.osmPins())} AND ST_DWithin(p.location, ${point}, ${radius}) ${notThePin}`;
     const minLikes = this.rankMinLikes();
     const maxPins = this.config.get('APP_AROUND_MAX_PINS', { infer: true });
@@ -547,7 +565,8 @@ export class PlacesService {
     // bounds are looked up while the places are, and the app frames by them.
     // While OSM pins are off only our users' places are found: no Photon addresses either.
     const [ours, photon, city] = await Promise.all([
-      this.searchOurs(userId, query.q, lang, near),
+      // A trip map finds what its pins show (Shahin, 2026-12-13): OSM places and hot spots.
+      this.searchOurs(userId, query.q, lang, near, query.map ?? 'trip'),
       this.osmPins()
         ? this.photon.search({ q: query.q, lang, near })
         : Promise.resolve([]),
@@ -589,7 +608,7 @@ export class PlacesService {
     const point = Prisma.sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography`;
     const [ours] = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT p.id FROM places p
-      WHERE p."isActive" AND ${LISTED}
+      WHERE p."isActive" AND ${listedOn('trip')}
         AND ST_DWithin(p.location, ${point}, ${PLACE_AT_RADIUS_METERS})
       ORDER BY p.location <-> ${point}
       LIMIT 1`;
@@ -641,7 +660,12 @@ export class PlacesService {
         sparkUntil: true,
         hotBar: true,
         spotDeletedAt: true,
+        approvedAt: true,
+        photosOpenAt: true,
+        communityAt: true,
+        outReason: true,
         createdAt: true,
+        brandId: true,
         brand: {
           select: { id: true, name: true, wikidataId: true, logoHash: true },
         },
@@ -669,6 +693,9 @@ export class PlacesService {
       tripCount,
       topTrips,
       mySpot,
+      realQuestion,
+      commentCount,
+      viewer,
     ] = await Promise.all([
       this.personalize(userId, [toPlaceItem(place, lang, this.brands)]),
       this.placeTripPhotos(userId, place.id),
@@ -693,7 +720,17 @@ export class PlacesService {
           })
         : [],
       isMine ? this.mySpot(userId, place) : null,
+      this.realQuestion(userId, place),
+      this.spotCommentCount(userId, place),
+      place.brandId !== null
+        ? this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { trustedAt: true },
+          })
+        : null,
     ]);
+    const isSpot = isCustomSpot(place);
+    const listed = place.source === 'osm' || isListed(place.mapState);
     const tripCovers = (
       await toTripSummaries(
         this.prisma,
@@ -731,6 +768,24 @@ export class PlacesService {
       isMine,
       mySpot: mySpot?.dto ?? null,
       spotDeleted: place.spotDeletedAt !== null,
+      realQuestion,
+      approved: isSpot && place.approvedAt !== null,
+      community: isSpot && place.communityAt !== null,
+      // Only places with a public album take photos (Two worlds, 2026-12-13). A brand place only from people with the star.
+      canAddPhotos:
+        listed &&
+        place.spotDeletedAt === null &&
+        canAddPublicPhoto(
+          {
+            isSpot,
+            isBrand: place.brandId !== null,
+            makerId: place.createdById,
+            photosOpen:
+              place.photosOpenAt !== null || place.communityAt !== null,
+          },
+          { id: userId, trusted: viewer?.trustedAt != null },
+        ),
+      commentCount,
       attribution:
         place.source === 'osm' || place.osmId ? OSM_ATTRIBUTION : null,
     };
@@ -770,6 +825,80 @@ export class PlacesService {
     return toUserSummary(maker, this.storage);
   }
 
+  /**
+   * "Is this spot real?" for this viewer (Two worlds, 2026-12-13): a custom spot on Spotlight not yet approved, not
+   * their own, their account at least APP_MIN_ACCOUNT_DAYS old; null otherwise.
+   */
+  private async realQuestion(
+    userId: string,
+    place: {
+      id: string;
+      source: PlaceSource;
+      osmType: string | null;
+      mapState: PlaceMapState;
+      createdById: string | null;
+      approvedAt: Date | null;
+    },
+  ): Promise<RealQuestionDto | null> {
+    if (
+      !isCustomSpot(place) ||
+      !isListed(place.mapState) ||
+      place.approvedAt !== null ||
+      place.createdById === userId
+    ) {
+      return null;
+    }
+    const [user, vote] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { createdAt: true },
+      }),
+      this.prisma.placeVote.findUnique({
+        where: { placeId_userId: { placeId: place.id, userId } },
+        select: { real: true },
+      }),
+    ]);
+    if (vote) return { canVote: false, myVote: vote.real };
+    if (!user || !this.oldEnoughToVote(user.createdAt)) return null;
+    return { canVote: true, myVote: null };
+  }
+
+  /** The account is at least APP_MIN_ACCOUNT_DAYS old. */
+  oldEnoughToVote(createdAt: Date, now = new Date()): boolean {
+    const days = this.config.get('APP_MIN_ACCOUNT_DAYS', {
+      infer: true,
+    });
+    return now.getTime() - createdAt.getTime() >= days * DAY_MS;
+  }
+
+  /** Comments on a custom spot on Spotlight that the viewer sees; 0 for every other place. */
+  private async spotCommentCount(
+    userId: string,
+    place: {
+      id: string;
+      source: PlaceSource;
+      osmType: string | null;
+      mapState: PlaceMapState;
+    },
+  ): Promise<number> {
+    if (!isCustomSpot(place) || !isListed(place.mapState)) return 0;
+    return this.prisma.comment.count({
+      where: {
+        placeId: place.id,
+        deletion: null,
+        AND: [
+          { OR: [{ hiddenAt: null }, { authorId: userId }] },
+          {
+            OR: [
+              { authorId: null },
+              { author: BlocksService.notBlockedWith(userId) },
+            ],
+          },
+        ],
+      },
+    });
+  }
+
   /** The maker's own view of their spot (MySpotDto). */
   private async mySpot(
     userId: string,
@@ -780,21 +909,23 @@ export class PlacesService {
       hotBar: number | null;
       hiddenReason: ReportReason | null;
       sparkUntil: Date | null;
+      outReason: SpotOutReason | null;
       createdAt: Date;
     },
   ): Promise<{ dto: MySpotDto; flames: number }> {
-    const [appeal, titles, [{ flames }]] = await Promise.all([
+    const [appeal, titles, [{ flames, contributed }]] = await Promise.all([
       this.prisma.appeal.findFirst({
         where: { targetType: 'place', targetId: place.id },
         orderBy: { createdAt: 'desc' },
         select: { status: true },
       }),
       makersTripTitles(this.prisma, userId, [place.id]),
-      this.prisma.$queryRaw<{ flames: number }[]>`
-        SELECT ${OTHERS_FLAMES} AS flames FROM places p WHERE p.id = ${place.id}::uuid`,
+      this.prisma.$queryRaw<{ flames: number; contributed: boolean }[]>`
+        SELECT ${OTHERS_FLAMES} AS flames, ${OTHERS_CONTRIBUTED} AS contributed
+        FROM places p WHERE p.id = ${place.id}::uuid`,
     ]);
     const dto = mySpotOf(
-      { ...place, flames },
+      { ...place, flames, contributed },
       {
         bar: this.spotState.bar(),
         appealStatus: appeal?.status ?? null,
@@ -891,6 +1022,7 @@ export class PlacesService {
       places.map((p) => {
         const shows =
           p.mapState !== 'hidden' &&
+          p.mapState !== 'out' &&
           (p.source === 'osm' ||
             p.mapState !== 'private' ||
             withPublicStop.has(p.id));
@@ -972,7 +1104,7 @@ export class PlacesService {
   /**
    * Zoom ≥ 14: hot spots and every new spot in view, then public spots and OSM places spread over the view.
    * The spreading cells are fixed on the map, not on the view, so panning keeps the
-   * same picks for the same streets.
+   * same picks for the same streets. On a trip map ([map]) only OSM places and hot spots.
    */
   private async inViewDetailed(
     bbox: Bbox,
@@ -980,11 +1112,12 @@ export class PlacesService {
     categories: PlaceCategory[] | undefined,
     limit: number,
     lang: string,
+    map: MapScope,
   ): Promise<InViewResponseDto> {
     const minLikes = this.rankMinLikes();
     const tripinly = await this.prisma.$queryRaw<PlaceRow[]>`
       SELECT ${PLACE_COLUMNS} FROM places p
-      WHERE p."isActive" AND ${LISTED} AND (${hotSpot(minLikes)} OR ${NEW_SPOT})
+      WHERE p."isActive" AND ${listedOn(map)} AND (${hotSpot(minLikes)} OR ${NEW_SPOT})
         ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${inCategories(categories)}
       ORDER BY ${mapTier(minLikes)}, p.popularity DESC, p.id
       LIMIT ${limit}`;
@@ -995,6 +1128,7 @@ export class PlacesService {
       limit - tripinly.length,
       minLikes,
       false,
+      map,
     );
     return {
       places: [...tripinly, ...osm].map((row) =>
@@ -1008,7 +1142,8 @@ export class PlacesService {
   /**
    * Zoom < 14: hot spots and new spots (at most APP_MAP_NEW_SPOT_SHARE per cent of `limit`, the most flamed first),
    * clustered per map tile when there are more than `limit`; from zoom 10, public spots and well-known OSM
-   * places fill up to `limit`, the most flamed first (Shahin, 2026-12-04: zooming in opens the cap).
+   * places fill up to `limit`, the most flamed first (Shahin, 2026-12-04: zooming in opens the cap). On a trip map
+   * ([map]) only OSM places and hot spots.
    */
   private async inViewOverview(
     bbox: Bbox,
@@ -1016,6 +1151,7 @@ export class PlacesService {
     categories: PlaceCategory[] | undefined,
     limit: number,
     lang: string,
+    map: MapScope,
   ): Promise<InViewResponseDto> {
     const minLikes = this.rankMinLikes();
     const newCap = Math.floor(
@@ -1026,7 +1162,7 @@ export class PlacesService {
     const ranked = Prisma.sql`(
       SELECT p.*, row_number() OVER (PARTITION BY ${NEW_SPOT} ORDER BY p.popularity DESC, p.id) AS new_rank
       FROM places p
-      WHERE p."isActive" AND ${LISTED} AND (${hotSpot(minLikes)} OR ${NEW_SPOT})
+      WHERE p."isActive" AND ${listedOn(map)} AND (${hotSpot(minLikes)} OR ${NEW_SPOT})
         ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${inCategories(categories)})`;
     const shown = Prisma.sql`(NOT ${NEW_SPOT} OR p.new_rank <= ${newCap})`;
     const rows = await this.prisma.$queryRaw<PlaceRow[]>`
@@ -1045,6 +1181,7 @@ export class PlacesService {
               limit - rows.length,
               minLikes,
               true,
+              map,
             )
           : [];
       return {
@@ -1089,13 +1226,14 @@ export class PlacesService {
   /**
    * The map searched by name (`q`): every listed place in the square whose name
    * matches as search does, at any zoom, hot first, then the best known. Not
-   * cached: searches are many and short-lived.
+   * cached: searches are many and short-lived. On a trip map ([map]) only OSM places and hot spots.
    */
   private async placesNamed(
     bbox: Bbox,
     q: string,
     limit: number,
     lang: string,
+    map: MapScope,
   ): Promise<InViewResponseDto> {
     const normalized = normalizePlaceName(q);
     const words = searchWords(q);
@@ -1105,7 +1243,7 @@ export class PlacesService {
     const like = (text: string) => text.replace(/[\\%_]/g, '\\$&');
     const rows = await this.prisma.$queryRaw<PlaceRow[]>`
       SELECT ${PLACE_COLUMNS} FROM places p
-      WHERE p."isActive" AND ${LISTED}
+      WHERE p."isActive" AND ${listedOn(map)}
         ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)}
         AND (${normalized} <% p."searchText" OR p."searchText" LIKE ${'%' + like(normalized) + '%'})
         AND ${searchTextWords()} LIKE ${'% ' + like(words) + '%'}
@@ -1127,7 +1265,7 @@ export class PlacesService {
    * inside it. The rest are spread over cells fixed on the map (so panning keeps
    * the same picks): each cell's best place first, sights before parks before
    * food, the best known first. `notableOnly` keeps the well-known places and
-   * public spots only (10-maps-places-routing.md).
+   * public spots only (10-maps-places-routing.md). A trip map ([map]) has no public spots.
    */
   private async osmFill(
     bbox: Bbox,
@@ -1136,6 +1274,7 @@ export class PlacesService {
     limit: number,
     minLikes: number,
     notableOnly: boolean,
+    map: MapScope,
   ): Promise<PlaceRow[]> {
     if (limit <= 0) return [];
     const notable = notableOnly
@@ -1150,7 +1289,7 @@ export class PlacesService {
                ) AS rank_in_cell,
                ${categoryPriority()} AS priority
         FROM places p
-        WHERE p."isActive" AND ${LISTED}
+        WHERE p."isActive" AND ${listedOn(map)}
           AND ((p.source = 'osm' AND p.popularity < ${minLikes}) OR p."mapState" = 'public')
           ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${inCategories(categories)} ${notable}
       ) spread
@@ -1181,6 +1320,7 @@ export class PlacesService {
   private nameMatch(
     query: string,
     near: { lat: number; lng: number } | undefined,
+    map: MapScope,
   ): { where: Prisma.Sql; score: Prisma.Sql; nameTier: Prisma.Sql } | null {
     const q = normalizePlaceName(query);
     const words = searchWords(query);
@@ -1192,7 +1332,7 @@ export class PlacesService {
       : Prisma.empty;
     const name = Prisma.sql`regexp_replace(p."normalizedName", ${SQL_WORD_SEPARATORS}, ' ', 'g')`;
     return {
-      where: Prisma.sql`p."isActive" AND ${LISTED}
+      where: Prisma.sql`p."isActive" AND ${listedOn(map)}
           ${osmPinsFilter(this.osmPins())}
           AND (${q} <% p."searchText" OR p."searchText" LIKE ${'%' + like(q) + '%'})
           AND ${searchTextWords()} LIKE ${'% ' + like(words) + '%'}`,
@@ -1215,9 +1355,10 @@ export class PlacesService {
     query: string,
     lang: string,
     near: { lat: number; lng: number } | undefined,
+    map: MapScope,
   ): Promise<Scored[]> {
     // One letter is left to Photon's prefix search.
-    const match = this.nameMatch(query, near);
+    const match = this.nameMatch(query, near, map);
     if (!match) return [];
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & {
@@ -1267,6 +1408,7 @@ export class PlacesService {
     categories: PlaceCategory[] | undefined,
     limit: number,
     lang: string,
+    map: MapScope,
   ): Promise<string | null> {
     try {
       const version = (await this.redis.get(IN_VIEW_CACHE_VERSION_KEY)) ?? '0';
@@ -1274,7 +1416,7 @@ export class PlacesService {
         .map((value) => value.toFixed(6))
         .join(',');
       const osm = this.osmPins() ? 'osm' : 'no-osm';
-      return `places:in-view:v${version}:${zoom}:${box}:${categories?.join(',') ?? '*'}:${limit}:${lang}:${osm}`;
+      return `places:in-view:v${version}:${map}:${zoom}:${box}:${categories?.join(',') ?? '*'}:${limit}:${lang}:${osm}`;
     } catch {
       return null;
     }
@@ -1541,6 +1683,9 @@ export function mySpotOf(
     hiddenReason: ReportReason | null;
     sparkUntil: Date | null;
     createdAt: Date;
+    outReason: SpotOutReason | null;
+    /** Someone else added to it (OTHERS_CONTRIBUTED). */
+    contributed: boolean;
   },
   options: {
     bar: number;
@@ -1560,8 +1705,13 @@ export function mySpotOf(
     state: stateWord(place.mapState, place.popularity, options.bar),
     // New, hot or public after its days: on the map, ranked (Shahin, 2026-12-04).
     isPublic: LISTED_STATES.some((state) => state === place.mapState),
-    // Any private spot can be public again: new while its days last, then hot or public by its flames.
+    // Put on Spotlight: a trip spot of mine; an out spot never comes back (Two worlds, 2026-12-13).
     canPublish: isPrivate,
+    canDelete: !place.contributed,
+    canLeave:
+      place.contributed &&
+      (isListed(place.mapState) || place.mapState === 'out'),
+    outReason: place.mapState === 'out' ? place.outReason : null,
     sharedBefore: place.sparkUntil !== null,
     editableFields: editableFields(place.mapState),
     hiddenReason: place.mapState === 'hidden' ? place.hiddenReason : null,

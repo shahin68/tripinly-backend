@@ -58,6 +58,16 @@ export const ErrorCode = {
   SPOT_MAP_COOLDOWN: 'SPOT_MAP_COOLDOWN',
   /** This field of the spot can't change in its state (a hot spot keeps its name and kind), or it's not my spot (409). */
   SPOT_NOT_EDITABLE: 'SPOT_NOT_EDITABLE',
+  /** The spot left Spotlight for good (faded or voted not real): it can't be put on Spotlight again (409). */
+  SPOT_CANT_RETURN: 'SPOT_CANT_RETURN',
+  /** "Is this spot real?" is closed for me: my own spot, I answered already, or it is approved (409). */
+  SPOT_VOTE_CLOSED: 'SPOT_VOTE_CLOSED',
+  /** My account is younger than APP_MIN_ACCOUNT_DAYS: no vote yet (403). */
+  VOTE_ACCOUNT_TOO_NEW: 'VOTE_ACCOUNT_TOO_NEW',
+  /** Others added to this spot (a comment, a vote, a photo or flames once hot): the maker can only leave it (409). */
+  SPOT_HAS_CONTRIBUTIONS: 'SPOT_HAS_CONTRIBUTIONS',
+  /** Nobody else added to this spot: the maker deletes it instead of leaving (409). */
+  SPOT_NO_CONTRIBUTIONS: 'SPOT_NO_CONTRIBUTIONS',
   /** This item (or suspension) already has an appeal; the app shows Appealed (409). */
   ALREADY_APPEALED: 'ALREADY_APPEALED',
   /** The appeal token is missing, expired or not for a suspended account (401). */

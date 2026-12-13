@@ -119,7 +119,7 @@ export class TripsController {
   @ApiOperation({
     summary: 'Delete a day and its markers',
     description:
-      'Later days move up. The last remaining day can’t be deleted (fields.id = ["lastDay"]). Its stops go too, so the trip owner, or an editor when every stop on it is theirs (else 403 FORBIDDEN). Other people\'s photos, comments or likes on them: 409 STOP_HAS_OTHERS_CONTENT unless confirm=true.',
+      'Later days move up. The last remaining day can’t be deleted (fields.id = ["lastDay"]). Its stops go too, so the trip owner, or an editor when every stop on it is theirs (else 403 FORBIDDEN). Other people\'s photos, comments or comment likes on them: 409 STOP_HAS_OTHERS_CONTENT unless confirm=true.',
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({ description: 'STOP_HAS_OTHERS_CONTENT' })

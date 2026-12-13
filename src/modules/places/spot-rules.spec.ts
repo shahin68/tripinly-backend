@@ -1,4 +1,7 @@
-import type { PlaceMapState } from '../../generated/prisma/client';
+import type {
+  PlaceMapState,
+  SpotOutReason,
+} from '../../generated/prisma/client';
 import { spotNoticeFor } from '../notifications/notification-planner';
 import { photoBeatsCommons } from './place-covers.service';
 import { mySpotOf } from './places.service';
@@ -10,7 +13,10 @@ import {
   stateAfterFlames,
   stateAfterTrial,
   stateWhenPublished,
+  stateAfterVotes,
   stateWord,
+  voteWeight,
+  canAddPublicPhoto,
   DAY_MS,
 } from './spot-rules';
 
@@ -21,29 +27,99 @@ describe('spot rules', () => {
     expect(effectiveBar(8, 5)).toBe(5);
   });
 
-  it.each<[PlaceMapState, number, number, boolean, PlaceMapState]>([
-    ['spark', 4, 5, true, 'spark'],
-    ['spark', 5, 5, true, 'hot'],
-    // In its first days a hot spot below the bar is new again, never public yet (Shahin, 2026-12-04).
-    ['hot', 4, 5, true, 'spark'],
-    ['hot', 5, 5, true, 'hot'],
-    // After them it stays public, on the map ranked by flames (Shahin, 2026-12-04).
-    ['hot', 4, 5, false, 'public'],
-    ['hot', 5, 5, false, 'hot'],
-    ['public', 5, 5, false, 'hot'],
-    ['public', 4, 5, false, 'public'],
-    ['private', 9, 5, false, 'private'],
-    ['hidden', 9, 5, false, 'hidden'],
+  it.each<[PlaceMapState, number, number, boolean, boolean, PlaceMapState]>([
+    ['spark', 4, 5, true, false, 'spark'],
+    ['spark', 5, 5, true, false, 'hot'],
+    // In its first days a hot spot below the bar is new again.
+    ['hot', 4, 5, true, false, 'spark'],
+    ['hot', 5, 5, true, false, 'hot'],
+    // After them an approved one stays on Spotlight, the rest fades out (Two worlds, 2026-12-13).
+    ['hot', 4, 5, false, true, 'public'],
+    ['hot', 4, 5, false, false, 'out'],
+    ['hot', 5, 5, false, false, 'hot'],
+    ['public', 5, 5, false, true, 'hot'],
+    ['public', 4, 5, false, true, 'public'],
+    ['private', 9, 5, false, false, 'private'],
+    ['hidden', 9, 5, false, false, 'hidden'],
+    // Out never comes back, even with flames.
+    ['out', 9, 5, false, false, 'out'],
   ])(
-    '%s with %i flames at bar %i (in its days: %s) goes %s',
-    (state, flames, bar, inDays, to) => {
-      expect(stateAfterFlames(state, flames, bar, inDays)).toBe(to);
+    '%s with %i flames at bar %i (in its days: %s approved: %s) goes %s',
+    (state, flames, bar, inDays, approved, to) => {
+      expect(stateAfterFlames(state, flames, bar, inDays, approved)).toBe(to);
     },
   );
 
-  it('ends a new spot’s days hot at the bar, else public', () => {
-    expect(stateAfterTrial(5, 5)).toBe('hot');
-    expect(stateAfterTrial(4, 5)).toBe('public');
+  it('ends a new spot’s days hot at the bar, approved stays, the rest goes out', () => {
+    expect(stateAfterTrial(5, 5, false)).toBe('hot');
+    expect(stateAfterTrial(4, 5, true)).toBe('public');
+    expect(stateAfterTrial(4, 5, false)).toBe('out');
+  });
+
+  const bars = { yes: 5, no: 5 };
+  it.each<[PlaceMapState, number, number, PlaceMapState, boolean]>([
+    ['spark', 4, 0, 'spark', false],
+    // The Yes score approves: a new spot becomes approved, a hot one stays hot.
+    ['spark', 5, 0, 'public', true],
+    ['hot', 5, 0, 'hot', true],
+    // The No score takes it out, hot ones too.
+    ['spark', 0, 5, 'out', false],
+    ['hot', 1, 6, 'out', false],
+    // Yes wins when both are reached.
+    ['spark', 5, 5, 'public', true],
+    ['private', 9, 0, 'private', false],
+    ['out', 9, 0, 'out', false],
+  ])(
+    '%s with yes %i and no %i goes %s (approved: %s)',
+    (state, yes, no, to, approve) => {
+      expect(stateAfterVotes(state, yes, no, bars)).toEqual({
+        state: to,
+        approve,
+      });
+    },
+  );
+
+  it('weighs a trusted vote over a Pro vote over anyone else', () => {
+    const weights = { trusted: 3, pro: 2 };
+    expect(voteWeight({ trusted: true, pro: true }, weights)).toBe(3);
+    expect(voteWeight({ trusted: false, pro: true }, weights)).toBe(2);
+    expect(voteWeight({ trusted: false, pro: false }, weights)).toBe(1);
+  });
+
+  it('gives someone trusted and Pro the higher weight, never both added', () => {
+    expect(
+      voteWeight({ trusted: true, pro: true }, { trusted: 2, pro: 4 }),
+    ).toBe(4);
+    expect(
+      voteWeight({ trusted: true, pro: false }, { trusted: 2, pro: 4 }),
+    ).toBe(2);
+  });
+
+  it('lets the right people add public photos', () => {
+    const me = { id: 'me', trusted: false };
+    const osm = {
+      isSpot: false,
+      isBrand: false,
+      makerId: null,
+      photosOpen: false,
+    };
+    expect(canAddPublicPhoto(osm, me)).toBe(true);
+    expect(canAddPublicPhoto({ ...osm, isBrand: true }, me)).toBe(false);
+    expect(
+      canAddPublicPhoto({ ...osm, isBrand: true }, { ...me, trusted: true }),
+    ).toBe(true);
+    const spot = {
+      isSpot: true,
+      isBrand: false,
+      makerId: 'maker',
+      photosOpen: false,
+    };
+    expect(canAddPublicPhoto(spot, me)).toBe(false);
+    expect(canAddPublicPhoto(spot, { ...me, id: 'maker' })).toBe(true);
+    expect(canAddPublicPhoto({ ...spot, photosOpen: true }, me)).toBe(true);
+    expect(
+      canAddPublicPhoto({ ...spot, makerId: null, photosOpen: true }, me),
+    ).toBe(true);
   });
 
   it('puts a spot on the map new, or hot at once with enough flames', () => {
@@ -77,19 +153,18 @@ describe('spot rules', () => {
     ['spark', 1, 'noticed'],
     ['spark', 4, 'almost'],
     ['hot', 5, 'hot'],
-    ['public', 2, 'public'],
+    ['public', 2, 'approved'],
+    ['out', 0, 'out'],
     ['hidden', 9, 'hidden'],
   ])('calls %s with %i flames “%s” (bar 5)', (state, flames, word) => {
     expect(stateWord(state, flames, 5)).toBe(word);
   });
 
-  it('lets a hot spot change only its description, a hidden one nothing', () => {
-    expect(editableFields('spark')).toEqual([
-      'name',
-      'category',
-      'description',
-    ]);
-    expect(editableFields('hot')).toEqual(['description']);
+  it('lets the maker change everything but the place, a hidden spot nothing', () => {
+    const all = ['name', 'category', 'description'];
+    expect(editableFields('spark')).toEqual(all);
+    expect(editableFields('hot')).toEqual(all);
+    expect(editableFields('out')).toEqual(all);
     expect(editableFields('hidden')).toEqual([]);
   });
 });
@@ -103,6 +178,8 @@ describe('mySpotOf', () => {
     hiddenReason: null,
     sparkUntil: null as Date | null,
     createdAt: new Date('2026-11-20T00:00:00Z'),
+    outReason: null as SpotOutReason | null,
+    contributed: false,
   };
   const options = {
     bar: 5,
@@ -111,12 +188,44 @@ describe('mySpotOf', () => {
     myTripCount: 0,
   };
 
-  it('counts a spot past its days as public', () => {
+  it('calls an approved spot approved, on Spotlight', () => {
     expect(mySpotOf(place, options)).toMatchObject({
-      state: 'public',
+      state: 'approved',
       isPublic: true,
       canPublish: false,
+      canDelete: true,
+      canLeave: false,
+      outReason: null,
     });
+  });
+
+  it('lets the maker only leave once others added to it', () => {
+    expect(mySpotOf({ ...place, contributed: true }, options)).toMatchObject({
+      canDelete: false,
+      canLeave: true,
+    });
+    // A trip spot with others' content: no delete, nothing to leave yet.
+    expect(
+      mySpotOf({ ...place, mapState: 'private', contributed: true }, options),
+    ).toMatchObject({ canDelete: false, canLeave: false, canPublish: true });
+  });
+
+  it('says why an out spot left Spotlight; it never comes back', () => {
+    expect(
+      mySpotOf(
+        { ...place, mapState: 'out', outReason: 'votes', contributed: true },
+        options,
+      ),
+    ).toMatchObject({
+      state: 'out',
+      isPublic: false,
+      canPublish: false,
+      canLeave: true,
+      outReason: 'votes',
+    });
+    expect(
+      mySpotOf({ ...place, outReason: 'faded' }, options).outReason,
+    ).toBeNull();
   });
 
   it('shows the hidden reason and the appeal only while hidden', () => {
@@ -192,24 +301,26 @@ describe('covers', () => {
 });
 
 describe('spot notices', () => {
-  it.each<[string, string, string | null]>([
-    ['private', 'spark', 'spot_on_map'],
-    ['private', 'hot', 'spot_hot'],
-    // Made public again with its days over and too few flames: the maker did it, no notice.
-    ['private', 'public', null],
-    ['spark', 'hot', 'spot_hot'],
-    // Its 14 days are over: it stays public, ranked by flames.
-    ['spark', 'public', 'spot_days_over'],
-    // A hot spot settling back after its days: still on the map, no notice.
-    ['hot', 'public', null],
-    ['public', 'hot', 'spot_hot'],
+  it.each<[string, string, string | undefined, string | null]>([
+    ['private', 'spark', undefined, 'spot_on_map'],
+    ['private', 'hot', undefined, 'spot_hot'],
+    ['spark', 'hot', undefined, 'spot_hot'],
+    // Approved by votes: no notice (Two worlds, 2026-12-13).
+    ['spark', 'public', undefined, null],
+    // Its days are over without approval or flames: it left Spotlight.
+    ['spark', 'out', 'faded', 'spot_days_over'],
+    ['hot', 'out', 'faded', 'spot_days_over'],
+    // Voted out: votes send no notices.
+    ['spark', 'out', 'votes', null],
+    // A hot spot settling back after its days, approved: still on Spotlight, no notice.
+    ['hot', 'public', undefined, null],
+    ['public', 'hot', undefined, 'spot_hot'],
     // A hot spot new again in its first days.
-    ['hot', 'spark', null],
-    ['spark', 'hidden', 'spot_hidden'],
-    ['hidden', 'hot', null],
-    ['spark', 'private', null],
-    ['hot', 'deleted', null],
-  ])('%s → %s tells the maker %s', (from, to, type) => {
-    expect(spotNoticeFor(from, to)).toBe(type);
+    ['hot', 'spark', undefined, null],
+    ['spark', 'hidden', undefined, 'spot_hidden'],
+    ['hidden', 'hot', undefined, null],
+    ['hot', 'deleted', undefined, null],
+  ])('%s → %s (%s) tells the maker %s', (from, to, reason, type) => {
+    expect(spotNoticeFor(from, to, reason)).toBe(type);
   });
 });

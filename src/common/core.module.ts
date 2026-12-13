@@ -7,6 +7,8 @@ import { loggerModule } from './logging/logger.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { StorageModule } from './storage/storage.module';
+import { PopularityModule } from '../modules/places/popularity.service';
+import { TrustModule } from '../modules/users/trust.service';
 
 /** Infrastructure shared by the api and worker processes. */
 @Module({
@@ -22,6 +24,8 @@ import { StorageModule } from './storage/storage.module';
     RedisModule,
     IdempotencyModule,
     StorageModule,
+    PopularityModule,
+    TrustModule,
   ],
 })
 export class CoreModule {}

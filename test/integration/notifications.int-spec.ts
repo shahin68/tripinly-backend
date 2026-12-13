@@ -383,6 +383,52 @@ describe('Notifications (integration)', () => {
       expect(old).toMatchObject({ id: group.id, count: 3, read: true });
     });
 
+    it("tells a spot's maker and its commenters about comments on the spot, grouped per spot", async () => {
+      const { body: spot } = await as(owner)
+        .post('/v1/spots')
+        .send({
+          name: 'DC Flats',
+          category: 'viewpoint',
+          location: { lat: 48.23, lng: 16.41 },
+        })
+        .expect(201);
+      const spotId = spot.id as string;
+      const comment = (session: Session, body: string) =>
+        as(session)
+          .post(`/v1/places/${spotId}/comments`)
+          .send({ body })
+          .expect(201);
+      await comment(stranger, 'one');
+      await comment(stranger, 'two');
+      await eventually(async () => (await list(owner)).items[0]?.count === 2);
+      expect((await list(owner)).items[0]).toMatchObject({
+        title: 'stranger commented 2 times on DC Flats',
+        body: 'two',
+        deepLink: `tripinly://places/${spotId}/comments`,
+      });
+      await eventually(
+        () =>
+          push
+            .to(OWNER_TABLET)
+            .filter((m) => m.data.type === 'comment_on_marker').length === 2,
+        5000,
+        'spot comment pushes',
+      );
+      // Someone who commented hears about the next one; the editor, not on it, doesn't.
+      await comment(owner, 'thanks');
+      await eventually(
+        async () =>
+          (await prisma.notification.count({
+            where: { recipientId: stranger.userId, placeId: spotId },
+          })) === 1,
+      );
+      expect(
+        await prisma.notification.count({
+          where: { recipientId: editor.userId, placeId: spotId },
+        }),
+      ).toBe(0);
+    });
+
     it('keeps the notification when the comment is deleted, without its text', async () => {
       const markerId = await addMarker(owner);
       const { body } = await as(stranger)
@@ -696,6 +742,68 @@ describe('Notifications (integration)', () => {
     });
   });
 
+  describe('trust star', () => {
+    it('tells me when I earn the star, when a strike pauses it and when it is back, with a push each time', async () => {
+      push.reset();
+      const planner = worker.get(NotificationPlanner);
+      await planner.plan({
+        kind: 'trust_star',
+        userId: editor.userId,
+        change: 'earned',
+      });
+      const [message] = await eventually(
+        () =>
+          push.to(EDITOR_PHONE).length ? push.to(EDITOR_PHONE) : undefined,
+        5000,
+        'star push',
+      );
+      expect(message).toMatchObject({
+        title: 'Megkaptad a megbízhatósági csillagot ⭐',
+        data: {
+          type: 'trust_star',
+          deepLink: 'tripinly://users/editor',
+          channel: 'likes',
+        },
+      });
+      await planner.plan({
+        kind: 'trust_star',
+        userId: editor.userId,
+        change: 'paused',
+      });
+      await planner.plan({
+        kind: 'trust_star',
+        userId: editor.userId,
+        change: 'back',
+      });
+      const { items } = await list(editor);
+      // Each its own row, newest first, with me as its face (my star shows on it).
+      expect(items.slice(0, 3)).toMatchObject([
+        {
+          type: 'trust_star',
+          title: 'Your trusted star is back ⭐',
+          body: 'Welcome back! 🎉 Everyone sees it next to your name again.',
+        },
+        {
+          type: 'trust_star',
+          title: 'Your trusted star is paused',
+          body: 'It comes back with time if nothing else of yours is hidden.',
+        },
+        {
+          type: 'trust_star',
+          trustStar: 'earned',
+          title: 'You earned the trusted star ⭐',
+          body: 'Congrats! 🎉 People trust your spots and photos. Everyone sees the star next to your name.',
+          actors: [{ id: editor.userId }],
+        },
+      ]);
+      await eventually(
+        () => (push.to(EDITOR_PHONE).length === 3 ? true : undefined),
+        5000,
+        'three star pushes',
+      );
+    });
+  });
+
   describe('collaborator changes', () => {
     it('pushes every change at once', async () => {
       await addMarker(editor);
@@ -820,6 +928,7 @@ describe('Notifications (integration)', () => {
     it('gathers likes on a photo in a place gallery too', async () => {
       const photo = await prisma.photo.create({
         data: {
+          kind: 'place',
           uploaderId: owner.userId,
           placeId,
           status: 'ready',

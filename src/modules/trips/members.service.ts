@@ -10,6 +10,11 @@ import { TripAccessService } from './trip-access.service';
 import { limitReached, lockTrip, TripsService } from './trips.service';
 import type { TripMemberDto } from './trips.dto';
 import { StorageService } from '../../common/storage/storage.service';
+import {
+  announceCovers,
+  refreshStopCovers,
+  takeOffTrip,
+} from '../photos/stop-covers';
 
 @Injectable()
 export class MembersService {
@@ -71,9 +76,12 @@ export class MembersService {
       });
       if (existing) return { member: existing, created: false };
       const count = await tx.tripMember.count({ where: { tripId } });
-      if (count >= this.trips.maxMembers()) {
-        throw limitReached('members', this.trips.maxMembers());
-      }
+      const { ownerId } = await tx.trip.findUniqueOrThrow({
+        where: { id: tripId },
+        select: { ownerId: true },
+      });
+      const max = await this.trips.maxMembers(ownerId);
+      if (count >= max) throw limitReached('members', max);
       const member = await tx.tripMember.create({
         data: { tripId, userId: memberId, role: 'editor', addedById },
         include: { user: { select: USER_SUMMARY_SELECT } },
@@ -114,7 +122,11 @@ export class MembersService {
       usernames,
       'usernames',
     );
-    const max = this.trips.maxMembers();
+    const { ownerId } = await this.prisma.trip.findUniqueOrThrow({
+      where: { id: tripId },
+      select: { ownerId: true },
+    });
+    const max = await this.trips.maxMembers(ownerId);
     const { members, createdIds } = await this.prisma.$transaction(
       async (tx) => {
         await lockTrip(tx, tripId);
@@ -159,7 +171,11 @@ export class MembersService {
     return dtos;
   }
 
-  /** Owner removes an editor, or an editor leaves. The owner can't be removed. */
+  /**
+   * Owner removes an editor, or an editor leaves. The owner can't be removed.
+   * Their photos in the trip leave it with them and wait in their profile,
+   * shown nowhere (Two worlds, 2026-12-13).
+   */
   async remove(
     userId: string,
     tripId: string,
@@ -175,7 +191,20 @@ export class MembersService {
     });
     if (!member) throw AppException.notFound();
     if (member.role === 'owner') throw AppException.forbidden();
-    await this.prisma.tripMember.delete({ where: { id: member.id } });
+    const covers = await this.prisma.$transaction(async (tx) => {
+      await lockTrip(tx, tripId);
+      const stops = await tx.photo.findMany({
+        where: { tripId, uploaderId: memberId },
+        select: { markerId: true },
+      });
+      await takeOffTrip(tx, { tripId, uploaderId: memberId });
+      await tx.tripMember.delete({ where: { id: member.id } });
+      return refreshStopCovers(
+        tx,
+        stops.map((stop) => stop.markerId),
+      );
+    });
+    announceCovers(this.events, userId, covers);
     this.events.emit(
       DomainEvents.MEMBER_REMOVED,
       domainEvent(

@@ -17,6 +17,7 @@ import {
   type UserSummaryDto,
 } from '../users/user-summary';
 import { StorageService } from '../../common/storage/storage.service';
+import { refreshStopCovers, takeOffTrip } from '../photos/stop-covers';
 
 /**
  * Blocking is mutual in effect: every check looks at both directions. Other
@@ -130,6 +131,18 @@ export class BlocksService {
         select: { id: true, tripId: true, userId: true },
       });
       if (memberships.length > 0) {
+        // Their photos in those trips leave with them, shown nowhere (Two worlds, 2026-12-13).
+        for (const { tripId, userId } of memberships) {
+          const stops = await tx.photo.findMany({
+            where: { tripId, uploaderId: userId },
+            select: { markerId: true },
+          });
+          await takeOffTrip(tx, { tripId, uploaderId: userId });
+          await refreshStopCovers(
+            tx,
+            stops.map((stop) => stop.markerId),
+          );
+        }
         await tx.tripMember.deleteMany({
           where: { id: { in: memberships.map((m) => m.id) } },
         });

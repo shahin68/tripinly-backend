@@ -132,8 +132,8 @@
     "body": "Már nem látod az utat."
   },
   "spot_on_map": {
-    "title": "A helyed felkerült a térképre",
-    "body": "{place} a térképen van. A lángokkal előrébb kerül."
+    "title": "A helyed felkerült a Spotlightra",
+    "body": "{place} a Spotlighton van. Mások jelezhetik, hogy létezik, és lángot adhatnak neki."
   },
   "spot_noticed": {
     "title": "A helyedet észrevették",
@@ -144,12 +144,12 @@
     "body": "{place} egy lángra van attól, hogy hot spot legyen."
   },
   "spot_hot": {
-    "title": "A helyed hot spot lett a térképen",
-    "body": "{place} mostantól hot spot. Remek felfedezés! A neve és a fajtája már nem szerkeszthető."
+    "title": "A helyed hot spot lett",
+    "body": "{place} mostantól hot spot. Az utazások térképein is látszik. Remek felfedezés!"
   },
   "spot_days_over": {
-    "title": "{place} kiemelt napjai véget értek",
-    "body": "Nyilvános marad a térképen. Több lánggal előbb látszik."
+    "title": "{place} lekerült a Spotlightról",
+    "body": "Nem kapott időben jóváhagyást. Az utazásaidban megmarad."
   },
   "spot_hidden": {
     "title": "A helyedet bejelentések után elrejtettük",
@@ -168,5 +168,13 @@
   "trip_made_public": {
     "title": "{trip} most már nyilvános",
     "body": "{actor} nyilvánossá tette. Mostantól a Tripinlyn bárki láthatja, és a terveit is."
+  },
+  "trust_star": {
+    "title_earned": "Megkaptad a megbízhatósági csillagot ⭐",
+    "body_earned": "Gratulálunk! 🎉 Mások megbíznak a helyeidben és fotóidban. Mindenki látja a csillagot a neved mellett.",
+    "title_paused": "A megbízhatósági csillagod szünetel",
+    "body_paused": "Idővel visszajön, ha mást nem rejtenek el tőled.",
+    "title_back": "Visszakaptad a megbízhatósági csillagot ⭐",
+    "body_back": "Örülünk, hogy újra a tiéd! 🎉 Mindenki újra látja a neved mellett."
   }
 }

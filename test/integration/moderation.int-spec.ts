@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import {
+  oldEnough,
   onboardedUser,
   publishLegalDocuments,
   resetState,
@@ -187,6 +188,7 @@ describe('Moderation (integration)', () => {
     });
 
     it('hides a marker: gone for others, audited, all reports resolved', async () => {
+      await oldEnough(app, other);
       await as(other).put(`/v1/places/${placeId}/hot`).expect(200);
       expect(
         (await prisma.place.findUniqueOrThrow({ where: { id: placeId } }))

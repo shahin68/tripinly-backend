@@ -12,7 +12,7 @@ import { EntitlementService } from '../billing/entitlement.service';
 import { PremiumFeature } from '../billing/entitlements';
 import { MarkersService } from '../markers/markers.service';
 import type { CategoryCountDto } from '../places/places.dto';
-import { LISTED, notBlockedMaker } from '../places/spot-sql';
+import { listedOn, notBlockedMaker } from '../places/spot-sql';
 import {
   categoryPriority,
   osmPinsFilter,
@@ -618,7 +618,7 @@ export class RoutingService {
       )
       SELECT p.category, count(*)::int AS count
       FROM places p, line
-      WHERE p."isActive" AND ${LISTED} AND ${notBlockedMaker(userId)}
+      WHERE p."isActive" AND ${listedOn('trip')} AND ${notBlockedMaker(userId)}
         ${osmPinsFilter(this.config.get('OSM_PINS_ENABLED', { infer: true }))}
         AND ST_DWithin(p.location, line.geog, ${bufferMeters})
         ${excludePlaceIds.length ? Prisma.sql`AND p.id <> ALL(${excludePlaceIds}::uuid[])` : Prisma.empty}
@@ -669,7 +669,7 @@ export class RoutingService {
                ST_LineLocatePoint(line.g, ST_Transform(p.location::geometry, 3857)) AS frac,
                ${categoryPriority()} AS priority
         FROM places p, line
-        WHERE p."isActive" AND ${LISTED} AND ${notBlockedMaker(userId)}
+        WHERE p."isActive" AND ${listedOn('trip')} AND ${notBlockedMaker(userId)}
         ${osmPinsFilter(this.config.get('OSM_PINS_ENABLED', { infer: true }))}
           AND ST_DWithin(p.location, line.geog, ${bufferMeters})
           ${categories?.length ? Prisma.sql`AND p.category = ANY(${categories}::"PlaceCategory"[])` : Prisma.empty}

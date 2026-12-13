@@ -1,10 +1,9 @@
 import type { PrismaService } from '../../common/prisma/prisma.service';
-import type { PhotoJobsService } from '../photos/photos.queue';
 
 /**
  * A user-made place without a custom spot behind it lives while any stop uses
- * it: when the last one goes, the place goes with its place photos, likes and
- * files. That is a Photon place (with an OSM id, shared by everyone) or the
+ * it: when the last one goes, the place goes with its likes. Its photos stay
+ * with their uploaders, shown nowhere (Two worlds, 2026-12-13). That is a Photon place (with an OSM id, shared by everyone) or the
  * copy that keeps other people's stops after its maker deleted the spot. A
  * custom spot with its maker is never deleted here, in any state: only Delete
  * spot (or deleting the account) removes it (Shahin, 2026-12-04: "Only a
@@ -14,30 +13,23 @@ import type { PhotoJobsService } from '../photos/photos.queue';
  */
 export async function releaseUserPlaces(
   prisma: PrismaService,
-  photoJobs: PhotoJobsService,
   placeIds: Iterable<string>,
 ): Promise<void> {
   for (const placeId of new Set(placeIds)) {
-    const photoIds = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       // Serializes with new stops (their foreign key) and place photo uploads.
       const [place] = await tx.$queryRaw<{ source: string; isSpot: boolean }[]>`
         SELECT source,
           ("osmType" IS NULL AND "createdById" IS NOT NULL AND "spotDeletedAt" IS NULL) AS "isSpot"
         FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
-      if (place?.source !== 'user' || place.isSpot) return [];
+      if (place?.source !== 'user' || place.isSpot) return;
       const inUse = await tx.marker.findFirst({
         where: { placeId },
         select: { id: true },
       });
-      if (inUse) return [];
-      const photos = await tx.photo.findMany({
-        where: { placeId },
-        select: { id: true },
-      });
-      // Photos cascade; the likes trigger removes likes on the place and its photos.
+      if (inUse) return;
+      // Its photos lose the place (SET NULL); the likes trigger removes the place's flames.
       await tx.place.delete({ where: { id: placeId } });
-      return photos.map((photo) => photo.id);
     });
-    await photoJobs.deleteFiles(photoIds);
   }
 }

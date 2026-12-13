@@ -109,20 +109,21 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 
 ### Shared (api and worker; Project → Settings → Shared Variables)
 
-| Variable                                                                       | Default             | Values                           | What it does                                                                                                   |
-| ------------------------------------------------------------------------------ | ------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                                     | `development`       | `production` on Railway          | Node's mode                                                                                                    |
-| `DEPLOY_ENV`                                                                   | `local`             | `local`, `staging`, `production` | Which environment this is. `production` refuses dev sign-in and hides Swagger                                  |
-| `LOG_LEVEL`                                                                    | `info`              | `fatal` … `trace`, `silent`      | How much is logged                                                                                             |
-| `DATABASE_URL`, `REDIS_URL`                                                    | (required)          | Railway references               | The database and Redis                                                                                         |
-| `JWT_ACCESS_SECRET` 🔑                                                         | (required)          | ≥ 32 characters                  | Signs access tokens. Changing it signs everyone's open sessions out of their current token (the app refreshes) |
-| `JWT_ACCESS_TTL_SECONDS`                                                       | 900                 | ≥ 60                             | Access token life                                                                                              |
-| `JWT_REFRESH_TTL_DAYS`                                                         | 60                  | ≥ 1                              | How long a phone stays signed in without opening the app                                                       |
-| `ENCRYPTION_KEY` 🔑                                                            | (required)          | 32 bytes, base64                 | Encrypts stored Apple tokens. **Never change casually**: stored Apple tokens can't be read after               |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` 🔑, `R2_SECRET_ACCESS_KEY` 🔑, `R2_BUCKET` | unset               | all together or none             | Photo storage. Unset: photo endpoints answer 503, the worker doesn't process or sync images                    |
-| `R2_ENDPOINT`                                                                  | from the account id | URL                              | Only for a local S3 stand-in                                                                                   |
-| `CONSENT_PROOF_RETENTION_YEARS`                                                | 5                   | ≥ 1                              | How long the minimal consent proof is kept after an account is deleted                                         |
-| `SUSPENDED_SIGN_IN_HOLD_DAYS`                                                  | 365                 | 1–3650                           | Days a Google or Apple sign-in of an account deleted while suspended is refused at sign-up (keyed hash only)   |
+| Variable                                                                       | Default             | Values                           | What it does                                                                                                         |
+| ------------------------------------------------------------------------------ | ------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                                     | `development`       | `production` on Railway          | Node's mode                                                                                                          |
+| `DEPLOY_ENV`                                                                   | `local`             | `local`, `staging`, `production` | Which environment this is. `production` refuses dev sign-in and hides Swagger                                        |
+| `LOG_LEVEL`                                                                    | `info`              | `fatal` … `trace`, `silent`      | How much is logged                                                                                                   |
+| `DATABASE_URL`, `REDIS_URL`                                                    | (required)          | Railway references               | The database and Redis                                                                                               |
+| `JWT_ACCESS_SECRET` 🔑                                                         | (required)          | ≥ 32 characters                  | Signs access tokens. Changing it signs everyone's open sessions out of their current token (the app refreshes)       |
+| `JWT_ACCESS_TTL_SECONDS`                                                       | 900                 | ≥ 60                             | Access token life                                                                                                    |
+| `JWT_REFRESH_TTL_DAYS`                                                         | 60                  | ≥ 1                              | How long a phone stays signed in without opening the app                                                             |
+| `ENCRYPTION_KEY` 🔑                                                            | (required)          | 32 bytes, base64                 | Encrypts stored Apple tokens. **Never change casually**: stored Apple tokens can't be read after                     |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` 🔑, `R2_SECRET_ACCESS_KEY` 🔑, `R2_BUCKET` | unset               | all together or none             | Photo storage. Unset: photo endpoints answer 503, the worker doesn't process or sync images                          |
+| `R2_ENDPOINT`                                                                  | from the account id | URL                              | Only for a local S3 stand-in                                                                                         |
+| `CONSENT_PROOF_RETENTION_YEARS`                                                | 5                   | ≥ 1                              | How long the minimal consent proof is kept after an account is deleted                                               |
+| `SUSPENDED_SIGN_IN_HOLD_DAYS`                                                  | 365                 | 1–3650                           | Days a Google or Apple sign-in of an account deleted while suspended is refused at sign-up (keyed hash only)         |
+| `RAILWAY_DEPLOYMENT_ID`                                                        | set by Railway      | never set by hand                | Each deploy's id. The worker uses it to run its once-per-deploy backfills (place areas, thumb crops) once per deploy |
 
 ### api only
 
@@ -168,28 +169,32 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 
 All optional. A value outside its range stops the boot, so check the range first.
 
-| Variable                        | Default | Range     | App | What it changes                                                                       |
-| ------------------------------- | ------- | --------- | --- | ------------------------------------------------------------------------------------- |
-| `APP_PLACES_REFRESH_SECONDS`    | 300     | ≥ 10      | ✓   | How old a map square's places get before the app reloads them                         |
-| `APP_PHOTO_MAX_EDGE_PX`         | 2560    | 1024–4096 | ✓   | Longest photo edge the app uploads (bigger = more R2 storage)                         |
-| `APP_PHOTO_JPEG_QUALITY`        | 85      | 50–100    | ✓   | JPEG quality of uploads                                                               |
-| `APP_PHOTO_PARALLEL_UPLOADS`    | 2       | 1–4       | ✓   | Photos uploaded at once                                                               |
-| `APP_PIN_LARGE_MIN_PROMINENCE`  | 95      | 0–100     | ✓   | Prominence from which a pin is largest                                                |
-| `APP_PIN_MEDIUM_MIN_PROMINENCE` | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                                           |
-| `APP_MAP_MAX_PINS`              | 150     | 20–1000   | ✓   | Most place pins on the map at once                                                    |
-| `APP_MAP_NEW_SPOT_SHARE`        | 33      | 0–100     |     | Per cent of the pins new spots may take below zoom 14 (closer: all show)              |
-| `APP_PHOTO_PIN_MIN_PROMINENCE`  | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                              |
-| `APP_MAP_MAX_PHOTO_PINS`        | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                 |
-| `APP_PIN_DOT_BELOW_ZOOM`        | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                  |
-| `APP_PIN_GROW_ALL_FROM_ZOOM`    | 18      | 0–22      | ✓   | From this zoom on, every place pin is full (dots too), ignoring room                  |
-| `APP_AROUND_MAX_PINS`           | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring                                  |
-| `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches                                  |
-| `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                                               |
-| `APP_TRIP_MAX_DAYS`             | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day              |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker** |
-| `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                                                 |
-| `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                          |
-| `APP_EXPLORE_MIN_PER_KIND`      | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are    |
+| Variable                        | Default | Range     | App | What it changes                                                                                                   |
+| ------------------------------- | ------- | --------- | --- | ----------------------------------------------------------------------------------------------------------------- |
+| `APP_PLACES_REFRESH_SECONDS`    | 300     | ≥ 10      | ✓   | How old a map square's places get before the app reloads them                                                     |
+| `APP_PHOTO_MAX_EDGE_PX`         | 2560    | 1024–4096 | ✓   | Longest photo edge the app uploads (bigger = more R2 storage)                                                     |
+| `APP_PHOTO_JPEG_QUALITY`        | 85      | 50–100    | ✓   | JPEG quality of uploads                                                                                           |
+| `APP_PHOTO_PARALLEL_UPLOADS`    | 2       | 1–4       | ✓   | Photos uploaded at once                                                                                           |
+| `APP_PIN_LARGE_MIN_PROMINENCE`  | 95      | 0–100     | ✓   | Prominence from which a pin is largest                                                                            |
+| `APP_PIN_MEDIUM_MIN_PROMINENCE` | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                                                                       |
+| `APP_MAP_MAX_PINS`              | 150     | 20–1000   | ✓   | Most place pins on the map at once                                                                                |
+| `APP_MAP_NEW_SPOT_SHARE`        | 33      | 0–100     |     | Per cent of the pins new spots may take below zoom 14 (closer: all show)                                          |
+| `APP_PHOTO_PIN_MIN_PROMINENCE`  | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                                                          |
+| `APP_MAP_MAX_PHOTO_PINS`        | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                                             |
+| `APP_PIN_DOT_BELOW_ZOOM`        | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                                              |
+| `APP_PIN_GROW_ALL_FROM_ZOOM`    | 18      | 0–22      | ✓   | From this zoom on, every place pin is full (dots too), ignoring room                                              |
+| `APP_AROUND_MAX_PINS`           | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring                                                              |
+| `APP_ALONG_THE_WAY_MAX_PLACES`  | 40      | 10–200    |     | Most places along a route, spread over ten stretches                                                              |
+| `APP_TRIP_MAX_MEMBERS`          | 50      | ≥ 2       |     | Most people in one trip, owner included                                                                           |
+| `APP_TRIP_MAX_DAYS`             | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day                                          |
+| `APP_PRO_TRIP_MAX_MEMBERS`      | 200     | 2–1000    |     | Pro's hidden safety cap on people in one trip. The owner's Pro decides; Pro never sees it                         |
+| `APP_PRO_TRIP_MAX_DAYS`         | 365     | 1–365     |     | Pro's hidden safety cap on days in one trip. The owner's Pro decides (`GET /me` `tripMaxDays`)                    |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`  | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker**                             |
+| `APP_PLACE_PHOTO_DAILY_LIMIT`   | 20      | ≥ 1       |     | Place photos one person may add a day                                                                             |
+| `APP_PRO_PHOTO_DAILY_LIMIT`     | 200     | 1–10000   |     | Pro's hidden safety cap on place photos a day. Pro never sees a limit                                             |
+| `APP_PRO_PHOTOS_PER_STOP`       | 200     | 30–1000   |     | Pro's hidden safety cap on photos in one stop's trip album when a Pro person adds one (everyone else stops at 30) |
+| `APP_EXPLORE_NEARBY_RADIUS_KM`  | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                                                      |
+| `APP_EXPLORE_MIN_PER_KIND`      | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are                                |
 
 "Showing more photos on pins" (which of these to turn, biggest effect first) is in `docs/deploy/railway-staging.md`.
 
@@ -198,22 +203,27 @@ All optional. A value outside its range stops the boot, so check the range first
 All optional with safe defaults; what each rule does is in section 8a. None is sent to the apps except
 `APP_SPOT_DESCRIPTION_MAX_CHARS` (as `spotDescriptionMaxChars`); the apps never see the numbers behind the limits.
 
-| Variable                            | Default | Range                | What it changes                                                                                                                   |
-| ----------------------------------- | ------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90                 | How long a new spot stays on the map to gather flames. **Also on the worker** (its 15-minute check uses it)                       |
-| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait)   | A new account's first days: one spot on the map until the account is this old, then no wait                                       |
-| `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)     | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown                     |
-| `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168                | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…". **Also on the worker** |
-| `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500               | How far around a new spot we look for spots with a similar name before it goes on the map                                         |
-| `APP_SPOT_NEARBY_CHECK_MAX`         | 15      | 1–50                 | Most spots that check lists, the maker's own first                                                                                |
-| `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000              | Longest spot description. App: `spotDescriptionMaxChars`                                                                          |
-| `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90 (0 = all count) | Reports from accounts younger than this don't count toward hiding (they still reach the admin queue)                              |
-| `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100                | Counted reports that hide a spot or photo                                                                                         |
-| `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20                 | Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker                        |
-| `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20                 | Hidden spots or photos (strikes) that suspend the maker                                                                           |
-| `APP_MAP_STRIKE_EXPIRY_DAYS`        | 365     | 30–3650              | How long a strike counts                                                                                                          |
-| `APP_APPEAL_MAX_CHARS`              | 300     | 50–1000              | Longest appeal message (spots, photos, suspended accounts)                                                                        |
-| `APP_REPORT_NOTE_MAX_CHARS`         | 1000    | 50–1000              | Longest note on a report                                                                                                          |
+| Variable                            | Default | Range              | What it changes                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------- | ------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90               | How long a new spot has on Spotlight to get approved or hot. **Also on the worker** (its 15-minute check uses it)                                                                                                                                                                                                                                                   |
+| `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90 (0 = no wait) | A new account's first days: one spot on the map until the account is this old, then no wait                                                                                                                                                                                                                                                                         |
+| `APP_SPOT_MAP_CAP`                  | 20      | 0–1000 (0 = off)   | Hidden spam limit: most spots one person can put on the map within `APP_SPOT_MAP_COOLDOWN_HOURS`. Never shown                                                                                                                                                                                                                                                       |
+| `APP_PRO_SPOT_MAP_CAP`              | 100     | 0–10000 (0 = off)  | Pro's hidden spam limit on spots in the same window. Pro and trusted people also skip the first-week wait                                                                                                                                                                                                                                                           |
+| `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168              | The rolling window of that cap. Over it, the spot is saved private and the app says "Take a short break…". **Also on the worker**                                                                                                                                                                                                                                   |
+| `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500             | How far around a new spot we look for spots with a similar name before it goes on the map                                                                                                                                                                                                                                                                           |
+| `APP_SPOT_NEARBY_CHECK_MAX`         | 15      | 1–50               | Most spots that check lists, the maker's own first                                                                                                                                                                                                                                                                                                                  |
+| `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000            | Longest spot description. App: `spotDescriptionMaxChars`                                                                                                                                                                                                                                                                                                            |
+| `APP_SPOT_VOTE_YES_SCORE`           | 5       | 1–1000             | "Is this spot real?": the weighed Yes score that approves a spot. Approval sticks until a rename or a new kind                                                                                                                                                                                                                                                      |
+| `APP_SPOT_VOTE_NO_SCORE`            | 5       | 1–1000             | The weighed No score that takes a spot not yet approved out of Spotlight for good                                                                                                                                                                                                                                                                                   |
+| `APP_VOTE_WEIGHT_PRO`               | 2       | 1–10               | What a Pro member's vote counts (everyone else counts 1)                                                                                                                                                                                                                                                                                                            |
+| `APP_VOTE_WEIGHT_TRUSTED`           | 3       | 1–10               | What a vote from someone with the trust star counts. Trusted and Pro: the higher of the two, never added                                                                                                                                                                                                                                                            |
+| `APP_MIN_ACCOUNT_DAYS`              | 7       | 0–90 (0 = off)     | The one minimum account age: younger accounts' reports don't count toward hiding (they still reach the admin queue), they aren't asked "Is this spot real?", and their flames don't count (popularity, the hot bar) until they are old enough; the nightly recount adds them then. Replaces `APP_REPORT_MIN_ACCOUNT_DAYS` (delete that one). **Also on the worker** |
+| `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100              | Counted reports that hide a spot or photo                                                                                                                                                                                                                                                                                                                           |
+| `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20               | Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker                                                                                                                                                                                                                                                          |
+| `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20               | Hidden spots or photos (strikes) that suspend the maker                                                                                                                                                                                                                                                                                                             |
+| `APP_MAP_STRIKE_EXPIRY_DAYS`        | 365     | 30–3650            | How long a strike counts                                                                                                                                                                                                                                                                                                                                            |
+| `APP_APPEAL_MAX_CHARS`              | 300     | 50–1000            | Longest appeal message (spots, photos, suspended accounts)                                                                                                                                                                                                                                                                                                          |
+| `APP_REPORT_NOTE_MAX_CHARS`         | 1000    | 50–1000            | Longest note on a report                                                                                                                                                                                                                                                                                                                                            |
 
 ### worker only
 
@@ -228,6 +238,12 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `APP_SPOT_TRIAL_DAYS`                  | 14                                           | 1–90                                  | The same value as on the api: the 15-minute check ends a new spot's days with it                                                                           |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`         | 5                                            | 1–100000                              | The same value as on the api: the 15-minute check and the flame pushes use the bar                                                                         |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`          | 24                                           | 1–168                                 | The same value as on the api: the 15-minute check clears old shares from the hidden cap's window                                                           |
+| `APP_TRUST_MIN_ACCOUNT_DAYS`           | 30                                           | 0–365                                 | The trust star: how old an account must be before it can earn the star, Pro or not (section 8a)                                                            |
+| `APP_TRUST_MIN_APPROVED_SPOTS`         | 1                                            | 0–100                                 | One way others confirm their work: this many of their spots approved by votes (or the photo likes below)                                                   |
+| `APP_TRUST_MIN_PHOTO_LIKES`            | 10                                           | 0–10000                               | The other way: this many likes in total on their shown photos                                                                                              |
+| `APP_MIN_ACCOUNT_DAYS`                 | 7                                            | 0–90                                  | The same value as on the api: the nightly recount counts flames once accounts are this old                                                                 |
+| `APP_MAP_STRIKE_EXPIRY_DAYS`           | 365                                          | 30–3650                               | The same value as on the api: a strike younger than this pauses the star; it is back when the strike gets older                                            |
+| `DEV_ACCOUNTS_PRO`                     | `false`                                      | `true` / `false`                      | The same value as on the api (the worker's Pro checks)                                                                                                     |
 | `OSM_IMPORT_ENABLED`                   | `false`                                      | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                          |
 | `OSM_IMPORT_CRON`                      | `0 3 2 * *`                                  | cron, UTC                             | When the monthly import runs                                                                                                                               |
 | `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary`              | Geofabrik paths                       | Which regions are imported                                                                                                                                 |
@@ -316,6 +332,7 @@ written again on every worker start; the transit builder's is a Railway cron.
 | OSM import                       | `OSM_IMPORT_CRON` (default 03:00 on the 2nd, monthly); first load of a new region on start | worker, `OSM_IMPORT_ENABLED`        | Loads each region's places from Geofabrik into `places`; failed runs retry after 10, 20, 40 min       |
 | Wikimedia images and brand logos | daily 04:30, recheck Sundays 05:00, and on every worker start                              | worker, `PLACE_IMAGES_SYNC_ENABLED` | Copies place images and brand logos into R2 at one request a second                                   |
 | Counters rebuild                 | daily 03:40                                                                                | worker                              | Recounts likes, flames, comments, so a missed update can't drift for long                             |
+| Trust star                       | daily 09:00, and for one person after a spot approval, a photo like or a strike            | worker                              | Earns, pauses or brings back stars, with a push each (section 8a)                                     |
 | Account sweep                    | hourly at :17                                                                              | worker                              | Keeps stuck deletions moving, deletes expired data exports (7 days) and gives up on exports stuck 6 h |
 | Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day   |
 | Photo cleanup                    | hourly at :17 (only with R2 set)                                                           | worker                              | Removes uploads never finished and failed photos, rows first, then files                              |
@@ -443,39 +460,53 @@ downloads are fine.
 
 A spot someone makes (not from OpenStreetMap) is private in their trip until they switch **Public** on. Then:
 
-1. **The check.** Before it goes on the map we look within `APP_SPOT_NEARBY_CHECK_METERS` for spots with a similar
-   name. If there are some, the app shows them ("Please check if your spot already exists"); the maker uses one or
-   says theirs is new.
-2. **The limits.** A person's first spot goes on the map at once. A new account shares only that one spot until it
-   is `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` old, counted from signing up (the app greys the switch with a short note);
-   an older account never waits. After that the only limit is the hidden cap
-   (`APP_SPOT_MAP_CAP` in `APP_SPOT_MAP_COOLDOWN_HOURS`); over it the spot stays private in the trip.
-3. **New on the map.** For its first `APP_SPOT_TRIAL_DAYS` everyone sees it, whatever its flames, with a small flame
-   badge, and can give it flames. Losing flames never takes it off in those days. The maker's own flame never counts.
-   The days run from its first share and never restart: switching Public off and on keeps what is left. A new value
-   applies to spots shared after it.
-4. **The bar.** When it reaches the bar (`APP_PLACE_RANK_MIN_HOT_COUNT`, or the bar it was made with if that was
-   lower) it becomes a **hot spot**. Within its days a hot spot below the bar is new again.
-5. **After its days it stays public** (2026-12-04). At the bar it is a hot spot; below it, it is public: still on the
-   map, ranked by flames among all places into the pin cap. Below zoom 14 new spots take at most `APP_MAP_NEW_SPOT_SHARE`
-   per cent of the pins; zooming in shows more. Nothing leaves the map by itself. It stays in every trip that has
-   it, and with no trip left it stays too: only Delete spot removes a spot. There is no Retry. The maker can take it off
-   (back to private) any time, and Public on after its days makes it public again: hot at the bar, else public.
-6. **Reports.** Reports count only from accounts older than `APP_REPORT_MIN_ACCOUNT_DAYS`. At
+1. **Making one.** Spots are made only on Spotlight, public at once. A spot long-pressed in a trip is a trip spot
+   (private); its maker can **Put on Spotlight** later (new again, with fresh days). There is no way back to private.
+2. **The check.** Before it goes on Spotlight we look within `APP_SPOT_NEARBY_CHECK_METERS` for spots with a similar
+   name. If there are some, the app shows them; the maker uses one or says theirs is new.
+3. **The limits.** A person's first spot goes on at once. A new account shares only that one spot until it
+   is `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` old, counted from signing up; an older account never waits. After that the
+   only limit is the hidden cap (`APP_SPOT_MAP_CAP` in `APP_SPOT_MAP_COOLDOWN_HOURS`); over it nothing is made (a trip
+   spot stays private in its trip).
+4. **New on Spotlight.** For its first `APP_SPOT_TRIAL_DAYS` everyone on Spotlight sees it with a small flame badge and
+   can give it flames. People with accounts older than `APP_MIN_ACCOUNT_DAYS` are asked "Is this spot real?"
+   once; votes are weighed (`APP_VOTE_WEIGHT_TRUSTED`, `APP_VOTE_WEIGHT_PRO`, the higher one for someone who is both, else 1). At `APP_SPOT_VOTE_YES_SCORE` it
+   is **approved** for good (until a rename or a new kind); before that `APP_SPOT_VOTE_NO_SCORE` takes it **out**.
+5. **Hot, approved, or out** (2026-12-13: "hot stays, approved stays, the rest fades"). At the bar
+   (`APP_PLACE_RANK_MIN_HOT_COUNT`, or the bar it was made with if lower) it is a **hot spot**, also on trip maps, and
+   anyone can add photos to it from then on. When its days end it stays hot at the bar, approved if approved, else it
+   goes out of Spotlight (the maker gets "<name> left Spotlight"). Out never comes back; only its maker still sees it in
+   their Spots. Votes send no notices. It stays in every trip that has it.
+   **Delete or leave:** the maker deletes a spot only while nobody else added to it (a comment, a vote, a photo, or
+   flames once it was hot). After that they can only **leave** it: their name, photos and comments go and it becomes a
+   community spot nobody edits; one that isn't hot ranks after every other pin. Account deletion does the same.
+6. **The trust star** (2026-12-13). Stars are earned, never bought: someone earns a small star on their avatar when
+   their account is older than `APP_TRUST_MIN_ACCOUNT_DAYS` (Pro or not), they have no strike that still counts, and
+   others confirmed their work: `APP_TRUST_MIN_APPROVED_SPOTS` of their spots approved, or `APP_TRUST_MIN_PHOTO_LIKES`
+   likes on their photos. Once earned it is kept: fewer likes or a deleted spot never take it away. Only a strike
+   (paused until it is older than `APP_MAP_STRIKE_EXPIRY_DAYS`) or a suspension (paused until let back in) hides it.
+   The worker checks everyone daily (09:00 UTC, a morning push in Europe) and one person right after a spot approval,
+   a photo like or a strike. Each change pushes and goes to the notification center ("You earned the trusted star ⭐",
+   "Your trusted star is paused", "Your trusted star is back ⭐"); a suspended account hears nothing. With the star: their vote counts `APP_VOTE_WEIGHT_TRUSTED`, they skip the first-week
+   wait for spots, and they can add photos to brand places. **Pro** has no visible limits: no first-week wait, and only
+   hidden safety caps (`APP_PRO_…`) on spots, place photos, photos per stop, trip members and trip days.
+   Flames from accounts younger than `APP_MIN_ACCOUNT_DAYS` are kept but don't count until the account is old enough.
+7. **Reports.** Reports count only from accounts older than `APP_MIN_ACCOUNT_DAYS`. At
    `APP_MAP_REPORTS_TO_HIDE` counted reports (or `APP_MAP_SEVERE_REPORTS_TO_HIDE` severe ones) a spot or photo is
    hidden and its maker gets a strike. `APP_MAP_STRIKES_TO_SUSPEND` strikes within `APP_MAP_STRIKE_EXPIRY_DAYS`, or a
    severe hide, suspend the account (signed out everywhere). Every report also reaches the admin queue.
-7. **Appeals.** The maker can appeal a hidden spot or photo once, and a suspended person can appeal from the sign-in
+8. **Appeals.** The maker can appeal a hidden spot or photo once, and a suspended person can appeal from the sign-in
    screen (up to `APP_APPEAL_MAX_CHARS`). An admin restores or upholds it on `/v1/admin/appeals`; the answer arrives as a
    row in the notification center (a suspended person gets an email).
 
-**Pushes** to the maker: "Your spot is getting hot", "Your spot is a hot spot on the map", and "<name> is no longer new
-on the map" (when its days end below the bar; it stays public). Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
+**Pushes** to the maker: "Your spot is getting hot", "Your spot is a hot spot on the map", and "<name> left Spotlight"
+(when its days end without approval or the bar). Spot comments push like stop comments, to the maker and the people who
+commented. Each at most once per spot and kind in `APP_SPOT_PUSH_COOLDOWN_DAYS` (worker). The
 rest (on the map, noticed, hidden, appeal answer) are center only.
 
 **The worker's check** (`spots` queue, cron `*/15 * * * *`, starts with the worker, nothing to switch on) runs every
-15 minutes: it ends new spots' days, moves spots after a change of `APP_PLACE_RANK_MIN_HOT_COUNT`; it never deletes a
-spot (2026-12-04). It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same value as on the api.
+15 minutes: it ends new spots' days (hot, approved or out), moves spots after a change of `APP_PLACE_RANK_MIN_HOT_COUNT`; it
+never deletes a spot (2026-12-04). It needs `APP_SPOT_TRIAL_DAYS` on the worker with the same value as on the api.
 
 **Appeal endpoints** (for an admin tool or curl until the admin page exists): `GET /v1/admin/appeals?status=open`
 (oldest first) and `PATCH /v1/admin/appeals/{id}` with `{ "decision": "restore" | "uphold", "note": "…" }`. Restore

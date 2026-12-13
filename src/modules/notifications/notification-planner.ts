@@ -25,6 +25,7 @@ import {
   type SpotNoticeType,
   type SpotPayload,
   type TripChangesPayload,
+  type TrustStarPayload,
 } from './notification-types';
 import { effectiveBar, isAlmostHot } from '../places/spot-rules';
 import {
@@ -66,6 +67,8 @@ export class NotificationPlanner {
     switch (input.kind) {
       case 'comment_created':
         return this.commentCreated(input);
+      case 'spot_comment_created':
+        return this.spotCommentCreated(input);
       case 'comment_deleted':
         return this.commentDeleted(input.commentId);
       case 'added_to_trip':
@@ -89,6 +92,8 @@ export class NotificationPlanner {
         return this.spotChanged(input);
       case 'appeal_decided':
         return this.appealDecided(input.appealId);
+      case 'trust_star':
+        return this.trustStar(input);
       case 'trip_made_public':
         return this.tripMadePublic(input);
     }
@@ -165,6 +170,84 @@ export class NotificationPlanner {
         parentId
           ? `replies:${parentId}:${recipientId}`
           : `comments:${input.markerId}:${recipientId}`,
+        {
+          push: push ? 'always' : 'never',
+          merge: (old) => ({
+            ...payload,
+            commentIds: [
+              ...((old as Partial<CommentPayload>).commentIds ??
+                [(old as Partial<CommentPayload>).commentId].filter(
+                  (id): id is string => !!id,
+                )),
+              input.commentId,
+            ],
+          }),
+        },
+      );
+    }
+  }
+
+  /**
+   * A comment on a spot on Spotlight (Two worlds, 2026-12-13): its maker (while they own it) and everyone who commented
+   * on it get a row, comments gathered per spot, replies per thread. The push goes to them all for a main comment, to
+   * the thread for a reply; a mentioned friend gets their own row and push. No red dot: there is no trip.
+   */
+  private async spotCommentCreated(
+    input: Extract<PlanInput, { kind: 'spot_comment_created' }>,
+  ): Promise<void> {
+    const parentId = input.parentId ?? null;
+    const mentionIds = input.mentionIds ?? [];
+    const [place, commenters, thread] = await Promise.all([
+      this.prisma.place.findUnique({
+        where: { id: input.placeId },
+        select: { name: true, createdById: true },
+      }),
+      this.prisma.comment.findMany({
+        where: { placeId: input.placeId },
+        distinct: ['authorId'],
+        select: { authorId: true },
+      }),
+      parentId
+        ? this.prisma.comment.findMany({
+            where: { OR: [{ id: parentId }, { parentId }] },
+            distinct: ['authorId'],
+            select: { authorId: true },
+          })
+        : [],
+    ]);
+    if (!place) return;
+    const payload: CommentPayload = {
+      commentId: input.commentId,
+      markerName: place.name,
+      excerpt: excerpt(input.body),
+    };
+    const pushTo =
+      mentionIds.length > 0
+        ? new Set(mentionIds)
+        : parentId
+          ? new Set(thread.map((comment) => comment.authorId))
+          : null;
+    for (const recipientId of await this.eligible(input.actorId, undefined, [
+      place.createdById,
+      ...commenters.map((comment) => comment.authorId),
+      ...mentionIds,
+    ])) {
+      const push = pushTo === null || pushTo.has(recipientId);
+      const data = {
+        recipientId,
+        actorId: input.actorId,
+        placeId: input.placeId,
+        payload: payload as unknown as Prisma.InputJsonObject,
+      };
+      if (mentionIds.includes(recipientId)) {
+        await this.immediate({ ...data, type: 'comment_mention' }, push);
+        continue;
+      }
+      await this.grouped(
+        { ...data, type: parentId ? 'comment_reply' : 'comment_on_marker' },
+        parentId
+          ? `replies:${parentId}:${recipientId}`
+          : `place-comments:${input.placeId}:${recipientId}`,
         {
           push: push ? 'always' : 'never',
           merge: (old) => ({
@@ -361,6 +444,7 @@ export class NotificationPlanner {
         actorId: input.actorId,
         tripId: input.tripId,
         markerId: item.markerId,
+        placeId: item.placeId,
         payload: payload as unknown as Prisma.InputJsonObject,
       },
       `${likesKey(input.targetType, input.targetId)}:${recipientId}`,
@@ -531,15 +615,14 @@ export class NotificationPlanner {
   }
 
   /**
-   * A custom spot's move on the map, to its maker: on the map, hot, its 14
-   * promoted days over (it stays public, ranked by flames), hidden after
-   * reports. Going private, a hot spot settling back to public, a restore (the
-   * appeal's answer says it) and a deleted spot tell nobody.
+   * A custom spot's move, to its maker: on Spotlight, hot, faded out of Spotlight at the end of its days, hidden after
+   * reports. Votes (approval or out) tell nobody (Two worlds, 2026-12-13), nor a hot spot settling back, a restore (the
+   * appeal's answer says it) or a deleted spot.
    */
   private async spotChanged(
     input: Extract<PlanInput, { kind: 'spot_changed' }>,
   ): Promise<void> {
-    const type = spotNoticeFor(input.from, input.to);
+    const type = spotNoticeFor(input.from, input.to, input.outReason);
     if (!type) return;
     return this.spotNotice(input.makerId, input.placeId, type, {
       ...(type === 'spot_hidden' && { reason: input.reason }),
@@ -649,6 +732,22 @@ export class NotificationPlanner {
       },
       false,
     );
+  }
+
+  /**
+   * "You earned the trusted star", "Your trusted star is paused", "Your trusted star is back" (Shahin, 2026-12-13): a
+   * push and a center row, me as the actor so the row shows my avatar with its star; a tap opens my profile.
+   */
+  private async trustStar(
+    input: Extract<PlanInput, { kind: 'trust_star' }>,
+  ): Promise<void> {
+    const payload: TrustStarPayload = { change: input.change };
+    await this.immediate({
+      recipientId: input.userId,
+      type: 'trust_star',
+      actorId: input.userId,
+      payload: payload as unknown as Prisma.InputJsonObject,
+    });
   }
 
   /**
@@ -779,6 +878,7 @@ export class NotificationPlanner {
   ): Promise<{
     ownerId: string;
     markerId?: string;
+    placeId?: string;
     markerName?: string;
     excerpt?: string;
   } | null> {
@@ -814,13 +914,16 @@ export class NotificationPlanner {
             authorId: true,
             body: true,
             marker: { select: { id: true, name: true } },
+            place: { select: { id: true, name: true } },
           },
         });
         if (!comment?.authorId) return null;
+        // A spot comment is named after its spot and opens its comments (Two worlds, 2026-12-13).
         return {
           ownerId: comment.authorId,
-          markerId: comment.marker.id,
-          markerName: comment.marker.name,
+          markerId: comment.marker?.id,
+          placeId: comment.place?.id,
+          markerName: comment.marker?.name ?? comment.place?.name ?? '',
           excerpt: excerpt(comment.body),
         };
       }
@@ -880,6 +983,7 @@ export class NotificationPlanner {
       actorId?: string;
       tripId?: string;
       markerId?: string;
+      placeId?: string;
       payload: Prisma.InputJsonObject;
     },
     groupKey: string,
@@ -935,6 +1039,7 @@ export class NotificationPlanner {
       actorId: data.actorId ?? null,
       tripId: data.tripId ?? null,
       markerId: data.markerId ?? null,
+      placeId: data.placeId ?? null,
       payload,
       count,
       createdAt: new Date(),
@@ -996,17 +1101,20 @@ function likesKey(targetType: string, targetId: string): string {
 }
 
 /**
- * The maker's notice for a move of their spot, or none: hidden after reports;
- * nothing for a restore (the appeal's answer says it); hot; a new spot's
- * days over, still public (2026-12-04; a hot spot losing flames stays on the
- * map and tells nobody); on the map from private. Nothing for being turned private,
- * deleted, or a hot spot new again in its first days.
+ * The maker's notice for a move of their spot, or none (Two worlds, 2026-12-13): hidden after reports; nothing for a
+ * restore (the appeal's answer says it); hot; faded out of Spotlight at the end of its days (`spot_days_over`); on
+ * Spotlight from a trip spot. Votes tell nobody, approval or out, nor a hot spot settling back, a deleted spot or a hot
+ * spot new again in its first days.
  */
-export function spotNoticeFor(from: string, to: string): SpotNoticeType | null {
+export function spotNoticeFor(
+  from: string,
+  to: string,
+  outReason?: string,
+): SpotNoticeType | null {
   if (to === 'hidden') return 'spot_hidden';
   if (from === 'hidden') return null;
   if (to === 'hot') return 'spot_hot';
-  if (to === 'public') return from === 'spark' ? 'spot_days_over' : null;
+  if (to === 'out') return outReason === 'faded' ? 'spot_days_over' : null;
   if (to === 'spark' && from === 'private') return 'spot_on_map';
   return null;
 }

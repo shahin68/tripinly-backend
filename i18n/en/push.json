@@ -132,8 +132,8 @@
     "body": "You can't see the trip any more."
   },
   "spot_on_map": {
-    "title": "Your spot is on the map",
-    "body": "{place} is on the map. Flames help it show first."
+    "title": "Your spot is on Spotlight",
+    "body": "{place} is on Spotlight. People can say if it's real and give it flames."
   },
   "spot_noticed": {
     "title": "Your spot is getting noticed",
@@ -144,12 +144,12 @@
     "body": "{place} is one flame away from being a hot spot."
   },
   "spot_hot": {
-    "title": "Your spot is a hot spot on the map",
-    "body": "{place} is a hot spot now. Nice find! Its name and kind can no longer be edited."
+    "title": "Your spot is a hot spot",
+    "body": "{place} is a hot spot now. It shows on trip maps too. Nice find!"
   },
   "spot_days_over": {
-    "title": "{place}’s promoted days are over",
-    "body": "It stays public on the map. More flames help it show first."
+    "title": "{place} left Spotlight",
+    "body": "It wasn't approved in time. It stays in your trips."
   },
   "spot_hidden": {
     "title": "Your spot was hidden after reports",
@@ -168,5 +168,13 @@
   "trip_made_public": {
     "title": "{trip} is public now",
     "body": "{actor} made it public. Anyone on Tripinly can see it and its plans now."
+  },
+  "trust_star": {
+    "title_earned": "You earned the trusted star ⭐",
+    "body_earned": "Congrats! 🎉 People trust your spots and photos. Everyone sees the star next to your name.",
+    "title_paused": "Your trusted star is paused",
+    "body_paused": "It comes back with time if nothing else of yours is hidden.",
+    "title_back": "Your trusted star is back ⭐",
+    "body_back": "Welcome back! 🎉 Everyone sees it next to your name again."
   }
 }

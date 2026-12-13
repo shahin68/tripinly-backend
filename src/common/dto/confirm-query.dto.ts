@@ -7,7 +7,7 @@ export class ConfirmQueryDto {
   @ApiPropertyOptional({
     default: false,
     description:
-      "true deletes other people's photos, comments and likes too; without it that answers 409 STOP_HAS_OTHERS_CONTENT",
+      "true goes ahead with other people's photos, comments and comment likes on it (comments and their likes are deleted, photos stay with their uploaders); without it that answers 409 STOP_HAS_OTHERS_CONTENT",
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>

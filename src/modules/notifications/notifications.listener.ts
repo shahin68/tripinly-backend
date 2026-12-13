@@ -78,6 +78,28 @@ export class NotificationsListener {
     });
   }
 
+  @OnEvent(DomainEvents.SPOT_COMMENT_CREATED)
+  onSpotCommentCreated(
+    event: DomainEvent<{
+      commentId: string;
+      placeId: string;
+      body: string;
+      parentId: string | null;
+      mentionIds: string[];
+    }>,
+  ): Promise<void> {
+    const { data } = event;
+    return this.enqueue({
+      kind: 'spot_comment_created',
+      actorId: event.actorId,
+      placeId: data.placeId,
+      commentId: data.commentId,
+      body: data.body,
+      parentId: data.parentId,
+      mentionIds: data.mentionIds,
+    });
+  }
+
   @OnEvent(DomainEvents.COMMENT_DELETED)
   onCommentDeleted(event: DomainEvent<{ commentId: string }>): Promise<void> {
     return this.enqueue({

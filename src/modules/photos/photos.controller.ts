@@ -7,7 +7,7 @@ import {
   HttpStatus,
   Param,
   Post,
-  Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
@@ -26,10 +26,13 @@ import {
 } from '../../common/auth/auth.decorators';
 import { IdParamDto } from '../../common/dto/id-param.dto';
 import { UPLOAD_RATE_LIMIT } from '../../common/throttling/throttling.module';
-import { MarkerDto } from '../markers/markers.dto';
+import { PageQueryDto } from '../../common/pagination/pagination';
+import { UsernameParamDto } from '../users/users.dto';
 import {
-  CoverDto,
   PhotoDto,
+  ProfilePhotoPageDto,
+  RemoveTripPhotoParamDto,
+  StopPhotosDto,
   UploadUrlRequestDto,
   UploadUrlResponseDto,
 } from './photos.dto';
@@ -106,9 +109,9 @@ export class PhotosController {
 
   @Get('places/:id/photos')
   @ApiOperation({
-    summary: "A place's photos",
+    summary: "A place's public album",
     description:
-      "Ready place photos, plus photos on stops here in public trips, no likes needed (the same photos, not copies; markerId set), most liked first, then newest; at most 100. Your own place photos still processing or failed are included. A place photo by someone you blocked (or who blocked you) shows without its uploader; their trip photos don't show.",
+      'Ready photos added to the place (never trip photos), most liked, then first uploaded; then its Commons images; at most 100. Empty for a trip spot (not on the map) and a hidden spot. Your own place photos still processing or failed are included. A photo by someone you blocked (or who blocked you) shows without its uploader.',
   })
   @ApiOkResponse({ type: [PhotoDto] })
   placeGallery(
@@ -137,28 +140,60 @@ export class PhotosController {
   @Get('markers/:id/photos')
   @ApiOperation({
     summary:
-      "A stop's photo grid: members' uploads still processing or failed first, then its photos, the place's popular photos and its Commons images ranked by likes (on a tie the stop's own first, then newest)",
+      "A stop's Photos sheet: its trip album and its place's public album",
+    description:
+      "Two lists that never mix (Two worlds, 2026-12-13). `trip`: members' uploads still processing or failed first, then the trip owner's photos, then members', each most liked, then first uploaded. `public`: the place's public album, read only here (see GET /places/{id}/photos), empty for a trip spot.",
   })
-  @ApiOkResponse({ type: [PhotoDto] })
+  @ApiOkResponse({ type: StopPhotosDto })
   gallery(
     @CurrentUser() user: AuthUser,
     @Param() { id }: IdParamDto,
-  ): Promise<PhotoDto[]> {
+  ): Promise<StopPhotosDto> {
     return this.photos.gallery(user.id, id);
   }
 
-  @Put('markers/:id/cover')
+  @Delete('markers/:id/photos/:photoId')
+  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary:
-      "Pick the stop's cover (its map pin thumbnail): any ready photo or Commons image in its photo grid",
+    summary: "The trip owner takes someone's photo off the trip",
+    description:
+      "Only the trip owner, only someone else's photo (their own they delete). The photo isn't deleted: it waits in its uploader's profile Photos, shown nowhere. No notice. The stop takes its next best photo as its cover.",
   })
-  @ApiOkResponse({ type: MarkerDto })
-  cover(
+  @ApiNoContentResponse()
+  removeFromTrip(
     @CurrentUser() user: AuthUser,
-    @Param() { id }: IdParamDto,
-    @Body() body: CoverDto,
-  ): Promise<MarkerDto> {
-    return this.photos.setCover(user.id, id, body.photoId);
+    @Param() { id, photoId }: RemoveTripPhotoParamDto,
+  ): Promise<void> {
+    return this.photos.removeFromTrip(user.id, id, photoId);
+  }
+
+  @Get('me/photos')
+  @ApiOperation({
+    summary: 'My photos (Profile, Photos)',
+    description:
+      'Every photo I added (not my profile photo), newest first: in trip albums, in public albums, and those shown nowhere (shownIn null) because their stop, day, trip or place went, I left the trip, the owner removed it, or its spot is off the map.',
+  })
+  @ApiOkResponse({ type: ProfilePhotoPageDto })
+  myPhotos(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PageQueryDto,
+  ): Promise<ProfilePhotoPageDto> {
+    return this.photos.myPhotos(user.id, query.cursor, query.limit);
+  }
+
+  @Get('users/:username/photos')
+  @ApiOperation({
+    summary: "Someone's public photos (their profile's Photos)",
+    description:
+      'Their photos in public albums of places on the map, newest first. Never trip photos. Unknown or suspended users, and users with a block either way: 404.',
+  })
+  @ApiOkResponse({ type: ProfilePhotoPageDto })
+  userPhotos(
+    @CurrentUser() user: AuthUser,
+    @Param() { username }: UsernameParamDto,
+    @Query() query: PageQueryDto,
+  ): Promise<ProfilePhotoPageDto> {
+    return this.photos.userPhotos(user.id, username, query.cursor, query.limit);
   }
 
   @Delete('photos/:id')
@@ -166,7 +201,7 @@ export class PhotosController {
   @ApiOperation({
     summary: 'Delete a photo',
     description:
-      'Trip photos: the uploader, the trip owner or an editor; a deleted cover passes to the next photo. Place photos: only the uploader.',
+      "Only its uploader (Two worlds, 2026-12-13). A stop whose cover it was takes its next best photo. A trip owner takes someone else's photo off the trip with DELETE /markers/{id}/photos/{photoId} instead.",
   })
   @ApiNoContentResponse()
   delete(

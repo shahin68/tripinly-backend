@@ -88,9 +88,13 @@ describe('Photos (integration)', () => {
     ).body.id as string;
   });
 
+  /** The stop's trip album. */
   const gallery = async (session: Session, id = markerId) =>
-    (await as(session).get(`/v1/markers/${id}/photos`).expect(200))
-      .body as PhotoBody[];
+    (
+      (await as(session).get(`/v1/markers/${id}/photos`).expect(200)).body as {
+        trip: PhotoBody[];
+      }
+    ).trip;
 
   const queuedJobs = async (name: string) =>
     (await queue.getJobs(['waiting', 'delayed', 'prioritized'])).filter(
@@ -232,6 +236,7 @@ describe('Photos (integration)', () => {
       const uploaderId = owner.userId;
       await prisma.photo.createMany({
         data: Array.from({ length: 30 }, (_, position) => ({
+          kind: 'trip' as const,
           markerId,
           tripId: trip.id,
           uploaderId,
@@ -335,28 +340,35 @@ describe('Photos (integration)', () => {
   });
 
   describe('gallery order, cover and deletion', () => {
-    it("ranks the grid by likes, the stop's own first on a tie, uploads in progress on top", async () => {
+    it("orders the trip album: uploads in progress, the owner's photos, then others', each most liked first", async () => {
       const first = await readyPhoto(app, owner, markerId);
-      const second = await readyPhoto(app, editor, markerId);
+      const second = await readyPhoto(app, owner, markerId);
+      const members = await readyPhoto(app, editor, markerId);
       const pending = await upload(app, owner, markerId, await jpegWithGps());
       await as(owner)
         .post(`/v1/photos/${pending.photo.id}/complete`)
         .expect(202);
 
-      // Newest first while nobody liked them.
+      // First uploaded first while nobody liked them.
       expect((await gallery(owner)).map((p) => p.id)).toEqual([
         pending.photo.id,
-        second,
         first,
+        second,
+        members,
       ]);
-      await as(editor).put(`/v1/likes/photo/${first}`).expect(200);
+      await as(editor).put(`/v1/likes/photo/${second}`).expect(200);
+      await as(owner).put(`/v1/likes/photo/${members}`).expect(200);
+      await as(stranger).put(`/v1/likes/photo/${members}`).expect(404);
       const ranked = await gallery(owner);
+      // A member's liked photo still comes after the owner's.
       expect(ranked.map((p) => p.id)).toEqual([
         pending.photo.id,
-        first,
         second,
+        first,
+        members,
       ]);
       expect(ranked[1]).toMatchObject({ likeCount: 1, likedByMe: false });
+      expect(ranked[3]).toMatchObject({ likeCount: 1, likedByMe: true });
       // The manual order is gone.
       await as(owner)
         .put(`/v1/markers/${markerId}/photo-order`)
@@ -411,73 +423,42 @@ describe('Photos (integration)', () => {
       expect((await cardOf()).coverPhotoId).toBe(photo);
     });
 
-    it('picks any ready photo of the grid as the cover, and nothing else', async () => {
-      await readyPhoto(app, owner, markerId);
-      const second = await readyPhoto(app, editor, markerId);
-
-      const cover = await as(editor)
-        .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId: second })
-        .expect(200);
-      expect(cover.body.coverPhotoId).toBe(second);
-      expect(cover.body.coverThumbUrl).toEqual(
-        expect.stringContaining(`photos/${second}/thumb.webp`),
-      );
+    it("keeps the album's best photo as the stop's cover, nobody picks it", async () => {
+      const coverOf = async () =>
+        (await as(owner).get(`/v1/markers/${markerId}`).expect(200)).body
+          .coverPhotoId as string | null;
+      const members = await readyPhoto(app, editor, markerId);
+      // The only photo is the cover.
+      expect(await coverOf()).toBe(members);
+      const owners = await readyPhoto(app, owner, markerId);
+      // The owner's photo comes first.
+      expect(await coverOf()).toBe(owners);
+      const liked = await readyPhoto(app, owner, markerId);
+      await as(editor).put(`/v1/likes/photo/${liked}`).expect(200);
+      expect(await coverOf()).toBe(liked);
       const detail = await as(owner).get(`/v1/trips/${trip.id}`).expect(200);
-      expect(detail.body.days[0].markers[0].coverPhotoId).toBe(second);
-      expect(detail.body.coverPhotoId).toBe(second);
-      const list = await as(owner).get('/v1/me/trips').expect(200);
-      expect(list.body.items[0].coverPhotoId).toBe(second);
+      expect(detail.body.days[0].markers[0].coverPhotoId).toBe(liked);
+      expect(detail.body.coverPhotoId).toBe(liked);
+      await as(editor).delete(`/v1/likes/photo/${liked}`).expect(200);
+      expect(await coverOf()).toBe(owners);
 
-      const pending = await upload(app, owner, markerId, await jpegWithGps());
-      const notReady = await as(owner)
-        .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId: pending.photo.id })
-        .expect(400);
-      expect(notReady.body.error.details.fields).toEqual({
-        photoId: ['notFound'],
-      });
-      await as(owner)
-        .post(`/v1/photos/${pending.photo.id}/complete`)
-        .expect(202);
-      const processing = await as(owner)
-        .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId: pending.photo.id })
-        .expect(400);
-      expect(processing.body.error.details.fields).toEqual({
-        photoId: ['notReady'],
-      });
-      const elsewhere = await as(owner)
-        .post(`/v1/days/${trip.days[0].id}/markers`)
-        .send({ name: 'Prater', location: { lat: 48.2166, lng: 16.3958 } })
-        .expect(201);
-      const notInGrid = await readyPhoto(app, owner, elsewhere.body.id);
+      // Picking a cover is gone.
       await as(owner)
         .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId: notInGrid })
-        .expect(400);
-      await as(stranger)
-        .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId: second })
+        .send({ photoId: members })
         .expect(404);
     });
 
-    it("goes back to the place's image when the cover is deleted, and deletes the files", async () => {
+    it('only the uploader deletes; the cover moves on and the files go', async () => {
       const first = await readyPhoto(app, owner, markerId);
       const second = await readyPhoto(app, owner, markerId);
-      await as(owner)
-        .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId: first })
-        .expect(200);
 
-      await as(editor).delete(`/v1/photos/${first}`).expect(204);
+      // Not even an editor deletes someone else's photo.
+      await as(editor).delete(`/v1/photos/${first}`).expect(403);
+      await as(owner).delete(`/v1/photos/${first}`).expect(204);
       const marker = await as(owner).get(`/v1/markers/${markerId}`).expect(200);
       expect(marker.body).toEqual(
-        expect.objectContaining({
-          coverPhotoId: null,
-          coverThumbUrl: null,
-          photoCount: 1,
-        }),
+        expect.objectContaining({ coverPhotoId: second, photoCount: 1 }),
       );
       const [job] = await queuedJobs(PhotoJobs.DELETE_FILES);
       expect(job.data).toEqual({ photoIds: [first] });
@@ -486,27 +467,77 @@ describe('Photos (integration)', () => {
       expect(await storage.head(photoKeys(first).thumb)).toBeNull();
       expect(await storage.head(photoKeys(first).original)).toBeNull();
       expect(await storage.head(photoKeys(second).thumb)).not.toBeNull();
+
+      await as(owner).delete(`/v1/photos/${second}`).expect(204);
+      const empty = await as(owner).get(`/v1/markers/${markerId}`).expect(200);
+      expect(empty.body).toEqual(
+        expect.objectContaining({ coverPhotoId: null, coverThumbUrl: null }),
+      );
     });
 
-    it('lets the uploader delete after leaving; others need edit rights', async () => {
+    it("takes a leaver's photos off the trip; they keep them and can delete them", async () => {
       const photo = await readyPhoto(app, editor, markerId);
       await as(stranger).delete(`/v1/photos/${photo}`).expect(404);
       await makePublic();
       await as(stranger).delete(`/v1/photos/${photo}`).expect(403);
+      expect(
+        (await as(owner).get(`/v1/markers/${markerId}`).expect(200)).body
+          .coverPhotoId,
+      ).toBe(photo);
 
       await as(editor)
         .delete(`/v1/trips/${trip.id}/members/${editor.userId}`)
         .expect(204);
+      expect(await gallery(owner)).toEqual([]);
+      expect(
+        (await as(owner).get(`/v1/markers/${markerId}`).expect(200)).body
+          .coverPhotoId,
+      ).toBeNull();
+      const mine = await as(editor).get('/v1/me/photos').expect(200);
+      expect(mine.body.items).toEqual([
+        expect.objectContaining({ id: photo, shownIn: null }),
+      ]);
+      expect(await queuedJobs(PhotoJobs.DELETE_FILES)).toEqual([]);
       await as(editor).delete(`/v1/photos/${photo}`).expect(204);
     });
 
-    it('queues file deletion when a marker, day or trip goes', async () => {
-      const onMarker = await readyPhoto(app, owner, markerId);
-      await as(owner).delete(`/v1/markers/${markerId}`).expect(204);
-      expect(
-        (await queuedJobs(PhotoJobs.DELETE_FILES)).map((j) => j.data),
-      ).toEqual([{ photoIds: [onMarker] }]);
-      await queue.drain();
+    it("lets the owner take someone's photo off a stop without deleting it", async () => {
+      const members = await readyPhoto(app, editor, markerId);
+      const owners = await readyPhoto(app, owner, markerId);
+
+      await as(editor)
+        .delete(`/v1/markers/${markerId}/photos/${owners}`)
+        .expect(403);
+      await as(stranger)
+        .delete(`/v1/markers/${markerId}/photos/${members}`)
+        .expect(404);
+      // Their own photo the owner deletes instead.
+      await as(owner)
+        .delete(`/v1/markers/${markerId}/photos/${owners}`)
+        .expect(403);
+      await as(owner)
+        .delete(`/v1/markers/${markerId}/photos/${members}`)
+        .expect(204);
+
+      expect((await gallery(owner)).map((p) => p.id)).toEqual([owners]);
+      expect(await queuedJobs(PhotoJobs.DELETE_FILES)).toEqual([]);
+      const theirs = await as(editor).get('/v1/me/photos').expect(200);
+      expect(theirs.body.items).toEqual([
+        expect.objectContaining({ id: members, shownIn: null }),
+      ]);
+      // Gone from this stop: a second remove finds nothing.
+      await as(owner)
+        .delete(`/v1/markers/${markerId}/photos/${members}`)
+        .expect(404);
+    });
+
+    it("keeps photos when a marker, day or trip goes; they wait in their uploader's profile", async () => {
+      const onMarker = await readyPhoto(app, editor, markerId);
+      // Their photos still ask first, though they stay with them.
+      await as(owner).delete(`/v1/markers/${markerId}`).expect(409);
+      await as(owner)
+        .delete(`/v1/markers/${markerId}?confirm=true`)
+        .expect(204);
 
       const day = await as(owner)
         .post(`/v1/trips/${trip.id}/days`)
@@ -516,23 +547,51 @@ describe('Photos (integration)', () => {
         .post(`/v1/days/${day.body.id}/markers`)
         .send({ name: 'Prater', location: { lat: 48.2166, lng: 16.3958 } })
         .expect(201);
-      const onDay = await readyPhoto(app, owner, dayMarker.body.id);
-      await as(owner).delete(`/v1/days/${day.body.id}`).expect(204);
-      expect(
-        (await queuedJobs(PhotoJobs.DELETE_FILES)).map((j) => j.data),
-      ).toEqual([{ photoIds: [onDay] }]);
-      await queue.drain();
+      const onDay = await readyPhoto(app, editor, dayMarker.body.id);
+      await as(owner)
+        .delete(`/v1/days/${day.body.id}?confirm=true`)
+        .expect(204);
 
       const lastMarker = await as(owner)
         .post(`/v1/days/${trip.days[0].id}/markers`)
         .send({ name: 'Hofburg', location: { lat: 48.2065, lng: 16.3654 } })
         .expect(201);
-      const onTrip = await readyPhoto(app, owner, lastMarker.body.id);
+      const onTrip = await readyPhoto(app, editor, lastMarker.body.id);
+      const shown = await as(editor).get('/v1/me/photos').expect(200);
+      expect(shown.body.items[0]).toMatchObject({
+        id: onTrip,
+        shownIn: {
+          kind: 'stop',
+          tripId: trip.id,
+          dayId: trip.days[0].id,
+          markerId: lastMarker.body.id,
+          name: 'Hofburg',
+        },
+      });
       await as(owner).delete(`/v1/trips/${trip.id}`).expect(204);
+
+      expect(await queuedJobs(PhotoJobs.DELETE_FILES)).toEqual([]);
+      const kept = await prisma.photo.findMany({
+        select: { id: true, kind: true, markerId: true, tripId: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(kept).toEqual(
+        [onMarker, onDay, onTrip].map((id) => ({
+          id,
+          kind: 'trip',
+          markerId: null,
+          tripId: null,
+        })),
+      );
+      const mine = await as(editor).get('/v1/me/photos').expect(200);
+      expect(mine.body.items.map((p: { id: string }) => p.id)).toEqual([
+        onTrip,
+        onDay,
+        onMarker,
+      ]);
       expect(
-        (await queuedJobs(PhotoJobs.DELETE_FILES)).map((j) => j.data),
-      ).toEqual([{ photoIds: [onTrip] }]);
-      expect(await prisma.photo.count()).toBe(0);
+        mine.body.items.every((p: { shownIn: unknown }) => p.shownIn === null),
+      ).toBe(true);
     });
 
     it('removes stale uploads and failed photos after a day', async () => {
@@ -554,11 +613,11 @@ describe('Photos (integration)', () => {
   describe('blocking', () => {
     it("hides a blocked uploader's photos and cover", async () => {
       const photo = await readyPhoto(app, editor, markerId);
-      await as(owner)
-        .put(`/v1/markers/${markerId}/cover`)
-        .send({ photoId: photo })
-        .expect(200);
       await makePublic();
+      expect(
+        (await as(stranger).get(`/v1/markers/${markerId}`).expect(200)).body
+          .coverPhotoId,
+      ).toBe(photo);
       await as(stranger).post(`/v1/users/${editor.userId}/block`).expect(204);
 
       expect(await gallery(stranger)).toEqual([]);

@@ -127,6 +127,15 @@ export const envSchema = z
     APP_TRIP_MAX_MEMBERS: z.coerce.number().int().min(2).default(50),
     /** Most days in one trip: its date range at creation, a change of dates, or Add day (Shahin, 2026-12-01). */
     APP_TRIP_MAX_DAYS: z.coerce.number().int().min(1).max(365).default(20),
+    /** Pro owners' hidden cap on people in one trip, in place of APP_TRIP_MAX_MEMBERS. Api. */
+    APP_PRO_TRIP_MAX_MEMBERS: z.coerce
+      .number()
+      .int()
+      .min(2)
+      .max(1000)
+      .default(200),
+    /** Pro owners' hidden cap on days in one trip, in place of APP_TRIP_MAX_DAYS. Api. */
+    APP_PRO_TRIP_MAX_DAYS: z.coerce.number().int().min(1).max(365).default(365),
     /**
      * Worker: every notification pushes at once; the same one again from the
      * same person (like, unlike, like) within this many seconds is dropped.
@@ -225,8 +234,49 @@ export const envSchema = z
       .min(0)
       .max(90)
       .default(7),
+    /** "Is this spot real?" (Two worlds, 2026-12-13): the weighed Yes score that approves a spot. Api. */
+    APP_SPOT_VOTE_YES_SCORE: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .default(5),
+    /** The weighed No score that takes a spot out of Spotlight before it is approved. Api. */
+    APP_SPOT_VOTE_NO_SCORE: z.coerce.number().int().min(1).max(1000).default(5),
+    /** What a Pro user's vote weighs (everyone else 1). Api. */
+    APP_VOTE_WEIGHT_PRO: z.coerce.number().int().min(1).max(10).default(2),
+    /** What a trusted person's vote weighs (the star). Trusted and Pro: the higher of the two. Api. */
+    APP_VOTE_WEIGHT_TRUSTED: z.coerce.number().int().min(1).max(10).default(3),
+    /** Trust star (Two worlds, 2026-12-13): days an account must be older than to earn it, Pro or not. Worker (the trust job). */
+    APP_TRUST_MIN_ACCOUNT_DAYS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(365)
+      .default(30),
+    /** Trust star: approved spots that count as others confirming the person's work (or the photo likes below). Worker. */
+    APP_TRUST_MIN_APPROVED_SPOTS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .default(1),
+    /** Trust star: likes on the person's photos that count as others confirming their work (or the spots above). Worker. */
+    APP_TRUST_MIN_PHOTO_LIKES: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(10000)
+      .default(10),
     /** Hidden cap: spots one person can put on the map within APP_SPOT_MAP_COOLDOWN_HOURS (0 = off). Never shown. */
     APP_SPOT_MAP_CAP: z.coerce.number().int().min(0).max(1000).default(20),
+    /** The same hidden cap for Pro, in place of APP_SPOT_MAP_CAP (0 = off). Never shown. Api. */
+    APP_PRO_SPOT_MAP_CAP: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(10000)
+      .default(100),
     /** The rolling window of APP_SPOT_MAP_CAP, in hours. */
     APP_SPOT_MAP_COOLDOWN_HOURS: z.coerce
       .number()
@@ -255,13 +305,12 @@ export const envSchema = z
       .min(50)
       .max(1000)
       .default(200),
-    /** Reports from accounts younger than this many days don't count toward hiding. */
-    APP_REPORT_MIN_ACCOUNT_DAYS: z.coerce
-      .number()
-      .int()
-      .min(0)
-      .max(90)
-      .default(7),
+    /**
+     * The one minimum account age, in days (Shahin, 2026-12-13): younger accounts' reports don't count toward hiding,
+     * their flames don't count (popularity, the hot bar), and they don't see "Is this spot real?" (their votes are
+     * refused). Api and worker (the nightly popularity fix counts flames once their accounts are old enough).
+     */
+    APP_MIN_ACCOUNT_DAYS: z.coerce.number().int().min(0).max(90).default(7),
     /** Counted reports that hide a spot or photo and give its maker a strike. */
     APP_MAP_REPORTS_TO_HIDE: z.coerce.number().int().min(1).max(100).default(5),
     /** Counted severe reports (harassment, hate, sexual content, child safety) that hide it and suspend its maker. */
@@ -308,6 +357,20 @@ export const envSchema = z
       .default(14),
     /** Place photos one person may add in 24 hours, across all places. */
     APP_PLACE_PHOTO_DAILY_LIMIT: z.coerce.number().int().min(1).default(20),
+    /** Pro's hidden place photo cap in 24 hours, in place of APP_PLACE_PHOTO_DAILY_LIMIT. Api. */
+    APP_PRO_PHOTO_DAILY_LIMIT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(10000)
+      .default(200),
+    /** Pro's hidden cap on photos in one stop's trip album, in place of the fixed 30. Api. */
+    APP_PRO_PHOTOS_PER_STOP: z.coerce
+      .number()
+      .int()
+      .min(30)
+      .max(1000)
+      .default(200),
     /** Explore's Nearby filter: trips with a stop within this many km of the user. */
     APP_EXPLORE_NEARBY_RADIUS_KM: z.coerce.number().min(1).max(500).default(50),
     /** Explore under All: each page of 30 holds at least this many trips and this many spots while there are (Shahin 2026-12-03). */

@@ -157,14 +157,81 @@ export class UploadUrlResponseDto {
   expiresAt: string;
 }
 
-export class CoverDto {
-  @ApiProperty({
-    format: 'uuid',
-    description:
-      "A ready photo or Commons image in the stop's photo grid (GET /markers/{id}/photos)",
-  })
+export class RemoveTripPhotoParamDto {
+  @ApiProperty({ format: 'uuid', description: 'The stop' })
+  @IsUUID()
+  id: string;
+
+  @ApiProperty({ format: 'uuid' })
   @IsUUID()
   photoId: string;
+}
+
+/** A stop's Photos sheet (Two worlds, 2026-12-13): its trip album, and its place's public album, never mixed. */
+export class StopPhotosDto {
+  @ApiProperty({
+    type: [PhotoDto],
+    description:
+      "The stop's trip album: members' uploads still processing or failed first (newest first), then the trip owner's photos, then members', each most liked, then first uploaded. Only members add here",
+  })
+  trip: PhotoDto[];
+
+  @ApiProperty({
+    type: [PhotoDto],
+    description:
+      "The place's public album, read only here: people's public photos most liked, then first uploaded, then its Commons images. Empty for a trip spot (a spot not on the map) and a hidden one. Public photos are added on the place outside trips (POST /places/{id}/photos/upload-url)",
+  })
+  public: PhotoDto[];
+
+  @ApiProperty({
+    description:
+      'The place has a public album (an OSM place, or a spot on the map): the apps show it, empty too, with where to add to it. False for a trip spot (not on the map) or a hidden one',
+  })
+  hasPublicAlbum: boolean;
+}
+
+/** Where one of my photos shows now: a trip stop, or a place's public album. */
+export class PhotoShownInDto {
+  @ApiProperty({
+    enum: ['stop', 'place'],
+    description:
+      '`stop`: in a trip album (tripId, dayId, markerId). `place`: in the public album of placeId',
+  })
+  kind: 'stop' | 'place';
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  tripId: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  dayId: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  markerId: string | null;
+
+  @ApiProperty({ format: 'uuid' })
+  placeId: string;
+
+  @ApiProperty({ description: "The stop's or place's name" })
+  name: string;
+}
+
+/** A photo in a profile's Photos tab. */
+export class ProfilePhotoDto extends PhotoDto {
+  @ApiProperty({
+    type: PhotoShownInDto,
+    nullable: true,
+    description:
+      'Where it shows now; null when it shows nowhere (its stop, day, trip or place is gone, its uploader left the trip or the owner removed it, or its spot is off the map). Only the uploader ever sees those',
+  })
+  shownIn: PhotoShownInDto | null;
+}
+
+export class ProfilePhotoPageDto {
+  @ApiProperty({ type: [ProfilePhotoDto] })
+  items: ProfilePhotoDto[];
+
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor: string | null;
 }
 
 export type PhotoWithUploader = Photo & {

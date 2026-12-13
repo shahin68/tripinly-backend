@@ -263,14 +263,33 @@ describe('Routing (integration)', () => {
       }
     });
 
-    it("lists our public spots along the way, new ones too, never taken-off ones or a blocked maker's", async () => {
+    it("lists hot spots along the way, never new or approved ones (trip maps, Two worlds 2026-12-13), taken-off ones or a blocked maker's", async () => {
       await insertPlace(app, {
-        name: 'New spot',
+        name: 'Hot spot',
         lat: 48.2008,
         lng: 16.368,
         category: 'cafe',
         source: 'user',
+        popularity: 5,
+        mapState: 'hot',
+        createdById: owner.userId,
+      });
+      await insertPlace(app, {
+        name: 'New spot',
+        lat: 48.2007,
+        lng: 16.3675,
+        category: 'cafe',
+        source: 'user',
         mapState: 'spark',
+        createdById: owner.userId,
+      });
+      await insertPlace(app, {
+        name: 'Approved spot',
+        lat: 48.2006,
+        lng: 16.367,
+        category: 'cafe',
+        source: 'user',
+        mapState: 'public',
         createdById: owner.userId,
       });
       // Flamed before its maker took it off the map: it stays off.
@@ -290,7 +309,9 @@ describe('Routing (integration)', () => {
       const listed = (body.alongTheWay as AlongBody[]).map(
         (along) => along.place.name,
       );
-      expect(listed).toContain('New spot');
+      expect(listed).toContain('Hot spot');
+      expect(listed).not.toContain('New spot');
+      expect(listed).not.toContain('Approved spot');
       expect(listed).not.toContain('Taken off');
       expect(body.alongTheWayCounts).toContainEqual({
         category: 'cafe',
@@ -305,7 +326,7 @@ describe('Routing (integration)', () => {
         (blocked.body.alongTheWay as AlongBody[]).map(
           (along) => along.place.name,
         ),
-      ).not.toContain('New spot');
+      ).not.toContain('Hot spot');
       expect(blocked.body.alongTheWayCounts).toContainEqual({
         category: 'cafe',
         count: 1,

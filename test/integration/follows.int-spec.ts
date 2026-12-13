@@ -146,6 +146,7 @@ describe('Follows (integration)', () => {
           displayName: 'bea',
           avatarPhotoId: null,
           avatarThumbUrl: null,
+          trusted: false,
         },
       ],
       nextCursor: null,

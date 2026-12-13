@@ -132,8 +132,8 @@
     "body": "Du kannst die Reise nicht mehr sehen."
   },
   "spot_on_map": {
-    "title": "Dein Spot ist auf der Karte",
-    "body": "{place} ist auf der Karte. Mit Flammen erscheint er zuerst."
+    "title": "Dein Spot ist auf Spotlight",
+    "body": "{place} ist auf Spotlight. Andere können sagen, ob es ihn gibt, und Flammen geben."
   },
   "spot_noticed": {
     "title": "Dein Spot wird entdeckt",
@@ -144,12 +144,12 @@
     "body": "{place} ist nur eine Flamme von einem Hot Spot entfernt."
   },
   "spot_hot": {
-    "title": "Dein Spot ist ein Hot Spot auf der Karte",
-    "body": "{place} ist jetzt ein Hot Spot. Toller Fund! Name und Art können nicht mehr bearbeitet werden."
+    "title": "Dein Spot ist ein Hot Spot",
+    "body": "{place} ist jetzt ein Hot Spot. Er erscheint auch auf Reisekarten. Toller Fund!"
   },
   "spot_days_over": {
-    "title": "Die hervorgehobenen Tage von {place} sind vorbei",
-    "body": "Er bleibt öffentlich auf der Karte. Mehr Flammen helfen ihm, zuerst zu erscheinen."
+    "title": "{place} hat Spotlight verlassen",
+    "body": "Er wurde nicht rechtzeitig bestätigt. Er bleibt in deinen Reisen."
   },
   "spot_hidden": {
     "title": "Dein Spot wurde nach Meldungen ausgeblendet",
@@ -168,5 +168,13 @@
   "trip_made_public": {
     "title": "{trip} ist jetzt öffentlich",
     "body": "{actor} hat sie öffentlich gemacht. Jede Person auf Tripinly kann sie und ihre Pläne jetzt sehen."
+  },
+  "trust_star": {
+    "title_earned": "Du hast den Vertrauensstern bekommen ⭐",
+    "body_earned": "Glückwunsch! 🎉 Andere vertrauen deinen Spots und Fotos. Alle sehen den Stern neben deinem Namen.",
+    "title_paused": "Dein Vertrauensstern ist pausiert",
+    "body_paused": "Er kommt mit der Zeit zurück, wenn nichts weiteres von dir ausgeblendet wird.",
+    "title_back": "Dein Vertrauensstern ist zurück ⭐",
+    "body_back": "Schön, dass er wieder da ist! 🎉 Alle sehen ihn wieder neben deinem Namen."
   }
 }

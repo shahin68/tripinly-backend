@@ -25,8 +25,10 @@ export function mayDeleteStop(
 }
 
 /**
- * Photos, comments and likes by anyone but `userId` on these stops: likes on
- * their photos and comments (a stop's own like is its place's, which stays).
+ * Other people's content on these stops (anyone but `userId`): their photos,
+ * which leave the trip but stay with them (Two worlds, 2026-12-13; still
+ * counted, Shahin), their comments, and their likes on comments, which go.
+ * Likes on photos stay with the photos; a stop's own like is its place's.
  */
 export async function othersContent(
   tx: Tx,
@@ -42,12 +44,9 @@ export async function othersContent(
         WHERE c."markerId" = ANY(${markerIds}::uuid[]) AND c."authorId" <> ${userId}::uuid
           AND c.deletion IS NULL)::int AS comments,
       (SELECT count(*) FROM likes l
-        WHERE l."userId" <> ${userId}::uuid AND (
-          (l."targetType" = 'photo' AND l."targetId" IN (
-            SELECT id FROM photos WHERE "markerId" = ANY(${markerIds}::uuid[])))
-          OR (l."targetType" = 'comment' AND l."targetId" IN (
-            SELECT id FROM comments WHERE "markerId" = ANY(${markerIds}::uuid[])))
-        ))::int AS likes`;
+        WHERE l."userId" <> ${userId}::uuid AND l."targetType" = 'comment'
+          AND l."targetId" IN (
+            SELECT id FROM comments WHERE "markerId" = ANY(${markerIds}::uuid[])))::int AS likes`;
   return row;
 }
 

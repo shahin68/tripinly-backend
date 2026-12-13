@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
-import { recomputeAllPopularity } from '../places/popularity';
+import { PopularityService } from '../places/popularity.service';
 
 /** Tables with a likeCount and the like target type they count. Constants only. */
 const LIKE_COUNTED = [
@@ -41,7 +41,10 @@ export async function recountLikes(
 export class CountersService {
   private readonly logger = new Logger(CountersService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly popularity: PopularityService,
+  ) {}
 
   async recountAll(): Promise<Record<string, number>> {
     const fixed: Record<string, number> = {};
@@ -64,7 +67,9 @@ export class CountersService {
         GROUP BY m2.id
       ) c
       WHERE m.id = c.id AND m."commentCount" <> c.count`;
-    fixed['places.popularity'] = await recomputeAllPopularity(this.prisma);
+    fixed['places.popularity'] = await this.popularity.recomputeAll(
+      this.prisma,
+    );
 
     const drift = Object.entries(fixed).filter(([, rows]) => rows > 0);
     if (drift.length > 0) {

@@ -164,15 +164,22 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_PIN_GROW_ALL_FROM_ZOOM`        | 18      | 0–22      | From this camera zoom on, every place pin is full, even without room                                                |
 | `APP_TRIP_MAX_MEMBERS`              | 50      | ≥ 2       | Most people in one trip, owner included                                                                             |
 | `APP_TRIP_MAX_DAYS`                 | 20      | 1–365     | Most days in one trip: its dates at creation, a change of dates, Add day (`LIMIT_REACHED`, `resource: days`)        |
+| `APP_PRO_TRIP_MAX_MEMBERS` | 200 | 2–1000 | Pro's hidden safety cap on people in one trip (the owner's Pro decides). Pro sees no limit |
+| `APP_PRO_TRIP_MAX_DAYS` | 365 | 1–365 | Pro's hidden safety cap on days in one trip (the owner's Pro decides; `GET /me` `tripMaxDays`) |
 | `APP_PLACE_RANK_MIN_HOT_COUNT`      | 5       | 1–100000  | The flame bar: flames from which a place is a hot spot and ranks by them; a custom spot needs it to stay on the map |
-| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90      | Days a new spot stays on the map to gather flames. **Also on the worker**                                           |
+| `APP_SPOT_TRIAL_DAYS`               | 14      | 1–90      | Days a new spot has on Spotlight to get approved or hot, else it goes out. **Also on the worker**                   |
 | `APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS` | 7       | 0–90      | A new account's first days: one spot on the map until it is this old, then no wait (0 = no wait)                    |
 | `APP_SPOT_MAP_CAP`                  | 20      | 0–1000    | Hidden cap: spots one person can put on the map within the cooldown window (0 = off)                                |
+| `APP_PRO_SPOT_MAP_CAP` | 100 | 0–10000 | Pro's hidden cap on spots within the cooldown window (0 = off). Pro and trusted people also skip the first-week wait |
 | `APP_SPOT_MAP_COOLDOWN_HOURS`       | 24      | 1–168     | The rolling window of `APP_SPOT_MAP_CAP`                                                                            |
 | `APP_SPOT_NEARBY_CHECK_METERS`      | 50      | 10–500    | How far around a new spot the similar-spot check looks                                                              |
 | `APP_SPOT_NEARBY_CHECK_MAX`         | 15      | 1–50      | Most spots the similar-spot check lists (the maker's own first)                                                     |
 | `APP_SPOT_DESCRIPTION_MAX_CHARS`    | 200     | 50–1000   | Longest spot description (app-config `spotDescriptionMaxChars`)                                                     |
-| `APP_REPORT_MIN_ACCOUNT_DAYS`       | 7       | 0–90      | Reports from accounts younger than this don't count toward hiding                                                   |
+| `APP_SPOT_VOTE_YES_SCORE`           | 5       | 1–1000    | "Is this spot real?": the weighed Yes score that approves a spot (2026-12-13)                                       |
+| `APP_SPOT_VOTE_NO_SCORE`            | 5       | 1–1000    | The weighed No score that takes a spot not yet approved out of Spotlight                                            |
+| `APP_VOTE_WEIGHT_PRO`               | 2       | 1–10      | What a Pro member's vote counts                                                                                     |
+| `APP_VOTE_WEIGHT_TRUSTED` | 3 | 1–10 | What a vote from someone with the trust star counts (trusted and Pro: the higher of the two) |
+| `APP_MIN_ACCOUNT_DAYS` | 7 | 0–90 | The one minimum account age: younger accounts' reports don't count toward hiding, they can't vote on spots, and their flames don't count until they are old enough. **Also on the worker** |
 | `APP_MAP_REPORTS_TO_HIDE`           | 5       | 1–100     | Counted reports that hide a spot or photo and give its maker a strike                                               |
 | `APP_MAP_SEVERE_REPORTS_TO_HIDE`    | 2       | 1–20      | Counted severe reports that hide it and suspend its maker                                                           |
 | `APP_MAP_STRIKES_TO_SUSPEND`        | 3       | 1–20      | Strikes within the expiry that suspend an account                                                                   |
@@ -180,10 +187,12 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_APPEAL_MAX_CHARS`              | 300     | 50–1000   | Longest appeal message (app-config `appealMaxChars`)                                                                |
 | `APP_REPORT_NOTE_MAX_CHARS`         | 1000    | 50–1000   | Longest note on a report (app-config `reportNoteMaxChars`)                                                          |
 | `APP_PLACE_PHOTO_DAILY_LIMIT`       | 20      | ≥ 1       | Place photos one person may add a day                                                                               |
+| `APP_PRO_PHOTO_DAILY_LIMIT` | 200 | 1–10000 | Pro's hidden safety cap on place photos a day. Pro sees no limit |
+| `APP_PRO_PHOTOS_PER_STOP` | 200 | 30–1000 | Pro's hidden safety cap on photos in one stop's trip album when a Pro person adds one (everyone else stops at 30) |
 | `APP_EXPLORE_NEARBY_RADIUS_KM`      | 50      | 1–500     | Radius of Explore's Near me, trips and spots                                                                        |
 | `APP_EXPLORE_MIN_PER_KIND`          | 10      | 0–15      | Explore under All: at least this many trips and spots on each page while there are (2026-12-03)                     |
 
-On the **worker**: `APP_SPOT_TRIAL_DAYS` (same value as the api; its 15-minute spot check ends the days) and `APP_SPOT_PUSH_COOLDOWN_DAYS` (default 14, 1–90: a spot push goes out at most once per spot and kind in that many days; a repeat only updates its notification row). `APP_PLACE_PHOTO_PIN_MIN_LIKES` is gone (2026-11-29): delete it from the api service.
+On the **worker**: the trust star (Two worlds phase 4, 2026-12-13): `APP_TRUST_MIN_ACCOUNT_DAYS` (default 30, 0–365: account age to earn the star, Pro or not; `APP_TRUST_PRO_MIN_ACCOUNT_DAYS` is gone, delete it), `APP_TRUST_MIN_APPROVED_SPOTS` (default 1, 0–100: approved spots that count as others confirming their work) and `APP_TRUST_MIN_PHOTO_LIKES` (default 10, 0–10000: or this many likes on their shown photos). The star is earned once and kept; a strike pauses it until the strike is older than `APP_MAP_STRIKE_EXPIRY_DAYS`, a suspension until the account is let back in. The check runs daily at 09:00 UTC and for one person after a spot approval, a photo like or a strike, and pushes each change. It also reads `APP_MAP_STRIKE_EXPIRY_DAYS`, `APP_MIN_ACCOUNT_DAYS` (the nightly recount counts flames once accounts are old enough) and `DEV_ACCOUNTS_PRO`: give them the same values as the api. Also on the worker: `APP_SPOT_TRIAL_DAYS` (same value as the api; its 15-minute spot check ends the days) and `APP_SPOT_PUSH_COOLDOWN_DAYS` (default 14, 1–90: a spot push goes out at most once per spot and kind in that many days; a repeat only updates its notification row). `APP_PLACE_PHOTO_PIN_MIN_LIKES` is gone (2026-11-29): delete it from the api service.
 
 A PR that adds, renames or removes a variable adds its row here in the same change.
 

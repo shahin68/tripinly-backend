@@ -30,6 +30,7 @@ export const NOTIFICATION_TYPES = [
   'spot_hidden',
   'appeal_decided',
   'trip_made_public',
+  'trust_star',
 ] as const satisfies readonly NotificationType[];
 
 /**
@@ -117,6 +118,8 @@ export const SETTING_FOR_TYPE = {
   appeal_decided: 'likesGrouped',
   // Told like being added: it's about the trips I'm in.
   trip_made_public: 'addedToTrip',
+  // The star is others confirming my work, like flames and likes.
+  trust_star: 'likesGrouped',
 } as const satisfies Record<
   NotificationType,
   keyof Omit<NotificationSettings, 'userId' | 'updatedAt'>
@@ -190,6 +193,13 @@ export interface AppealPayload {
   placeName?: string;
 }
 
+/** trust_star: my star was earned, paused by a strike, or is back (the row's actor is me, so it shows my star). */
+export const TRUST_STAR_CHANGES = ['earned', 'paused', 'back'] as const;
+
+export interface TrustStarPayload {
+  change: (typeof TRUST_STAR_CHANGES)[number];
+}
+
 /**
  * join_declined and removed_from_trip: the trip is named here, not in
  * tripId, so the entry stays (and pushes) after access to it is gone.
@@ -229,6 +239,7 @@ export type NotificationPayload =
   | MembershipPayload
   | SpotPayload
   | AppealPayload
+  | TrustStarPayload
   | Record<string, never>;
 
 /**

@@ -14,7 +14,7 @@ export async function takeDownComments(
   deletion: CommentDeletion,
 ): Promise<string[]> {
   if (ids.length === 0) return [];
-  const down = await tx.$queryRaw<{ id: string; markerId: string }[]>`
+  const down = await tx.$queryRaw<{ id: string; markerId: string | null }[]>`
     UPDATE comments
     SET deletion = ${deletion}::"CommentDeletion", body = '', "likeCount" = 0, "updatedAt" = now()
     WHERE id = ANY(${ids}::uuid[]) AND deletion IS NULL
@@ -25,9 +25,10 @@ export async function takeDownComments(
   await tx.like.deleteMany({
     where: { targetType: 'comment', targetId: { in: downIds } },
   });
+  // Spot comments have no count to keep (Two worlds, 2026-12-13).
   await countOff(
     tx,
-    down.map((row) => row.markerId),
+    down.flatMap((row) => row.markerId ?? []),
   );
   return downIds;
 }
@@ -43,11 +44,12 @@ export async function countOff(tx: Tx, markerIds: string[]): Promise<void> {
   }
 }
 
-/** A stop's comment count now, for the `comment.deleted` event; 0 once the stop is gone. */
+/** A stop's comment count now, for the `comment.deleted` event; 0 once the stop is gone, and on a spot. */
 export async function commentCountOf(
   tx: Pick<Tx, 'marker'>,
-  markerId: string,
+  markerId: string | null,
 ): Promise<number> {
+  if (!markerId) return 0;
   const marker = await tx.marker.findUnique({
     where: { id: markerId },
     select: { commentCount: true },

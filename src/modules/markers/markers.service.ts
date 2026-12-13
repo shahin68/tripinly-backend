@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { Env } from '../../common/config/env';
 import { domainEvent, DomainEvents } from '../../common/events/domain-events';
 import { AppException } from '../../common/errors/app.exception';
+import { ErrorCode } from '../../common/errors/error-codes';
 import { withClientIds } from '../../common/errors/id-conflict';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
@@ -12,7 +13,7 @@ import { BlocksService } from '../moderation/blocks.service';
 import { takeDownComments } from '../social/comment-deletion';
 import { closeReportsOnMissingTargets } from '../moderation/report-targets';
 import { PhotoJobsService } from '../photos/photos.queue';
-import { recomputePopularity } from '../places/popularity';
+import { PopularityService } from '../places/popularity.service';
 import { likedAmong } from '../social/liked';
 import {
   PlaceMatchingService,
@@ -20,11 +21,10 @@ import {
 } from '../places/place-matching.service';
 import { PlaceCoversService } from '../places/place-covers.service';
 import { PlacesService } from '../places/places.service';
-import {
-  type PublishResult,
-  SpotStateService,
-} from '../places/spot-state.service';
-import { SpotsService } from '../places/spots.service';
+import { SpotStateService } from '../places/spot-state.service';
+import { isListed } from '../places/spot-rules';
+import { CUSTOM_SPOT, OTHERS_CONTRIBUTED } from '../places/spot-sql';
+import { refreshStopCovers, takeOffTrip } from '../photos/stop-covers';
 import { releaseUserPlaces } from '../places/user-places';
 import { recountLikes } from '../social/counters.service';
 import { TripAccessService } from '../trips/trip-access.service';
@@ -61,8 +61,8 @@ export class MarkersService {
     private readonly photoJobs: PhotoJobsService,
     private readonly covers: PlaceCoversService,
     private readonly spotState: SpotStateService,
-    private readonly spots: SpotsService,
     private readonly config: ConfigService<Env, true>,
+    private readonly popularity: PopularityService,
   ) {}
 
   async create(
@@ -85,29 +85,14 @@ export class MarkersService {
             lang,
           )
         : toPlaceInput(input);
-    // A new custom spot (a named point, not from Photon). The app runs the similar-spot check before
-    // saving (POST /places/similar); going on the map, the server checks again. Old apps never send
-    // putOnMap: their spots stay private and are never refused.
-    const custom =
-      'name' in placeInput && !placeInput.osm && input.name !== undefined;
+    // A spot made in a trip is a trip spot, private and only in its trips (Two worlds, 2026-12-13): no
+    // similar-spot check and no share limits; Put on Spotlight (POST /places/{id}/publish) runs them.
     const maxDescription = this.config.get('APP_SPOT_DESCRIPTION_MAX_CHARS', {
       infer: true,
     });
     if (input.description && input.description.length > maxDescription) {
       throw AppException.validation({ description: ['tooLong'] });
     }
-    if (custom && input.putOnMap && !input.newSpotConfirmed) {
-      const similar = await this.spotState.similarIds(this.prisma, userId, {
-        name: placeInput.name,
-        lat: placeInput.lat,
-        lng: placeInput.lng,
-      });
-      if (similar.length > 0) {
-        throw await this.spots.similarFound(userId, similar, lang);
-      }
-    }
-
-    let shared: PublishResult | undefined;
     const marker = await withClientIds(input.id !== undefined, () =>
       this.prisma.$transaction(async (tx) => {
         await lockTrip(tx, trip.id);
@@ -123,13 +108,6 @@ export class MarkersService {
             data: { description: input.description },
           });
         }
-        // Public on: checked above, so only the share limits can stop it (the stop is saved either way).
-        shared =
-          place.created && input.putOnMap
-            ? await this.spotState.publish(tx, userId, place.id, {
-                confirmed: true,
-              })
-            : undefined;
         const position = Math.min(input.position ?? count, count);
         await tx.marker.updateMany({
           where: { dayId, position: { gte: position } },
@@ -151,7 +129,7 @@ export class MarkersService {
           include: MARKER_INCLUDE,
         });
         // A user-made place's likes count once a public trip has it.
-        await recomputePopularity(tx, [place.id]);
+        await this.popularity.recompute(tx, [place.id]);
         await touchTrip(tx, trip.id);
         return created;
       }),
@@ -166,13 +144,7 @@ export class MarkersService {
         trip.id,
       ),
     );
-    if (shared?.kind === 'published') {
-      await this.spotState.announce(userId, [shared.change]);
-    } else if (shared?.kind === 'wait' || shared?.kind === 'cooldown') {
-      throw await this.spots.refusal(userId, marker.placeId, shared, lang, {
-        markerId: marker.id,
-      });
-    }
+
     return this.toVisibleDto(userId, marker);
   }
 
@@ -268,15 +240,13 @@ export class MarkersService {
         data,
         include: MARKER_INCLUDE,
       });
-      await recomputePopularity(tx, movedPlaces);
+      await this.popularity.recompute(tx, movedPlaces);
       await touchTrip(tx, trip.id);
       return { updated, leftPlaceId };
     });
     const marker = result.updated;
     if (result.leftPlaceId)
-      await releaseUserPlaces(this.prisma, this.photoJobs, [
-        result.leftPlaceId,
-      ]);
+      await releaseUserPlaces(this.prisma, [result.leftPlaceId]);
 
     this.events.emit(
       DomainEvents.MARKER_UPDATED,
@@ -291,9 +261,9 @@ export class MarkersService {
   }
 
   /**
-   * Whoever added the stop, or the trip owner, deletes it with everything on
-   * it; with other people's photos, comments or likes on it only when
-   * `confirm` (B4, B5). Other editors get 403: they use removeMine.
+   * Whoever added the stop, or the trip owner, deletes it with its comments
+   * and likes; with other people's photos, comments or comment likes on it only when
+   * `confirm` (B4, B5). Its photos stay with their uploaders. Other editors get 403: they use removeMine.
    */
   async delete(
     userId: string,
@@ -322,7 +292,7 @@ export class MarkersService {
   /**
    * Takes the caller's own photos and likes off a stop and turns their
    * comments into grey lines; the stop and everyone else's content stay (B4). Anyone who can see the stop may do it.
-   * A cover among their photos passes to the next ready, visible photo.
+   * A cover among their photos passes to the stop's next best photo (`refreshStopCovers`).
    */
   async removeMine(userId: string, markerId: string): Promise<void> {
     const { trip } = await this.access.assertForMarker(
@@ -334,7 +304,7 @@ export class MarkersService {
       await lockTrip(tx, trip.id);
       const marker = await tx.marker.findUnique({
         where: { id: markerId },
-        select: { placeId: true, coverPhotoId: true },
+        select: { placeId: true },
       });
       if (!marker) throw AppException.notFound();
       const photos = await tx.photo.findMany({
@@ -390,11 +360,12 @@ export class MarkersService {
         data: { commentCount: otherComments.length },
       });
 
-      // Their photo as the cover goes with it: the pin goes back to the place's image.
-      const coverPhotoId =
-        marker.coverPhotoId && photoIds.includes(marker.coverPhotoId)
-          ? null
-          : marker.coverPhotoId;
+      // Their photo as the cover passes to the stop's next best photo.
+      await refreshStopCovers(tx, [markerId]);
+      const { coverPhotoId } = await tx.marker.findUniqueOrThrow({
+        where: { id: markerId },
+        select: { coverPhotoId: true },
+      });
       return {
         photoIds,
         commentIds,
@@ -426,24 +397,110 @@ export class MarkersService {
   }
 
   /**
+   * POST /places/{id}/leave (Two worlds, 2026-12-13): the maker leaves a spot others added to, on Spotlight or out of
+   * it. Their name goes ("Spot by"), their comments on it and their public photos of it are deleted (a comment with
+   * replies stays as a grey line), and it stays for the others as a community spot that nobody edits or deletes. Their
+   * own stops on it stay in their trips. 409 SPOT_NO_CONTRIBUTIONS when nobody else added to it: they delete it instead.
+   */
+  async leaveSpot(userId: string, placeId: string): Promise<void> {
+    const left = await this.prisma.$transaction(async (tx) => {
+      const [spot] = await tx.$queryRaw<
+        { createdById: string | null; mapState: string; contributed: boolean }[]
+      >`
+        SELECT p."createdById", p."mapState", ${OTHERS_CONTRIBUTED} AS contributed
+        FROM places p WHERE p.id = ${placeId}::uuid AND ${CUSTOM_SPOT}
+        FOR UPDATE OF p`;
+      if (
+        !spot ||
+        spot.createdById !== userId ||
+        !(isListed(spot.mapState) || spot.mapState === 'out')
+      ) {
+        throw AppException.notFound();
+      }
+      if (!spot.contributed) {
+        throw new AppException(
+          ErrorCode.SPOT_NO_CONTRIBUTIONS,
+          HttpStatus.CONFLICT,
+        );
+      }
+      // My comments: a main comment others replied to stays as a grey line, the rest go with their replies.
+      const comments = await tx.comment.findMany({
+        where: { placeId, authorId: userId, deletion: null },
+        select: {
+          id: true,
+          parentId: true,
+          replies: {
+            where: { authorId: { not: userId } },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      });
+      const keep = comments
+        .filter((c) => c.parentId === null && c.replies.length > 0)
+        .map((c) => c.id);
+      const gone = comments
+        .filter((c) => !keep.includes(c.id))
+        .map((c) => c.id);
+      const greyed = await takeDownComments(tx, keep, 'deleted');
+      await tx.comment.deleteMany({ where: { id: { in: gone } } });
+      const photos = await tx.photo.findMany({
+        where: { placeId, uploaderId: userId },
+        select: { id: true },
+      });
+      await tx.photo.deleteMany({
+        where: { id: { in: photos.map((photo) => photo.id) } },
+      });
+      await this.spotState.makeCommunity(tx, placeId);
+      await this.popularity.recompute(tx, [placeId]);
+      return {
+        photoIds: photos.map((photo) => photo.id),
+        commentIds: [...greyed, ...gone],
+      };
+    });
+    await this.photoJobs.deleteFiles(left.photoIds);
+    for (const commentId of left.commentIds) {
+      this.events.emit(
+        DomainEvents.COMMENT_DELETED,
+        domainEvent(DomainEvents.COMMENT_DELETED, userId, {
+          commentId,
+          markerId: null,
+          deletion: null,
+          commentCount: 0,
+        }),
+      );
+    }
+    await this.spotState.dropMapCache();
+    // My Spots list on every device of mine drops it.
+    this.events.emit(
+      DomainEvents.SPOT_EDITED,
+      domainEvent(DomainEvents.SPOT_EDITED, userId, { placeId }),
+    );
+  }
+
+  /**
    * DELETE /places/{id}: my custom spot goes for everyone (Shahin, 2026-11-30),
-   * in any state. My own stops on it go with everything on them; everyone
-   * else's stay in their trips on a copy nobody can edit or share, which goes
-   * with its last stop (Shahin, 2026-11-30). An open
-   * appeal about it ends; a strike it caused stays.
+   * in any state, while nobody else added to it (Two worlds, 2026-12-13: a
+   * comment, a vote, a photo, or flames once it was hot; else 409
+   * SPOT_HAS_CONTRIBUTIONS and I can only leave it). My own stops on it go
+   * with everything on them; everyone else's stay in their trips on a copy
+   * nobody can edit or share, which goes with its last stop (Shahin,
+   * 2026-11-30). An open appeal about it ends; a strike it caused stays.
    */
   async deleteSpot(userId: string, placeId: string): Promise<void> {
-    const place = await this.prisma.place.findUnique({
-      where: { id: placeId },
-      select: { source: true, createdById: true, osmType: true },
-    });
-    if (
-      !place ||
-      place.source !== 'user' ||
-      place.createdById !== userId ||
-      place.osmType !== null
-    ) {
+    const [place] = await this.prisma.$queryRaw<
+      { createdById: string | null; contributed: boolean }[]
+    >`
+      SELECT p."createdById", ${OTHERS_CONTRIBUTED} AS contributed
+      FROM places p WHERE p.id = ${placeId}::uuid AND ${CUSTOM_SPOT}`;
+    if (!place || place.createdById !== userId) {
       throw AppException.notFound();
+    }
+    if (place.contributed) {
+      throw new AppException(
+        ErrorCode.SPOT_HAS_CONTRIBUTIONS,
+        HttpStatus.CONFLICT,
+      );
     }
     const mine = await this.prisma.marker.findMany({
       where: { placeId, createdById: userId },
@@ -480,26 +537,19 @@ export class MarkersService {
       await lockTrip(tx, trip.id);
       const marker = await tx.marker.findUnique({ where: { id: markerId } });
       if (!marker) return null;
-      const photos = await tx.photo.findMany({
-        where: { markerId },
-        select: { id: true },
-      });
+      // Its photos stay with their uploaders, shown nowhere (Two worlds, 2026-12-13).
+      await takeOffTrip(tx, { markerId });
       await tx.marker.delete({ where: { id: markerId } });
-      await recomputePopularity(tx, [marker.placeId]);
+      await this.popularity.recompute(tx, [marker.placeId]);
       await tx.marker.updateMany({
         where: { dayId: marker.dayId, position: { gt: marker.position } },
         data: { position: { decrement: 1 } },
       });
       await touchTrip(tx, trip.id);
-      return {
-        dayId: marker.dayId,
-        placeId: marker.placeId,
-        photoIds: photos.map((p) => p.id),
-      };
+      return { dayId: marker.dayId, placeId: marker.placeId };
     });
     if (!result) return false;
-    await this.photoJobs.deleteFiles(result.photoIds);
-    await releaseUserPlaces(this.prisma, this.photoJobs, [result.placeId]);
+    await releaseUserPlaces(this.prisma, [result.placeId]);
     this.events.emit(
       DomainEvents.MARKER_DELETED,
       domainEvent(
@@ -547,12 +597,9 @@ export class MarkersService {
       }
       const markerIds = deleted.map((m) => m.id);
       await assertConfirmedIfShared(tx, markerIds, userId, confirm);
-      const photos = await tx.photo.findMany({
-        where: { markerId: { in: markerIds } },
-        select: { id: true },
-      });
+      await takeOffTrip(tx, { markerId: { in: markerIds } });
       await tx.marker.deleteMany({ where: { id: { in: markerIds } } });
-      await recomputePopularity(
+      await this.popularity.recompute(
         tx,
         deleted.map((m) => m.placeId),
       );
@@ -568,12 +615,10 @@ export class MarkersService {
       return {
         markerIds,
         placeIds: deleted.map((m) => m.placeId),
-        photoIds: photos.map((p) => p.id),
       };
     });
     if (!result) return;
-    await this.photoJobs.deleteFiles(result.photoIds);
-    await releaseUserPlaces(this.prisma, this.photoJobs, result.placeIds);
+    await releaseUserPlaces(this.prisma, result.placeIds);
     for (const markerId of result.markerIds) {
       this.events.emit(
         DomainEvents.MARKER_DELETED,
@@ -633,7 +678,7 @@ export class MarkersService {
         },
         include: MARKER_INCLUDE,
       });
-      await recomputePopularity(tx, [source.placeId]);
+      await this.popularity.recompute(tx, [source.placeId]);
       await touchTrip(tx, trip.id);
       return created;
     });

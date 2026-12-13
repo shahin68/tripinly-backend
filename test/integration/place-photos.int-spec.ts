@@ -97,42 +97,33 @@ describe('Place photos and stop deletion (integration)', () => {
         await prisma.photo.findUniqueOrThrow({ where: { id: first } }),
       ).toMatchObject({ placeId, markerId: null, tripId: null });
 
-      // Newest first while nobody liked them.
+      // First uploaded first while nobody liked them.
       expect((await placeGallery(owner)).map((p) => p.id)).toEqual([
-        second,
         first,
+        second,
       ]);
-      await as(owner).put(`/v1/likes/photo/${first}`).expect(200);
+      await as(owner).put(`/v1/likes/photo/${second}`).expect(200);
       const gallery = await placeGallery(owner);
-      expect(gallery.map((p) => p.id)).toEqual([first, second]);
+      expect(gallery.map((p) => p.id)).toEqual([second, first]);
       expect(gallery[0]).toMatchObject({
         placeId,
         markerId: null,
         status: 'ready',
         likeCount: 1,
         likedByMe: true,
-        uploader: expect.objectContaining({ username: 'stranger' }),
+        uploader: expect.objectContaining({ username: 'editor' }),
       });
     });
 
-    it('also shows the public trip photos taken there, once each, most liked first', async () => {
-      const fan = await onboardedUser(app, 'fan');
+    it('never shows trip album photos, not even from public trips', async () => {
       const stop = await addStop(owner, { placeId });
       const tripPhoto = await readyPhoto(app, owner, stop.id);
+      await as(stranger).put(`/v1/likes/photo/${tripPhoto}`).expect(200);
       const placePhoto = await readyPlacePhoto(app, editor, placeId);
 
-      // No likes needed (Shahin, 2026-11-29); newest first while nobody liked them.
       expect((await placeGallery(stranger)).map((p) => p.id)).toEqual([
         placePhoto,
-        tripPhoto,
       ]);
-
-      await as(stranger).put(`/v1/likes/photo/${tripPhoto}`).expect(200);
-      await as(fan).put(`/v1/likes/photo/${tripPhoto}`).expect(200);
-      await as(fan).put(`/v1/likes/photo/${placePhoto}`).expect(200);
-      const gallery = await placeGallery(stranger);
-      expect(gallery.map((p) => p.id)).toEqual([tripPhoto, placePhoto]);
-      expect(gallery[0]).toMatchObject({ markerId: stop.id, placeId: null });
     });
 
     it('never shows trip photos from private trips', async () => {
@@ -248,7 +239,7 @@ describe('Place photos and stop deletion (integration)', () => {
       ).toBe(0);
     });
 
-    it("puts the place's popular photos and Commons images in a stop's ranked grid, and its pin shows the place's image until it has a photo of its own", async () => {
+    it("shows the place's public album beside a stop's trip album, and its pin takes the public album's best until the stop has a photo", async () => {
       const fan = await onboardedUser(app, 'fan');
       const commons = await prisma.placeImage.create({
         data: {
@@ -259,18 +250,7 @@ describe('Place photos and stop deletion (integration)', () => {
           licenseShortName: 'CC BY-SA 4.0',
         },
       });
-      const theirs = (
-        await as(stranger)
-          .post('/v1/trips')
-          .send({
-            startDate: '2026-10-09',
-            title: 'Theirs',
-            visibility: 'public',
-          })
-          .expect(201)
-      ).body as TripBody;
-      const theirStop = await addStop(stranger, { placeId }, theirs.days[0].id);
-      const popular = await readyPhoto(app, stranger, theirStop.id);
+      const popular = await readyPlacePhoto(app, stranger, placeId);
       for (const session of [owner, editor, fan]) {
         await as(session).put(`/v1/likes/photo/${popular}`).expect(200);
       }
@@ -281,59 +261,66 @@ describe('Place photos and stop deletion (integration)', () => {
           coverPhotoId: string | null;
           coverThumbUrl: string | null;
         };
-      // No photo of its own yet: the pin shows the place's image, its popular photo.
+      // No photo of its own yet: the pin shows the place's image, its popular public photo.
       expect(await markerCover()).toMatchObject({ coverPhotoId: popular });
       const trip_ = await as(owner).get(`/v1/trips/${trip.id}`).expect(200);
       expect(trip_.body.days[0].markers[0].coverPhotoId).toBe(popular);
-      // Its first photo becomes its cover by itself (Shahin, 2026-11-30).
+      // Its first photo becomes its cover by itself.
       const mine = await readyPhoto(app, owner, stop.id);
       expect(await markerCover()).toMatchObject({ coverPhotoId: mine });
 
-      // A Commons image with more likes than my photo still comes after it:
-      // people's photos always go first.
+      // A Commons image with more likes still comes after people's photos.
       await as(fan).put(`/v1/likes/place_image/${commons.id}`).expect(200);
-      const grid = (
+      await as(editor).put(`/v1/likes/place_image/${commons.id}`).expect(200);
+      await as(owner).put(`/v1/likes/place_image/${commons.id}`).expect(200);
+      await as(stranger).put(`/v1/likes/place_image/${commons.id}`).expect(200);
+      const albums = (
         await as(owner).get(`/v1/markers/${stop.id}/photos`).expect(200)
-      ).body as PhotoBody[];
-      // People's photos most liked first, then Commons.
-      expect(grid.map((p) => p.id)).toEqual([popular, mine, commons.id]);
-      expect(grid[0]).toMatchObject({
-        markerId: theirStop.id,
+      ).body as { trip: PhotoBody[]; public: PhotoBody[] };
+      expect(albums).toMatchObject({ hasPublicAlbum: true });
+      expect(albums.trip.map((p) => p.id)).toEqual([mine]);
+      expect(albums.public.map((p) => p.id)).toEqual([popular, commons.id]);
+      expect(albums.public[0]).toMatchObject({
+        placeId,
+        markerId: null,
         likeCount: 3,
         likedByMe: true,
       });
-      expect(grid[2]).toMatchObject({ source: 'commons', markerId: null });
+      expect(albums.public[1]).toMatchObject({
+        source: 'commons',
+        markerId: null,
+      });
+      // My trip photo never reaches the place's public album.
+      expect((await placeGallery(stranger)).map((p) => p.id)).toEqual([
+        popular,
+        commons.id,
+      ]);
+    });
 
-      await as(editor)
-        .put(`/v1/markers/${stop.id}/cover`)
-        .send({ photoId: commons.id })
-        .expect(200);
-      expect((await markerCover()).coverThumbUrl).toEqual(
-        expect.stringContaining(`place-images/${commons.id}/thumb.webp`),
+    it('takes no public photos for a spot that is not on the map', async () => {
+      const privateTrip = (
+        await as(owner)
+          .post('/v1/trips')
+          .send({
+            startDate: '2026-10-09',
+            title: 'Secret',
+            visibility: 'private',
+          })
+          .expect(201)
+      ).body as TripBody;
+      const spot = await addStop(
+        owner,
+        { name: 'Our bench', location: { lat: 48.21, lng: 16.37 } },
+        privateTrip.days[0].id,
       );
-      // Another trip may pick the same popular photo.
       await as(owner)
-        .put(`/v1/markers/${stop.id}/cover`)
-        .send({ photoId: popular })
-        .expect(200);
-      expect(await markerCover()).toMatchObject({ coverPhotoId: popular });
-      await as(stranger)
-        .put(`/v1/markers/${theirStop.id}/cover`)
-        .send({ photoId: popular })
-        .expect(200);
-
-      // Their trip turns private: its photo leaves my grid and my pin.
-      await as(stranger)
-        .patch(`/v1/trips/${theirs.id}`)
-        .send({ visibility: 'private' })
-        .expect(200);
-      expect(await markerCover()).toMatchObject({ coverPhotoId: commons.id });
+        .post(`/v1/places/${spot.placeId}/photos/upload-url`)
+        .send({ mimeType: 'image/jpeg', bytes: 1000 })
+        .expect(403);
       expect(
-        (
-          (await as(owner).get(`/v1/markers/${stop.id}/photos`).expect(200))
-            .body as PhotoBody[]
-        ).map((p) => p.id),
-      ).toEqual([mine, commons.id]);
+        (await as(owner).get(`/v1/markers/${spot.id}/photos`).expect(200))
+          .body as { public: PhotoBody[]; hasPublicAlbum: boolean },
+      ).toMatchObject({ public: [], hasPublicAlbum: false });
     });
 
     it('enforces the daily limit per person', async () => {
@@ -342,6 +329,7 @@ describe('Place photos and stop deletion (integration)', () => {
       for (let i = 0; i < 20; i++) {
         await prisma.photo.create({
           data: {
+            kind: 'place',
             placeId,
             uploaderId: stranger.userId,
             mimeType: 'image/jpeg',
@@ -378,7 +366,7 @@ describe('Place photos and stop deletion (integration)', () => {
       expect(await queuedDeletes()).toContain(photo);
     });
 
-    it('hides user places nobody may see, and shows blocked uploaders without a name', async () => {
+    it("hides user places nobody may see, and blocked people's photos", async () => {
       const privateTrip = (
         await as(owner)
           .post('/v1/trips')
@@ -402,12 +390,13 @@ describe('Place photos and stop deletion (integration)', () => {
 
       const photo = await readyPlacePhoto(app, editor, placeId);
       await as(stranger).post(`/v1/users/${editor.userId}/block`).expect(204);
-      const [seen] = await placeGallery(stranger);
-      expect(seen).toMatchObject({ id: photo, uploader: null });
+      // A block either way hides their public photos for each other.
+      expect(await placeGallery(stranger)).toEqual([]);
+      expect((await placeGallery(owner)).map((p) => p.id)).toEqual([photo]);
       await as(stranger).put(`/v1/likes/photo/${photo}`).expect(404);
     });
 
-    it('stays with a custom spot after its last stop goes, and goes with Delete spot', async () => {
+    it('stays with a custom spot after its last stop goes, and keeps it from being deleted', async () => {
       const spot = { name: 'Hot bench', location: { lat: 48.2, lng: 16.36 } };
       const mine = await addStop(owner, spot);
       const other = (
@@ -427,6 +416,11 @@ describe('Place photos and stop deletion (integration)', () => {
         other.days[0].id,
       );
       expect(theirs.placeId).toBe(mine.placeId);
+      await prisma.place.update({
+        where: { id: mine.placeId },
+        data: { mapState: 'hot', photosOpenAt: new Date() },
+      });
+      // Once it was hot anyone adds public photos (Two worlds, 2026-12-13).
       const photo = await readyPlacePhoto(app, editor, mine.placeId);
 
       await as(owner).delete(`/v1/markers/${mine.id}`).expect(204);
@@ -437,12 +431,75 @@ describe('Place photos and stop deletion (integration)', () => {
       expect(await prisma.place.count({ where: { id: mine.placeId } })).toBe(1);
       expect(await prisma.photo.count({ where: { id: photo } })).toBe(1);
 
-      await as(owner).delete(`/v1/places/${mine.placeId}`).expect(204);
-      expect(await prisma.place.count({ where: { id: mine.placeId } })).toBe(0);
-      expect(await prisma.photo.count({ where: { id: photo } })).toBe(0);
-      expect(await queuedDeletes()).toContain(photo);
+      // Someone else's photo is their work: the maker can't delete the spot, only leave it.
+      const refused = await as(owner)
+        .delete(`/v1/places/${mine.placeId}`)
+        .expect(409);
+      expect(refused.body.error.code).toBe('SPOT_HAS_CONTRIBUTIONS');
+      await as(owner).post(`/v1/places/${mine.placeId}/leave`).expect(204);
+      expect(
+        await prisma.photo.findUniqueOrThrow({ where: { id: photo } }),
+      ).toMatchObject({ kind: 'place', placeId: mine.placeId });
+      expect(await queuedDeletes()).not.toContain(photo);
       // OSM places stay without stops.
       expect(await prisma.place.count({ where: { id: placeId } })).toBe(1);
+    });
+  });
+
+  describe('profile photos', () => {
+    it("lists my photos with where they show, and someone's public photos only", async () => {
+      const stop = await addStop(owner, { placeId });
+      const tripPhoto = await readyPhoto(app, owner, stop.id);
+      const placePhoto = await readyPlacePhoto(app, owner, placeId);
+
+      const mine = await as(owner).get('/v1/me/photos').expect(200);
+      expect(mine.body).toMatchObject({ nextCursor: null });
+      expect(mine.body.items).toEqual([
+        expect.objectContaining({
+          id: placePhoto,
+          shownIn: {
+            kind: 'place',
+            tripId: null,
+            dayId: null,
+            markerId: null,
+            placeId,
+            name: 'Stephansdom',
+          },
+        }),
+        expect.objectContaining({
+          id: tripPhoto,
+          shownIn: expect.objectContaining({
+            kind: 'stop',
+            tripId: trip.id,
+            markerId: stop.id,
+            placeId,
+          }),
+        }),
+      ]);
+      // One a page: the cursor goes on without skipping or doubling.
+      const first = await as(owner).get('/v1/me/photos?limit=1').expect(200);
+      expect(first.body.items.map((p: { id: string }) => p.id)).toEqual([
+        placePhoto,
+      ]);
+      const second = await as(owner)
+        .get(`/v1/me/photos?limit=1&cursor=${first.body.nextCursor}`)
+        .expect(200);
+      expect(second.body.items.map((p: { id: string }) => p.id)).toEqual([
+        tripPhoto,
+      ]);
+      expect(second.body.nextCursor).toBeNull();
+
+      // Others see only the public album photo, also from a public trip.
+      const theirs = await as(stranger)
+        .get('/v1/users/Owner/photos')
+        .expect(200);
+      expect(theirs.body.items.map((p: { id: string }) => p.id)).toEqual([
+        placePhoto,
+      ]);
+      await as(stranger).get('/v1/users/nobody/photos').expect(404);
+      await as(owner).post(`/v1/users/${stranger.userId}/block`).expect(204);
+      await as(stranger).get('/v1/users/owner/photos').expect(404);
+      await as(owner).get('/v1/users/stranger/photos').expect(404);
     });
   });
 
@@ -460,15 +517,37 @@ describe('Place photos and stop deletion (integration)', () => {
       await as(owner).delete(`/v1/markers/${another.id}`).expect(204);
     });
 
-    it("warns before deleting other people's photos, comments and likes", async () => {
+    it("warns about other people's photos, comments and likes; only comments and likes go", async () => {
       const stop = await addStop(owner, { placeId });
-      await readyPhoto(app, editor, stop.id);
+      const editorsPhoto = await readyPhoto(app, editor, stop.id);
+      // Their photo alone asks first too, though it stays with them.
+      const ownersPhoto = await readyPhoto(app, owner, stop.id);
+      await as(stranger).put(`/v1/likes/photo/${ownersPhoto}`).expect(200);
+      const lonely = await addStop(owner, {
+        name: 'Gelato',
+        location: { lat: 48.209, lng: 16.373 },
+      });
+      await readyPhoto(app, editor, lonely.id);
+      const photoOnly = await as(owner)
+        .delete(`/v1/markers/${lonely.id}`)
+        .expect(409);
+      expect(photoOnly.body.error.details).toEqual({
+        photos: 1,
+        comments: 0,
+        likes: 0,
+      });
+
       await as(editor)
         .post(`/v1/markers/${stop.id}/comments`)
         .send({ body: 'Lovely' })
         .expect(201);
-      const photoId = await readyPhoto(app, owner, stop.id);
-      await as(stranger).put(`/v1/likes/photo/${photoId}`).expect(200);
+      const ownersComment = (
+        await as(owner)
+          .post(`/v1/markers/${stop.id}/comments`)
+          .send({ body: 'Mine' })
+          .expect(201)
+      ).body.id as string;
+      await as(stranger).put(`/v1/likes/comment/${ownersComment}`).expect(200);
       // A like on the stop's place isn't on the stop: it stays.
       await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
 
@@ -484,6 +563,13 @@ describe('Place photos and stop deletion (integration)', () => {
         .expect(400);
       await as(owner).delete(`/v1/markers/${stop.id}?confirm=true`).expect(204);
       expect(await prisma.marker.count({ where: { id: stop.id } })).toBe(0);
+      expect(
+        await prisma.photo.findUniqueOrThrow({ where: { id: editorsPhoto } }),
+      ).toMatchObject({ markerId: null, tripId: null });
+      // The photo's like stays with the photo.
+      expect(
+        await prisma.photo.findUniqueOrThrow({ where: { id: ownersPhoto } }),
+      ).toMatchObject({ likeCount: 1 });
     });
 
     it('applies the same rules to clearing and deleting a day', async () => {
@@ -509,10 +595,6 @@ describe('Place photos and stop deletion (integration)', () => {
       const stop = await addStop(owner, { placeId });
       const ownersPhoto = await readyPhoto(app, owner, stop.id);
       const editorsPhoto = await readyPhoto(app, editor, stop.id);
-      await as(owner)
-        .put(`/v1/markers/${stop.id}/cover`)
-        .send({ photoId: editorsPhoto })
-        .expect(200);
       const ownersComment = (
         await as(owner)
           .post(`/v1/markers/${stop.id}/comments`)
@@ -532,8 +614,10 @@ describe('Place photos and stop deletion (integration)', () => {
       const marker = await prisma.marker.findUniqueOrThrow({
         where: { id: stop.id },
       });
-      // The editor's photo was the cover; the pin goes back to the place's image.
-      expect(marker).toMatchObject({ commentCount: 1, coverPhotoId: null });
+      expect(marker).toMatchObject({
+        commentCount: 1,
+        coverPhotoId: ownersPhoto,
+      });
       expect(
         (await prisma.photo.findMany({ where: { markerId: stop.id } })).map(
           (p) => [p.id, p.likeCount],

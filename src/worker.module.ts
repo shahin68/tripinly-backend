@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { EntitlementsModule } from './modules/billing/entitlements.module';
 import { CoreModule } from './common/core.module';
 import { QueueModule } from './common/queue/queue.module';
 import { AccountWorkerModule } from './modules/account/account-worker.module';
@@ -23,6 +24,7 @@ import { SocialWorkerModule } from './modules/social/social-worker.module';
     // Events raised here (photo processing) reach sockets via RealtimeWorkerModule.
     EventEmitterModule.forRoot(),
     QueueModule,
+    EntitlementsModule,
     OsmImportWorkerModule,
     PhotosWorkerModule,
     PlaceImagesWorkerModule,

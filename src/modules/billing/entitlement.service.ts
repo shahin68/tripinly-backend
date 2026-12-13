@@ -30,6 +30,11 @@ export class EntitlementService {
     return count > 0;
   }
 
+  /** Any Pro (RevenueCat's `tripinly_pro` unlocks every feature): weighs votes (Two worlds, 2026-12-13). */
+  async isPro(userId: string): Promise<boolean> {
+    return (await this.active(userId)).length > 0;
+  }
+
   /** Active feature keys. */
   async active(userId: string): Promise<PremiumFeatureKey[]> {
     return (await this.status(userId)).entitlements;

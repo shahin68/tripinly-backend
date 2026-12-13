@@ -9,7 +9,9 @@ import { REDIS } from '../../src/common/redis/redis.module';
 import { saveBorders } from '../../src/modules/osm-import/borders';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import { CountersService } from '../../src/modules/social/counters.service';
+import { PopularityService } from '../../src/modules/places/popularity.service';
 import {
+  oldEnough,
   onboardedUser,
   publishLegalDocuments,
   resetState,
@@ -62,6 +64,7 @@ describe('Social (integration)', () => {
     owner = await onboardedUser(app, 'owner');
     editor = await onboardedUser(app, 'editor');
     stranger = await onboardedUser(app, 'stranger');
+    await oldEnough(app, owner, editor, stranger);
     placeId = await insertPlace(app, { name: 'Albertina', ...ALBERTINA });
     trip = await createTrip(owner, 'Vienna', 'public', ['editor']);
     markerId = await addMarker(owner, trip.days[0].id, placeId);
@@ -281,7 +284,10 @@ describe('Social (integration)', () => {
       const photoId = await readyPhoto(app, owner, markerId);
       await as(stranger).put(`/v1/likes/photo/${photoId}`).expect(200);
       const gallery = await as(stranger).get(`/v1/markers/${markerId}/photos`);
-      expect(gallery.body[0]).toMatchObject({ likeCount: 1, likedByMe: true });
+      expect(gallery.body.trip[0]).toMatchObject({
+        likeCount: 1,
+        likedByMe: true,
+      });
 
       const pending = await as(owner)
         .post(`/v1/markers/${markerId}/photos/upload-url`)
@@ -1309,9 +1315,9 @@ describe('Social (integration)', () => {
         cursor = page.nextCursor;
       } while (cursor);
       // Albertina (prominence 0) is the stop every test starts with.
+      // A new spot shows only on Spotlight (Two worlds, 2026-12-13).
       expect(names).toEqual([
         'Flamed',
-        'New spot',
         'Known 0',
         'Known 1',
         'Known 2',
@@ -1457,7 +1463,13 @@ describe('Social (integration)', () => {
       Promise.all(subjects.map((subject) => onboardedUser(app, subject)));
 
     it('shows a photo nobody liked yet as the cover and a detail photo (no likes needed)', async () => {
-      const photoId = await readyPhoto(app, owner, markerId);
+      // Trip photos never represent a place, also from public trips.
+      await readyPhoto(app, owner, markerId);
+      expect(await detail(stranger)).toMatchObject({
+        coverPhotoId: null,
+        photoThumbUrls: [],
+      });
+      const photoId = await readyPlacePhoto(app, owner, placeId);
       await as(stranger).put(`/v1/places/${placeId}/hot`).expect(200);
 
       const item = await inViewItem(stranger);
@@ -1472,11 +1484,12 @@ describe('Social (integration)', () => {
     });
 
     it('shows a liked photo in every place shape', async () => {
-      const photoId = await readyPhoto(app, owner, markerId);
+      const photoId = await readyPlacePhoto(app, owner, placeId);
       const [other] = await people('other');
       await likePhoto(stranger, photoId);
       await likePhoto(editor, photoId);
       await likePhoto(other, photoId);
+      await oldEnough(app, other);
       await as(other).put(`/v1/places/${placeId}/hot`).expect(200);
 
       const item = await inViewItem(stranger);
@@ -1565,7 +1578,7 @@ describe('Social (integration)', () => {
         },
       ]);
 
-      const photoId = await readyPhoto(app, owner, markerId);
+      const photoId = await readyPlacePhoto(app, owner, placeId);
       // A photo nobody liked yet comes after the Commons image.
       expect(await inViewItem(stranger)).toMatchObject({
         coverImageId: commons.id,
@@ -1589,12 +1602,12 @@ describe('Social (integration)', () => {
         [commons.id, 'commons'],
       ]);
       expect(after.images[0].credit).toBeNull();
-      // The trip photo credits its uploader; a Commons image has none.
+      // People's photos credit their uploader; a Commons image has none.
       expect(after.images[0].uploader).toMatchObject({ id: owner.userId });
       expect(after.images[1].uploader).toBeNull();
     });
 
-    it("picks the most liked photo, the place's own photos too, the first uploaded on a tie", async () => {
+    it('picks the most liked public album photo, the first uploaded on a tie, never a trip photo', async () => {
       const [a, b, c] = await people('ada', 'ben', 'cal');
       const tripPhoto = await readyPhoto(app, owner, markerId);
       for (const session of [a, b, c]) await likePhoto(session, tripPhoto);
@@ -1607,16 +1620,14 @@ describe('Social (integration)', () => {
       expect(place.coverPhotoId).toBe(best);
       expect(place.images.map((image) => [image.id, image.source])).toEqual([
         [best, 'trip'],
-        [tripPhoto, 'trip'],
         [newer, 'trip'],
       ]);
       expect(place.images[0].uploader).toMatchObject({ id: stranger.userId });
-      // A place photo stays after a block, without its uploader.
+      // A block hides their photo; the next one takes the place's image.
       await as(owner).post(`/v1/users/${stranger.userId}/block`).expect(204);
       const blocked = await detail(owner);
-      expect(
-        blocked.images.find((image) => image.id === best)?.uploader,
-      ).toBeNull();
+      expect(blocked.coverPhotoId).toBe(newer);
+      expect(blocked.images.map((image) => image.id)).toEqual([newer]);
     });
 
     it('leaves out photos of suspended people', async () => {
@@ -1632,10 +1643,9 @@ describe('Social (integration)', () => {
       expect((await detail(stranger)).coverPhotoId).toBeNull();
     });
 
-    it("leaves out trip photos across a block, but not the place's own photos", async () => {
+    it("leaves out a blocked person's photos for the viewer only", async () => {
       const likers = await people('ada', 'ben', 'cal');
-      // The editor's photo in the owner's public trip.
-      const photoId = await readyPhoto(app, editor, markerId);
+      const photoId = await readyPlacePhoto(app, editor, placeId);
       for (const session of likers) await likePhoto(session, photoId);
       expect((await detail(stranger)).coverPhotoId).toBe(photoId);
 
@@ -1647,18 +1657,6 @@ describe('Social (integration)', () => {
       });
       // Others still see it.
       expect((await detail(likers[0])).coverPhotoId).toBe(photoId);
-
-      // A place photo stays the place's image for everyone: the pin names no one.
-      const placePhoto = await readyPlacePhoto(app, editor, placeId);
-      for (const session of likers) await likePhoto(session, placePhoto);
-      expect((await detail(stranger)).coverPhotoId).toBe(placePhoto);
-
-      // A block with the trip owner hides the trip photo too.
-      await as(stranger).delete(`/v1/users/${editor.userId}/block`);
-      await as(stranger).post(`/v1/users/${owner.userId}/block`).expect(204);
-      expect((await detail(stranger)).images.map((image) => image.id)).toEqual([
-        placePhoto,
-      ]);
     });
   });
 
@@ -1682,7 +1680,10 @@ describe('Social (integration)', () => {
         data: { likeCount: 3 },
       });
 
-      const fixed = await new CountersService(prisma).recountAll();
+      const fixed = await new CountersService(
+        prisma,
+        app.get(PopularityService),
+      ).recountAll();
       expect(fixed).toMatchObject({
         'trips.likeCount': 1,
         'markers.commentCount': 1,

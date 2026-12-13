@@ -137,7 +137,7 @@ export class MarkersController {
   @ApiOperation({
     summary: 'Delete my spot for everyone',
     description:
-      "My custom spot in any state (new, hot, public, private, hidden): it leaves every map with its flames, gallery photos and description. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+      "My custom spot in any state, while nobody else added to it (a comment, a vote, a photo, or flames once it was hot; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
   })
   @ApiNoContentResponse()
   deleteSpot(
@@ -147,12 +147,28 @@ export class MarkersController {
     return this.markers.deleteSpot(user.id, id);
   }
 
+  @Post('places/:id/leave')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiTags('places')
+  @ApiOperation({
+    summary: 'Leave my spot',
+    description:
+      'Two worlds (2026-12-13): my spot on Spotlight, or out of it, that others added to (else 409 SPOT_NO_CONTRIBUTIONS: delete it instead). My name goes, my comments on it and my public photos of it are deleted (a comment with replies stays as a grey line), and it stays for the others as a community spot: no "Spot by", nobody edits or deletes it, reports still work. My stops on it stay in my trips. 404 for a place that is not my spot.',
+  })
+  @ApiNoContentResponse()
+  leaveSpot(
+    @CurrentUser() user: AuthUser,
+    @Param() { id }: IdParamDto,
+  ): Promise<void> {
+    return this.markers.leaveSpot(user.id, id);
+  }
+
   @Delete('markers/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Delete a marker with everything on it',
     description:
-      "Whoever added the stop, or the trip owner (403 FORBIDDEN for other editors: they use DELETE /markers/{id}/mine). Photos, comments and likes go with it. When other people's photos, comments or likes are on it: 409 STOP_HAS_OTHERS_CONTENT (details.photos, details.comments, details.likes) unless confirm=true. A user-made place that is not a custom spot with its maker (a Photon place, a deleted spot's copy) goes with its last stop, with its place photos; a custom spot stays until DELETE /places/{id}.",
+      "Whoever added the stop, or the trip owner (403 FORBIDDEN for other editors: they use DELETE /markers/{id}/mine). Comments and likes go with it. Its photos stay with their uploaders, shown nowhere (their profile's Photos). When other people's photos, comments or comment likes are on it: 409 STOP_HAS_OTHERS_CONTENT (details.photos, details.comments, details.likes) unless confirm=true. A user-made place that is not a custom spot with its maker (a Photon place, a deleted spot's copy) goes with its last stop (its place photos stay with their uploaders); a custom spot stays until DELETE /places/{id}.",
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({ description: 'STOP_HAS_OTHERS_CONTENT' })
@@ -184,7 +200,7 @@ export class MarkersController {
   @ApiOperation({
     summary: "Delete all of a day's markers",
     description:
-      "Clears the day in one request; the day itself stays. 204 also when it was already empty. All or nothing: the trip owner, or an editor when every stop on it is theirs (else 403 FORBIDDEN). Other people's photos, comments or likes on the stops: 409 STOP_HAS_OTHERS_CONTENT unless confirm=true.",
+      "Clears the day in one request; the day itself stays. 204 also when it was already empty. All or nothing: the trip owner, or an editor when every stop on it is theirs (else 403 FORBIDDEN). Other people's photos, comments or comment likes on the stops: 409 STOP_HAS_OTHERS_CONTENT unless confirm=true.",
   })
   @ApiNoContentResponse()
   @ApiConflictResponse({ description: 'STOP_HAS_OTHERS_CONTENT' })

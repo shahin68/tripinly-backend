@@ -10,6 +10,7 @@ import { PLACE_AREAS_QUEUE } from '../../src/modules/places/place-areas.queue';
 import { PlaceAreasService } from '../../src/modules/places/place-areas.service';
 import { IN_VIEW_CACHE_VERSION_KEY } from '../../src/modules/places/places-cache';
 import {
+  oldEnough,
   onboardedUser,
   publishLegalDocuments,
   resetState,
@@ -257,6 +258,49 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         .get(`/v1/places/tiles?tiles=${SOUTH}&zoom=11&q=k`)
         .expect(400);
       expect(short.body.error.details.fields).toEqual({ q: ['isLength'] });
+    });
+
+    it('on a trip map lists only OSM places and hot spots, on Spotlight every listed spot, by name too', async () => {
+      const spot = (name: string, mapState: 'spark' | 'hot' | 'public') =>
+        insertPlace(app, {
+          name,
+          lat: 48.2,
+          lng:
+            16.37 +
+            (mapState === 'spark' ? 0 : mapState === 'hot' ? 0.001 : 0.002),
+          source: 'user',
+          mapState,
+          popularity: mapState === 'hot' ? 9 : 0,
+          createdById: bob.userId,
+        });
+      await spot('Bench new', 'spark');
+      await spot('Bench hot', 'hot');
+      await spot('Bench approved', 'public');
+      await insertPlace(app, { name: 'Bench OSM', lat: 48.2, lng: 16.373 });
+
+      const shown = async (query: string) =>
+        names(
+          (
+            await as(alice)
+              .get(`/v1/places/tiles?tiles=${SOUTH}&zoom=15${query}`)
+              .expect(200)
+          ).body.tiles[0].places,
+        ).sort();
+      expect(await shown('')).toEqual(['Bench OSM', 'Bench hot']);
+      expect(await shown('&map=trip&q=bench')).toEqual([
+        'Bench OSM',
+        'Bench hot',
+      ]);
+      expect(await shown('&map=spotlight')).toEqual([
+        'Bench OSM',
+        'Bench approved',
+        'Bench hot',
+        'Bench new',
+      ]);
+      expect(await shown('&map=spotlight&q=bench')).toHaveLength(4);
+      await as(alice)
+        .get(`/v1/places/tiles?tiles=${SOUTH}&zoom=15&map=world`)
+        .expect(400);
     });
 
     it('rejects malformed squares, too many, and squares too large for the zoom', async () => {
@@ -695,7 +739,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
 
       // limit 10, APP_MAP_NEW_SPOT_SHARE 33: three new spots, the most flamed (Shahin, 2026-12-04).
       const overview = await as(bob)
-        .get(`/v1/places/in-view?bbox=${bbox}&zoom=11&limit=10`)
+        .get(`/v1/places/in-view?bbox=${bbox}&zoom=11&limit=10&map=spotlight`)
         .expect(200);
       expect(names(overview.body.places)).toEqual([
         'Hot',
@@ -709,7 +753,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
 
       // Zooming in opens the cap: every new spot in view.
       const street = await as(bob)
-        .get(`/v1/places/in-view?bbox=${bbox}&zoom=15&limit=10`)
+        .get(`/v1/places/in-view?bbox=${bbox}&zoom=15&limit=10&map=spotlight`)
         .expect(200);
       const shown = names(street.body.places);
       expect(shown.slice(0, 7)).toEqual([
@@ -725,6 +769,14 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         expect.arrayContaining(['Stephansdom', 'Quiet public']),
       );
       expect(shown).not.toContain('Secret');
+
+      // A trip map shows only places people can rely on (Two worlds, 2026-12-13): OSM places and hot spots.
+      for (const zoom of [11, 15]) {
+        const trip = await as(bob)
+          .get(`/v1/places/in-view?bbox=${bbox}&zoom=${zoom}&limit=10`)
+          .expect(200);
+        expect(names(trip.body.places)).toEqual(['Hot', 'Stephansdom']);
+      }
     });
 
     it('rejects a bbox too large for the zoom, and malformed ones', async () => {
@@ -947,7 +999,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       });
 
       const { body } = await as(alice)
-        .get('/v1/places/search?q=stephans')
+        .get('/v1/places/search?q=stephans&map=spotlight')
         .set('Accept-Language', 'hu')
         .expect(200);
       expect(names(body.items).sort()).toEqual([
@@ -956,6 +1008,12 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       ]);
       // Hungarian has no Photon index: no lang parameter.
       expect(photon.requests[0].has('lang')).toBe(false);
+
+      // A trip map finds what its pins show (Shahin, 2026-12-13): no new spots.
+      const trip = await as(alice)
+        .get('/v1/places/search?q=stephans')
+        .expect(200);
+      expect(names(trip.body.items)).toEqual(['Stephansdom']);
     });
 
     it('ranks the best known name starts first, not the closest exact word', async () => {
@@ -1317,6 +1375,17 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.37,
         source: 'user',
         popularity: 1,
+        mapState: 'hot',
+        createdById: bob.userId,
+      });
+      // Around opens on trip maps: a new spot shows only on Spotlight (Two worlds, 2026-12-13).
+      await insertPlace(app, {
+        name: 'New spot',
+        category: 'other',
+        lat: 48.2076,
+        lng: 16.37,
+        source: 'user',
+        popularity: 1,
         mapState: 'spark',
         createdById: bob.userId,
       });
@@ -1444,6 +1513,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.371,
       });
       await insertPlace(app, { name: 'OSM only', lat: 48.207, lng: 16.372 });
+      await oldEnough(app, alice, bob);
       for (const session of [alice, bob]) {
         await as(session).put(`/v1/places/${inTrip}/hot`).expect(200);
       }
@@ -1496,7 +1566,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.3704,
         source: 'user',
         popularity: 2,
-        mapState: 'spark',
+        mapState: 'hot',
         createdById: bob.userId,
       });
     });
@@ -1610,14 +1680,14 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         prominence: 90,
         tags: { 'addr:city': 'Wien' },
       });
-      // A new custom spot in Graz, out of Near me's 50 km around Vienna.
+      // An approved custom spot in Graz, out of Near me's 50 km around Vienna.
       await insertPlace(app, {
         name: 'Stephans Garden',
         lat: 47.07,
         lng: 15.44,
         source: 'user',
         popularity: 3,
-        mapState: 'spark',
+        mapState: 'public',
         createdById: bob.userId,
       });
       // A custom spot only in private trips never shows.
@@ -1718,7 +1788,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(paged).toEqual(names(body.items));
     });
 
-    it('without q or a place lists spots everywhere: most flames, then newest, then every other place', async () => {
+    it('without q or a place lists spots everywhere: most flames, then newest, then every other place, never new spots', async () => {
       await insertPlace(app, {
         name: 'Hot one',
         lat: 48.3,
@@ -1781,14 +1851,13 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         data: { popularity: 3 },
       });
       const second = await spots(`?limit=3&cursor=${first.nextCursor ?? ''}`);
+      // A new spot shows only on Spotlight (Two worlds, 2026-12-13).
       expect(names(second.items)).toEqual([
         'Hot one',
-        'Older new spot',
         'Stephansdom',
+        'Stephansplatz Bar',
       ]);
-      const third = await spots(`?limit=3&cursor=${second.nextCursor ?? ''}`);
-      expect(names(third.items)).toEqual(['Stephansplatz Bar']);
-      expect(third.nextCursor).toBeNull();
+      expect(second.nextCursor).toBeNull();
     });
 
     it('treats an empty q as none and keeps the blocked maker out', async () => {
@@ -1875,6 +1944,11 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         isMine: false,
         mySpot: null,
         spotDeleted: false,
+        realQuestion: null,
+        approved: false,
+        community: false,
+        canAddPhotos: true,
+        commentCount: 0,
         attribution: '© OpenStreetMap contributors',
       });
     });
@@ -1936,6 +2010,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         displayName: expect.any(String),
         avatarPhotoId: null,
         avatarThumbUrl: null,
+        trusted: false,
       });
 
       // Bob's public trip keeps the spot visible; Alice's private one doesn't name her.

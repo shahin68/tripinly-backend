@@ -1,6 +1,7 @@
 import type {
   PlaceMapState,
   ReportReason,
+  SpotOutReason,
 } from '../../generated/prisma/client';
 import type { TripChangeKind } from './notification-types';
 
@@ -31,6 +32,17 @@ export type PlanInput =
       /** The main comment, when this is a reply. */
       parentId?: string | null;
       /** Trip people it @mentions (checked by the api). */
+      mentionIds?: string[];
+    }
+  | {
+      /** A comment on a spot on Spotlight (Two worlds, 2026-12-13). */
+      kind: 'spot_comment_created';
+      actorId: string;
+      placeId: string;
+      commentId: string;
+      body: string;
+      parentId?: string | null;
+      /** Friends it @mentions (checked by the api). */
       mentionIds?: string[];
     }
   | { kind: 'comment_deleted'; commentId: string }
@@ -87,8 +99,16 @@ export type PlanInput =
       from: PlaceMapState;
       to: PlaceMapState | 'deleted';
       reason?: ReportReason;
+      /** Why it went out of Spotlight (to: out). */
+      outReason?: SpotOutReason;
     }
   | { kind: 'appeal_decided'; appealId: string }
+  | {
+      /** My trust star changed (TrustService). */
+      kind: 'trust_star';
+      userId: string;
+      change: 'earned' | 'paused' | 'back';
+    }
   | {
       /** The owner made a trip public: its members hear it (Shahin, 2026-12-03). */
       kind: 'trip_made_public';

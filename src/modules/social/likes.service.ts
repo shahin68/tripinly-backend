@@ -6,12 +6,16 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
 import { PlaceMatchingService } from '../places/place-matching.service';
-import { recomputePopularity } from '../places/popularity';
+import { isListed } from '../places/spot-rules';
+import { isCustomSpot } from '../places/spot-sql';
+import { PopularityService } from '../places/popularity.service';
 import {
   type SpotChange,
   SpotStateService,
 } from '../places/spot-state.service';
+import { announceCovers, refreshStopCovers } from '../photos/stop-covers';
 import { TripAccessService } from '../trips/trip-access.service';
+import { TrustService } from '../users/trust.service';
 import type {
   HotStateDto,
   LikeStateDto,
@@ -34,6 +38,8 @@ interface ResolvedTarget {
   tripId: string | null;
   /** The place whose popularity this like moves, if any. */
   placeId: string | null;
+  /** A trip photo's stop, whose cover its likes can change. */
+  markerId?: string;
 }
 
 /**
@@ -53,6 +59,8 @@ export class LikesService {
     private readonly places: PlaceMatchingService,
     private readonly events: EventEmitter2,
     private readonly spots: SpotStateService,
+    private readonly popularity: PopularityService,
+    private readonly trust: TrustService,
   ) {}
 
   like(
@@ -91,6 +99,14 @@ export class LikesService {
     return { targetType, targetId, liked, likeCount };
   }
 
+  private async trustUploaderOf(photoId: string): Promise<void> {
+    const photo = await this.prisma.photo.findUnique({
+      where: { id: photoId },
+      select: { uploaderId: true },
+    });
+    if (photo) await this.trust.refresh([photo.uploaderId]);
+  }
+
   /** Stores or removes the like and returns the target's new count. */
   private async change(
     userId: string,
@@ -100,8 +116,8 @@ export class LikesService {
   ): Promise<number> {
     const target = await this.resolve(userId, targetType, targetId);
 
-    const { changed, likeCount, spotChanges } = await this.prisma.$transaction(
-      async (tx) => {
+    const { changed, likeCount, spotChanges, coverChanges } =
+      await this.prisma.$transaction(async (tx) => {
         await lockTarget(tx, targetType, targetId);
         let changed: boolean;
         if (liked) {
@@ -119,9 +135,14 @@ export class LikesService {
         if (changed && targetType !== 'place') {
           await moveCount(tx, targetType, targetId, liked ? 1 : -1);
         }
+        // A trip photo's likes can make it its stop's cover, or stop it being one (Two worlds, 2026-12-13).
+        const coverChanges =
+          changed && target.markerId
+            ? await refreshStopCovers(tx, [target.markerId])
+            : [];
         let spotChanges: SpotChange[] = [];
         if (changed && target.placeId) {
-          await recomputePopularity(tx, [target.placeId]);
+          await this.popularity.recompute(tx, [target.placeId]);
           // A custom spot at its bar becomes hot; a hot one below it is new again in its days, else public.
           spotChanges = await this.spots.afterFlames(tx, [target.placeId]);
         }
@@ -129,10 +150,13 @@ export class LikesService {
           changed,
           likeCount: await readCount(tx, targetType, targetId),
           spotChanges,
+          coverChanges,
         };
-      },
-    );
+      });
     await this.spots.announce(userId, spotChanges);
+    announceCovers(this.events, userId, coverChanges);
+    // Likes on someone's photos are others confirming their work: they can bring the star.
+    if (changed && targetType === 'photo') await this.trustUploaderOf(targetId);
 
     if (changed && targetType === 'place') {
       this.events.emit(
@@ -183,7 +207,7 @@ export class LikesService {
             uploaderId: true,
           },
         });
-        // A profile photo (no stop, no place) has no likes.
+        // A profile photo, or a photo shown nowhere (off its stop or place), takes no likes.
         if (!photo || (!photo.markerId && !photo.placeId)) {
           throw AppException.notFound();
         }
@@ -201,13 +225,14 @@ export class LikesService {
         );
         await this.assertShown(userId, photo.uploaderId, photo.hiddenAt);
         if (photo.status !== 'ready') throw AppException.notFound();
-        return { tripId: trip.id, placeId: null };
+        return { tripId: trip.id, placeId: null, markerId: photo.markerId };
       }
       case 'comment': {
         const comment = await this.prisma.comment.findUnique({
           where: { id: targetId },
           select: {
             markerId: true,
+            placeId: true,
             hiddenAt: true,
             authorId: true,
             deletion: true,
@@ -215,9 +240,15 @@ export class LikesService {
         });
         // A deleted comment's grey line takes no likes.
         if (!comment || comment.deletion) throw AppException.notFound();
+        if (comment.placeId) {
+          // A spot comment: whoever sees the spot on Spotlight (Two worlds, 2026-12-13).
+          await this.assertSpotShown(userId, comment.placeId);
+          await this.assertShown(userId, comment.authorId, comment.hiddenAt);
+          return { tripId: null, placeId: null };
+        }
         const { trip } = await this.access.assertForMarker(
           userId,
-          comment.markerId,
+          comment.markerId!,
           'like',
         );
         await this.assertShown(userId, comment.authorId, comment.hiddenAt);
@@ -250,6 +281,31 @@ export class LikesService {
   }
 
   /** Content hidden by moderation or posted by someone with a block with the caller reads as missing. */
+  /** A custom spot on Spotlight the viewer sees, else not found (its comments hide with it). */
+  private async assertSpotShown(
+    userId: string,
+    placeId: string,
+  ): Promise<void> {
+    const place = await this.prisma.place.findUnique({
+      where: { id: placeId },
+      select: {
+        id: true,
+        source: true,
+        osmType: true,
+        mapState: true,
+        createdById: true,
+      },
+    });
+    if (
+      !place ||
+      !isCustomSpot(place) ||
+      !isListed(place.mapState) ||
+      !(await this.places.isVisible(this.prisma, userId, place))
+    ) {
+      throw AppException.notFound();
+    }
+  }
+
   private async assertShown(
     userId: string,
     authorId: string | null,

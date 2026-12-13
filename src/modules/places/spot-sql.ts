@@ -3,11 +3,26 @@ import { Prisma } from '../../generated/prisma/client';
 /**
  * SQL over `places p` for what the public sees (02-domain-rules.md, "Custom
  * spots on the map"): OSM places, and custom spots while they are new, hot or public
- * on the map and their maker's account is active. A private spot (only in trips)
- * or a hidden one is never listed, whatever its flames.
+ * on the map and their maker's account is active, or its maker left it (a community spot, Two worlds 2026-12-13).
+ * A private spot (only in trips), a hidden one or one out of Spotlight is never listed, whatever its flames.
  */
 export const LISTED = Prisma.sql`(p.source = 'osm' OR (p."mapState" IN ('spark', 'hot', 'public')
-  AND EXISTS (SELECT 1 FROM users maker WHERE maker.id = p."createdById" AND maker.status = 'active')))`;
+  AND (p."communityAt" IS NOT NULL
+    OR EXISTS (SELECT 1 FROM users maker WHERE maker.id = p."createdById" AND maker.status = 'active'))))`;
+
+/**
+ * Which map a read is for (Two worlds, Shahin 2026-12-13): a trip map shows only places people can rely on (OSM places
+ * and hot spots), Spotlight every listed spot.
+ */
+export const MAP_SCOPES = ['trip', 'spotlight'] as const;
+export type MapScope = (typeof MAP_SCOPES)[number];
+
+/** [LISTED] places on one map: on a trip map only OSM places and hot spots, on Spotlight every listed place. */
+export function listedOn(map: MapScope): Prisma.Sql {
+  return map === 'spotlight'
+    ? LISTED
+    : Prisma.sql`(${LISTED} AND (p.source = 'osm' OR p."mapState" = 'hot'))`;
+}
 
 /**
  * A custom spot over `places p`: a place a user made on the map. A place picked from address search keeps its
@@ -39,10 +54,26 @@ export const OTHERS_FLAMES = Prisma.sql`(SELECT count(*)::int FROM likes l
 /** A custom spot new on the map. */
 export const NEW_SPOT = Prisma.sql`(p."mapState" = 'spark')`;
 
-/** Map order of a listed place: hot spots, then new spots, then flamed OSM places, then the rest (0 first). */
+/**
+ * Map order of a listed place: hot spots, then new spots, then flamed OSM places, then the rest, then community spots
+ * that aren't hot, after every other pin (Two worlds, 2026-12-13) (0 first).
+ */
 export function mapTier(bar: number): Prisma.Sql {
-  return Prisma.sql`CASE WHEN ${hotSpot(bar)} THEN 0 WHEN ${NEW_SPOT} THEN 1 WHEN p.popularity > 0 THEN 2 ELSE 3 END`;
+  return Prisma.sql`CASE WHEN ${hotSpot(bar)} THEN 0 WHEN p."communityAt" IS NOT NULL THEN 4 WHEN ${NEW_SPOT} THEN 1
+    WHEN p.popularity > 0 THEN 2 ELSE 3 END`;
 }
+
+/**
+ * Over `places p`: someone other than its maker added to the spot (Two worlds, 2026-12-13): a comment, a vote, a public
+ * photo, or flames once it was hot. Then its maker can only leave it, not delete it. Adding it to a trip doesn't count.
+ */
+export const OTHERS_CONTRIBUTED = Prisma.sql`(
+  EXISTS (SELECT 1 FROM comments c WHERE c."placeId" = p.id AND c.deletion IS NULL
+    AND c."authorId" IS DISTINCT FROM p."createdById")
+  OR EXISTS (SELECT 1 FROM place_votes v WHERE v."placeId" = p.id AND v."userId" IS DISTINCT FROM p."createdById")
+  OR EXISTS (SELECT 1 FROM photos ph WHERE ph."placeId" = p.id AND ph."uploaderId" IS DISTINCT FROM p."createdById")
+  OR (p."photosOpenAt" IS NOT NULL AND EXISTS (SELECT 1 FROM likes l
+    WHERE l."targetType" = 'place' AND l."targetId" = p.id AND l."userId" IS DISTINCT FROM p."createdById")))`;
 
 /** Places among these made by someone with a block with the viewer, either way: never shown to them. */
 export async function blockedMakerPlaceIds(

@@ -145,13 +145,23 @@ export class ReportsService {
           where: { id: input.targetId },
           select: {
             markerId: true,
+            placeId: true,
             authorId: true,
             hiddenAt: true,
             deletion: true,
           },
         });
         if (!comment || comment.deletion) throw AppException.notFound();
-        await this.access.assertForMarker(userId, comment.markerId, 'view');
+        if (comment.markerId) {
+          await this.access.assertForMarker(userId, comment.markerId, 'view');
+        } else {
+          // A spot comment: whoever sees the spot (Two worlds, 2026-12-13).
+          await this.places.assertVisible(
+            this.prisma,
+            userId,
+            comment.placeId!,
+          );
+        }
         if (comment.hiddenAt && comment.authorId !== userId) {
           throw AppException.notFound();
         }

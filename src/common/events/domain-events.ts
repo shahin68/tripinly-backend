@@ -29,6 +29,8 @@ export const DomainEvents = {
   PHOTO_DELETED: 'photo.deleted',
   COMMENT_CREATED: 'comment.created',
   COMMENT_DELETED: 'comment.deleted',
+  /** A comment on a spot on Spotlight (Two worlds, 2026-12-13): no trip room, only notices. */
+  SPOT_COMMENT_CREATED: 'spot_comment.created',
   /** Any like or unlike; realtime sends it at once (see 05-realtime). */
   LIKE_COUNT_CHANGED: 'like.count_changed',
   /** A place marked or unmarked hot; realtime sends it at once (see 05-realtime). */
@@ -43,6 +45,8 @@ export const DomainEvents = {
   SPOT_EDITED: 'spot.edited',
   /** An appeal was answered (upheld or restored); data `{ appealId }`. Notifications tell whoever sent it. */
   APPEAL_DECIDED: 'appeal.decided',
+  /** Someone's trust star was earned, paused or is back; data TrustChange. Notifications tell them. */
+  TRUST_CHANGED: 'trust.changed',
   MEMBER_ADDED: 'member.added',
   MEMBER_REMOVED: 'member.removed',
   USER_BLOCKED: 'user.blocked',
