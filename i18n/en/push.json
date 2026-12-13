@@ -153,7 +153,7 @@
   },
   "spot_hidden": {
     "title": "Your spot was hidden after reports",
-    "body": "{place}. Open it to see why."
+    "body": "{place}. Open it to see why and appeal."
   },
   "appeal_decided": {
     "title_restored": "Your appeal was accepted",
@@ -184,5 +184,13 @@
     "title_back": "Your trusted star is back ⭐",
     "body_back": "Welcome back! 🎉 Everyone sees it next to your name again.",
     "body_paused_stop": "{stop} was reported and hidden. Your star comes back with time. Appeal to get it back sooner."
+  },
+  "content_hidden": {
+    "title_photo": "Your photo was hidden after reports",
+    "body_photo": "Open it to see why and appeal.",
+    "title_trip": "Your trip was hidden after reports",
+    "body_trip": "{name}. Open it to see why and appeal.",
+    "title_stop": "Your stop was hidden after reports",
+    "body_stop": "{name}. Open it to see why and appeal."
   }
 }

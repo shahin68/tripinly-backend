@@ -1009,6 +1009,8 @@ enum NotificationType {
   trip_made_public
   /// My trust star was earned, paused by a strike, or is back (payload change).
   trust_star
+  /// My photo, trip or stop was hidden after reports (payload ContentHiddenPayload); center only, a tap opens it.
+  content_hidden
 }
 
 /// In-app notifications (docs/knowledge/05-realtime-and-notifications.md).

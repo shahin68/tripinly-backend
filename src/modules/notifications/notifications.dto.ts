@@ -24,6 +24,7 @@ import {
   NOTIFICATION_TYPES,
   shownActorIds,
   TRUST_STAR_CHANGES,
+  type ContentHiddenPayload,
   type TrustStarPayload,
 } from './notification-types';
 
@@ -90,6 +91,14 @@ export class NotificationDto {
       'trust_star rows: my star was earned, paused by a strike, or is back; the row shows a star instead of a face (added 2026-12-13). Null for other types',
   })
   trustStar: TrustStarPayload['change'] | null;
+
+  @ApiProperty({
+    enum: ['photo', 'trip', 'stop'],
+    nullable: true,
+    description:
+      'content_hidden rows: my photo, trip or stop hidden after reports; the row shows a crossed-out eye instead of a face (added 2026-12-13). Null for other types',
+  })
+  hiddenItem: 'photo' | 'trip' | 'stop' | null;
 
   @ApiProperty({
     description:
@@ -317,6 +326,10 @@ export function toNotificationDto(
       row.type === 'trust_star'
         ? (row.payload as unknown as TrustStarPayload).change
         : null,
+    hiddenItem:
+      row.type === 'content_hidden'
+        ? hiddenItemOf(row.payload as unknown as ContentHiddenPayload)
+        : null,
     aboutComments: isAboutComments(row),
     newsKind: newsKind(row),
     count: row.count,
@@ -353,4 +366,10 @@ export interface NotificationsChange {
   ids: string[];
   tripIds: string[];
   unseenCount: number;
+}
+
+function hiddenItemOf(
+  payload: ContentHiddenPayload,
+): 'photo' | 'trip' | 'stop' {
+  return payload.targetType === 'marker' ? 'stop' : payload.targetType;
 }

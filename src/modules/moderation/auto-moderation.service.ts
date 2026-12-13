@@ -103,6 +103,8 @@ export class AutoModerationService {
         },
       }),
     ]);
+    // Its owner hears it and can appeal (a spot's maker hears it from the spot's move).
+    this.moderation.announceHidden(target.makerId, type, targetId, reason);
     // A strike pauses the star at once.
     await this.trust.refresh([target.makerId]);
 

@@ -1,3 +1,5 @@
+import { DomainEvents } from '../../src/common/events/domain-events';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { INestApplication } from '@nestjs/common';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
@@ -432,9 +434,24 @@ describe('Moderation (integration)', () => {
         .post(`/v1/trips/${trip.id}/members`)
         .send({ username: 'other' })
         .expect(200);
+      const told: unknown[] = [];
+      app
+        .get(EventEmitter2)
+        .on(DomainEvents.CONTENT_HIDDEN, (event: { data: unknown }) =>
+          told.push(event.data),
+        );
       await reportedBy(4);
       expect((await mine(owner))?.hidden).toBeNull();
       await reportedBy(1, 'late');
+      // Its owner hears it, with why (a notice they open to appeal).
+      expect(told).toEqual([
+        {
+          ownerId: owner.userId,
+          targetType: 'trip',
+          targetId: trip.id,
+          reason: 'spam',
+        },
+      ]);
 
       const row = await prisma.trip.findUniqueOrThrow({
         where: { id: trip.id },

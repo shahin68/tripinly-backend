@@ -7,6 +7,7 @@ import {
   DomainEvents,
 } from '../../common/events/domain-events';
 import type { SpotChange } from '../places/spot-state.service';
+import type { ContentHidden } from '../moderation/moderation.service';
 import type { TrustChange } from '../users/trust.service';
 import {
   NotificationJobs,
@@ -15,7 +16,7 @@ import {
 } from './notifications.queue';
 
 /**
- * A custom spot's moves, appeal answers and trust star changes → plan jobs. Runs in the api (flames,
+ * A custom spot's moves, appeal answers, trust star changes and my hidden photos, trips and stops → plan jobs. Runs in the api (flames,
  * shares, reports, appeals, likes) and the worker (the 15-minute check, the nightly trust check), each for the
  * events raised in its own process.
  */
@@ -57,6 +58,11 @@ export class SpotNoticesListener {
       userId: event.data.userId,
       change: event.data.change,
     });
+  }
+
+  @OnEvent(DomainEvents.CONTENT_HIDDEN)
+  onContentHidden(event: DomainEvent<ContentHidden>): Promise<void> {
+    return this.enqueue({ kind: 'content_hidden', ...event.data });
   }
 
   private async enqueue(input: PlanInput): Promise<void> {

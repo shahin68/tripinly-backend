@@ -47,6 +47,8 @@ export const DomainEvents = {
   APPEAL_DECIDED: 'appeal.decided',
   /** Someone's trust star was earned, paused or is back; data TrustChange. Notifications tell them. */
   TRUST_CHANGED: 'trust.changed',
+  /** My photo, trip or stop was hidden after reports; data ContentHidden. Notifications tell its owner. */
+  CONTENT_HIDDEN: 'content.hidden',
   MEMBER_ADDED: 'member.added',
   MEMBER_REMOVED: 'member.removed',
   USER_BLOCKED: 'user.blocked',

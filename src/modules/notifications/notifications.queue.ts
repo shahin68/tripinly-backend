@@ -110,6 +110,14 @@ export type PlanInput =
       change: 'earned' | 'paused' | 'back';
     }
   | {
+      /** My photo, trip or stop was hidden after reports (ModerationService.announceHidden). */
+      kind: 'content_hidden';
+      ownerId: string;
+      targetType: 'photo' | 'trip' | 'marker';
+      targetId: string;
+      reason: ReportReason;
+    }
+  | {
       /** The owner made a trip public: its members hear it (Shahin, 2026-12-03). */
       kind: 'trip_made_public';
       actorId: string;
