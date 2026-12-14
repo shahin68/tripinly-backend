@@ -93,7 +93,7 @@ versions keep working after a server deploy.
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Live** (over the socket, as it happens)                          | An open trip: stops, days, members, trip details, trip deletion, photos ready/failed/deleted, covers, comments, like and flame counts. My Trips list changes, follows, my notifications and their dots, my Pro status, my own profile changes, my own place photos finishing |
 | **Near live**                                                      | Pushes go out at once (the same one again from the same person within `NOTIFICATION_REPEAT_COOLDOWN_SECONDS` is dropped). Map places in view reload after `APP_PLACES_REFRESH_SECONDS` (300 s)                                                                               |
-| **Not live** (loaded when a screen opens, pull to refresh, scroll) | Explore, Nearby, profiles and friends lists, search, place details and place pins, likes on place photos and Wikimedia images, trip likes on Explore cards                                                                                                                   |
+| **Not live** (loaded when a screen opens, pull to refresh, scroll) | Explore, Nearby, profiles and friends lists, search, place details and place pins, likes on place photos and Wikimedia images, trip likes on Explore cards, the paywall's words and Pro perks, the star screen                                                               |
 | **Daily or slower**                                                | Wikimedia place images and brand logos (daily 04:30 UTC), public transport timetables (daily 04:17 UTC), OpenStreetMap places (monthly), counters rebuilt nightly (03:40 UTC)                                                                                                |
 | **Once per app start**                                             | Everything from `GET /v1/app-config`                                                                                                                                                                                                                                         |
 
@@ -544,6 +544,28 @@ app (RevenueCat SDK) ──buys──▶ App Store / Google Play ──▶ Reven
   shell (no days = forever, 0 = revoke). On staging, developer accounts already have it (`DEV_ACCOUNTS_PRO`).
 - **Account deletion** deletes the RevenueCat customer too. Step-by-step setup: project files
   `guides/revenuecat-setup.md`.
+
+### The paywall's words and Pro perks (no app update)
+
+The paywall shows no text of its own: every word comes from `GET /v1/me/pro/screen`, which the app asks for each
+time the paywall opens. Prices are the only thing the app fills in, always from the store.
+
+- **Where they live:** `i18n/<language>/pro.json` in this repo (`en`, `de`, `hu`; a missing key falls back to English).
+  `title`, the `perks` list, each plan's `name`, `note` and `billing` line, `button`, `restore`, `terms`, `privacy`
+  and the `active` texts for people who already have Pro.
+- **The perks:** one line each, in the order of `perks` in the file. Plain words only: the app draws the same icon
+  for every line, so a new perk needs no app change. Say what Pro adds, in simple words; never numbers (say
+  "longer trips", not "365 days") and never vote weight. Only perks that are true today.
+- **What switches itself:** the trams, trains and buses line shows only while `TRANSIT_ENABLED` is on, and names
+  the cities in `TRANSIT_REGIONS` (their names in `pro.regions`; add one there with every new city).
+- **Placeholders the app fills:** `{price}` in each `billing` line (the store's price), `{perMonth}` in the yearly
+  `note` (the store's price per month; the app leaves the note out when the store gives none).
+- **Change a text:** edit the language files, open a PR, merge into `develop`: staging redeploys and the next
+  paywall open shows it on every phone. The same holds for production once it exists. No Railway variable, no app
+  release.
+- **Later, the admin panel** (after the release stages): the perks and paywall words become editable there, so a
+  change needs no code. Plan: keep these files as the default and let an admin override any line per language.
+  The star screen's words (`GET /v1/me/star`, `i18n/*/star.json`) work the same way and go there too.
 
 If Pro doesn't turn on after a purchase: look for `RevenueCat webhook refused: …` in the api logs. Most often the
 two Authorization values differ; if they look the same, delete the variable on Railway and add it again (Railway
