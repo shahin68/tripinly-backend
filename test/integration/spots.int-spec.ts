@@ -1599,7 +1599,7 @@ describe('Custom spots on the map (integration)', () => {
         body: 'Share real places and good photos. People will notice.',
         perks: [
           { icon: 'star', text: 'Everyone sees your star' },
-          { icon: 'vote', text: 'Your vote on new spots counts 3×' },
+          { icon: 'vote', text: 'Your vote on new spots counts more' },
           { icon: 'photo', text: 'Add photos to chain places' },
         ],
         footer: 'It comes once people love your spots or photos.',

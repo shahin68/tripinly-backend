@@ -6955,7 +6955,7 @@
           },
           "text": {
             "type": "string",
-            "example": "Your vote on new spots counts 3×"
+            "example": "Your vote on new spots counts more"
           }
         },
         "required": [

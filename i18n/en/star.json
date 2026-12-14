@@ -19,7 +19,7 @@
   },
   "perks": {
     "star": "Everyone sees your star",
-    "vote": "Your vote on new spots counts {weight}×",
+    "vote": "Your vote on new spots counts more",
     "brand_photos": "Add photos to chain places"
   }
 }
