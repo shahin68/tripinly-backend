@@ -21,7 +21,7 @@ export class StarPerkDto {
   })
   icon: StarPerkIcon;
 
-  @ApiProperty({ example: 'Your vote on new spots counts 3×' })
+  @ApiProperty({ example: 'Your vote on new spots counts more' })
   text: string;
 }
 

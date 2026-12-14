@@ -19,7 +19,7 @@
   },
   "perks": {
     "star": "Mindenki látja a csillagodat",
-    "vote": "Az új helyekre adott szavazatod {weight}× számít",
+    "vote": "Az új helyekre adott szavazatod többet számít",
     "brand_photos": "Adj fotókat üzletláncok helyeihez"
   }
 }
