@@ -1,0 +1,40 @@
+{
+  "title": "Tripinly Pro",
+  "perks": {
+    "routes": "Walking, cycling and driving routes",
+    "transit": "Trams, trains and buses in {places}",
+    "times": "Travel time for each part of your day",
+    "along": "Places worth a stop along the way",
+    "trips": "Longer trips with more people",
+    "photos": "More photos for every stop and place"
+  },
+  "regions": {
+    "vienna": "Vienna"
+  },
+  "plans": {
+    "yearly": {
+      "name": "Yearly",
+      "note": "{perMonth} a month",
+      "billing": "{price} today, then every year. Cancel any time in your store settings, at least a day before it renews."
+    },
+    "monthly": {
+      "name": "Monthly",
+      "note": "Every month",
+      "billing": "{price} today, then every month. Cancel any time in your store settings, at least a day before it renews."
+    },
+    "lifetime": {
+      "name": "Lifetime",
+      "note": "Once, never renews",
+      "billing": "{price} once. It never renews."
+    }
+  },
+  "button": "Continue",
+  "restore": "Restore purchases",
+  "terms": "Terms",
+  "privacy": "Privacy",
+  "active": {
+    "title": "You have Tripinly Pro",
+    "body": "Everything above is on for your account, on every device you sign in to.",
+    "manage": "Manage subscription"
+  }
+}

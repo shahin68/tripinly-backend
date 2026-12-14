@@ -202,6 +202,60 @@ describe('Billing (integration)', () => {
     expect(response.body.error.code).toBe('VALIDATION_FAILED');
   });
 
+  it('GET /me/pro/screen gives every paywall text from the server, in my language', async () => {
+    // Shahin 2026-12-14: the perks and words change on the backend, without an app update; prices stay the store's.
+    const screen = async (lang = 'en') =>
+      (
+        await request(app.getHttpServer())
+          .get('/v1/me/pro/screen')
+          .auth(buyer.accessToken, { type: 'bearer' })
+          .set('Accept-Language', lang)
+          .expect(200)
+      ).body;
+    expect(await screen()).toEqual({
+      title: 'Tripinly Pro',
+      perks: [
+        'Walking, cycling and driving routes',
+        'Trams, trains and buses in Vienna',
+        'Travel time for each part of your day',
+        'Places worth a stop along the way',
+        'Longer trips with more people',
+        'More photos for every stop and place',
+      ],
+      plans: {
+        yearly: {
+          name: 'Yearly',
+          note: '{perMonth} a month',
+          billing:
+            '{price} today, then every year. Cancel any time in your store settings, at least a day before it renews.',
+        },
+        monthly: {
+          name: 'Monthly',
+          note: 'Every month',
+          billing:
+            '{price} today, then every month. Cancel any time in your store settings, at least a day before it renews.',
+        },
+        lifetime: {
+          name: 'Lifetime',
+          note: 'Once, never renews',
+          billing: '{price} once. It never renews.',
+        },
+      },
+      button: 'Continue',
+      restore: 'Restore purchases',
+      terms: 'Terms',
+      privacy: 'Privacy',
+      activeTitle: 'You have Tripinly Pro',
+      activeBody:
+        'Everything above is on for your account, on every device you sign in to.',
+      manage: 'Manage subscription',
+    });
+    const german = await screen('de');
+    expect(german.perks[1]).toBe('Straßenbahnen, Züge und Busse in Wien');
+    expect(german.plans.yearly.note).toBe('{perMonth} im Monat');
+    await request(app.getHttpServer()).get('/v1/me/pro/screen').expect(401);
+  });
+
   describe('Pro status, kept in step on every side', () => {
     it('tells GET /me when Pro ends, and null without Pro', async () => {
       expect(await me()).toMatchObject({

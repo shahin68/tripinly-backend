@@ -1,0 +1,40 @@
+{
+  "title": "Tripinly Pro",
+  "perks": {
+    "routes": "Routen zu Fuß, mit dem Rad und mit dem Auto",
+    "transit": "Straßenbahnen, Züge und Busse in {places}",
+    "times": "Fahrzeit für jeden Teil deines Tages",
+    "along": "Orte für einen Halt unterwegs",
+    "trips": "Längere Reisen mit mehr Leuten",
+    "photos": "Mehr Fotos für jeden Halt und Ort"
+  },
+  "regions": {
+    "vienna": "Wien"
+  },
+  "plans": {
+    "yearly": {
+      "name": "Jährlich",
+      "note": "{perMonth} im Monat",
+      "billing": "{price} heute, dann jedes Jahr. Jederzeit in deinen Store-Einstellungen kündbar, mindestens einen Tag vor der Verlängerung."
+    },
+    "monthly": {
+      "name": "Monatlich",
+      "note": "Jeden Monat",
+      "billing": "{price} heute, dann jeden Monat. Jederzeit in deinen Store-Einstellungen kündbar, mindestens einen Tag vor der Verlängerung."
+    },
+    "lifetime": {
+      "name": "Für immer",
+      "note": "Einmal, verlängert sich nie",
+      "billing": "{price} einmal. Es verlängert sich nie."
+    }
+  },
+  "button": "Weiter",
+  "restore": "Käufe wiederherstellen",
+  "terms": "AGB",
+  "privacy": "Datenschutz",
+  "active": {
+    "title": "Du hast Tripinly Pro",
+    "body": "Alles oben ist für dein Konto an, auf jedem Gerät, auf dem du angemeldet bist.",
+    "manage": "Abo verwalten"
+  }
+}

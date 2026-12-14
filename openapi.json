@@ -107,6 +107,34 @@
         ]
       }
     },
+    "/v1/me/pro/screen": {
+      "get": {
+        "description": "Every text of the paywall, in the Accept-Language language (Shahin 2026-12-14, like GET /me/star): they change here, without an app update. Prices come from the store: the app fills in {price} and {perMonth}. Perks list only what Pro adds today, never numbers.",
+        "operationId": "Pro_getScreen",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProScreenDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The paywall's words",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/v1/me/pro/sync": {
       "post": {
         "description": "Called once by the app right after the store says a purchase or restore went through, so Pro turns on without waiting for the webhook (which later writes the same). Answers my Pro as it now is; every device of mine also hears pro.changed. 503 SERVICE_UNAVAILABLE while RevenueCat is unset or unreachable: the webhook still brings it.",
@@ -6471,6 +6499,114 @@
         },
         "required": [
           "event"
+        ]
+      },
+      "ProPlanTextsDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Yearly"
+          },
+          "note": {
+            "type": "string",
+            "example": "{perMonth} a month",
+            "description": "Next to the name. Yearly holds {perMonth} (the store's price per month); the app leaves the note out when the store gives none"
+          },
+          "billing": {
+            "type": "string",
+            "example": "{price} today, then every year. Cancel any time in your store settings, at least a day before it renews.",
+            "description": "Under the button while this plan is picked: when and how often it charges, and how to cancel. {price} is the store's price"
+          }
+        },
+        "required": [
+          "name",
+          "note",
+          "billing"
+        ]
+      },
+      "ProPlansTextsDto": {
+        "type": "object",
+        "properties": {
+          "yearly": {
+            "$ref": "#/components/schemas/ProPlanTextsDto"
+          },
+          "monthly": {
+            "$ref": "#/components/schemas/ProPlanTextsDto"
+          },
+          "lifetime": {
+            "$ref": "#/components/schemas/ProPlanTextsDto"
+          }
+        },
+        "required": [
+          "yearly",
+          "monthly",
+          "lifetime"
+        ]
+      },
+      "ProScreenDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Tripinly Pro"
+          },
+          "perks": {
+            "example": [
+              "Walking, cycling and driving routes"
+            ],
+            "description": "What Pro adds, in order, as plain texts: the app draws one icon for all. Only what is true today (transit only while it runs somewhere). Never numbers",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "plans": {
+            "$ref": "#/components/schemas/ProPlansTextsDto"
+          },
+          "button": {
+            "type": "string",
+            "example": "Continue",
+            "description": "The buy button"
+          },
+          "restore": {
+            "type": "string",
+            "example": "Restore purchases"
+          },
+          "terms": {
+            "type": "string",
+            "example": "Terms"
+          },
+          "privacy": {
+            "type": "string",
+            "example": "Privacy"
+          },
+          "activeTitle": {
+            "type": "string",
+            "example": "You have Tripinly Pro",
+            "description": "Shown instead of the plans while I have Pro"
+          },
+          "activeBody": {
+            "type": "string",
+            "example": "Everything above is on for your account, on every device you sign in to."
+          },
+          "manage": {
+            "type": "string",
+            "example": "Manage subscription",
+            "description": "Opens the store's page for my subscription"
+          }
+        },
+        "required": [
+          "title",
+          "perks",
+          "plans",
+          "button",
+          "restore",
+          "terms",
+          "privacy",
+          "activeTitle",
+          "activeBody",
+          "manage"
         ]
       },
       "ProStatusDto": {
