@@ -18,3 +18,4 @@ None right now.
 8. **Supported languages at launch.** Default: English, German, Hungarian.
 9. ~~**Transit routing.**~~ Decided 2026-11-15: public transport routes from our own MOTIS service, Vienna first, more cities by Railway config (`10-maps-places-routing.md`, "Public transport").
 10. **Place categories shown on the map** and their default filter. Default: all categories in `10-maps-places-routing.md`; attractions/museums/historic prioritized.
+11. **Admin panel (after the release stages, Shahin 2026-12-13/14).** Appeals, reports, strikes, suspensions, trust stars and hidden items, and the Pro perks and paywall words (today `i18n/*/pro.json`, `GET /me/pro/screen`) plus the star screen's words, editable without code. Default until then: Swagger/SQL with the admin role from the DB, and the texts changed by a PR. Plan it with Shahin before building.
