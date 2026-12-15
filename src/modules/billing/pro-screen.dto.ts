@@ -62,7 +62,7 @@ export class ProPerkLinkDto {
   areas: ProPerkAreaDto[];
 
   @ApiProperty({
-    example: 'Everywhere else, Open in Google Maps shows public transport.',
+    example: 'Everywhere else, Open in Maps shows public transport.',
     description: 'Under the areas',
   })
   footer: string;
