@@ -94,11 +94,27 @@ describe('typicalTimes', () => {
     ).toEqual(['2026-11-17T09:42:00.000Z', '2026-11-10T09:42:00.000Z']);
   });
 
-  it('skips the past week when that is the requested time', () => {
-    // Thursday 2026-11-12, three days ago: the coming Thursday only.
+  it('takes the week before when the past week is the requested time', () => {
+    // Thursday 2026-11-12, three days ago: the coming Thursday, then the one before.
     expect(
       iso(typicalTimes(new Date('2026-11-12T09:00:00Z'), now, 'Europe/Vienna')),
-    ).toEqual(['2026-11-19T09:00:00.000Z']);
+    ).toEqual(['2026-11-19T09:00:00.000Z', '2026-11-05T09:00:00.000Z']);
+  });
+
+  it('tries next week, then last week for "now"', () => {
+    // Spotlight asks for now, rounded down to the minute: Sunday 2026-12-13
+    // 22:24 Vienna after the timetable ended on Dec 12 (2026-12-13 bug: only
+    // next week was tried, which the ended timetable didn't have either).
+    const asked = new Date('2026-12-13T21:24:00Z');
+    expect(
+      iso(
+        typicalTimes(asked, new Date('2026-12-13T21:24:37Z'), 'Europe/Vienna'),
+      ),
+    ).toEqual(['2026-12-20T21:24:00.000Z', '2026-12-06T21:24:00.000Z']);
+    // Exactly now: the past week only.
+    expect(iso(typicalTimes(asked, asked, 'Europe/Vienna'))).toEqual([
+      '2026-12-06T21:24:00.000Z',
+    ]);
   });
 });
 
