@@ -266,9 +266,7 @@ describe('Billing (integration)', () => {
       manage: 'Manage subscription',
     });
     const german = await screen('de');
-    expect(german.perks[1].text).toBe(
-      'Straßenbahnen, Züge und Busse in Wien',
-    );
+    expect(german.perks[1].text).toBe('Straßenbahnen, Züge und Busse in Wien');
     expect(german.plans.yearly.note).toBe('{perMonth} im Monat');
     await request(app.getHttpServer()).get('/v1/me/pro/screen').expect(401);
   });
