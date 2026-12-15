@@ -345,33 +345,34 @@ export class RoutingService {
     lang: string,
     excludePlaceIds: string[] = [],
   ): Promise<RouteResponseDto> {
-    const region = this.config.get('TRANSIT_ENABLED', { infer: true })
-      ? regionFor(
-          this.config.get('TRANSIT_REGIONS', { infer: true }),
-          ...waypoints,
-        )
-      : undefined;
-    if (!region) {
+    const pairs = waypoints.slice(1).map((to, i) => [waypoints[i], to]);
+    // Each leg rides where both of its stops are covered; a day keeps every
+    // leg that has public transport, the others are straight walks (Shahin,
+    // 2026-12-15: "we should get as much transit as it's available").
+    const enabled = this.config.get('TRANSIT_ENABLED', { infer: true });
+    const ids = this.config.get('TRANSIT_REGIONS', { infer: true });
+    const regions = pairs.map((pair) =>
+      enabled ? regionFor(ids, ...pair) : undefined,
+    );
+    if (!regions.some(Boolean)) {
       throw new AppException(
         ErrorCode.TRANSIT_NO_COVERAGE,
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
     }
 
-    const pairs = waypoints.slice(1).map((to, i) => [waypoints[i], to]);
     const trips: (PlannedTrip | null)[] = [];
     try {
       if (time.arriveBy) {
         // Only A→B routes arrive by a time: one leg.
-        trips.push(await this.transitLeg(pairs[0], time, region));
+        trips.push(await this.transitLeg(pairs[0], time, regions[0]!));
       } else {
         let at = time.at;
-        for (const pair of pairs) {
-          const trip = await this.transitLeg(
-            pair,
-            { at, arriveBy: false },
-            region,
-          );
+        for (const [i, pair] of pairs.entries()) {
+          const region = regions[i];
+          const trip = region
+            ? await this.transitLeg(pair, { at, arriveBy: false }, region)
+            : null;
           trips.push(trip);
           at = trip
             ? new Date(trip.itinerary.arrival)
@@ -459,7 +460,11 @@ export class RoutingService {
       alongTheWay,
       alongTheWayCounts,
       degraded: trips.some((trip) => !trip),
-      attribution: transitAttribution(transitCredit([region])),
+      attribution: transitAttribution(
+        transitCredit([
+          ...new Set(regions.filter((region) => region !== undefined)),
+        ]),
+      ),
     };
   }
 

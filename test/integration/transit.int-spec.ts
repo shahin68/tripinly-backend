@@ -288,15 +288,29 @@ describe('Public transport routes (integration)', () => {
       expect(body.route.departure).toBe(legs[0].departure);
       expect(body.route.arrival).toBe(legs[1].arrival);
 
-      // Outside Vienna: the whole day is not covered.
+      // A stop outside Vienna keeps the covered legs: only its own leg is a
+      // straight walk estimate, without asking MOTIS.
       await as(owner)
         .post(`/v1/days/${dayId}/markers`)
         .send({ name: 'Graz', location: { lat: 47.0707, lng: 15.4395 } })
         .expect(201);
+      motis.requests.length = 0;
       const graz = await as(rider)
-        .get(`/v1/days/${dayId}/route?mode=transit`)
-        .expect(422);
-      expect(graz.body.error.code).toBe('TRANSIT_NO_COVERAGE');
+        .get(
+          `/v1/days/${dayId}/route?mode=transit&departAt=${MOTIS_FIXTURE_TIME}`,
+        )
+        .expect(200);
+      const grazLegs = graz.body.route.legs as LegBody[];
+      expect(grazLegs).toHaveLength(3);
+      expect(grazLegs[0].steps.some((step) => step.line)).toBe(true);
+      expect(grazLegs[2].steps).toHaveLength(1);
+      expect(grazLegs[2].steps[0].line).toBeFalsy();
+      expect(graz.body.degraded).toBe(true);
+      expect(
+        motis.requests.some((request) =>
+          request.get('toPlace')?.startsWith('47.0707'),
+        ),
+      ).toBe(false);
     });
 
     it('estimates a leg with no connection as a straight walk, degraded', async () => {

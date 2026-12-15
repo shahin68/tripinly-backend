@@ -66,7 +66,7 @@ export class RoutingController {
   @ApiOperation({
     summary: "Route through a day's markers in order",
     description:
-      "Tripinly Pro (403 PREMIUM_REQUIRED otherwise). With places along the way (not the trip's own). route is null for fewer than two markers. mode=transit: the first leg leaves at departAt (default now), each next leg when the one before arrives; a leg with no connection is a straight walk estimate with degraded=true; 422 TRANSIT_NO_COVERAGE when a stop is outside app-config `transitAreas`.",
+      "Tripinly Pro (403 PREMIUM_REQUIRED otherwise). With places along the way (not the trip's own). route is null for fewer than two markers. mode=transit: the first leg leaves at departAt (default now), each next leg when the one before arrives; a leg with no connection is a straight walk estimate with degraded=true; a leg with a stop outside app-config `transitAreas` is a straight walk estimate too; 422 TRANSIT_NO_COVERAGE only when no leg is covered.",
   })
   @ApiOkResponse({ type: RouteResponseDto })
   dayRoute(
