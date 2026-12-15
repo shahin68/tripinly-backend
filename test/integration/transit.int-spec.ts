@@ -141,6 +141,9 @@ describe('Public transport routes (integration)', () => {
         toPlace: TO,
         time: MOTIS_FIXTURE_TIME,
         arriveBy: 'false',
+        maxPreTransitTime: '1800',
+        maxPostTransitTime: '1800',
+        maxDirectTime: '3600',
       });
     });
 
