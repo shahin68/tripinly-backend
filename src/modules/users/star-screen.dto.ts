@@ -50,7 +50,7 @@ export class StarScreenDto {
   })
   perks: StarPerkDto[];
 
-  @ApiProperty({ example: 'Keep sharing real places to keep it.' })
+  @ApiProperty({ example: 'Keep sharing real places.' })
   footer: string;
 
   @ApiProperty({ example: 'Yay!', description: 'The button that closes it' })
