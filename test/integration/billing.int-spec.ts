@@ -228,8 +228,7 @@ describe('Billing (integration)', () => {
                 text: 'U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet.',
               },
             ],
-            footer:
-              'Everywhere else, Open in Maps shows public transport.',
+            footer: 'Everywhere else, Open in Maps shows public transport.',
           },
         },
         { text: 'Travel time for each part of your day' },
