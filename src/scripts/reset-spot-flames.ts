@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Logger } from 'nestjs-pino';
 import { CoreModule } from '../common/core.module';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { PopularityService } from '../modules/places/popularity.service';
 
-@Module({ imports: [CoreModule] })
+@Module({ imports: [CoreModule, EventEmitterModule.forRoot()] })
 class ResetScriptModule {}
 
 /**
