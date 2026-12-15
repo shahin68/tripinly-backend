@@ -6501,6 +6501,75 @@
           "event"
         ]
       },
+      "ProPerkAreaDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Vienna city"
+          },
+          "text": {
+            "type": "string",
+            "example": "U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet."
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ]
+      },
+      "ProPerkLinkDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Where it works",
+            "description": "The tappable line under the perk"
+          },
+          "title": {
+            "type": "string",
+            "example": "Public transport in Tripinly",
+            "description": "The sheet's title"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProPerkAreaDto"
+            }
+          },
+          "footer": {
+            "type": "string",
+            "example": "Everywhere else, Open in Google Maps shows public transport.",
+            "description": "Under the areas"
+          }
+        },
+        "required": [
+          "label",
+          "title",
+          "areas",
+          "footer"
+        ]
+      },
+      "ProPerkDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "example": "Walking, cycling and driving routes"
+          },
+          "link": {
+            "description": "Where it works, for a perk that only works in some places (public transport)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProPerkLinkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
       "ProPlanTextsDto": {
         "type": "object",
         "properties": {
@@ -6552,13 +6621,10 @@
             "example": "Tripinly Pro"
           },
           "perks": {
-            "example": [
-              "Walking, cycling and driving routes"
-            ],
-            "description": "What Pro adds, in order, as plain texts: the app draws one icon for all. Only what is true today (transit only while it runs somewhere). Never numbers",
+            "description": "What Pro adds, in order: the app draws one icon for all. Only what is true today (transit only while it runs somewhere, with where it works). Never numbers",
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ProPerkDto"
             }
           },
           "plans": {

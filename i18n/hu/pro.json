@@ -2,7 +2,7 @@
   "title": "Tripinly Pro",
   "perks": {
     "routes": "Gyalogos, kerékpáros és autós útvonalak",
-    "transit": "Villamosok, vonatok és buszok: {places}",
+    "transit": "Metró, villamos és busz: {places}",
     "times": "Menetidő a napod minden szakaszára",
     "along": "Megállásra érdemes helyek útközben",
     "trips": "Hosszabb utak, több emberrel",
@@ -10,6 +10,14 @@
   },
   "regions": {
     "vienna": "Bécs"
+  },
+  "transit": {
+    "link": "Hol működik",
+    "title": "Tömegközlekedés a Tripinlyben",
+    "areas": {
+      "vienna": "A Wiener Linien metrói, villamosai és buszai. Az S-Bahn és a regionális vonatok még nem."
+    },
+    "footer": "Máshol a „Megnyitás a Google Térképben” mutatja a tömegközlekedést."
   },
   "plans": {
     "yearly": {

@@ -2,7 +2,7 @@
   "title": "Tripinly Pro",
   "perks": {
     "routes": "Routen zu Fuß, mit dem Rad und mit dem Auto",
-    "transit": "Straßenbahnen, Züge und Busse in {places}",
+    "transit": "U-Bahn, Straßenbahnen und Busse in {places}",
     "times": "Fahrzeit für jeden Teil deines Tages",
     "along": "Orte für einen Halt unterwegs",
     "trips": "Längere Reisen mit mehr Leuten",
@@ -10,6 +10,14 @@
   },
   "regions": {
     "vienna": "Wien"
+  },
+  "transit": {
+    "link": "Wo es geht",
+    "title": "Öffentliche Verkehrsmittel in Tripinly",
+    "areas": {
+      "vienna": "U-Bahn, Straßenbahnen und Busse der Wiener Linien. S-Bahn und Regionalzüge noch nicht."
+    },
+    "footer": "Überall sonst zeigt „In Google Maps öffnen“ öffentliche Verkehrsmittel."
   },
   "plans": {
     "yearly": {

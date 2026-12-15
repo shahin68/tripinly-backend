@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** One plan's words. The app fills in the store's prices: `{price}` and, for yearly, `{perMonth}`. */
 export class ProPlanTextsDto {
@@ -32,6 +32,55 @@ export class ProPlansTextsDto {
   lifetime: ProPlanTextsDto;
 }
 
+/** One place where a perk works, in its sheet. */
+export class ProPerkAreaDto {
+  @ApiProperty({ example: 'Vienna city' })
+  name: string;
+
+  @ApiProperty({
+    example:
+      'U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet.',
+  })
+  text: string;
+}
+
+/** A tappable line under a perk that opens a sheet of where it works (Shahin, 2026-12-15). */
+export class ProPerkLinkDto {
+  @ApiProperty({
+    example: 'Where it works',
+    description: 'The tappable line under the perk',
+  })
+  label: string;
+
+  @ApiProperty({
+    example: 'Public transport in Tripinly',
+    description: "The sheet's title",
+  })
+  title: string;
+
+  @ApiProperty({ type: [ProPerkAreaDto] })
+  areas: ProPerkAreaDto[];
+
+  @ApiProperty({
+    example: 'Everywhere else, Open in Google Maps shows public transport.',
+    description: 'Under the areas',
+  })
+  footer: string;
+}
+
+/** One thing Pro adds. */
+export class ProPerkDto {
+  @ApiProperty({ example: 'Walking, cycling and driving routes' })
+  text: string;
+
+  @ApiPropertyOptional({
+    type: ProPerkLinkDto,
+    description:
+      'Where it works, for a perk that only works in some places (public transport)',
+  })
+  link?: ProPerkLinkDto;
+}
+
 /**
  * The paywall's words (Shahin 2026-12-14, like the star screen): every text comes from here, in the Accept-Language
  * language, so they change without an app update. Prices always come from the store.
@@ -41,12 +90,11 @@ export class ProScreenDto {
   title: string;
 
   @ApiProperty({
-    type: [String],
-    example: ['Walking, cycling and driving routes'],
+    type: [ProPerkDto],
     description:
-      'What Pro adds, in order, as plain texts: the app draws one icon for all. Only what is true today (transit only while it runs somewhere). Never numbers',
+      'What Pro adds, in order: the app draws one icon for all. Only what is true today (transit only while it runs somewhere, with where it works). Never numbers',
   })
-  perks: string[];
+  perks: ProPerkDto[];
 
   @ApiProperty({ type: ProPlansTextsDto })
   plans: ProPlansTextsDto;

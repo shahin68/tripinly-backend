@@ -17,20 +17,35 @@ describe('ProScreenService', () => {
     );
 
   it('lists transit only while it runs somewhere', () => {
-    expect(service(false).get('en').perks).toEqual([
+    const texts = (transit: boolean, regions?: string[]) =>
+      service(transit, regions)
+        .get('en')
+        .perks.map((perk) => perk.text);
+    expect(texts(false)).toEqual([
       'pro.perks.routes',
       'pro.perks.times',
       'pro.perks.along',
       'pro.perks.trips',
       'pro.perks.photos',
     ]);
-    expect(service(true, []).get('en').perks).not.toContain(
-      'pro.perks.transit',
-    );
+    expect(texts(true, [])).not.toContain('pro.perks.transit');
   });
 
   it('names the regions, falling back to their own name', () => {
     // The stub has no region names, so the region's own one is used.
-    expect(service(true).get('en').perks[1]).toBe('pro.perks.transit Vienna');
+    expect(service(true).get('en').perks[1].text).toBe(
+      'pro.perks.transit Vienna',
+    );
+  });
+
+  it('says where public transport works, only on its perk', () => {
+    const perks = service(true).get('en').perks;
+    expect(perks[1].link).toEqual({
+      label: 'pro.transit.link',
+      title: 'pro.transit.title',
+      areas: [{ name: 'Vienna', text: 'pro.transit.areas.vienna' }],
+      footer: 'pro.transit.footer',
+    });
+    expect(perks.filter((perk) => perk.link)).toHaveLength(1);
   });
 });
