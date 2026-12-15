@@ -1,13 +1,16 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Logger } from 'nestjs-pino';
 import { CoreModule } from '../common/core.module';
 import type { Env } from '../common/config/env';
 import { OsmImportModule } from '../modules/osm-import/osm-import.module';
 import { OsmImportService } from '../modules/osm-import/osm-import.service';
 
-@Module({ imports: [CoreModule, OsmImportModule] })
+@Module({
+  imports: [CoreModule, EventEmitterModule.forRoot(), OsmImportModule],
+})
 class OsmImportScriptModule {}
 
 /**
