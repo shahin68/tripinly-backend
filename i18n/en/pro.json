@@ -17,7 +17,7 @@
     "areas": {
       "vienna": "U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet."
     },
-    "footer": "Everywhere else, Open in Google Maps shows public transport."
+    "footer": "Everywhere else, Open in external Maps shows public transport."
   },
   "plans": {
     "yearly": {

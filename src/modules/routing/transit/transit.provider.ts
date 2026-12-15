@@ -70,6 +70,11 @@ const MODE_VEHICLES: Record<string, TransitVehicle> = {
   CABLE_CAR: 'cable_car',
 };
 
+/** Longest walk to the first station or from the last one. */
+const MAX_WALK_TO_STATION_SECONDS = 30 * 60;
+/** Longest walk all the way, when no ride helps. */
+const MAX_WALK_SECONDS = 60 * 60;
+
 /**
  * Our MOTIS service ("transit" on Railway's private network), the public
  * transport counterpart of openrouteservice. One retry on 5xx. Calls are
@@ -98,6 +103,12 @@ export class TransitProvider {
       toPlace: `${input.to.lat},${input.to.lng}`,
       time: input.time.toISOString(),
       arriveBy: String(input.arriveBy),
+      // MOTIS walks 15 min to a station and 30 min door to door by default:
+      // a stop by the Danube in inner Vienna is a 23 min walk from the
+      // nearest bus and got nothing (Shahin, 2026-12-15).
+      maxPreTransitTime: String(MAX_WALK_TO_STATION_SECONDS),
+      maxPostTransitTime: String(MAX_WALK_TO_STATION_SECONDS),
+      maxDirectTime: String(MAX_WALK_SECONDS),
     });
     const url = `${base.replace(/\/+$/, '')}/api/v5/plan?${query}`;
     const timeout = this.config.get('TRANSIT_TIMEOUT_MS', { infer: true });

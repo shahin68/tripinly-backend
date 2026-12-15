@@ -23,6 +23,12 @@ import { OsmImportStatus } from '../../generated/prisma/client';
 import { IN_VIEW_CACHE_VERSION_KEY } from '../places/places-cache';
 import { BORDER_TAG_FILTER, saveBorders } from './borders';
 import {
+  type DestinationRow,
+  fetchNaturalEarth,
+  naturalEarthIsFresh,
+  saveDestinations,
+} from './destinations';
+import {
   OSMIUM_TAG_FILTERS,
   type StagedPlace,
   transformFeature,
@@ -79,7 +85,8 @@ export interface OsmImportResult {
 export interface OsmImportOptions {
   /**
    * A local .osm.pbf (or .osm) to import instead of downloading the region.
-   * Such a run downloads nothing: without [qrankFile] places keep their QRank.
+   * Such a run downloads nothing: without [qrankFile] places keep their QRank, and destinations keep the Natural
+   * Earth copy they have.
    */
   sourceFile?: string;
   /** A local qrank.csv.gz to rank places with instead of downloading it. */
@@ -148,6 +155,7 @@ export class OsmImportService {
       await rank(db, hasQrank);
       await linkBrands(db);
       await this.importBorders(db, region, source, workDir);
+      await this.saveDestinations(db, region, !options.sourceFile);
 
       const previous = await this.prisma.osmImportRun.findFirst({
         where: {
@@ -381,6 +389,39 @@ export class OsmImportService {
     } catch (error) {
       this.logger.error(
         `OSM import of ${region}: borders failed (${describeError(error)}); kept the ones we have`,
+      );
+    }
+  }
+
+  /**
+   * Rebuilds destination search's cities, regions and countries from our borders, and from Natural Earth when the
+   * copy we have is older than NATURAL_EARTH_MAX_AGE_DAYS (destinations.ts). A failure keeps the ones we have and
+   * doesn't fail the import: search then asks Photon, as before.
+   */
+  private async saveDestinations(
+    db: Client,
+    region: string,
+    mayDownload: boolean,
+  ): Promise<void> {
+    try {
+      let naturalEarth: DestinationRow[] | null = null;
+      if (mayDownload && !(await naturalEarthIsFresh(db))) {
+        try {
+          naturalEarth = await fetchNaturalEarth();
+        } catch (error) {
+          this.logger.warn(
+            `OSM import of ${region}: Natural Earth download failed (${describeError(error)}); kept the copy we have`,
+          );
+        }
+      }
+      const saved = await saveDestinations(db, naturalEarth);
+      this.logger.log(
+        `OSM import of ${region}: ${saved.osm} destinations from our borders, ${saved.naturalEarth} from Natural Earth` +
+          (naturalEarth ? ' (reloaded)' : ''),
+      );
+    } catch (error) {
+      this.logger.error(
+        `OSM import of ${region}: destinations failed (${describeError(error)}); kept the ones we have`,
       );
     }
   }

@@ -229,7 +229,7 @@ describe('Billing (integration)', () => {
               },
             ],
             footer:
-              'Everywhere else, Open in Google Maps shows public transport.',
+              'Everywhere else, Open in external Maps shows public transport.',
           },
         },
         { text: 'Travel time for each part of your day' },

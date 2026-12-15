@@ -5,6 +5,7 @@ import { PlaceCoversModule } from './place-covers.module';
 import { BrandPolicy } from './brands';
 import { BrandsController } from './brands.controller';
 import { BrandsService } from './brands.service';
+import { DestinationsService } from './destinations.service';
 import { PhotonClient } from './photon.client';
 import { PlaceMatchingService } from './place-matching.service';
 import { PlacesController } from './places.controller';
@@ -22,6 +23,7 @@ import { SpotStateModule } from './spot-state.module';
     PlacesService,
     SpotsService,
     PhotonClient,
+    DestinationsService,
     BrandPolicy,
     BrandsService,
   ],

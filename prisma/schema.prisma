@@ -771,6 +771,10 @@ model AreaBorder {
   adminLevel  Int
   /// A country border's ISO 3166-1 alpha-2 code (OSM tag ISO3166-1), so Explore finds it from a country code alone.
   countryCode String?
+  /// Names in other languages from OSM name:* tags ({"en":"Vienna","de":"Wien","hu":"Bécs"}), for destination search.
+  names       Json             @default("{}")
+  /// OSM population tag, when it has one; ranks destinations with the same start.
+  population  Int?
   /// The import region that last saw it (e.g. europe/hungary).
   region      String
   updatedAt   DateTime         @default(now())
@@ -792,6 +796,43 @@ model AreaBorderPart {
   @@index([borderId])
   @@index([geom], type: Gist)
   @@map("area_border_parts")
+}
+
+enum DestinationSource {
+  osm
+  naturalearth
+}
+
+/// A city, region or country that destination search finds without Photon (Shahin, 2026-12-15): Austria and
+/// Hungary from the OSM import's borders, the world from Natural Earth. Rebuilt by every OSM import (destinations.ts).
+model Destination {
+  id          String            @id @db.Uuid
+  source      DestinationSource
+  /// Photon's words: country, state, county, city, district.
+  kind        String
+  /// The local name; `names` holds the en/de/hu ones.
+  name        String
+  names       Json              @default("{}")
+  /// Every name as normalizePlaceName writes it, between pipes ("|wien|vienna|becs|"), for prefix and typo search.
+  searchText  String
+  lat         Float
+  lng         Float
+  /// The area's box; null for a Natural Earth city without one.
+  minLat      Float?
+  minLng      Float?
+  maxLat      Float?
+  maxLng      Float?
+  countryCode String?
+  population  Int               @default(0)
+  /// The OSM border, for Explore's `border`; null from Natural Earth.
+  osmType     OsmType?
+  osmId       BigInt?
+  updatedAt   DateTime          @default(now())
+
+  @@index([source])
+  @@index([osmType, osmId])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], map: "destinations_searchText_trgm_idx", type: Gin)
+  @@map("destinations")
 }
 
 /// One OSM import of one Geofabrik region (osm-import skill).

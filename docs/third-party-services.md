@@ -27,6 +27,7 @@ not measured yet.
 | Apple Developer Program                                            | iOS release, push keys, Sign in with Apple                                         | release          | Not yet                         | $99 a year                                                                          |                                         | At release                         |
 | Google Play Console                                                | Android release                                                                    | release          | Not yet                         | $25 once                                                                            |                                         | At release                         |
 | Geofabrik (+ openstreetmap.fr mirror)                              | Monthly OSM place imports                                                          | worker           | Free downloads                  | $0                                                                                  | Sometimes refuses Railway's IPs         | No                                 |
+| Natural Earth (GitHub)                                             | World countries, regions and cities for destination search                         | worker           | Free download, public domain    | $0                                                                                  |                                         | No                                 |
 | QRank (Wikimedia Toolforge)                                        | Place prominence for ranking                                                       | worker           | Free download                   | $0                                                                                  |                                         | No                                 |
 | Wikimedia Commons                                                  | Place images, copied to R2                                                         | worker           | Free                            | $0                                                                                  | Their rate limits                       | No                                 |
 | GitHub Actions                                                     | CI                                                                                 | repos            | Free while the repos are public | $0                                                                                  | Minutes if the repos go private         | No                                 |
@@ -38,7 +39,9 @@ not measured yet.
 
 Every search that isn't our own places goes to the public Photon server (`PHOTON_BASE_URL`, default
 `https://photon.komoot.io`). Answers take from a fraction of a second up to our 4 s limit; after it, search shows
-only our own places. A map search waits for two Photon calls in a row (the city lookup), so it is the slowest.
+only our own places. Cities, regions and countries come from our own list first (Austria and Hungary from our OSM
+borders, the world from Natural Earth; Shahin, 2026-12-15), and the map's city from our borders in Austria and
+Hungary, so Photon is asked only for what we don't have (small towns abroad, addresses, streets).
 
 Our own Photon, from [Photon's download page](https://download1.graphhopper.com/public/europe/index.html)
 (version 1.x, packed sizes):
