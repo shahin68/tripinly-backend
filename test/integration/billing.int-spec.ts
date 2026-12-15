@@ -261,8 +261,7 @@ describe('Billing (integration)', () => {
       terms: 'Terms',
       privacy: 'Privacy',
       activeTitle: 'You have Tripinly Pro',
-      activeBody:
-        'Everything is unlocked. Enjoy!',
+      activeBody: 'Everything is unlocked. Enjoy!',
       manage: 'Manage subscription',
     });
     const german = await screen('de');
