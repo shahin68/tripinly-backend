@@ -19,6 +19,9 @@ export const BORDER_SIMPLIFY_DEGREES = 0.0001;
 /** Most vertices a stored piece may have (ST_Subdivide), so "is this point inside" reads small polygons. */
 export const BORDER_PART_VERTICES = 255;
 
+/** The app's languages, kept as a border's other names. */
+export const DESTINATION_LANGUAGES = ['en', 'de', 'hu'] as const;
+
 /** Borders staged per insert: a country's outline alone can be megabytes. */
 const BORDER_BATCH = 100;
 
@@ -29,6 +32,10 @@ export interface StagedBorder {
   adminLevel: number;
   /** A country's ISO 3166-1 alpha-2 code (`ISO3166-1` tag), upper case; null for every other border. */
   countryCode: string | null;
+  /** Names in the app's other languages (`name:en`, `name:de`, `name:hu`), for destination search. */
+  names: Record<string, string>;
+  /** The `population` tag when it is a plain number. */
+  population: number | null;
   /** The area's GeoJSON geometry, as exported. */
   geometry: string;
 }
@@ -61,11 +68,25 @@ export function transformBorder(feature: OsmFeature): StagedBorder | null {
     adminLevel === 2 && typeof iso === 'string' && /^[A-Za-z]{2}$/.test(iso)
       ? iso.toUpperCase()
       : null;
+  const names: Record<string, string> = {};
+  for (const lang of DESTINATION_LANGUAGES) {
+    const value = props[`name:${lang}`];
+    if (typeof value === 'string' && value.trim()) {
+      names[lang] = value.trim().slice(0, 200);
+    }
+  }
+  const population =
+    typeof props.population === 'string' &&
+    /^\d{1,9}$/.test(props.population.trim())
+      ? Number(props.population.trim())
+      : null;
   return {
     ...ids,
     name: name.slice(0, 200),
     adminLevel,
     countryCode,
+    names,
+    population,
     geometry: JSON.stringify(geometry),
   };
 }
@@ -87,6 +108,8 @@ export async function saveBorders(
       name text NOT NULL,
       admin_level int NOT NULL,
       country_code text,
+      names jsonb NOT NULL,
+      population int,
       geometry text NOT NULL,
       PRIMARY KEY (osm_type, osm_id)
     )`);
@@ -122,11 +145,13 @@ export async function saveBorders(
       [region],
     );
     await db.query(
-      `INSERT INTO area_borders (id, "osmType", "osmId", name, "adminLevel", "countryCode", region, "updatedAt")
-       SELECT gen_random_uuid(), s.osm_type::"OsmType", s.osm_id, s.name, s.admin_level, s.country_code, $1, now()
+      `INSERT INTO area_borders (id, "osmType", "osmId", name, "adminLevel", "countryCode", names, population, region, "updatedAt")
+       SELECT gen_random_uuid(), s.osm_type::"OsmType", s.osm_id, s.name, s.admin_level, s.country_code, s.names,
+         s.population, $1, now()
        FROM border_staging s
        ON CONFLICT ("osmType", "osmId") DO UPDATE SET
          name = EXCLUDED.name, "adminLevel" = EXCLUDED."adminLevel", "countryCode" = EXCLUDED."countryCode",
+         names = EXCLUDED.names, population = EXCLUDED.population,
          region = EXCLUDED.region, "updatedAt" = EXCLUDED."updatedAt"`,
       [region],
     );
@@ -156,17 +181,20 @@ export async function saveBorders(
 
 async function stageBorders(db: Client, borders: StagedBorder[]) {
   await db.query(
-    `INSERT INTO border_staging (osm_type, osm_id, name, admin_level, country_code, geometry)
-     SELECT * FROM unnest($1::text[], $2::bigint[], $3::text[], $4::int[], $5::text[], $6::text[])
+    `INSERT INTO border_staging (osm_type, osm_id, name, admin_level, country_code, names, population, geometry)
+     SELECT * FROM unnest($1::text[], $2::bigint[], $3::text[], $4::int[], $5::text[], $6::jsonb[], $7::int[],
+       $8::text[])
      ON CONFLICT (osm_type, osm_id) DO UPDATE SET
        name = EXCLUDED.name, admin_level = EXCLUDED.admin_level, country_code = EXCLUDED.country_code,
-       geometry = EXCLUDED.geometry`,
+       names = EXCLUDED.names, population = EXCLUDED.population, geometry = EXCLUDED.geometry`,
     [
       borders.map((b) => b.osmType),
       borders.map((b) => b.osmId.toString()),
       borders.map((b) => b.name),
       borders.map((b) => b.adminLevel),
       borders.map((b) => b.countryCode),
+      borders.map((b) => JSON.stringify(b.names)),
+      borders.map((b) => b.population),
       borders.map((b) => b.geometry),
     ],
   );

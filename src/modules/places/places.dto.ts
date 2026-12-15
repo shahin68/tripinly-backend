@@ -638,7 +638,7 @@ export class SearchResultDto {
   @ApiProperty({
     enum: SEARCH_SOURCES,
     description:
-      'place: one of our places (send placeId). photon: an address, street or city (send name + location + osmType/osmId).',
+      'place: one of our places (send placeId). photon: an address, street, city, region or country, from Photon or our own list of cities, regions and countries (send name + location + osmType/osmId).',
   })
   source: (typeof SEARCH_SOURCES)[number];
 
@@ -715,7 +715,7 @@ export class SearchResultDto {
     type: () => SearchCityDto,
     nullable: true,
     description:
-      "A city's, region's or country's box from Photon, sent as Explore's `bbox` when the place is picked (Shahin 2026-12-03); null for our places and for points",
+      "A city's, region's or country's box (from Photon or our own list), sent as Explore's `bbox` when the place is picked (Shahin 2026-12-03); null for our places and for points",
   })
   bounds: SearchCityDto | null;
 

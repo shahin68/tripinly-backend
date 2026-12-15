@@ -435,6 +435,13 @@ Countries' ISO codes on the borders (`area_borders.countryCode`, 2026-12-06) als
 deploy, run `npm run osm:import` once (all regions) so a Country pick without its own border (older apps, old recents)
 finds its country border. If Geofabrik refuses the download (`ECONNREFUSED`), redeploy the worker and run it again.
 
+Our own cities, regions and countries for destination search (`destinations`, 2026-12-15) are rebuilt by every
+import too. After that deploy, run `npm run osm:import` once (all regions): until then the table is empty and search
+asks Photon as before. The log shows `OSM import of europe/austria: 9001 destinations from our borders, 12170 from
+Natural Earth (reloaded)` (Natural Earth is downloaded from GitHub only when our copy is older than 25 days).
+`destinations failed (…)` keeps the ones we had. Check in SQL:
+`SELECT source, kind, count(*) FROM destinations GROUP BY 1, 2 ORDER BY 1, 2;`
+
 ---
 
 ## 8. Maps, places and routes

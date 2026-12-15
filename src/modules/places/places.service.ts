@@ -47,6 +47,7 @@ import {
   photoBeatsCommons,
 } from './place-covers.service';
 import { BrandPolicy, type BrandRef } from './brands';
+import { DestinationsService } from './destinations.service';
 import { PhotonClient } from './photon.client';
 import {
   inBox,
@@ -205,6 +206,7 @@ export class PlacesService {
     private readonly entitlements: EntitlementService,
     private readonly brands: BrandPolicy,
     private readonly spotState: SpotStateService,
+    private readonly destinations: DestinationsService,
   ) {}
 
   async inView(
@@ -553,6 +555,18 @@ export class PlacesService {
         ? { lat: query.lat, lng: query.lng }
         : undefined;
     if (query.scope === 'destination') {
+      // Our own cities, regions and countries first; Photon only when none of their names starts with what was
+      // typed (a small town abroad, a typo), and then after ours (Shahin, 2026-12-15).
+      const ours = await this.destinations
+        .search(query.q, lang)
+        .catch(() => ({ items: [], startsWith: false }));
+      if (ours.startsWith) {
+        return {
+          items: uniqueDestinations(ours.items),
+          city: null,
+          attribution: OSM_ATTRIBUTION,
+        };
+      }
       const areas = await this.photon.search({
         q: query.q,
         lang,
@@ -560,7 +574,7 @@ export class PlacesService {
         layers: DESTINATION_LAYERS,
       });
       return {
-        items: destinations(areas),
+        items: uniqueDestinations([...ours.items, ...destinations(areas)]),
         city: null,
         attribution: OSM_ATTRIBUTION,
       };
@@ -575,7 +589,7 @@ export class PlacesService {
       this.osmPins()
         ? this.photon.search({ q: query.q, lang, near })
         : Promise.resolve([]),
-      near ? this.photon.cityAt({ ...near, lang }) : Promise.resolve(null),
+      near ? this.cityAt(near, lang) : Promise.resolve(null),
     ]);
     const cityHasAny =
       !!city &&
@@ -601,6 +615,18 @@ export class PlacesService {
       },
       attribution: OSM_ATTRIBUTION,
     };
+  }
+
+  /**
+   * The box of the city the map is in: from our own borders where we have them (Austria, Hungary), else Photon's
+   * (two calls in a row). The point is used for this lookup only and not logged.
+   */
+  private async cityAt(
+    near: { lat: number; lng: number },
+    lang: string,
+  ): Promise<Bbox | null> {
+    const ours = await this.destinations.cityAt(near).catch(() => null);
+    return ours ?? this.photon.cityAt({ ...near, lang });
   }
 
   /**
@@ -1663,10 +1689,16 @@ export function toPlaceItem(
  * per place.
  */
 export function destinations(areas: SearchResultDto[]): SearchResultDto[] {
-  const ordered = [
+  return uniqueDestinations([
     ...areas.filter((area) => BROAD_DESTINATION_TYPES.has(area.type ?? '')),
     ...areas.filter((area) => !BROAD_DESTINATION_TYPES.has(area.type ?? '')),
-  ];
+  ]);
+}
+
+/** The first of each name within SAME_DESTINATION_METERS, in the given order. */
+export function uniqueDestinations(
+  ordered: SearchResultDto[],
+): SearchResultDto[] {
   return ordered.filter(
     (area, index) =>
       !ordered

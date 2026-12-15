@@ -34,6 +34,8 @@ describe('transformBorder', () => {
       name: 'Budapest',
       adminLevel: 8,
       countryCode: null,
+      names: {},
+      population: null,
       geometry: JSON.stringify(square),
     });
     expect(
@@ -127,5 +129,34 @@ describe('transformBorder', () => {
         area('n5', tags, { type: 'Point', coordinates: [16, 48] }),
       ),
     ).toBeNull();
+  });
+
+  it('keeps the names in the app languages and a plain population, for destination search', () => {
+    expect(
+      transformBorder(
+        area('a218222', {
+          boundary: 'administrative',
+          admin_level: '4',
+          name: 'Wien',
+          'name:en': 'Vienna',
+          'name:hu': ' Bécs ',
+          'name:fr': 'Vienne',
+          population: '1982097',
+        }),
+      ),
+    ).toMatchObject({
+      names: { en: 'Vienna', hu: 'Bécs' },
+      population: 1982097,
+    });
+    expect(
+      transformBorder(
+        area('a218222', {
+          boundary: 'administrative',
+          admin_level: '8',
+          name: 'Somewhere',
+          population: 'about 300',
+        }),
+      ),
+    ).toMatchObject({ names: {}, population: null });
   });
 });
