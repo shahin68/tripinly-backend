@@ -217,7 +217,7 @@ describe('Billing (integration)', () => {
       perks: [
         { text: 'Walking, cycling and driving routes' },
         {
-          text: 'Trams, trains and buses in Vienna',
+          text: 'Trams, trains and bus routes',
           // Where it works (Shahin, 2026-12-15).
           link: {
             label: 'Where it works',
@@ -266,7 +266,7 @@ describe('Billing (integration)', () => {
       manage: 'Manage subscription',
     });
     const german = await screen('de');
-    expect(german.perks[1].text).toBe('Straßenbahnen, Züge und Busse in Wien');
+    expect(german.perks[1].text).toBe('Straßenbahn-, Zug- und Busrouten');
     expect(german.plans.yearly.note).toBe('{perMonth} im Monat');
     await request(app.getHttpServer()).get('/v1/me/pro/screen').expect(401);
   });

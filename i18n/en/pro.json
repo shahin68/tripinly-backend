@@ -2,7 +2,7 @@
   "title": "Tripinly Pro",
   "perks": {
     "routes": "Walking, cycling and driving routes",
-    "transit": "Trams, trains and buses in {places}",
+    "transit": "Trams, trains and bus routes",
     "times": "Travel time for each part of your day",
     "along": "Places worth a stop along the way",
     "trips": "Longer trips with more people",

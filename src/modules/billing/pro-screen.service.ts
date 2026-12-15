@@ -40,7 +40,6 @@ export class ProScreenService {
       const name: string = this.i18n.t(key, { lang });
       return name === key ? TRANSIT_REGIONS[id].name : name;
     };
-    const places = regions.map(regionName).join(', ');
     // Public transport works only in some places: a sheet says where, and what runs there (Shahin, 2026-12-15).
     const transitLink: ProPerkLinkDto = {
       label: t('transit.link'),
@@ -61,7 +60,8 @@ export class ProScreenService {
       perks: perks
         .filter((perk) => perk.shown)
         .map((perk) => ({
-          text: t(`perks.${perk.key}`, { places }),
+          // Never names the places: Pro gives transit wherever we have it; the sheet says where (Shahin, 2026-12-15).
+          text: t(`perks.${perk.key}`),
           ...(perk.key === 'transit' ? { link: transitLink } : {}),
         })),
       plans: {

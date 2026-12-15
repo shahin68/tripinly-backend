@@ -31,11 +31,8 @@ describe('ProScreenService', () => {
     expect(texts(true, [])).not.toContain('pro.perks.transit');
   });
 
-  it('names the regions, falling back to their own name', () => {
-    // The stub has no region names, so the region's own one is used.
-    expect(service(true).get('en').perks[1].text).toBe(
-      'pro.perks.transit Vienna',
-    );
+  it('never names the places in the perk itself', () => {
+    expect(service(true).get('en').perks[1].text).toBe('pro.perks.transit');
   });
 
   it('says where public transport works, only on its perk', () => {

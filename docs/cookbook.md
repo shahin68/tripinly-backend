@@ -556,7 +556,7 @@ time the paywall opens. Prices are the only thing the app fills in, always from 
 - **The perks:** one line each, in the order of `perks` in the file. Plain words only: the app draws the same icon
   for every line, so a new perk needs no app change. Say what Pro adds, in simple words; never numbers (say
   "longer trips", not "365 days") and never vote weight. Only perks that are true today.
-- **What switches itself:** the public transport line ("Trams, trains and buses in Vienna") shows only while
+- **What switches itself:** the public transport line ("Trams, trains and bus routes"; the "where it works" sheet lists the regions) shows only while
   `TRANSIT_ENABLED` is on, and names the cities in `TRANSIT_REGIONS` (their names in `pro.regions`). Under it,
   "Where it works" opens a sheet: one row per city with what runs there (`transit.areas.<id>`), then
   `transit.footer` (everywhere else the app opens Google Maps). With every new city add its `pro.regions` name and
