@@ -47,7 +47,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - name: Install osmium (OSM import tests)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends osmium-tool
+        # Runner images can carry a broken packages.microsoft.com source (403 on 2026-12-15,
+        # Ubuntu 26.04 runners) that fails apt-get update; we need nothing from it.
+        run: |
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d/ | xargs -r sudo rm -f
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends osmium-tool
       - run: npm ci
       - run: npx prisma generate
       - name: Format

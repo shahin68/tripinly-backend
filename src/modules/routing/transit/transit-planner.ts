@@ -162,11 +162,14 @@ export function pick(
 /**
  * Stand-ins for a time with no connection, in the order to try: the same
  * weekday and local clock time in the coming week, then in the past week.
- * The requested time itself is never one of them.
+ * The requested time itself is never one of them: when it is the past
+ * week's (a time of today, already passed by the clock, like "now"), the
+ * week before stands in instead.
  */
 export function typicalTimes(time: Date, now: Date, timeZone: string): Date[] {
   const coming = Math.ceil((now.getTime() - time.getTime()) / WEEK);
-  return [coming, coming - 1]
+  const past = coming - 1 === 0 ? -1 : coming - 1;
+  return [coming, past]
     .filter((weeks) => weeks !== 0)
     .map((weeks) => {
       const moved = new Date(time.getTime() + weeks * WEEK);
