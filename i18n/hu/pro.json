@@ -2,7 +2,7 @@
   "title": "Tripinly Pro",
   "perks": {
     "routes": "Gyalogos, kerékpáros és autós útvonalak",
-    "transit": "Metró, villamos és busz: {places}",
+    "transit": "Villamosok, vonatok és buszok: {places}",
     "times": "Menetidő a napod minden szakaszára",
     "along": "Megállásra érdemes helyek útközben",
     "trips": "Hosszabb utak, több emberrel",

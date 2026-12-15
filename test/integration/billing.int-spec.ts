@@ -217,14 +217,14 @@ describe('Billing (integration)', () => {
       perks: [
         { text: 'Walking, cycling and driving routes' },
         {
-          text: 'U-Bahn, trams and buses in Vienna city',
+          text: 'Trams, trains and buses in Vienna',
           // Where it works (Shahin, 2026-12-15).
           link: {
             label: 'Where it works',
             title: 'Public transport in Tripinly',
             areas: [
               {
-                name: 'Vienna city',
+                name: 'Vienna',
                 text: 'U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet.',
               },
             ],
@@ -267,7 +267,7 @@ describe('Billing (integration)', () => {
     });
     const german = await screen('de');
     expect(german.perks[1].text).toBe(
-      'U-Bahn, Straßenbahnen und Busse in Wien',
+      'Straßenbahnen, Züge und Busse in Wien',
     );
     expect(german.plans.yearly.note).toBe('{perMonth} im Monat');
     await request(app.getHttpServer()).get('/v1/me/pro/screen').expect(401);

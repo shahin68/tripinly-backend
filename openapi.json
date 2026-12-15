@@ -6506,7 +6506,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "example": "Vienna city"
+            "example": "Vienna"
           },
           "text": {
             "type": "string",

@@ -34,7 +34,7 @@ export class ProPlansTextsDto {
 
 /** One place where a perk works, in its sheet. */
 export class ProPerkAreaDto {
-  @ApiProperty({ example: 'Vienna city' })
+  @ApiProperty({ example: 'Vienna' })
   name: string;
 
   @ApiProperty({
