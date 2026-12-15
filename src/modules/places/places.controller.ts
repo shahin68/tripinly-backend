@@ -1,11 +1,13 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
 import { I18nLang } from 'nestjs-i18n';
 import { type AuthUser, CurrentUser } from '../../common/auth/auth.decorators';
 import { IdParamDto } from '../../common/dto/id-param.dto';
@@ -79,6 +81,54 @@ export class PlacesController {
     return this.places.search(user.id, query, lang);
   }
 
+  @Get('search/stream')
+  @Throttle({ default: SEARCH_RATE_LIMIT })
+  @ApiOperation({
+    summary: 'Search, our results first and the full list when Photon is in',
+    description:
+      'The same search and answer as GET /places/search, streamed as newline-delimited JSON (application/x-ndjson): ' +
+      'a first line with what our database has at once (our places and spots, or our own cities, regions and ' +
+      "countries, and the map's city from our borders), then a last line with the full answer once Photon is in, " +
+      'then the response ends (Shahin, 2026-12-15). One line only when the full answer was ready as fast, or needs ' +
+      'no Photon. Each line is a SearchResponseDto; the last line is the answer. lat/lng only rank results and are ' +
+      'not stored.',
+  })
+  @ApiProduces('application/x-ndjson')
+  @ApiOkResponse({
+    type: SearchResponseDto,
+    description: 'One or two lines, each a SearchResponseDto',
+  })
+  async searchStream(
+    @CurrentUser() user: AuthUser,
+    @Query() query: SearchQueryDto,
+    @I18nLang() lang: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    const parts = this.places.searchInParts(user.id, query, lang);
+    let isFullIn = false;
+    void parts.full.then(
+      () => (isFullIn = true),
+      () => undefined,
+    );
+    const quick = await parts.quick.catch(() => null);
+    if (quick && !isFullIn) {
+      startStream(response);
+      response.write(`${JSON.stringify(quick)}\n`);
+    }
+    let full: SearchResponseDto;
+    try {
+      full = await parts.full;
+    } catch (error) {
+      // Nothing sent yet: the usual error answer. After the first line, it stays the answer.
+      if (!response.headersSent) throw error;
+      response.end();
+      return;
+    }
+    if (response.destroyed) return; // The app typed on and closed it.
+    if (!response.headersSent) startStream(response);
+    response.end(`${JSON.stringify(full)}\n`);
+  }
+
   @Get('spots')
   @ApiOperation({
     deprecated: true,
@@ -142,4 +192,13 @@ export class PlacesController {
   ): Promise<PlaceDetailDto> {
     return this.places.get(user.id, id, lang, tripId);
   }
+}
+
+/** Newline-delimited JSON, sent as it is written: no proxy buffering or caching. */
+function startStream(response: Response): void {
+  response.status(200);
+  response.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('X-Accel-Buffering', 'no');
+  response.flushHeaders();
 }

@@ -14,6 +14,7 @@ import {
 import { api } from '../utils/api';
 import { createTestApp } from '../utils/create-test-app';
 import { startPhotonStub, type PhotonStub } from '../utils/photon-stub';
+import { insertPlace } from '../utils/places';
 
 /** Our own cities, regions and countries in destination and map search (Shahin, 2026-12-15). */
 describe('Destinations: our own cities, regions and countries (integration)', () => {
@@ -41,6 +42,7 @@ describe('Destinations: our own cities, regions and countries (integration)', ()
     alice = await onboardedUser(app, 'alice');
     photon.features = [];
     photon.mode = 'ok';
+    photon.delayMs = 0;
     photon.requests = [];
   });
 
@@ -257,5 +259,84 @@ describe('Destinations: our own cities, regions and countries (integration)', ()
     // Only the name search went to Photon.
     expect(photon.requests).toHaveLength(1);
     expect(photon.requests[0].get('q')).toBe('stephansdom');
+  });
+
+  describe('streamed (our results first, Photon when it comes)', () => {
+    const lines = (text: string) =>
+      text
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as { items: { name: string }[] });
+
+    it("sends our places and the map's city at once, then the full list once Photon is in", async () => {
+      await seed();
+      await insertPlace(app, {
+        name: 'DC Flats',
+        lat: 48.2333,
+        lng: 16.4136,
+      });
+      photon.delayMs = 400;
+      photon.features = [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [16.4137, 48.2322] },
+          properties: {
+            osm_type: 'W',
+            osm_id: 5,
+            name: 'DC Tower 1',
+            type: 'house',
+            street: 'Donau-City-Straße',
+            city: 'Wien',
+            country: 'Austria',
+          },
+        },
+      ];
+
+      const response = await as(alice)
+        .get('/v1/places/search/stream?q=dc&lat=48.233&lng=16.413')
+        .buffer(true)
+        .parse((res, done) => {
+          let text = '';
+          res.setEncoding('utf8');
+          res.on('data', (chunk: string) => (text += chunk));
+          res.on('end', () => done(null, text));
+        })
+        .expect(200)
+        .expect('Content-Type', /application\/x-ndjson/);
+
+      const [quick, full] = lines(response.body as string);
+      expect(quick.items.map((item) => item.name)).toEqual(['DC Flats']);
+      expect(full.items.map((item) => item.name).sort()).toEqual([
+        'DC Flats',
+        'DC Tower 1',
+      ]);
+      expect(quick).toMatchObject({
+        city: { west: 16.18, south: 48.12, east: 16.58, north: 48.33 },
+      });
+    });
+
+    it('ends with the full answer for a destination, and validates like the plain search', async () => {
+      await seed();
+
+      const response = await as(alice)
+        .get('/v1/places/search/stream?q=par&scope=destination')
+        .set('Accept-Language', 'en')
+        .buffer(true)
+        .parse((res, done) => {
+          let text = '';
+          res.setEncoding('utf8');
+          res.on('data', (chunk: string) => (text += chunk));
+          res.on('end', () => done(null, text));
+        })
+        .expect(200);
+
+      const all = lines(response.body as string);
+      expect(all.at(-1)?.items.map((item) => item.name)).toEqual(['Paris']);
+      expect(photon.requests).toHaveLength(0);
+
+      await as(alice)
+        .get('/v1/places/search/stream?q=par&scope=street')
+        .expect(400);
+    });
   });
 });

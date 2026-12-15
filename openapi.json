@@ -2128,6 +2128,94 @@
         ]
       }
     },
+    "/v1/places/search/stream": {
+      "get": {
+        "description": "The same search and answer as GET /places/search, streamed as newline-delimited JSON (application/x-ndjson): a first line with what our database has at once (our places and spots, or our own cities, regions and countries, and the map's city from our borders), then a last line with the full answer once Photon is in, then the response ends (Shahin, 2026-12-15). One line only when the full answer was ready as fast, or needs no Photon. Each line is a SearchResponseDto; the last line is the answer. lat/lng only rank results and are not stored.",
+        "operationId": "Places_searchStream",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "From the first letter. A single letter only searches Photon (prefix matches such as cities); our places need two",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 100,
+              "example": "stephansdom",
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "`all`: our places, then Photon addresses and cities. `destination`: only countries, regions, cities and districts (Photon), most important first, for a trip destination",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "all",
+                "destination"
+              ]
+            }
+          },
+          {
+            "name": "map",
+            "required": false,
+            "in": "query",
+            "description": "`trip`: a trip map, only OSM places and hot spots. `spotlight`: Spotlight, every listed spot too (new and approved ones). Our places only; Photon results are the same on both",
+            "schema": {
+              "default": "trip",
+              "type": "string",
+              "enum": [
+                "trip",
+                "spotlight"
+              ]
+            }
+          },
+          {
+            "name": "lat",
+            "required": false,
+            "in": "query",
+            "description": "With lng: ranks results near this point. Not stored.",
+            "schema": {
+              "example": 48.2082,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 16.3738,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One or two lines, each a SearchResponseDto",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search, our results first and the full list when Photon is in",
+        "tags": [
+          "places"
+        ]
+      }
+    },
     "/v1/places/spots": {
       "get": {
         "deprecated": true,
