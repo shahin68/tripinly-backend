@@ -6506,7 +6506,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "example": "Vienna city"
+            "example": "Vienna"
           },
           "text": {
             "type": "string",
@@ -7058,7 +7058,7 @@
           },
           "footer": {
             "type": "string",
-            "example": "Keep sharing real places to keep it."
+            "example": "Keep sharing real places."
           },
           "button": {
             "type": "string",

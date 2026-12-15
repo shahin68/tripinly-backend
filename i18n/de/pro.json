@@ -2,7 +2,7 @@
   "title": "Tripinly Pro",
   "perks": {
     "routes": "Routen zu Fuß, mit dem Rad und mit dem Auto",
-    "transit": "U-Bahn, Straßenbahnen und Busse in {places}",
+    "transit": "Straßenbahnen, Züge und Busse in {places}",
     "times": "Fahrzeit für jeden Teil deines Tages",
     "along": "Orte für einen Halt unterwegs",
     "trips": "Längere Reisen mit mehr Leuten",

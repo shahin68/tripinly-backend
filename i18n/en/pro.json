@@ -2,14 +2,14 @@
   "title": "Tripinly Pro",
   "perks": {
     "routes": "Walking, cycling and driving routes",
-    "transit": "U-Bahn, trams and buses in {places}",
+    "transit": "Trams, trains and buses in {places}",
     "times": "Travel time for each part of your day",
     "along": "Places worth a stop along the way",
     "trips": "Longer trips with more people",
     "photos": "More photos for every stop and place"
   },
   "regions": {
-    "vienna": "Vienna city"
+    "vienna": "Vienna"
   },
   "transit": {
     "link": "Where it works",
