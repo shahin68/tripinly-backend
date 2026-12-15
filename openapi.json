@@ -6742,7 +6742,7 @@
           },
           "activeBody": {
             "type": "string",
-            "example": "Everything above is on for your account, on every device you sign in to."
+            "example": "Everything is unlocked. Enjoy!"
           },
           "manage": {
             "type": "string",
