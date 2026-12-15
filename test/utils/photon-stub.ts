@@ -8,6 +8,8 @@ export interface PhotonStub {
   features: unknown[];
   /** 'ok' answers, 'error' returns 500, 'hang' never answers (client timeout). */
   mode: 'ok' | 'error' | 'hang';
+  /** Milliseconds to wait before answering (0 by default). */
+  delayMs: number;
   /** Query strings received, for asserting what we send. */
   requests: URLSearchParams[];
   close: () => Promise<void>;
@@ -18,6 +20,7 @@ export async function startPhotonStub(): Promise<PhotonStub> {
   const stub = {
     features: [],
     mode: 'ok',
+    delayMs: 0,
     requests: [],
   } as unknown as PhotonStub;
   const server: Server = createServer((req, res) => {
@@ -28,11 +31,15 @@ export async function startPhotonStub(): Promise<PhotonStub> {
       res.writeHead(500).end();
       return;
     }
-    res
-      .writeHead(200, { 'Content-Type': 'application/json' })
-      .end(
-        JSON.stringify({ type: 'FeatureCollection', features: stub.features }),
+    const answer = () =>
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+        JSON.stringify({
+          type: 'FeatureCollection',
+          features: stub.features,
+        }),
       );
+    if (stub.delayMs > 0) setTimeout(answer, stub.delayMs);
+    else answer();
   });
   await new Promise<void>((resolve) =>
     server.listen(PHOTON_STUB_PORT, '127.0.0.1', resolve),

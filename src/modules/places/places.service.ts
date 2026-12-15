@@ -550,6 +550,20 @@ export class PlacesService {
     query: SearchQueryDto,
     lang: string,
   ): Promise<SearchResponseDto> {
+    return this.searchInParts(userId, query, lang).full;
+  }
+
+  /**
+   * One search in two parts (Shahin, 2026-12-15: "Backend immediately responds with any db ready user data", Photon
+   * "whenever it comes in"): `quick` is what our database has (our places and spots, or our own destinations, and
+   * the map's city from our borders), `full` the whole answer once Photon is in. Both start at once and share the
+   * database work; `full` is what the plain JSON search returns.
+   */
+  searchInParts(
+    userId: string,
+    query: SearchQueryDto,
+    lang: string,
+  ): { quick: Promise<SearchResponseDto>; full: Promise<SearchResponseDto> } {
     const near =
       query.lat !== undefined && query.lng !== undefined
         ? { lat: query.lat, lng: query.lng }
@@ -557,64 +571,65 @@ export class PlacesService {
     if (query.scope === 'destination') {
       // Our own cities, regions and countries first; Photon only when none of their names starts with what was
       // typed (a small town abroad, a typo), and then after ours (Shahin, 2026-12-15).
-      const ours = await this.destinations
+      const ours = this.destinations
         .search(query.q, lang)
         .catch(() => ({ items: [], startsWith: false }));
-      if (ours.startsWith) {
-        return {
-          items: uniqueDestinations(ours.items),
-          city: null,
-          attribution: OSM_ATTRIBUTION,
-        };
-      }
-      const areas = await this.photon.search({
-        q: query.q,
-        lang,
-        near,
-        layers: DESTINATION_LAYERS,
-      });
-      return {
-        items: uniqueDestinations([...ours.items, ...destinations(areas)]),
+      const answer = (items: SearchResponseDto['items']) => ({
+        items: uniqueDestinations(items),
         city: null,
         attribution: OSM_ATTRIBUTION,
-      };
+      });
+      return handled({
+        quick: ours.then(({ items }) => answer(items)),
+        full: ours.then(async ({ items, startsWith }) =>
+          answer(
+            startsWith
+              ? items
+              : [
+                  ...items,
+                  ...destinations(
+                    await this.photon.search({
+                      q: query.q,
+                      lang,
+                      near,
+                      layers: DESTINATION_LAYERS,
+                    }),
+                  ),
+                ],
+          ),
+        ),
+      });
     }
     // Places come from the city the map is in while it has any; otherwise from
     // anywhere, so the camera can go to another city (Shahin, 2026-11-20). Its
     // bounds are looked up while the places are, and the app frames by them.
     // While OSM pins are off only our users' places are found: no Photon addresses either.
-    const [ours, photon, city] = await Promise.all([
-      // A trip map finds what its pins show (Shahin, 2026-12-13): OSM places and hot spots.
-      this.searchOurs(userId, query.q, lang, near, query.map ?? 'trip'),
-      this.osmPins()
-        ? this.photon.search({ q: query.q, lang, near })
-        : Promise.resolve([]),
-      near ? this.cityAt(near, lang) : Promise.resolve(null),
-    ]);
-    const cityHasAny =
-      !!city &&
-      (ours.some(({ item }) => inBox(item.location, city)) ||
-        photon.some(
-          (item) => !isArea(item) && keepPhotonResult(item, query.q, city),
-        ));
-    const within = cityHasAny ? city : null;
-    const scored = photon
-      .filter((item) => keepPhotonResult(item, query.q, within))
-      .map((item) => ({ item, score: photonScore(item, query.q, near) }));
-    // Our users' public spots are listed wherever they are (Shahin, 2026-12-01): the city only narrows OSM places.
-    const inCity = within
-      ? ours.filter(({ item, spot }) => spot || inBox(item.location, within))
-      : ours;
-    return {
-      items: mergeSearchResults(inCity, scored, SEARCH_LIMIT),
-      city: city && {
-        west: city.minLng,
-        south: city.minLat,
-        east: city.maxLng,
-        north: city.maxLat,
-      },
-      attribution: OSM_ATTRIBUTION,
-    };
+    // A trip map finds what its pins show (Shahin, 2026-12-13): OSM places and hot spots.
+    const ours = this.searchOurs(
+      userId,
+      query.q,
+      lang,
+      near,
+      query.map ?? 'trip',
+    );
+    const photon = this.osmPins()
+      ? this.photon.search({ q: query.q, lang, near })
+      : Promise.resolve([]);
+    const ourCity = near
+      ? this.destinations.cityAt(near).catch(() => null)
+      : Promise.resolve(null);
+    // Outside our borders the city comes from Photon (two calls in a row), only for the full answer.
+    const city = ourCity.then(
+      (found) => found ?? (near ? this.photon.cityAt({ ...near, lang }) : null),
+    );
+    return handled({
+      quick: Promise.all([ours, ourCity]).then(([found, box]) =>
+        mapSearchAnswer(query.q, near, found, [], box),
+      ),
+      full: Promise.all([ours, photon, city]).then(([found, areas, box]) =>
+        mapSearchAnswer(query.q, near, found, areas, box),
+      ),
+    });
   }
 
   /**
@@ -1693,6 +1708,47 @@ export function destinations(areas: SearchResultDto[]): SearchResultDto[] {
     ...areas.filter((area) => BROAD_DESTINATION_TYPES.has(area.type ?? '')),
     ...areas.filter((area) => !BROAD_DESTINATION_TYPES.has(area.type ?? '')),
   ]);
+}
+
+/**
+ * Marks both parts' failures as handled, so a part nobody awaits (the quick one of a plain JSON search) can't crash
+ * the process; whoever awaits a part still gets its error.
+ */
+function handled<T extends Record<string, Promise<unknown>>>(parts: T): T {
+  for (const part of Object.values(parts)) part.catch(() => undefined);
+  return parts;
+}
+
+/** A map search answer from our places, Photon's results and the map's city (none in the quick part). */
+function mapSearchAnswer(
+  q: string,
+  near: { lat: number; lng: number } | undefined,
+  ours: Scored[],
+  photon: SearchResultDto[],
+  city: Bbox | null,
+): SearchResponseDto {
+  const cityHasAny =
+    !!city &&
+    (ours.some(({ item }) => inBox(item.location, city)) ||
+      photon.some((item) => !isArea(item) && keepPhotonResult(item, q, city)));
+  const within = cityHasAny ? city : null;
+  const scored = photon
+    .filter((item) => keepPhotonResult(item, q, within))
+    .map((item) => ({ item, score: photonScore(item, q, near) }));
+  // Our users' public spots are listed wherever they are (Shahin, 2026-12-01): the city only narrows OSM places.
+  const inCity = within
+    ? ours.filter(({ item, spot }) => spot || inBox(item.location, within))
+    : ours;
+  return {
+    items: mergeSearchResults(inCity, scored, SEARCH_LIMIT),
+    city: city && {
+      west: city.minLng,
+      south: city.minLat,
+      east: city.maxLng,
+      north: city.maxLat,
+    },
+    attribution: OSM_ATTRIBUTION,
+  };
 }
 
 /** The first of each name within SAME_DESTINATION_METERS, in the given order. */

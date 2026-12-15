@@ -118,8 +118,7 @@ export class ProScreenDto {
   activeTitle: string;
 
   @ApiProperty({
-    example:
-      'Everything above is on for your account, on every device you sign in to.',
+    example: 'Everything is unlocked. Enjoy!',
   })
   activeBody: string;
 
