@@ -3,7 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { I18nService } from 'nestjs-i18n';
 import type { Env } from '../../common/config/env';
 import { TRANSIT_REGIONS } from '../routing/transit/transit-regions';
-import type { ProPlanTextsDto, ProScreenDto } from './pro-screen.dto';
+import type {
+  ProPerkLinkDto,
+  ProPlanTextsDto,
+  ProScreenDto,
+} from './pro-screen.dto';
 
 /**
  * The paywall's words (GET /me/pro/screen, Shahin 2026-12-14): decided here, like the star screen, so they change
@@ -31,13 +35,22 @@ export class ProScreenService {
       { key: 'photos', shown: true },
     ];
     // The region names in this language, falling back to the region's own name.
-    const places = regions
-      .map((id) => {
-        const key = `pro.regions.${id}`;
-        const name = this.i18n.t(key, { lang });
-        return name === key ? TRANSIT_REGIONS[id].name : name;
-      })
-      .join(', ');
+    const regionName = (id: string): string => {
+      const key = `pro.regions.${id}`;
+      const name: string = this.i18n.t(key, { lang });
+      return name === key ? TRANSIT_REGIONS[id].name : name;
+    };
+    const places = regions.map(regionName).join(', ');
+    // Public transport works only in some places: a sheet says where, and what runs there (Shahin, 2026-12-15).
+    const transitLink: ProPerkLinkDto = {
+      label: t('transit.link'),
+      title: t('transit.title'),
+      areas: regions.map((id) => ({
+        name: regionName(id),
+        text: t(`transit.areas.${id}`),
+      })),
+      footer: t('transit.footer'),
+    };
     const plan = (id: 'yearly' | 'monthly' | 'lifetime'): ProPlanTextsDto => ({
       name: t(`plans.${id}.name`),
       note: t(`plans.${id}.note`),
@@ -47,7 +60,10 @@ export class ProScreenService {
       title: t('title'),
       perks: perks
         .filter((perk) => perk.shown)
-        .map((perk) => t(`perks.${perk.key}`, { places })),
+        .map((perk) => ({
+          text: t(`perks.${perk.key}`, { places }),
+          ...(perk.key === 'transit' ? { link: transitLink } : {}),
+        })),
       plans: {
         yearly: plan('yearly'),
         monthly: plan('monthly'),

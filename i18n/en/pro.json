@@ -2,14 +2,22 @@
   "title": "Tripinly Pro",
   "perks": {
     "routes": "Walking, cycling and driving routes",
-    "transit": "Trams, trains and buses in {places}",
+    "transit": "U-Bahn, trams and buses in {places}",
     "times": "Travel time for each part of your day",
     "along": "Places worth a stop along the way",
     "trips": "Longer trips with more people",
     "photos": "More photos for every stop and place"
   },
   "regions": {
-    "vienna": "Vienna"
+    "vienna": "Vienna city"
+  },
+  "transit": {
+    "link": "Where it works",
+    "title": "Public transport in Tripinly",
+    "areas": {
+      "vienna": "U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet."
+    },
+    "footer": "Everywhere else, Open in Google Maps shows public transport."
   },
   "plans": {
     "yearly": {

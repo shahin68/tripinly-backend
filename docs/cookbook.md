@@ -556,8 +556,11 @@ time the paywall opens. Prices are the only thing the app fills in, always from 
 - **The perks:** one line each, in the order of `perks` in the file. Plain words only: the app draws the same icon
   for every line, so a new perk needs no app change. Say what Pro adds, in simple words; never numbers (say
   "longer trips", not "365 days") and never vote weight. Only perks that are true today.
-- **What switches itself:** the trams, trains and buses line shows only while `TRANSIT_ENABLED` is on, and names
-  the cities in `TRANSIT_REGIONS` (their names in `pro.regions`; add one there with every new city).
+- **What switches itself:** the public transport line ("U-Bahn, trams and buses in Vienna city") shows only while
+  `TRANSIT_ENABLED` is on, and names the cities in `TRANSIT_REGIONS` (their names in `pro.regions`). Under it,
+  "Where it works" opens a sheet: one row per city with what runs there (`transit.areas.<id>`), then
+  `transit.footer` (everywhere else the app opens Google Maps). With every new city add its `pro.regions` name and
+  its `transit.areas` line in each language, and reword the perk if the vehicles change (e.g. S-Bahn, trains).
 - **Placeholders the app fills:** `{price}` in each `billing` line (the store's price), `{perMonth}` in the yearly
   `note` (the store's price per month; the app leaves the note out when the store gives none).
 - **Change a text:** edit the language files, open a PR, merge into `develop`: staging redeploys and the next

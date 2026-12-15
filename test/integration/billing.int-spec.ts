@@ -215,12 +215,27 @@ describe('Billing (integration)', () => {
     expect(await screen()).toEqual({
       title: 'Tripinly Pro',
       perks: [
-        'Walking, cycling and driving routes',
-        'Trams, trains and buses in Vienna',
-        'Travel time for each part of your day',
-        'Places worth a stop along the way',
-        'Longer trips with more people',
-        'More photos for every stop and place',
+        { text: 'Walking, cycling and driving routes' },
+        {
+          text: 'U-Bahn, trams and buses in Vienna city',
+          // Where it works (Shahin, 2026-12-15).
+          link: {
+            label: 'Where it works',
+            title: 'Public transport in Tripinly',
+            areas: [
+              {
+                name: 'Vienna city',
+                text: 'U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet.',
+              },
+            ],
+            footer:
+              'Everywhere else, Open in Google Maps shows public transport.',
+          },
+        },
+        { text: 'Travel time for each part of your day' },
+        { text: 'Places worth a stop along the way' },
+        { text: 'Longer trips with more people' },
+        { text: 'More photos for every stop and place' },
       ],
       plans: {
         yearly: {
@@ -251,7 +266,9 @@ describe('Billing (integration)', () => {
       manage: 'Manage subscription',
     });
     const german = await screen('de');
-    expect(german.perks[1]).toBe('Straßenbahnen, Züge und Busse in Wien');
+    expect(german.perks[1].text).toBe(
+      'U-Bahn, Straßenbahnen und Busse in Wien',
+    );
     expect(german.plans.yearly.note).toBe('{perMonth} im Monat');
     await request(app.getHttpServer()).get('/v1/me/pro/screen').expect(401);
   });
