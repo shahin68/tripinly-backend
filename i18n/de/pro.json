@@ -9,13 +9,15 @@
     "photos": "Mehr Fotos für jeden Halt und Ort"
   },
   "regions": {
-    "vienna": "Wien"
+    "vienna": "Wien",
+    "austria": "Österreich"
   },
   "transit": {
     "link": "Wo es geht",
     "title": "Öffentliche Verkehrsmittel in Tripinly",
     "areas": {
-      "vienna": "U-Bahn, Straßenbahnen und Busse der Wiener Linien. S-Bahn und Regionalzüge noch nicht."
+      "vienna": "U-Bahn, Straßenbahnen und Busse der Wiener Linien. S-Bahn und Regionalzüge noch nicht.",
+      "austria": "Züge, S-Bahn, U-Bahn, Straßenbahnen und Busse in ganz Österreich."
     },
     "footer": "Überall sonst zeigt „In externen Karten öffnen“ öffentliche Verkehrsmittel."
   },

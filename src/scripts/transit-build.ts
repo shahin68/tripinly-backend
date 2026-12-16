@@ -18,7 +18,13 @@ import {
   type TransitManifest,
 } from '../modules/routing/transit/transit-package';
 import {
+  MvoClient,
+  newestVersions,
+  versionsTag,
+} from '../modules/routing/transit/mvo';
+import {
   TRANSIT_REGIONS,
+  type TransitFeed,
   type TransitRegion,
 } from '../modules/routing/transit/transit-regions';
 
@@ -27,6 +33,8 @@ const OSM_MAX_AGE_DAYS = 30;
 const RETRY_WAITS_MS = [60_000, 300_000];
 
 type FeedState = TransitManifest['feeds'][string] & { downloaded: boolean };
+/** A feed's files for MOTIS: one per feed, one per timetable year for MVO data sets. */
+type FeedFiles = { name: string; path: string }[];
 
 /**
  * The transit builder (Railway cron service "transit-builder", daily at any
@@ -57,17 +65,22 @@ async function main(): Promise<void> {
   await mkdir(join(work, 'feeds'), { recursive: true });
 
   const previous = (await store?.manifest()) ?? null;
+  const mvo = mvoClient(env, regions);
   const feeds: Record<string, FeedState> = {};
+  const files: Record<string, FeedFiles> = {};
   let feedChanged = false;
   for (const region of regions) {
     for (const feed of region.feeds) {
       const id = `${region.id}:${feed.id}`;
-      const result = await downloadFeed(
-        feed.url,
-        join(work, 'feeds', `${region.id}-${feed.id}.gtfs.zip`),
+      const result = await fetchFeed(
+        region,
+        feed,
+        work,
         force ? undefined : previous?.feeds[id],
+        mvo,
       );
       feeds[id] = result.state;
+      files[id] = result.files;
       if (result.changed) feedChanged = true;
     }
   }
@@ -93,18 +106,21 @@ async function main(): Promise<void> {
             .join(', ')
     }`,
   );
-  // Unchanged feeds were not downloaded (304): get them now.
+  // Unchanged feeds were not downloaded (304, or the same MVO versions): get them now.
   for (const region of regions) {
     for (const feed of region.feeds) {
-      const file = join(work, 'feeds', `${region.id}-${feed.id}.gtfs.zip`);
-      if (!feeds[`${region.id}:${feed.id}`].downloaded) {
-        await downloadFeed(feed.url, file, undefined);
+      const id = `${region.id}:${feed.id}`;
+      if (!feeds[id].downloaded) {
+        files[id] = (await fetchFeed(region, feed, work, undefined, mvo)).files;
       }
     }
   }
 
   const osm = localOsm ?? (await streets(env, regions, work));
-  await writeFile(join(work, 'config.yml'), motisConfig(osm, regions, work));
+  await writeFile(
+    join(work, 'config.yml'),
+    motisConfig(osm, Object.values(files).flat()),
+  );
   const data = join(work, 'data');
   const started = Date.now();
   await run('motis', ['import', '-c', join(work, 'config.yml'), '-d', data]);
@@ -138,6 +154,69 @@ async function main(): Promise<void> {
   log(`Uploaded ${key}`);
   await redeploy(env);
   await rm(work, { recursive: true, force: true });
+}
+
+/** The MVO login, when a region needs it; missing it stops the build with what to set. */
+function mvoClient(
+  env: TransitJobEnv,
+  regions: TransitRegion[],
+): MvoClient | undefined {
+  if (!regions.some((region) => region.feeds.some((feed) => feed.mvo))) {
+    return undefined;
+  }
+  if (!env.MVO_USERNAME || !env.MVO_PASSWORD) {
+    throw new Error(
+      'MVO_USERNAME and MVO_PASSWORD must be set on the builder for these regions (data.mobilitaetsverbuende.at login)',
+    );
+  }
+  return new MvoClient(env.MVO_USERNAME, env.MVO_PASSWORD);
+}
+
+/** Downloads one feed (unless unchanged since [previous]) and names its files for MOTIS. */
+async function fetchFeed(
+  region: TransitRegion,
+  feed: TransitFeed,
+  work: string,
+  previous: TransitManifest['feeds'][string] | undefined,
+  mvo: MvoClient | undefined,
+): Promise<{ changed: boolean; state: FeedState; files: FeedFiles }> {
+  const name = `${region.id}${feed.id}`;
+  const path = (suffix = '') =>
+    join(work, 'feeds', `${region.id}-${feed.id}${suffix}.gtfs.zip`);
+  if (feed.url !== undefined) {
+    return {
+      ...(await downloadFeed(feed.url, path(), previous)),
+      files: [{ name, path: path() }],
+    };
+  }
+  // An MVO data set: its timetable years' versions tell whether anything changed.
+  const dataSet = await mvo!.dataSet(feed.mvo);
+  const versions = newestVersions(dataSet);
+  if (versions.length === 0) {
+    throw new Error(`MVO data set "${feed.mvo}" has no timetable year`);
+  }
+  const tag = versionsTag(versions);
+  const files = versions.map(({ year }) => ({
+    name: `${name}${year}`,
+    path: path(`-${year}`),
+  }));
+  if (previous?.etag === tag) {
+    return {
+      changed: false,
+      state: { ...previous, downloaded: false },
+      files,
+    };
+  }
+  for (const [index, { year }] of versions.entries()) {
+    await withRetry(`MVO ${feed.mvo} ${year}`, async () =>
+      save(await mvo!.file(dataSet, year), files[index].path),
+    );
+  }
+  return {
+    changed: true,
+    state: { sha256: tag, etag: tag, downloaded: true },
+    files,
+  };
 }
 
 /**
@@ -234,18 +313,9 @@ async function streets(
 }
 
 /** Street routing and footpaths on; map tiles and geocoding off (we don't use them). */
-export function motisConfig(
-  osm: string,
-  regions: TransitRegion[],
-  work: string,
-): string {
-  const datasets = regions
-    .flatMap((region) =>
-      region.feeds.map(
-        (feed) =>
-          `    ${region.id}${feed.id}:\n      path: ${join(work, 'feeds', `${region.id}-${feed.id}.gtfs.zip`)}`,
-      ),
-    )
+export function motisConfig(osm: string, feeds: FeedFiles): string {
+  const datasets = feeds
+    .map(({ name, path }) => `    ${name}:\n      path: ${path}`)
     .join('\n');
   return [
     'server:',

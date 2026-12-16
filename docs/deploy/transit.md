@@ -2,9 +2,9 @@
 
 Two extra services in the same Railway project and environment, built from `docker/transit.Dockerfile`. Neither needs a volume, a database or GitHub Actions. Background: `docs/knowledge/10-maps-places-routing.md`, "Public transport".
 
-| Service | What it does | RAM (Vienna) | Runs |
-|---|---|---|---|
-| `transit` | Downloads the newest MOTIS package from R2 and answers routes on the private network | ~300 MB | always |
+| Service           | What it does                                                                                            | RAM (Vienna)               | Runs        |
+| ----------------- | ------------------------------------------------------------------------------------------------------- | -------------------------- | ----------- |
+| `transit`         | Downloads the newest MOTIS package from R2 and answers routes on the private network                    | ~300 MB                    | always      |
 | `transit-builder` | Checks the timetables daily; when one changed, builds a new package, uploads it and redeploys `transit` | ~1.5 GB for about a minute | cron, daily |
 
 ## 1. transit-builder (first, so a package exists)
@@ -14,12 +14,13 @@ Two extra services in the same Railway project and environment, built from `dock
 3. **Settings → Deploy:** custom start command `node dist/scripts/transit-build.js`; **Cron schedule** `17 4 * * *` (daily; any hour works, the live service is never touched while building). Restart policy: never.
 4. **Variables:**
 
-| Variable | Value |
-|---|---|
-| `TRANSIT_REGIONS` | `vienna` (shared variable, also used by the api) |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | references to the shared R2 variables |
-| `TRANSIT_SERVICE_ID` | `${{transit.RAILWAY_SERVICE_ID}}` (add after step 2 creates `transit`) |
-| `RAILWAY_API_TOKEN` | a **project token** for this environment (Project settings → Tokens). Secret; without it the builder still builds and logs "redeploy the transit service by hand" |
+| Variable                                                                 | Value                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TRANSIT_REGIONS`                                                        | `vienna` (shared variable, also used by the api)                                                                                                                                                                                                     |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | references to the shared R2 variables                                                                                                                                                                                                                |
+| `TRANSIT_SERVICE_ID`                                                     | `${{transit.RAILWAY_SERVICE_ID}}` (add after step 2 creates `transit`)                                                                                                                                                                               |
+| `RAILWAY_API_TOKEN`                                                      | a **project token** for this environment (Project settings → Tokens). Secret; without it the builder still builds and logs "redeploy the transit service by hand"                                                                                    |
+| `MVO_USERNAME`, `MVO_PASSWORD`                                           | only for `austria`: the login at [data.mobilitaetsverbuende.at](https://data.mobilitaetsverbuende.at) (secret). Register there once by hand, confirm the email and accept the licence on each data set the `austria` recipe names (9 GTFS data sets) |
 
 5. Run it once by hand (**Deploy** / "Run now"). The log ends with `Uploaded transit/packages/…` (about 2 minutes: the Austria extract download is most of it).
 
@@ -32,16 +33,27 @@ Two extra services in the same Railway project and environment, built from `dock
 
 ## 3. api
 
-| Variable | Default | Range | Set |
-|---|---|---|---|
-| `TRANSIT_ENABLED` | `false` | true/false | `true` once `transit` is healthy; off, the tram button is dimmed everywhere |
-| `TRANSIT_REGIONS` | `vienna` | city ids with a recipe | shared variable |
-| `TRANSIT_BASE_URL` | `http://transit.railway.internal:8080` | http(s) URL | leave unset |
-| `TRANSIT_TIMEOUT_MS` | 8000 | 1000–30000 | leave unset |
-| `TRANSIT_CACHE_SECONDS` | 600 | 60–3600 | leave unset |
-| `TRANSIT_DAILY_QUOTA` | 20000 | 100–1000000 | leave unset |
+| Variable                | Default                                | Range                  | Set                                                                         |
+| ----------------------- | -------------------------------------- | ---------------------- | --------------------------------------------------------------------------- |
+| `TRANSIT_ENABLED`       | `false`                                | true/false             | `true` once `transit` is healthy; off, the tram button is dimmed everywhere |
+| `TRANSIT_REGIONS`       | `vienna`                               | city ids with a recipe | shared variable                                                             |
+| `TRANSIT_BASE_URL`      | `http://transit.railway.internal:8080` | http(s) URL            | leave unset                                                                 |
+| `TRANSIT_TIMEOUT_MS`    | 8000                                   | 1000–30000             | leave unset                                                                 |
+| `TRANSIT_CACHE_SECONDS` | 600                                    | 60–3600                | leave unset                                                                 |
+| `TRANSIT_DAILY_QUOTA`   | 20000                                  | 100–1000000            | leave unset                                                                 |
 
 Smoke test after the api redeploys: `GET /v1/app-config` lists `transitAreas: [{ id: "vienna", … }]`, and in the app the tram button routes Leopold Museum → Café Sacher by U2.
+
+## All of Austria (`austria`, Shahin 2026-12-16)
+
+The `austria` recipe takes the timetables of the Mobilitätsverbünde Österreich data platform: railways (ÖBB, WESTbahn, GYSEV, Montafonerbahn) plus the regional authorities (VOR with Vienna's own lines, Upper Austria, Linz AG, Salzburg, Styria, Tyrol, Vorarlberg, Carinthia), which leave the railways out. Free licence with commercial use; credit "Datenquelle: Mobilitätsverbünde Österreich OG – data.mobilitaetsverbuende.at" (sent with every route); MVO asks apps to email services@mobilitaetsverbuende.at once with where the app is.
+
+1. Register at data.mobilitaetsverbuende.at, confirm the email, accept the licence on the 9 data sets.
+2. `MVO_USERNAME`, `MVO_PASSWORD` on **transit-builder**.
+3. `TRANSIT_REGIONS=austria` on **transit-builder**, Run now (it signs in, downloads the two newest timetable years of each data set, builds Austria, redeploys `transit`). Watch the builder's and then the transit service's memory in Metrics: not measured yet (all of Austria's streets, about ten times Vienna's).
+4. `TRANSIT_REGIONS=austria` on the **api** (and `transit`).
+
+The builder rebuilds when a data set shows a new version (the platform updates the current year's file); a renamed data set stops the run with the list of names there are, so the recipe can be fixed. `TRANSIT_REGIONS=vienna` brings back the Vienna-only setup.
 
 ## Adding a city
 
