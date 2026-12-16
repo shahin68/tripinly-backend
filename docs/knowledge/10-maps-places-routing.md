@@ -197,7 +197,9 @@ Returns:
 
 **Pro:** like street routes (entitlement `routes`, 403 `PREMIUM_REQUIRED`).
 
-**Failures:** no connection (nothing runs and too far to walk) → A→B 422 `TRANSIT_NO_CONNECTION`; on a day route that leg is a straight walk estimate (5 km/h) and `degraded: true`. Transit service timeout (`TRANSIT_TIMEOUT_MS`), 5xx (retried once) or its daily quota (`TRANSIT_DAILY_QUOTA`, counted in Redis, warning at 80%) → 503 `ROUTING_UNAVAILABLE`.
+**Far from any stop (Shahin 2026-12-16, "Short walk, else car"):** a leg first walks to and from the stops (30 min each). When that finds nothing it is asked again with a car allowed for those parts (MOTIS `preTransitModes`/`postTransitModes` `WALK,CAR`, up to 60 min each), so a pin kilometres from any stop still rides as far as the nearest town; MOTIS keeps a walk where it's the quicker one. Those parts come back as steps with `kind: drive` (the app draws them solid in the car colour). It costs one more MOTIS call only for legs that found nothing.
+
+**Failures:** no connection (nothing runs and too far to walk or drive) → A→B 422 `TRANSIT_NO_CONNECTION`; on a day route that leg is a straight walk estimate (5 km/h) and `degraded: true`. Transit service timeout (`TRANSIT_TIMEOUT_MS`), 5xx (retried once) or its daily quota (`TRANSIT_DAILY_QUOTA`, counted in Redis, warning at 80%) → 503 `ROUTING_UNAVAILABLE`.
 
 **Caching:** each MOTIS answer (mapped, not the raw 200 KB) is cached by rounded points, the minute and arrive-by for `TRANSIT_CACHE_SECONDS` (default 600). Timetables change, so not for 7 days like street routes.
 

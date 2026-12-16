@@ -40,6 +40,20 @@ describe('toPlan', () => {
     expect(rides.walk).toBeNull();
     expect(walkOnly.walk?.steps).toHaveLength(1);
   });
+
+  it('maps a car to or from a stop to a drive, with no vehicle, line or stops', () => {
+    const body = fixture('motis-plan-vienna.json');
+    const legs = body.itineraries![0].legs;
+    legs[legs.length - 1].mode = 'CAR';
+    const steps = toPlan(body).itineraries[0].steps;
+    expect(steps.map((step) => step.kind)).toEqual(['walk', 'ride', 'drive']);
+    expect(steps[2]).toMatchObject({
+      vehicle: null,
+      line: null,
+      headsign: null,
+      stops: 0,
+    });
+  });
 });
 
 describe('pick', () => {

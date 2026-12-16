@@ -211,8 +211,12 @@ export class TransitPlaceDto {
 }
 
 export class TransitStepDto {
-  @ApiProperty({ enum: ['walk', 'ride'] })
-  kind: 'walk' | 'ride';
+  @ApiProperty({
+    enum: ['walk', 'ride', 'drive'],
+    description:
+      'drive: by car to the first stop or from the last one, only when walking there finds no connection',
+  })
+  kind: 'walk' | 'ride' | 'drive';
 
   @ApiProperty({ enum: TRANSIT_VEHICLES, nullable: true, type: String })
   vehicle: (typeof TRANSIT_VEHICLES)[number] | null;

@@ -13,8 +13,11 @@ const FIXTURE = readFileSync(
 );
 
 export interface MotisStub {
-  /** 'ok' answers the fixture moved to the requested time, 'empty' finds nothing, 'error' 500, 'hang' never answers. */
-  mode: 'ok' | 'empty' | 'error' | 'hang';
+  /**
+   * 'ok' answers the fixture moved to the requested time, 'empty' finds nothing, 'error' 500, 'hang' never answers,
+   * 'car' finds nothing on foot and the fixture with a car for its last part when cars may get to the stops.
+   */
+  mode: 'ok' | 'empty' | 'error' | 'hang' | 'car';
   /** Times after this (ms) answer 400, like real MOTIS outside the days it loaded. */
   rejectAfter?: number;
   requests: URLSearchParams[];
@@ -47,7 +50,8 @@ export async function startMotisStub(): Promise<MotisStub> {
     }
     const json = (body: string) =>
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(body);
-    if (stub.mode === 'empty') {
+    const car = url.searchParams.get('postTransitModes')?.includes('CAR');
+    if (stub.mode === 'empty' || (stub.mode === 'car' && !car)) {
       return json(JSON.stringify({ direct: [], itineraries: [] }));
     }
     // Arriving by a time: the fixture's last arrival (10:00) lands on it.
@@ -56,13 +60,19 @@ export async function startMotisStub(): Promise<MotisStub> {
         ? Date.parse('2026-11-17T10:00:00Z')
         : Date.parse(MOTIS_FIXTURE_TIME);
     const delta = Date.parse(url.searchParams.get('time') ?? '') - anchor;
-    json(
-      FIXTURE.replace(
-        ISO,
-        (_, iso: string) =>
-          `"${new Date(Date.parse(iso) + delta).toISOString()}"`,
-      ),
+    const moved = FIXTURE.replace(
+      ISO,
+      (_, iso: string) =>
+        `"${new Date(Date.parse(iso) + delta).toISOString()}"`,
     );
+    if (stub.mode !== 'car') return json(moved);
+    const plan = JSON.parse(moved) as {
+      itineraries: { legs: { mode: string }[] }[];
+    };
+    for (const itinerary of plan.itineraries) {
+      itinerary.legs[itinerary.legs.length - 1].mode = 'CAR';
+    }
+    json(JSON.stringify(plan));
   });
   await new Promise<void>((resolve) =>
     server.listen(MOTIS_STUB_PORT, '127.0.0.1', resolve),

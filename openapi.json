@@ -11048,8 +11048,10 @@
             "type": "string",
             "enum": [
               "walk",
-              "ride"
-            ]
+              "ride",
+              "drive"
+            ],
+            "description": "drive: by car to the first stop or from the last one, only when walking there finds no connection"
           },
           "vehicle": {
             "type": "string",
