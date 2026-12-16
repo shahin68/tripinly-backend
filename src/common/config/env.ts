@@ -103,6 +103,17 @@ export const envSchema = z
      * spots and the rest fill the others. At street level (zoom 14+) every new spot in view shows (Shahin, 2026-12-04).
      */
     APP_MAP_NEW_SPOT_SHARE: z.coerce.number().int().min(0).max(100).default(33),
+    /**
+     * With a category picked, below zoom 14 (from zoom 10), the map tops up with that category's lower-ranked places
+     * until it shows this many pins (at most the request's limit); without a category the map is unchanged
+     * (Shahin, 2026-12-16).
+     */
+    APP_MAP_FILTER_MIN_PINS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .default(20),
     /** Most places Around a pin sends (and the app draws) at once, spread over the ring. */
     APP_AROUND_MAX_PINS: z.coerce.number().int().min(10).max(500).default(150),
     /** A pin shows its place's photo when it's a Tripinly place (a spot on the map, or a place with flames) or its prominence is at least this. */

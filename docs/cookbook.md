@@ -179,6 +179,7 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_PIN_MEDIUM_MIN_PROMINENCE` | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                                                                       |
 | `APP_MAP_MAX_PINS`              | 150     | 20–1000   | ✓   | Most place pins on the map at once                                                                                |
 | `APP_MAP_NEW_SPOT_SHARE`        | 33      | 0–100     |     | Per cent of the pins new spots may take below zoom 14 (closer: all show)                                          |
+| `APP_MAP_FILTER_MIN_PINS`       | 20      | 1–1000    |     | With a category picked, zoom 10–13: tops up with that category's lower-ranked places to this many pins (no category: unchanged) |
 | `APP_PHOTO_PIN_MIN_PROMINENCE`  | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                                                          |
 | `APP_MAP_MAX_PHOTO_PINS`        | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                                             |
 | `APP_PIN_DOT_BELOW_ZOOM`        | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                                              |

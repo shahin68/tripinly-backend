@@ -1221,7 +1221,7 @@ export class PlacesService {
       LIMIT ${limit + 1}`;
     if (rows.length <= limit) {
       // Until there are enough hot spots, OSM's notable places fill the map.
-      const osm =
+      let osm =
         zoom >= OSM_NOTABLE_MIN_ZOOM
           ? await this.osmFill(
               bbox,
@@ -1233,6 +1233,32 @@ export class PlacesService {
               map,
             )
           : [];
+      // A picked category tops up with its lower-ranked places, the well-known first, so a zoomed-out map isn't
+      // empty (Shahin, 2026-12-16). Without a category this never runs: the map stays exactly as it is.
+      const want = Math.min(
+        limit,
+        this.config.get('APP_MAP_FILTER_MIN_PINS', { infer: true }),
+      );
+      if (
+        categories &&
+        zoom >= OSM_NOTABLE_MIN_ZOOM &&
+        rows.length + osm.length < want
+      ) {
+        const shown = new Set(osm.map((row) => row.id));
+        const more = await this.osmFill(
+          bbox,
+          zoom,
+          categories,
+          want - rows.length,
+          minLikes,
+          false,
+          map,
+        );
+        osm = [...osm, ...more.filter((row) => !shown.has(row.id))].slice(
+          0,
+          want - rows.length,
+        );
+      }
       return {
         places: [...rows, ...osm].map((row) =>
           toPlaceItem(row, lang, this.brands),

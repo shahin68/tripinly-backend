@@ -156,6 +156,7 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_PIN_MEDIUM_MIN_PROMINENCE`     | 60      | 0–100     | Prominence from which a place pin is middle-sized                                                                   |
 | `APP_MAP_MAX_PINS`                  | 150     | 20–1000   | Most place pins on the map at once                                                                                  |
 | `APP_MAP_NEW_SPOT_SHARE`            | 33      | 0–100     | Per cent of the map pins new spots may take below zoom 14, the most flamed first; closer in every new spot shows    |
+| `APP_MAP_FILTER_MIN_PINS`           | 20      | 1–1000    | With a category picked, zoom 10–13: tops up with that category's lower-ranked places, best first, to this many pins (at most `limit`); no category: unchanged |
 | `APP_AROUND_MAX_PINS`               | 150     | 10–500    | Most places Around a pin sends at once, spread over the ring                                                        |
 | `APP_ALONG_THE_WAY_MAX_PLACES`      | 40      | 10–200    | Most places along the way a route returns, spread over ten stretches of it                                          |
 | `APP_PHOTO_PIN_MIN_PROMINENCE`      | 90      | 0–100     | Prominence from which an OSM place's pin shows its photo (spots and places with flames always do)                   |

@@ -661,6 +661,60 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(names(farOut.body.places)).toEqual(['Hot spot']);
     });
 
+    it('tops up a picked category with its lower-ranked places when zoomed out, and leaves the map without a category exactly as it was', async () => {
+      await insertPlace(app, {
+        name: 'Stephansdom',
+        category: 'historic',
+        lat: 48.2085,
+        lng: 16.3731,
+        prominence: 95,
+      });
+      for (let i = 0; i < 12; i++) {
+        await insertPlace(app, {
+          name: `Pharmacy ${i}`,
+          category: 'pharmacy',
+          lat: 48.12 + i * 0.02,
+          lng: 16.15 + i * 0.035,
+          prominence: 10 + i,
+        });
+      }
+      await insertPlace(app, {
+        name: 'Famous pharmacy',
+        category: 'pharmacy',
+        lat: 48.21,
+        lng: 16.37,
+        prominence: 70,
+      });
+      const bbox = '16.1,48.1,16.6,48.4';
+      const get = (query: string) =>
+        as(alice).get(`/v1/places/in-view?bbox=${bbox}&${query}`).expect(200);
+
+      // Guard: without a category only the well-known places show below zoom 14, as before.
+      const plain = await get('zoom=11');
+      expect(names(plain.body.places)).toEqual([
+        'Stephansdom',
+        'Famous pharmacy',
+      ]);
+
+      // A picked category: the well-known one first, then the rest of its places.
+      const picked = await get('zoom=11&categories=pharmacy');
+      expect(names(picked.body.places)[0]).toBe('Famous pharmacy');
+      expect(picked.body.places).toHaveLength(13);
+
+      // Never past the request's limit.
+      const capped = await get('zoom=11&categories=pharmacy&limit=10');
+      expect(names(capped.body.places)[0]).toBe('Famous pharmacy');
+      expect(capped.body.places).toHaveLength(10);
+
+      // Below zoom 10 no OSM places, filter or not.
+      const farOut = await get('zoom=9&categories=pharmacy');
+      expect(farOut.body.places).toEqual([]);
+
+      // Clearing the filter gives the same map as before it was picked.
+      const cleared = await get('zoom=11');
+      expect(cleared.body).toEqual(plain.body);
+    });
+
     it('shows only Tripinly places below zoom 14, clustered when over the limit', async () => {
       for (let i = 0; i < 8; i++) {
         await insertPlace(app, {
