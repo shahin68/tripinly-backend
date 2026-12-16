@@ -10,14 +10,27 @@ const MVO_CLIENT_ID = 'dbp-public-ui';
 
 /** One timetable year of a data set: the platform keeps one file per year and updates the current one. */
 export interface MvoVersion {
-  year: string;
-  dataSetVersion: { id: string; created: string };
+  year: string | number;
+  dataSetVersion?: { id: string | number; created?: string };
 }
 
+/**
+ * A data set as the platform lists it. Its guide shows `name`, but the live list (2026-12-16) didn't carry it, so
+ * every name field it may have counts (`nameDe`, `nameEn`, `name`).
+ */
 export interface MvoDataSet {
-  id: string;
-  name: string;
+  id: string | number;
+  name?: string;
+  nameDe?: string;
+  nameEn?: string;
   activeVersions?: MvoVersion[];
+}
+
+/** Every name a data set goes by. */
+export function dataSetNames(dataSet: MvoDataSet): string[] {
+  return [dataSet.nameDe, dataSet.name, dataSet.nameEn].filter(
+    (name): name is string => typeof name === 'string',
+  );
 }
 
 /**
@@ -34,12 +47,16 @@ export function newestVersions(dataSet: MvoDataSet): MvoVersion[] {
 /** What identifies the files a data set has now: unchanged means nothing to download. */
 export function versionsTag(versions: MvoVersion[]): string {
   return versions
-    .map((version) => `${version.year}:${version.dataSetVersion.id}`)
+    .map(
+      (version) =>
+        `${version.year}:${version.dataSetVersion?.id ?? version.dataSetVersion?.created ?? ''}`,
+    )
     .join(',');
 }
 
 export class MvoClient {
   private dataSets?: Promise<MvoDataSet[]>;
+  private signIn?: Promise<{ token: string; until: number }>;
 
   constructor(
     private readonly username: string,
@@ -52,20 +69,26 @@ export class MvoClient {
       '/data-sets?tagFilterModeInclusive=true',
     );
     const all = await this.dataSets;
-    const found = all.find((dataSet) => dataSet.name === name);
+    const found = all.find((dataSet) => dataSetNames(dataSet).includes(name));
     if (!found) {
+      const gtfs = all.flatMap(dataSetNames).filter((n) => n.includes('GTFS'));
+      // No names at all: the list changed shape; its fields tell how to read it.
       throw new Error(
-        `MVO data set "${name}" not found; GTFS data sets there: ${all
-          .map((dataSet) => dataSet.name)
-          .filter((n) => n.includes('GTFS'))
-          .join('; ')}`,
+        `MVO data set "${name}" not found; ${
+          gtfs.length > 0
+            ? `GTFS data sets there: ${gtfs.join('; ')}`
+            : `${all.length} data sets, fields: ${Object.keys(all[0] ?? {}).join(', ')}`
+        }`,
       );
     }
-    return found;
+    // The list may leave the years out: the data set's own page has them.
+    return found.activeVersions
+      ? found
+      : this.get<MvoDataSet>(`/data-sets/${found.id}`);
   }
 
   /** A year's file of a data set, as the platform answers it (a zip). */
-  async file(dataSet: MvoDataSet, year: string): Promise<Response> {
+  async file(dataSet: MvoDataSet, year: string | number): Promise<Response> {
     return fetch(`${MVO_API}/data-sets/${dataSet.id}/${year}/file`, {
       headers: {
         Accept: 'application/zip',
@@ -89,8 +112,18 @@ export class MvoClient {
     return (await response.json()) as T;
   }
 
-  /** A fresh token for every call: they are short-lived and a feed download can take minutes. */
+  /**
+   * One sign-in per run, reused until shortly before it runs out. A failed sign-in is kept too,
+   * so a run never tries again: repeated sign-ins lock the account on MVO.
+   */
   private async token(): Promise<string> {
+    const current = await this.signIn;
+    if (current && current.until >= Date.now()) return current.token;
+    this.signIn = this.newToken();
+    return (await this.signIn).token;
+  }
+
+  private async newToken(): Promise<{ token: string; until: number }> {
     const response = await fetch(MVO_TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -105,6 +138,7 @@ export class MvoClient {
     });
     const body = (await response.json().catch(() => ({}))) as {
       access_token?: string;
+      expires_in?: number;
     };
     if (!response.ok || !body.access_token) {
       // Never the login itself in a log line.
@@ -112,6 +146,8 @@ export class MvoClient {
         `MVO sign-in failed (${response.status}): check MVO_USERNAME/MVO_PASSWORD and that the licences are accepted`,
       );
     }
-    return body.access_token;
+    // 30 s spare so a token never runs out on the way.
+    const seconds = Math.max((body.expires_in ?? 60) - 30, 0);
+    return { token: body.access_token, until: Date.now() + seconds * 1000 };
   }
 }
