@@ -24,7 +24,8 @@ export interface TransitPlace extends LatLng {
 }
 
 export interface TransitStep {
-  kind: 'walk' | 'ride';
+  /** drive: by car to the first stop or from the last one, when walking finds nothing. */
+  kind: 'walk' | 'ride' | 'drive';
   vehicle: TransitVehicle | null;
   line: { name: string; color: string | null; textColor: string | null } | null;
   headsign: string | null;
@@ -74,6 +75,14 @@ const MODE_VEHICLES: Record<string, TransitVehicle> = {
 const MAX_WALK_TO_STATION_SECONDS = 30 * 60;
 /** Longest walk all the way, when no ride helps. */
 const MAX_WALK_SECONDS = 60 * 60;
+/**
+ * Longest way to the first station or from the last one when a car may do
+ * it: a pin kilometres from any stop still rides as far as the nearest town
+ * (Shahin, 2026-12-16: "Short walk, else car").
+ */
+const MAX_CAR_TO_STATION_SECONDS = 60 * 60;
+/** MOTIS street modes that are a car. */
+const CAR_MODES = new Set(['CAR', 'CAR_PARKING', 'CAR_DROPOFF']);
 
 /**
  * Our MOTIS service ("transit" on Railway's private network), the public
@@ -95,8 +104,13 @@ export class TransitProvider {
     to: LatLng;
     time: Date;
     arriveBy: boolean;
+    /** Walk or drive to the first stop and from the last one. */
+    car?: boolean;
   }): Promise<TransitPlan> {
     await this.countCall();
+    const toStation = String(
+      input.car ? MAX_CAR_TO_STATION_SECONDS : MAX_WALK_TO_STATION_SECONDS,
+    );
     const base = this.config.get('TRANSIT_BASE_URL', { infer: true });
     const query = new URLSearchParams({
       fromPlace: `${input.from.lat},${input.from.lng}`,
@@ -106,9 +120,13 @@ export class TransitProvider {
       // MOTIS walks 15 min to a station and 30 min door to door by default:
       // a stop by the Danube in inner Vienna is a 23 min walk from the
       // nearest bus and got nothing (Shahin, 2026-12-15).
-      maxPreTransitTime: String(MAX_WALK_TO_STATION_SECONDS),
-      maxPostTransitTime: String(MAX_WALK_TO_STATION_SECONDS),
+      maxPreTransitTime: toStation,
+      maxPostTransitTime: toStation,
       maxDirectTime: String(MAX_WALK_SECONDS),
+      ...(input.car && {
+        preTransitModes: 'WALK,CAR',
+        postTransitModes: 'WALK,CAR',
+      }),
     });
     const url = `${base.replace(/\/+$/, '')}/api/v5/plan?${query}`;
     const timeout = this.config.get('TRANSIT_TIMEOUT_MS', { infer: true });
@@ -234,7 +252,8 @@ function toItinerary(itinerary: MotisItinerary): TransitItinerary {
 }
 
 function toStep(leg: MotisLeg): TransitStep {
-  const walk = leg.mode === 'WALK';
+  const drive = CAR_MODES.has(leg.mode);
+  const walk = leg.mode === 'WALK' || drive;
   const path = leg.legGeometry?.points
     ? decodePolyline(leg.legGeometry.points, leg.legGeometry.precision ?? 6)
     : [
@@ -243,7 +262,7 @@ function toStep(leg: MotisLeg): TransitStep {
       ];
   const name = leg.routeShortName || leg.displayName;
   return {
-    kind: walk ? 'walk' : 'ride',
+    kind: drive ? 'drive' : walk ? 'walk' : 'ride',
     vehicle: walk ? null : (MODE_VEHICLES[leg.mode] ?? 'other'),
     line:
       walk || !name

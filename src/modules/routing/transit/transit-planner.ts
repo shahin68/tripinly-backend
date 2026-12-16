@@ -47,11 +47,7 @@ export class TransitPlanner {
     now?: Date;
   }): Promise<PlannedTrip | null> {
     const time = new Date(Math.floor(input.time.getTime() / MINUTE) * MINUTE);
-    const found = pick(
-      await this.cachedPlan({ ...input, time }),
-      time,
-      input.arriveBy,
-    );
+    const found = await this.pickAt(input, time);
     if (found) return { itinerary: found, typicalTimes: false };
 
     // Past the published timetable (or before it): the same weekday and
@@ -63,11 +59,7 @@ export class TransitPlanner {
       input.now ?? new Date(),
       input.timeZone,
     )) {
-      const typical = pick(
-        await this.cachedPlan({ ...input, time: stand }),
-        stand,
-        input.arriveBy,
-      );
+      const typical = await this.pickAt(input, stand);
       if (typical) {
         return {
           itinerary: shiftItinerary(typical, time.getTime() - stand.getTime()),
@@ -78,11 +70,31 @@ export class TransitPlanner {
     return null;
   }
 
+  /**
+   * Walking to and from the stops first; when that finds nothing, a car may
+   * do those parts, so a pin far from any stop still rides as far as it can.
+   */
+  private async pickAt(
+    input: { from: LatLng; to: LatLng; arriveBy: boolean },
+    time: Date,
+  ): Promise<TransitItinerary | null> {
+    for (const car of [false, true]) {
+      const found = pick(
+        await this.cachedPlan({ ...input, time, car }),
+        time,
+        input.arriveBy,
+      );
+      if (found) return found;
+    }
+    return null;
+  }
+
   private async cachedPlan(input: {
     from: LatLng;
     to: LatLng;
     time: Date;
     arriveBy: boolean;
+    car: boolean;
   }): Promise<TransitPlan> {
     const key = `routes:transit:v1:${createHash('sha256')
       .update(
@@ -93,6 +105,7 @@ export class TransitPlanner {
           input.to.lng.toFixed(5),
           input.time.toISOString(),
           input.arriveBy,
+          input.car ? 'car' : 'walk',
         ].join(';'),
       )
       .digest('base64url')}`;

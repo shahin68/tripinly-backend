@@ -184,14 +184,32 @@ describe('Public transport routes (integration)', () => {
       await as(rider)
         .get(route(`departAt=${far.toISOString()}`))
         .expect(422);
-      expect(motis.requests).toHaveLength(3);
-      const [coming, past] = motis.requests
-        .slice(1)
-        .map((request) => Date.parse(request.get('time') ?? '') - Date.now());
+      // Each time on foot, then with a car to and from the stops.
+      expect(motis.requests).toHaveLength(6);
+      expect(
+        motis.requests.map((request) => request.has('postTransitModes')),
+      ).toEqual([false, true, false, true, false, true]);
+      const [coming, past] = [motis.requests[2], motis.requests[4]].map(
+        (request) => Date.parse(request.get('time') ?? '') - Date.now(),
+      );
       expect(coming).toBeGreaterThan(-3_600_000);
       expect(coming).toBeLessThan(7 * 86_400_000 + 3_600_000);
       expect(past).toBeLessThan(3_600_000);
       expect(past).toBeGreaterThan(-7 * 86_400_000 - 3_600_000);
+    });
+
+    it('rides as far as it can and drives the rest when walking to the stops finds nothing', async () => {
+      motis.mode = 'car';
+      const { body } = await as(rider)
+        .get(route(`departAt=${MOTIS_FIXTURE_TIME}`))
+        .expect(200);
+      const steps = body.route.legs[0].steps as { kind: string }[];
+      expect(steps.some((step) => step.kind === 'ride')).toBe(true);
+      expect(steps[steps.length - 1].kind).toBe('drive');
+      expect(body.degraded).toBe(false);
+      expect(motis.requests).toHaveLength(2);
+      expect(motis.requests[1].get('preTransitModes')).toBe('WALK,CAR');
+      expect(motis.requests[1].get('maxPostTransitTime')).toBe('3600');
     });
 
     it('takes a time MOTIS turns down as no trip, and tries the stand-in weeks', async () => {
