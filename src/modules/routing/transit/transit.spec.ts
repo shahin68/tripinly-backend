@@ -215,7 +215,15 @@ describe('MVO data sets', () => {
             ? json({ access_token: 'tok' })
             : urlOf(input).includes('/file')
               ? new Response('zip')
-              : json([{ id: '7', name: 'Fahrplandaten Linz AG (GTFS)' }]),
+              : json([
+                  {
+                    id: '7',
+                    name: 'Fahrplandaten Linz AG (GTFS)',
+                    activeVersions: [
+                      { year: '2027', dataSetVersion: { id: '1' } },
+                    ],
+                  },
+                ]),
         );
       const client = new MvoClient('user', 'secret');
       const dataSet = await client.dataSet('Fahrplandaten Linz AG (GTFS)');
@@ -226,6 +234,47 @@ describe('MVO data sets', () => {
       expect(fileCall?.[1]?.headers).toEqual(
         expect.objectContaining({ Authorization: 'Bearer tok' }),
       );
+    });
+
+    it('finds a data set by nameDe and reads its years from its own page when the list has none', async () => {
+      const fetch = jest
+        .spyOn(global, 'fetch')
+        .mockImplementation(async (input) => {
+          const url = urlOf(input);
+          if (url.includes('openid-connect'))
+            return json({ access_token: 'tok' });
+          if (url.endsWith('/data-sets/12'))
+            return json({
+              id: 12,
+              nameDe: 'Fahrplandaten Verkehrsverbund Tirol (GTFS)',
+              activeVersions: [{ year: 2027, dataSetVersion: { id: 5 } }],
+            });
+          return json([
+            {
+              id: 12,
+              nameDe: 'Fahrplandaten Verkehrsverbund Tirol (GTFS)',
+              nameEn: 'Timetable Data PTA Tyrol (GTFS)',
+            },
+          ]);
+        });
+      const dataSet = await new MvoClient('user', 'secret').dataSet(
+        'Fahrplandaten Verkehrsverbund Tirol (GTFS)',
+      );
+      expect(versionsTag(newestVersions(dataSet))).toBe('2027:5');
+      expect(fetch).toHaveBeenCalledTimes(4);
+    });
+
+    it('lists the fields when the data sets have no names it knows', async () => {
+      jest
+        .spyOn(global, 'fetch')
+        .mockImplementation(async (input) =>
+          urlOf(input).includes('openid-connect')
+            ? json({ access_token: 'tok' })
+            : json([{ id: 1, title: 'x' }]),
+        );
+      await expect(
+        new MvoClient('user', 'secret').dataSet('Gone (GTFS)'),
+      ).rejects.toThrow('fields: id, title');
     });
 
     it('names the data sets there are when one is missing, and never the password when sign-in fails', async () => {

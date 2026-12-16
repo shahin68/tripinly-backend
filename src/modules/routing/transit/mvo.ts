@@ -10,14 +10,27 @@ const MVO_CLIENT_ID = 'dbp-public-ui';
 
 /** One timetable year of a data set: the platform keeps one file per year and updates the current one. */
 export interface MvoVersion {
-  year: string;
-  dataSetVersion: { id: string; created: string };
+  year: string | number;
+  dataSetVersion?: { id: string | number; created?: string };
 }
 
+/**
+ * A data set as the platform lists it. Its guide shows `name`, but the live list (2026-12-16) didn't carry it, so
+ * every name field it may have counts (`nameDe`, `nameEn`, `name`).
+ */
 export interface MvoDataSet {
-  id: string;
-  name: string;
+  id: string | number;
+  name?: string;
+  nameDe?: string;
+  nameEn?: string;
   activeVersions?: MvoVersion[];
+}
+
+/** Every name a data set goes by. */
+export function dataSetNames(dataSet: MvoDataSet): string[] {
+  return [dataSet.nameDe, dataSet.name, dataSet.nameEn].filter(
+    (name): name is string => typeof name === 'string',
+  );
 }
 
 /**
@@ -34,7 +47,10 @@ export function newestVersions(dataSet: MvoDataSet): MvoVersion[] {
 /** What identifies the files a data set has now: unchanged means nothing to download. */
 export function versionsTag(versions: MvoVersion[]): string {
   return versions
-    .map((version) => `${version.year}:${version.dataSetVersion.id}`)
+    .map(
+      (version) =>
+        `${version.year}:${version.dataSetVersion?.id ?? version.dataSetVersion?.created ?? ''}`,
+    )
     .join(',');
 }
 
@@ -52,20 +68,26 @@ export class MvoClient {
       '/data-sets?tagFilterModeInclusive=true',
     );
     const all = await this.dataSets;
-    const found = all.find((dataSet) => dataSet.name === name);
+    const found = all.find((dataSet) => dataSetNames(dataSet).includes(name));
     if (!found) {
+      const gtfs = all.flatMap(dataSetNames).filter((n) => n.includes('GTFS'));
+      // No names at all: the list changed shape; its fields tell how to read it.
       throw new Error(
-        `MVO data set "${name}" not found; GTFS data sets there: ${all
-          .map((dataSet) => dataSet.name)
-          .filter((n) => n.includes('GTFS'))
-          .join('; ')}`,
+        `MVO data set "${name}" not found; ${
+          gtfs.length > 0
+            ? `GTFS data sets there: ${gtfs.join('; ')}`
+            : `${all.length} data sets, fields: ${Object.keys(all[0] ?? {}).join(', ')}`
+        }`,
       );
     }
-    return found;
+    // The list may leave the years out: the data set's own page has them.
+    return found.activeVersions
+      ? found
+      : this.get<MvoDataSet>(`/data-sets/${found.id}`);
   }
 
   /** A year's file of a data set, as the platform answers it (a zip). */
-  async file(dataSet: MvoDataSet, year: string): Promise<Response> {
+  async file(dataSet: MvoDataSet, year: string | number): Promise<Response> {
     return fetch(`${MVO_API}/data-sets/${dataSet.id}/${year}/file`, {
       headers: {
         Accept: 'application/zip',
