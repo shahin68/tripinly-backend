@@ -9,13 +9,15 @@
     "photos": "More photos for every stop and place"
   },
   "regions": {
-    "vienna": "Vienna"
+    "vienna": "Vienna",
+    "austria": "Austria"
   },
   "transit": {
     "link": "Where it works",
     "title": "Public transport in Tripinly",
     "areas": {
-      "vienna": "U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet."
+      "vienna": "U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet.",
+      "austria": "Trains, S-Bahn, U-Bahn, trams and buses all over Austria."
     },
     "footer": "Everywhere else, Open in external Maps shows public transport."
   },

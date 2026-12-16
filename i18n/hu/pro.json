@@ -9,13 +9,15 @@
     "photos": "Több fotó minden megállóhoz és helyhez"
   },
   "regions": {
-    "vienna": "Bécs"
+    "vienna": "Bécs",
+    "austria": "Ausztria"
   },
   "transit": {
     "link": "Hol működik",
     "title": "Tömegközlekedés a Tripinlyben",
     "areas": {
-      "vienna": "A Wiener Linien metrói, villamosai és buszai. Az S-Bahn és a regionális vonatok még nem."
+      "vienna": "A Wiener Linien metrói, villamosai és buszai. Az S-Bahn és a regionális vonatok még nem.",
+      "austria": "Vonatok, S-Bahn, metró, villamosok és buszok egész Ausztriában."
     },
     "footer": "Máshol a „Megnyitás külső térképen” mutatja a tömegközlekedést."
   },

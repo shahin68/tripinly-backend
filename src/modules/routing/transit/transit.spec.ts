@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { envSchema } from '../../../common/config/env';
 import { pick, shiftItinerary, typicalTimes } from './transit-planner';
-import { regionFor } from './transit-regions';
+import { MvoClient, newestVersions, versionsTag } from './mvo';
+import { regionFor, transitCredit, TRANSIT_REGIONS } from './transit-regions';
 import { type MotisPlan, toPlan } from './transit.provider';
 
 const fixture = (name: string) =>
@@ -153,5 +154,99 @@ describe('transit regions', () => {
     expect(
       envSchema.safeParse({ ...base, TRANSIT_REGIONS: 'toString' }).success,
     ).toBe(false);
+  });
+
+  it('covers all of Austria with the austria region, Vienna to Graz included', () => {
+    const opera = { lat: 48.2031, lng: 16.3691 };
+    const graz = { lat: 47.0707, lng: 15.4395 };
+    const innsbruck = { lat: 47.2692, lng: 11.4041 };
+    expect(regionFor(['austria'], opera, graz)?.id).toBe('austria');
+    expect(regionFor(['austria'], graz, innsbruck)?.id).toBe('austria');
+  });
+
+  it('names each credit once, however many feeds share it', () => {
+    const credit = transitCredit([TRANSIT_REGIONS.austria]);
+    expect(credit).toBe(
+      'Datenquelle: Mobilitätsverbünde Österreich OG – data.mobilitaetsverbuende.at (Datenlizenz Mobilitätsverbünde Österreich)',
+    );
+  });
+});
+
+describe('MVO data sets', () => {
+  const version = (year: string, id: string) => ({
+    year,
+    dataSetVersion: { id, created: '2026-12-14T03:00:00Z' },
+  });
+
+  it('takes the two newest timetable years, newest first', () => {
+    const versions = newestVersions({
+      id: '7',
+      name: 'Fahrplandaten Verkehrsverbund Ost-Region (GTFS)',
+      activeVersions: [
+        version('2025', '10'),
+        version('2027', '30'),
+        version('2026', '20'),
+      ],
+    });
+    expect(versions.map((v) => v.year)).toEqual(['2027', '2026']);
+    expect(versionsTag(versions)).toBe('2027:30,2026:20');
+  });
+
+  it('has no versions for a data set without timetable years', () => {
+    expect(newestVersions({ id: '7', name: 'x' })).toEqual([]);
+  });
+
+  describe('MvoClient', () => {
+    afterEach(() => jest.restoreAllMocks());
+    const urlOf = (input: string | URL | Request): string =>
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status });
+
+    it('signs in, finds a data set by its German name and asks for a year with the token', async () => {
+      const fetch = jest
+        .spyOn(global, 'fetch')
+        .mockImplementation(async (input) =>
+          urlOf(input).includes('openid-connect')
+            ? json({ access_token: 'tok' })
+            : urlOf(input).includes('/file')
+              ? new Response('zip')
+              : json([{ id: '7', name: 'Fahrplandaten Linz AG (GTFS)' }]),
+        );
+      const client = new MvoClient('user', 'secret');
+      const dataSet = await client.dataSet('Fahrplandaten Linz AG (GTFS)');
+      await client.file(dataSet, '2027');
+      const fileCall = fetch.mock.calls.find(([url]) =>
+        urlOf(url).endsWith('/data-sets/7/2027/file'),
+      );
+      expect(fileCall?.[1]?.headers).toEqual(
+        expect.objectContaining({ Authorization: 'Bearer tok' }),
+      );
+    });
+
+    it('names the data sets there are when one is missing, and never the password when sign-in fails', async () => {
+      jest
+        .spyOn(global, 'fetch')
+        .mockImplementation(async (input) =>
+          urlOf(input).includes('openid-connect')
+            ? json({ access_token: 'tok' })
+            : json([{ id: '1', name: 'Fahrplandaten Linz AG (GTFS)' }]),
+        );
+      await expect(
+        new MvoClient('user', 'secret').dataSet('Gone (GTFS)'),
+      ).rejects.toThrow('Fahrplandaten Linz AG (GTFS)');
+
+      jest.restoreAllMocks();
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(json({ error: 'invalid_grant' }, 401));
+      const failure = new MvoClient('user', 'secret').dataSet('x');
+      await expect(failure).rejects.toThrow('MVO sign-in failed (401)');
+      await expect(failure).rejects.not.toThrow('secret');
+    });
   });
 });

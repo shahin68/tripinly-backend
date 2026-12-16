@@ -13,10 +13,28 @@ export interface TransitRegion {
   /** IANA time zone the timetables run in. */
   timeZone: string;
   /** GTFS timetables, merged into one build. */
-  feeds: { id: string; url: string; licence: string; credit: string }[];
+  feeds: TransitFeed[];
   /** Geofabrik extract the streets (walking to and from stops) are cut from. */
   osmExtract: string;
 }
+
+/**
+ * One GTFS timetable: an open download ([url]) or a data set of the Mobilitätsverbünde Österreich data platform
+ * ([mvo], its German name), which needs a registered login (MVO_USERNAME/MVO_PASSWORD on the builder).
+ */
+export type TransitFeed = { id: string; licence: string; credit: string } & (
+  { url: string; mvo?: never } | { mvo: string; url?: never }
+);
+
+/** The credit the MVO terms of use ask for, on every MVO data set. */
+const MVO_CREDIT =
+  'Datenquelle: Mobilitätsverbünde Österreich OG – data.mobilitaetsverbuende.at';
+const mvo = (id: string, name: string): TransitFeed => ({
+  id,
+  mvo: name,
+  licence: 'Datenlizenz Mobilitätsverbünde Österreich',
+  credit: MVO_CREDIT,
+});
 
 export const TRANSIT_REGIONS: Record<string, TransitRegion> = {
   vienna: {
@@ -32,6 +50,29 @@ export const TRANSIT_REGIONS: Record<string, TransitRegion> = {
         // Vienna's open data portal asks for this credit (checked again before launch).
         credit: 'Wiener Linien, Datenquelle: Stadt Wien – data.wien.gv.at',
       },
+    ],
+    osmExtract: 'europe/austria',
+  },
+  /**
+   * All of Austria (Shahin, 2026-12-16): trains from the railway data set, every other line from the regional
+   * transport authorities, which leave the railways out so nothing is counted twice. Vienna's own lines come
+   * with the Eastern Region (VOR), so the Wiener Linien feed isn't added here.
+   */
+  austria: {
+    id: 'austria',
+    name: 'Austria',
+    bbox: { south: 46.37, west: 9.53, north: 49.02, east: 17.17 },
+    timeZone: 'Europe/Vienna',
+    feeds: [
+      mvo('rail', 'Fahrplandaten Eisenbahn (GTFS) - aktuell'),
+      mvo('vor', 'Fahrplandaten Verkehrsverbund Ost-Region (GTFS)'),
+      mvo('ooevv', 'Fahrplandaten Oberösterreichischer Verkehrsverbund (GTFS)'),
+      mvo('linz', 'Fahrplandaten Linz AG (GTFS)'),
+      mvo('svv', 'Fahrplandaten Salzburger Verkehrsverbund (GTFS)'),
+      mvo('stmk', 'Fahrplandaten Verkehrsverbund Steiermark (GTFS)'),
+      mvo('vvt', 'Fahrplandaten Verkehrsverbund Tirol (GTFS)'),
+      mvo('vmobil', 'Fahrplandaten Verkehrsverbund Vorarlberg (GTFS)'),
+      mvo('kaernten', 'Fahrplandaten Verkehrsverbund Kärntner Linien (GTFS)'),
     ],
     osmExtract: 'europe/austria',
   },
@@ -61,8 +102,12 @@ export function regionFor(
 
 /** "Timetables: Wiener Linien (CC BY 4.0)" for the regions given. */
 export function transitCredit(regions: readonly TransitRegion[]): string {
-  return regions
-    .flatMap((region) => region.feeds)
-    .map((feed) => `${feed.credit} (${feed.licence})`)
-    .join(', ');
+  // Many feeds share one credit (every MVO data set): each credit once.
+  return [
+    ...new Set(
+      regions
+        .flatMap((region) => region.feeds)
+        .map((feed) => `${feed.credit} (${feed.licence})`),
+    ),
+  ].join(', ');
 }

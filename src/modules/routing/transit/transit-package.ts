@@ -80,6 +80,9 @@ export const transitJobEnvSchema = z.object({
   RAILWAY_ENVIRONMENT_ID: optional,
   /** Reference ${{transit.RAILWAY_SERVICE_ID}} on the builder. */
   TRANSIT_SERVICE_ID: optional,
+  /** The builder's login at data.mobilitaetsverbuende.at (Austria's timetables); only needed for regions using it. */
+  MVO_USERNAME: optional,
+  MVO_PASSWORD: optional,
 });
 export type TransitJobEnv = z.infer<typeof transitJobEnvSchema>;
 
