@@ -261,7 +261,20 @@ describe('MVO data sets', () => {
         'Fahrplandaten Verkehrsverbund Tirol (GTFS)',
       );
       expect(versionsTag(newestVersions(dataSet))).toBe('2027:5');
-      expect(fetch).toHaveBeenCalledTimes(4);
+      // One sign-in for both requests.
+      expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('never signs in again after a failed sign-in, so MVO does not lock the account', async () => {
+      const fetch = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(json({ error: 'invalid_grant' }, 401));
+      const client = new MvoClient('user', 'secret');
+      await expect(client.dataSet('x')).rejects.toThrow('sign-in failed');
+      await expect(client.file({ id: 1 }, 2027)).rejects.toThrow(
+        'sign-in failed',
+      );
+      expect(fetch).toHaveBeenCalledTimes(1);
     });
 
     it('lists the fields when the data sets have no names it knows', async () => {

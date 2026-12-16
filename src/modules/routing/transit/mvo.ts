@@ -56,6 +56,7 @@ export function versionsTag(versions: MvoVersion[]): string {
 
 export class MvoClient {
   private dataSets?: Promise<MvoDataSet[]>;
+  private signIn?: Promise<{ token: string; until: number }>;
 
   constructor(
     private readonly username: string,
@@ -111,8 +112,18 @@ export class MvoClient {
     return (await response.json()) as T;
   }
 
-  /** A fresh token for every call: they are short-lived and a feed download can take minutes. */
+  /**
+   * One sign-in per run, reused until shortly before it runs out. A failed sign-in is kept too,
+   * so a run never tries again: repeated sign-ins lock the account on MVO.
+   */
   private async token(): Promise<string> {
+    const current = await this.signIn;
+    if (current && current.until >= Date.now()) return current.token;
+    this.signIn = this.newToken();
+    return (await this.signIn).token;
+  }
+
+  private async newToken(): Promise<{ token: string; until: number }> {
     const response = await fetch(MVO_TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -127,6 +138,7 @@ export class MvoClient {
     });
     const body = (await response.json().catch(() => ({}))) as {
       access_token?: string;
+      expires_in?: number;
     };
     if (!response.ok || !body.access_token) {
       // Never the login itself in a log line.
@@ -134,6 +146,8 @@ export class MvoClient {
         `MVO sign-in failed (${response.status}): check MVO_USERNAME/MVO_PASSWORD and that the licences are accepted`,
       );
     }
-    return body.access_token;
+    // 30 s spare so a token never runs out on the way.
+    const seconds = Math.max((body.expires_in ?? 60) - 30, 0);
+    return { token: body.access_token, until: Date.now() + seconds * 1000 };
   }
 }
