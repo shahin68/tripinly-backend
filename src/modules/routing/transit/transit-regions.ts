@@ -22,9 +22,12 @@ export interface TransitRegion {
  * One GTFS timetable: an open download ([url]) or a data set of the Mobilitätsverbünde Österreich data platform
  * ([mvo], its German name), which needs a registered login (MVO_USERNAME/MVO_PASSWORD on the builder).
  */
-export type TransitFeed = { id: string; licence: string; credit: string } & (
-  { url: string; mvo?: never } | { mvo: string; url?: never }
-);
+/** [licence]: named in the map's credit where its terms ask for it (CC BY); null where the credit alone is asked for (MVO). */
+export type TransitFeed = {
+  id: string;
+  licence: string | null;
+  credit: string;
+} & ({ url: string; mvo?: never } | { mvo: string; url?: never });
 
 /** The credit the MVO terms of use ask for, on every MVO data set. */
 const MVO_CREDIT =
@@ -32,7 +35,8 @@ const MVO_CREDIT =
 const mvo = (id: string, name: string): TransitFeed => ({
   id,
   mvo: name,
-  licence: 'Datenlizenz Mobilitätsverbünde Österreich',
+  // Their terms ask for the credit; the licence is named in the app's credits sheet (Shahin, 2026-12-16: shorter).
+  licence: null,
   credit: MVO_CREDIT,
 });
 
@@ -100,14 +104,16 @@ export function regionFor(
     );
 }
 
-/** "Timetables: Wiener Linien (CC BY 4.0)" for the regions given. */
+/** "Wiener Linien, … (CC BY 4.0)" for the regions given. */
 export function transitCredit(regions: readonly TransitRegion[]): string {
   // Many feeds share one credit (every MVO data set): each credit once.
   return [
     ...new Set(
       regions
         .flatMap((region) => region.feeds)
-        .map((feed) => `${feed.credit} (${feed.licence})`),
+        .map((feed) =>
+          feed.licence ? `${feed.credit} (${feed.licence})` : feed.credit,
+        ),
     ),
   ].join(', ');
 }

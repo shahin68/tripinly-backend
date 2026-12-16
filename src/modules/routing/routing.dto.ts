@@ -29,7 +29,7 @@ export const ROUTING_ATTRIBUTION =
 
 /** Public transport routes: MOTIS on our timetables and OSM streets. */
 export function transitAttribution(credit: string): string {
-  return `Timetables: ${credit} | © OpenStreetMap contributors`;
+  return `${credit} | © OpenStreetMap contributors`;
 }
 
 const POINT_PATTERN = /^-?\d{1,2}(\.\d+)?,-?\d{1,3}(\.\d+)?$/;

@@ -181,7 +181,7 @@ describe('transit regions', () => {
   it('names each credit once, however many feeds share it', () => {
     const credit = transitCredit([TRANSIT_REGIONS.austria]);
     expect(credit).toBe(
-      'Datenquelle: Mobilitätsverbünde Österreich OG – data.mobilitaetsverbuende.at (Datenlizenz Mobilitätsverbünde Österreich)',
+      'Datenquelle: Mobilitätsverbünde Österreich OG – data.mobilitaetsverbuende.at',
     );
   });
 });

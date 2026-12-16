@@ -103,7 +103,7 @@ describe('Public transport routes (integration)', () => {
 
       expect(body.degraded).toBe(false);
       expect(body.attribution).toBe(
-        'Timetables: Wiener Linien, Datenquelle: Stadt Wien – data.wien.gv.at (CC BY 4.0) | © OpenStreetMap contributors',
+        'Wiener Linien, Datenquelle: Stadt Wien – data.wien.gv.at (CC BY 4.0) | © OpenStreetMap contributors',
       );
       expect(body.route).toMatchObject({
         departure: '2026-11-17T09:44:00.000Z',
