@@ -61,8 +61,10 @@ const ALONG = {
   cycling: { bufferMeters: 500, simplifyMeters: 20 },
   driving: { bufferMeters: 1500, simplifyMeters: 100 },
 } as const satisfies Record<RoutingMode, unknown>;
-/** Stretches of the route the places along the way are spread over; each takes its share of APP_ALONG_THE_WAY_MAX_PLACES. */
+/** Stretches of a line the places along the way are spread over; each takes a tenth of the line's share. */
 const ALONG_SEGMENTS = 10;
+/** Fewest places along the way a transit walk gets, however short it is. */
+const MIN_PLACES_PER_WALK = 4;
 /** Walks shorter than this (changing platforms) get no places along the way. */
 const MIN_ALONG_WALK_METERS = 100;
 
@@ -302,6 +304,7 @@ export class RoutingService {
         categories,
         excludeTripId,
         lang,
+        this.alongBudget(waypoints.length - 1),
       ),
       this.alongTheWayCounts(
         userId,
@@ -420,6 +423,7 @@ export class RoutingService {
         categories,
         excludeTripId,
         lang,
+        this.alongBudget(pairs.length),
       ),
       this.alongTheWayCounts(
         userId,
@@ -492,6 +496,7 @@ export class RoutingService {
     categories: PlaceCategory[] | undefined,
     excludeTripId: string | undefined,
     lang: string,
+    budget: number,
   ): Promise<AlongTheWayDto[]> {
     const total = steps.reduce((sum, step) => sum + step.distanceMeters, 0);
     let before = 0;
@@ -500,6 +505,12 @@ export class RoutingService {
       before += step.distanceMeters;
       return isAlongWalk(step) ? [{ step, start }] : [];
     });
+    // Each walk gets its share of the budget by length (Shahin, 2026-12-16:
+    // the first walks in a busy city used to take every place).
+    const walkMeters = walks.reduce(
+      (sum, { step }) => sum + step.distanceMeters,
+      0,
+    );
     const found = await Promise.all(
       walks.map(({ step }) =>
         this.alongTheWay(
@@ -511,13 +522,14 @@ export class RoutingService {
           categories,
           excludeTripId,
           lang,
+          Math.max(
+            MIN_PLACES_PER_WALK,
+            Math.floor((budget * step.distanceMeters) / walkMeters),
+          ),
         ),
       ),
     );
     const seen = new Set<string>();
-    const max = this.config.get('APP_ALONG_THE_WAY_MAX_PLACES', {
-      infer: true,
-    });
     return found
       .flatMap((items, i) => {
         const { step, start } = walks[i];
@@ -545,7 +557,27 @@ export class RoutingService {
         seen.add(item.place.id);
         return true;
       })
-      .slice(0, max);
+      .slice(
+        0,
+        this.config.get('APP_ALONG_THE_WAY_MAX_PLACES', { infer: true }),
+      );
+  }
+
+  /**
+   * How many places along the way a route of [legs] legs returns: a share
+   * per leg, kept between the min and the max (the max wins).
+   */
+  private alongBudget(legs: number): number {
+    const perLeg = this.config.get('APP_ALONG_THE_WAY_PLACES_PER_LEG', {
+      infer: true,
+    });
+    const min = this.config.get('APP_ALONG_THE_WAY_MIN_PLACES', {
+      infer: true,
+    });
+    const max = this.config.get('APP_ALONG_THE_WAY_MAX_PLACES', {
+      infer: true,
+    });
+    return Math.min(max, Math.max(min, legs * perLeg));
   }
 
   private transitRegions(): TransitRegion[] {
@@ -646,6 +678,7 @@ export class RoutingService {
     categories: PlaceCategory[] | undefined,
     excludeTripId: string | undefined,
     lang: string,
+    limit: number,
   ): Promise<AlongTheWayDto[]> {
     const line = routeLine.filter(
       (p, i) =>
@@ -656,10 +689,7 @@ export class RoutingService {
     if (line.length < 2) return [];
     const wkt = `LINESTRING(${line.map((p) => `${p.lng} ${p.lat}`).join(',')})`;
     const { bufferMeters, simplifyMeters } = ALONG[mode];
-    const max = this.config.get('APP_ALONG_THE_WAY_MAX_PLACES', {
-      infer: true,
-    });
-    const perSegment = Math.ceil(max / ALONG_SEGMENTS);
+    const perSegment = Math.ceil(limit / ALONG_SEGMENTS);
 
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & { distance: number; frac: number })[]
@@ -695,7 +725,7 @@ export class RoutingService {
       ) spread
       WHERE rank_in_segment <= ${perSegment}
       ORDER BY frac, id
-      LIMIT ${max}`;
+      LIMIT ${limit}`;
 
     const items = await this.places.personalize(
       userId,

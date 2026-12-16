@@ -152,7 +152,7 @@ Returns:
 - Buffer by mode: walking 250 m, cycling 500 m, driving 1500 m (configurable).
 - Simplify the route line first for long routes (`ST_Simplify` in a metric projection, tolerance ~20 m walking / 100 m driving).
 - `ST_DWithin(place.location, routeLine, buffer)`, active places only, requested categories.
-- Spread results: split the route into N segments by `ST_LineLocatePoint` fraction (e.g. 10) and take the top K per segment (Tripinly places by popularity first, then OSM by category priority). At most `APP_ALONG_THE_WAY_MAX_PLACES` in total (api, default 40, 10–200), each of the 10 stretches taking a tenth of it, rounded up (2026-11-10).
+- Spread results: split the route into N segments by `ST_LineLocatePoint` fraction (e.g. 10) and take the top K per segment (Tripinly places by popularity first, then OSM by category priority). How many: a share per leg (`APP_ALONG_THE_WAY_PLACES_PER_LEG`, api, default 20, 1–200) times the route's legs, kept between `APP_ALONG_THE_WAY_MIN_PLACES` (default 40, 10–1000) and `APP_ALONG_THE_WAY_MAX_PLACES` (default 40, 10–1000; the max wins), each of the 10 stretches taking a tenth of it, rounded up (2026-11-10; per leg 2026-12-16).
 - Exclude places already in the day/trip.
 - Places along the way and their counts are the listed ones, as everywhere else (2026-12-01): OSM places and our users' spots on Spotlight (new, approved or hot), never a trip spot, one out of Spotlight, nor one made by someone with a block with the caller. Per segment, flamed places and our users' spots come first.
 - Exclude the places at an A→B route's ends by id (`fromPlaceId`, `toPlaceId`): they are its ends, not places along the way (Shahin, 2026-11-13). A day route's markers and an A→B route's `excludeTripId` already leave the trip's own places out by id.
@@ -193,7 +193,7 @@ Returns:
 
 **Answer:** the same `RouteResponseDto`, with `route.departure`, `route.arrival`, `route.transfers`, `route.typicalTimes`, and per leg `departure`, `arrival`, `transfers`, `steps[]`. A step is `{ kind: walk|ride, vehicle (tram, subway, bus, train, ferry, cable_car, other; null on foot), line { name, color, textColor } (the feed's own colours as #RRGGBB, e.g. U2 #A862A4; null on foot), headsign, from, to ({ name (null at the route's own ends), lat, lng, time }), stops (passed between getting on and off), distanceMeters, durationSeconds, polyline }`. Polylines are precision 5 like every route (MOTIS's precision 6 is converted). The app draws rides in their line colour as plain solid lines and walks dotted, and lists the steps in their own sheet. `attribution`: "Timetables: <credits> | © OpenStreetMap contributors".
 
-**Along the way:** only near the walks (riders can't stop), walking buffer, walks of 100 m or more; positions and times along the whole route; at most `APP_ALONG_THE_WAY_MAX_PLACES`.
+**Along the way:** only near the walks (riders can't stop), walking buffer, walks of 100 m or more; positions and times along the whole route. The route's share (per leg, between the min and the max) is split across the walks by length, at least 4 each, so a busy first walk can't take every place (2026-12-16); never more than `APP_ALONG_THE_WAY_MAX_PLACES`.
 
 **Pro:** like street routes (entitlement `routes`, 403 `PREMIUM_REQUIRED`).
 

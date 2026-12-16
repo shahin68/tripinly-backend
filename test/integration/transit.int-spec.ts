@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Redis } from 'ioredis';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { REDIS } from '../../src/common/redis/redis.module';
@@ -145,6 +146,61 @@ describe('Public transport routes (integration)', () => {
         maxPostTransitTime: '1800',
         maxDirectTime: '3600',
       });
+    });
+
+    it('shares the places along the way between the walks by length, so a busy first walk leaves room for the last', async () => {
+      // A busy first walk (292 m) and one café by the last walk (415 m).
+      const first: [number, number][] = [
+        [48.202676, 16.359546],
+        [48.202576, 16.359778],
+        [48.202463, 16.359895],
+        [48.202292, 16.360085],
+        [48.202374, 16.360376],
+        [48.20228, 16.360578],
+        [48.202079, 16.360666],
+        [48.202394, 16.360939],
+        [48.202534, 16.360892],
+        [48.202632, 16.361009],
+        [48.202586, 16.361348],
+        [48.202651, 16.361248],
+      ];
+      for (const [i, [lat, lng]] of first.entries()) {
+        await insertPlace(app, {
+          name: `Shop ${i}`,
+          lat,
+          lng,
+          category: 'cafe',
+        });
+      }
+      const last = await insertPlace(app, {
+        name: 'Café by the last walk',
+        lat: 48.202,
+        lng: 16.3693,
+        category: 'cafe',
+      });
+      const config = app.get(ConfigService);
+      const get = config.get.bind(config);
+      jest
+        .spyOn(config, 'get')
+        .mockImplementation((key: string, options?: unknown) =>
+          key === 'APP_ALONG_THE_WAY_MIN_PLACES' ||
+          key === 'APP_ALONG_THE_WAY_MAX_PLACES'
+            ? 10
+            : get(key, options as never),
+        );
+      try {
+        const { body } = await as(rider)
+          .get(route(`departAt=${MOTIS_FIXTURE_TIME}`))
+          .expect(200);
+        const ids = (body.alongTheWay as { place: { id: string } }[]).map(
+          (a) => a.place.id,
+        );
+        // 10 split by length: 4 for the first walk, 5 for the last.
+        expect(ids).toHaveLength(5);
+        expect(ids[ids.length - 1]).toBe(last);
+      } finally {
+        jest.restoreAllMocks();
+      }
     });
 
     it('arrives by a time with the latest departure, and caches per minute', async () => {
