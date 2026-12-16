@@ -89,12 +89,26 @@ export const envSchema = z
       .min(0)
       .max(100)
       .default(60),
-    /** Most places along the way a route returns, spread over ten stretches of it (each takes a tenth, rounded up). */
+    /** Places along the way each leg (stop to next stop) adds to a route's share, kept between the min and the max below. */
+    APP_ALONG_THE_WAY_PLACES_PER_LEG: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(200)
+      .default(20),
+    /** Fewest places along the way a route may return (an A→B route, one leg, gets at least this many). */
+    APP_ALONG_THE_WAY_MIN_PLACES: z.coerce
+      .number()
+      .int()
+      .min(10)
+      .max(1000)
+      .default(40),
+    /** Most places along the way a route returns, spread over ten stretches of it; wins over the min. */
     APP_ALONG_THE_WAY_MAX_PLACES: z.coerce
       .number()
       .int()
       .min(10)
-      .max(200)
+      .max(1000)
       .default(40),
     /** Most place pins the app draws on the map at once, the best known and most liked first. */
     APP_MAP_MAX_PINS: z.coerce.number().int().min(20).max(1000).default(150),
