@@ -968,7 +968,7 @@ export class MySpotDto {
 
   @ApiProperty({
     description:
-      'How many trips have a stop of mine on it, tripTitle first: Delete spot takes those stops with it, and its dialog names them (added 2026-12-04)',
+      'How many trips have a stop of mine on it, tripTitle first (added 2026-12-04): after Delete from Spotlight they keep it as a trip spot, and its dialog says so only when this is above 0 (2026-12-17)',
   })
   myTripCount: number;
 }

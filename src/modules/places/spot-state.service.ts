@@ -105,7 +105,7 @@ const SIMILAR_NAME_MIN = 0.5;
  * spots on the map"); the rules themselves are in spot-rules.ts. Changes run
  * inside the caller's transaction and are announced after it commits
  * (`announce`): realtime, the maker's notices and the map cache. It never
- * deletes a spot: only Delete spot does (Shahin, 2026-12-04).
+ * deletes a spot: only Delete from Spotlight does (Shahin, 2026-12-04; renamed 2026-12-17).
  */
 @Injectable()
 export class SpotStateService {

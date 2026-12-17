@@ -170,8 +170,9 @@ export async function ownersTrips(
 
 /**
  * The maker's trips with a stop they made on each spot, per place id: the
- * first one's title ("Bench · in Me3") and how many there are (Delete spot
- * takes those stops with it: its dialog names them; Shahin, 2026-12-04).
+ * first one's title ("Bench · in Me3") and how many there are (Shahin,
+ * 2026-12-04): they keep it as a trip spot after Delete from Spotlight, and
+ * its dialog says so (2026-12-17).
  */
 export async function makersTripTitles(
   db: Pick<Prisma.TransactionClient, '$queryRaw'>,
