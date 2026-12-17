@@ -133,7 +133,7 @@
   },
   "spot_on_map": {
     "title": "Dein Spot ist auf Spotlight",
-    "body": "{place} ist auf Spotlight. Andere können sagen, ob es ihn gibt, und Flammen geben."
+    "body": "{place} ist {days} Tage auf Spotlight."
   },
   "spot_noticed": {
     "title": "Dein Spot wird entdeckt",
@@ -149,7 +149,7 @@
   },
   "spot_days_over": {
     "title": "{place} hat Spotlight verlassen",
-    "body": "Er wurde nicht rechtzeitig bestätigt. Er bleibt in deinen Reisen."
+    "body": "Seine Tage auf Spotlight sind vorbei. Er bleibt in deinen Reisen."
   },
   "spot_hidden": {
     "title": "Dein Spot wurde nach Meldungen ausgeblendet",

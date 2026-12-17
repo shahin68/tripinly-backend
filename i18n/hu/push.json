@@ -133,7 +133,7 @@
   },
   "spot_on_map": {
     "title": "A helyed felkerült a Spotlightra",
-    "body": "{place} a Spotlighton van. Mások jelezhetik, hogy létezik, és lángot adhatnak neki."
+    "body": "{place} {days} napig a Spotlighton van."
   },
   "spot_noticed": {
     "title": "A helyedet észrevették",
@@ -149,7 +149,7 @@
   },
   "spot_days_over": {
     "title": "{place} lekerült a Spotlightról",
-    "body": "Nem kapott időben jóváhagyást. Az utazásaidban megmarad."
+    "body": "Lejártak a napjai a Spotlighton. Az utazásaidban megmarad."
   },
   "spot_hidden": {
     "title": "A helyedet bejelentések után elrejtettük",

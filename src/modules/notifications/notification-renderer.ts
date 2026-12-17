@@ -290,7 +290,12 @@ export class NotificationRenderer {
       case 'spot_days_over':
       case 'spot_hidden': {
         const payload = row.payload as unknown as SpotPayload;
-        const spot = { ...args, place: payload.placeName };
+        // The days a new spot has on Spotlight are said here and in the app's Put on Spotlight dialog only (Shahin, 2026-12-17).
+        const spot = {
+          ...args,
+          place: payload.placeName,
+          days: this.config.get('APP_SPOT_TRIAL_DAYS', { infer: true }),
+        };
         return {
           title: this.t(`push.${row.type}.title`, lang, spot),
           body: this.t(`push.${row.type}.body`, lang, spot),

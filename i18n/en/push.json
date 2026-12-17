@@ -133,7 +133,7 @@
   },
   "spot_on_map": {
     "title": "Your spot is on Spotlight",
-    "body": "{place} is on Spotlight. People can say if it's real and give it flames."
+    "body": "{place} is on Spotlight for {days} days."
   },
   "spot_noticed": {
     "title": "Your spot is getting noticed",
@@ -149,7 +149,7 @@
   },
   "spot_days_over": {
     "title": "{place} left Spotlight",
-    "body": "It wasn't approved in time. It stays in your trips."
+    "body": "Its days on Spotlight are over. It stays in your trips."
   },
   "spot_hidden": {
     "title": "Your spot was hidden after reports",

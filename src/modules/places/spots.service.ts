@@ -46,6 +46,7 @@ import {
   voteWeight,
 } from './spot-rules';
 import {
+  canTurnIntoSpot,
   CUSTOM_SPOT,
   LISTED,
   makersTripTitles,
@@ -69,8 +70,11 @@ import type {
   SimilarSpotDto,
   SimilarSpotsBodyDto,
   SimilarSpotsDto,
+  StopSpotDto,
   UpdateSpotDto,
 } from './spots.dto';
+import { releaseUserPlaces } from './user-places';
+import { TripAccessService } from '../trips/trip-access.service';
 import { BrandPolicy } from './brands';
 
 const SIMILAR_PHOTOS = 3;
@@ -95,6 +99,7 @@ export class SpotsService {
     private readonly events: EventEmitter2,
     private readonly entitlements: EntitlementService,
     private readonly limits: LimitsService,
+    private readonly access: TripAccessService,
   ) {}
 
   /**
@@ -151,6 +156,117 @@ export class SpotsService {
     });
     await this.spots.announce(userId, [result.change]);
     return this.places.get(userId, result.placeId, lang);
+  }
+
+  /**
+   * Put on Spotlight on a stop at a quick tap or an address (POST /markers/{id}/spot, Shahin 2026-12-17): only whoever
+   * added it, while they can still edit the trip. A new spot of theirs at the stop's point, the stop moved onto it (only
+   * this stop: the address stays for everyone else's stops), then the same checks as POST /spots. A refusal saves
+   * nothing. The old place goes if no stop is left on it (releaseUserPlaces). Works in private and public trips.
+   */
+  async fromStop(
+    userId: string,
+    markerId: string,
+    input: StopSpotDto,
+    lang: string,
+  ): Promise<PlaceDetailDto> {
+    await this.access.assertForMarker(userId, markerId, 'edit_content');
+    const maxDescription = this.config.get('APP_SPOT_DESCRIPTION_MAX_CHARS', {
+      infer: true,
+    });
+    if (input.description && input.description.length > maxDescription) {
+      throw AppException.validation({ description: ['tooLong'] });
+    }
+    const stop = await this.turnableStop(this.prisma, userId, markerId);
+    if (!input.confirmed) {
+      const similar = await this.spots.similarIds(this.prisma, userId, {
+        name: input.name,
+        lat: stop.lat,
+        lng: stop.lng,
+      });
+      if (similar.length > 0) {
+        throw await this.similarFound(userId, similar, lang);
+      }
+    }
+    const limits = await this.shareLimits(userId);
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Serializes with an edit or delete of the stop; checks again what it is now.
+      await tx.$queryRaw`SELECT id FROM markers WHERE id = ${markerId}::uuid FOR UPDATE`;
+      const locked = await this.turnableStop(tx, userId, markerId);
+      const normalizedName = normalizePlaceName(input.name);
+      const place = await tx.place.create({
+        data: {
+          name: input.name,
+          normalizedName,
+          searchText: normalizedName,
+          category: input.category,
+          lat: locked.lat,
+          lng: locked.lng,
+          source: 'user',
+          createdById: userId,
+          description: input.description || null,
+        },
+        select: { id: true },
+      });
+      await tx.marker.update({
+        where: { id: markerId },
+        data: { placeId: place.id, name: input.name },
+      });
+      const published = await this.spots.publish(tx, userId, place.id, {
+        confirmed: true,
+        limits,
+      });
+      // Over a limit nothing is saved: the transaction rolls back and the stop keeps its place.
+      if (published.kind !== 'published') {
+        throw await this.refusal(userId, place.id, published, lang, {
+          markerId,
+        });
+      }
+      return {
+        placeId: place.id,
+        oldPlaceId: locked.placeId,
+        change: published.change,
+      };
+    });
+    await releaseUserPlaces(this.prisma, [result.oldPlaceId]);
+    await this.spots.announce(userId, [result.change]);
+    await this.announceStops(userId, [markerId]);
+    return this.places.get(userId, result.placeId, lang);
+  }
+
+  /** My stop whose place Put on Spotlight can turn into a spot (canTurnIntoSpot), else why not. */
+  private async turnableStop(
+    db: Pick<Prisma.TransactionClient, 'marker'>,
+    userId: string,
+    markerId: string,
+  ): Promise<{ placeId: string; lat: number; lng: number }> {
+    const stop = await db.marker.findUnique({
+      where: { id: markerId },
+      select: {
+        createdById: true,
+        hiddenAt: true,
+        placeId: true,
+        lat: true,
+        lng: true,
+        place: {
+          select: {
+            source: true,
+            osmType: true,
+            createdById: true,
+            communityAt: true,
+            spotDeletedAt: true,
+          },
+        },
+      },
+    });
+    if (!stop) throw AppException.notFound();
+    if (stop.createdById !== userId || stop.hiddenAt !== null) {
+      throw AppException.forbidden();
+    }
+    if (!canTurnIntoSpot(stop.place)) {
+      throw new AppException(ErrorCode.SPOT_NOT_EDITABLE, HttpStatus.CONFLICT);
+    }
+    return { placeId: stop.placeId, lat: stop.lat, lng: stop.lng };
   }
 
   /**

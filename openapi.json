@@ -2790,6 +2790,54 @@
         ]
       }
     },
+    "/v1/markers/{id}/spot": {
+      "post": {
+        "description": "Shahin 2026-12-17: only whoever added the stop (MarkerDto.canBecomeSpot), while they can edit the trip, private or public. Makes their new spot at the stop's point, moves only this stop onto it (renamed to the spot) and puts it on Spotlight, with the checks of POST /spots: 409 SIMILAR_SPOTS_FOUND unless confirmed, 403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN (details.markerId). A refusal saves nothing. 403 FORBIDDEN: not my stop; 409 SPOT_NOT_EDITABLE: the stop is at an OSM place or a spot already. The address or tap place goes once no stop is left on it. Answers the spot with mySpot; the stop changes live (marker.updated).",
+        "operationId": "Spots_fromStop",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopSpotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put a quick-tap or address stop on Spotlight",
+        "tags": [
+          "places"
+        ]
+      }
+    },
     "/v1/places/similar": {
       "post": {
         "description": "Before a new spot on Spotlight, Put on Spotlight and a rename: OSM places and spots on Spotlight within APP_SPOT_NEARBY_CHECK_METERS with a similar name. No matches: no sheet. The point is used for this check only. Saving checks again unless confirmed (POST /spots, POST /places/{id}/publish, PATCH /places/{id}). A trip spot runs no check (Two worlds, 2026-12-13).",
@@ -7886,6 +7934,10 @@
             "type": "boolean",
             "description": "Only to the spot's maker: the stop's spot is a trip spot, never put on Spotlight. It goes with its last stop, with the photos of whoever deletes that stop (2026-12-13), so the app's delete dialog says so. False for everyone else"
           },
+          "canBecomeSpot": {
+            "type": "boolean",
+            "description": "Only to whoever added the stop, while they can still edit the trip: its place is a quick tap or an address, no spot yet, so the app offers Put on Spotlight (POST /markers/{id}/spot turns it into their spot, Shahin 2026-12-17). False for everyone else and in live events"
+          },
           "hidden": {
             "nullable": true,
             "description": "The stop itself hidden after reports, only to whoever added it (only they still see it): why and its appeal, so the app marks it and offers Appeal (Shahin, 2026-12-13). Null otherwise, and always for everyone else",
@@ -7945,6 +7997,7 @@
           "spotOnMap",
           "spotHidden",
           "spotPrivate",
+          "canBecomeSpot",
           "hidden",
           "spotMadeById",
           "spotPhotoCount",
@@ -9308,6 +9361,10 @@
             "nullable": true,
             "description": "A custom spot's description, by its maker only (at most APP_SPOT_DESCRIPTION_MAX_CHARS); shown in full in the ⓘ details. Null for OSM places"
           },
+          "isSpot": {
+            "type": "boolean",
+            "description": "A custom spot someone made (not OSM, not an address from search or a map tap): only these have a maker, Report spot and Spotlight (added 2026-12-17)"
+          },
           "isMine": {
             "type": "boolean",
             "description": "I made this custom spot"
@@ -9392,6 +9449,7 @@
           "tripCovers",
           "addedBy",
           "description",
+          "isSpot",
           "isMine",
           "mySpot",
           "spotDeleted",
@@ -9462,6 +9520,36 @@
         },
         "required": [
           "brandId"
+        ]
+      },
+      "StopSpotDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Benchie"
+          },
+          "category": {
+            "type": "string",
+            "example": "viewpoint",
+            "description": "A key from app-config `placeKinds`"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "At most APP_SPOT_DESCRIPTION_MAX_CHARS (app-config spotDescriptionMaxChars), else VALIDATION_FAILED"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mine is new: skip the similar-spot check (the person saw the matches)"
+          }
+        },
+        "required": [
+          "name",
+          "category"
         ]
       },
       "SimilarSpotsBodyDto": {

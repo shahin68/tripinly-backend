@@ -2038,6 +2038,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         tripCovers: [],
         addedBy: null,
         description: null,
+        isSpot: false,
         isMine: false,
         mySpot: null,
         spotDeleted: false,
@@ -2133,6 +2134,37 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       );
       await as(bob).post(`/v1/users/${alice.userId}/block`).expect(204);
       expect(await addedBy()).toBeNull();
+    });
+
+    it('names no maker on an address from search, and it is no spot', async () => {
+      const trip = await createTrip(alice, 'public');
+      const marker = await as(alice)
+        .post(`/v1/days/${trip.days[0].id}/markers`)
+        .send({
+          name: 'Herminengasse 11',
+          location: { lat: 48.2201, lng: 16.3702 },
+          osmType: 'node',
+          osmId: '9911',
+        })
+        .expect(201);
+      const placeId = marker.body.placeId as string;
+      for (const viewer of [alice, bob]) {
+        const body = (await as(viewer).get(`/v1/places/${placeId}`).expect(200))
+          .body as Record<string, unknown>;
+        expect(body).toMatchObject({
+          isSpot: false,
+          addedBy: null,
+          isMine: false,
+          mySpot: null,
+        });
+      }
+      const spot = await as(alice)
+        .post(`/v1/days/${trip.days[0].id}/markers`)
+        .send({ name: 'Secret bench', location: { lat: 48.19, lng: 16.35 } })
+        .expect(201);
+      expect(
+        (await as(bob).get(`/v1/places/${spot.body.placeId}`).expect(200)).body,
+      ).toMatchObject({ isSpot: true });
     });
 
     it("keeps a custom pin from a private trip to that trip's members", async () => {

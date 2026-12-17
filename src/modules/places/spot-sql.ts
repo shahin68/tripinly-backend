@@ -39,6 +39,42 @@ export function isCustomSpot(place: {
   return place.source === 'user' && place.osmType === null;
 }
 
+/**
+ * A place made by a quick tap with no address there (PlacesService.placeAt): no OSM link and no maker, so it looks like
+ * a custom spot to [isCustomSpot] but is none. Unlike a deleted spot's copy (spotDeletedAt) or a community spot
+ * (communityAt), nothing about it was ever a spot.
+ */
+export function isTapPlace(place: {
+  source: string;
+  osmType: string | null;
+  createdById: string | null;
+  communityAt: Date | null;
+  spotDeletedAt: Date | null;
+}): boolean {
+  return (
+    isCustomSpot(place) &&
+    place.createdById === null &&
+    place.communityAt === null &&
+    place.spotDeletedAt === null
+  );
+}
+
+/**
+ * A stop's place that Put on Spotlight can turn into a spot (Shahin, 2026-12-17): an address from a quick tap or search
+ * (an OSM link, no spot) or a quick tap with no address ([isTapPlace]). Never an OSM place or a spot.
+ */
+export function canTurnIntoSpot(place: {
+  source: string;
+  osmType: string | null;
+  createdById: string | null;
+  communityAt: Date | null;
+  spotDeletedAt: Date | null;
+}): boolean {
+  return (
+    (place.source === 'user' && place.osmType !== null) || isTapPlace(place)
+  );
+}
+
 /** A hot spot: an OSM place at the bar, or a custom spot whose state is hot (its own bar decided it). */
 export function hotSpot(bar: number): Prisma.Sql {
   return Prisma.sql`((p.source = 'osm' AND p.popularity >= ${bar}) OR p."mapState" = 'hot')`;

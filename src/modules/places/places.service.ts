@@ -65,6 +65,7 @@ import {
   blockedMakerPlaceIds,
   hotSpot,
   isCustomSpot,
+  isTapPlace,
   LISTED,
   listedOn,
   type MapScope,
@@ -776,7 +777,8 @@ export class PlacesService {
           })
         : null,
     ]);
-    const isSpot = isCustomSpot(place);
+    // A quick tap with no address has no OSM link either, but it is no spot (Shahin, 2026-12-17).
+    const isSpot = isCustomSpot(place) && !isTapPlace(place);
     const listed = place.source === 'osm' || isListed(place.mapState);
     const tripCovers = (
       await toTripSummaries(
@@ -810,8 +812,10 @@ export class PlacesService {
       address: placeAddress(tags),
       tripCount,
       tripCovers,
-      addedBy,
+      // "Spot by" names only a custom spot's maker: an address someone added (Photon) has a creator but is no spot.
+      addedBy: isSpot ? addedBy : null,
       description: place.source === 'user' ? place.description : null,
+      isSpot,
       isMine,
       mySpot: mySpot?.dto ?? null,
       spotDeleted: place.spotDeletedAt !== null,

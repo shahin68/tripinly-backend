@@ -67,7 +67,12 @@ describe('NotificationRenderer', () => {
         NotificationRenderer,
         { provide: PrismaService, useValue: {} },
         { provide: StorageService, useValue: {} },
-        { provide: ConfigService, useValue: {} },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: (key: string) => ({ APP_SPOT_TRIAL_DAYS: 14 })[key],
+          },
+        },
         { provide: PlaceCoversService, useValue: {} },
       ],
     }).compile();
@@ -484,9 +489,13 @@ describe('NotificationRenderer', () => {
       title: 'Your spot is getting hot',
       body: 'Benchie is one flame away from being a hot spot.',
     });
+    expect(renderer.text(spot('spot_on_map', {}), context, 'en')).toEqual({
+      title: 'Your spot is on Spotlight',
+      body: 'Benchie is on Spotlight for 14 days.',
+    });
     expect(renderer.text(spot('spot_days_over', {}), context, 'en')).toEqual({
       title: 'Benchie left Spotlight',
-      body: "It wasn't approved in time. It stays in your trips.",
+      body: 'Its days on Spotlight are over. It stays in your trips.',
     });
     expect(renderer.deepLink(spot('spot_hidden', {}), context)).toBe(
       'tripinly://places/p',
