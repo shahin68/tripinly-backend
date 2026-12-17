@@ -65,6 +65,7 @@ import {
   blockedMakerPlaceIds,
   hotSpot,
   isCustomSpot,
+  isTapPlace,
   LISTED,
   listedOn,
   type MapScope,
@@ -776,7 +777,8 @@ export class PlacesService {
           })
         : null,
     ]);
-    const isSpot = isCustomSpot(place);
+    // A quick tap with no address has no OSM link either, but it is no spot (Shahin, 2026-12-17).
+    const isSpot = isCustomSpot(place) && !isTapPlace(place);
     const listed = place.source === 'osm' || isListed(place.mapState);
     const tripCovers = (
       await toTripSummaries(

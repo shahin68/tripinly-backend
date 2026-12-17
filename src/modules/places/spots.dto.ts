@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -142,6 +142,11 @@ export class CreateSpotDto {
   @IsBoolean()
   confirmed?: boolean;
 }
+
+/** Put on Spotlight on a quick-tap or address stop (POST /markers/{id}/spot): the spot at the stop's point. */
+export class StopSpotDto extends OmitType(CreateSpotDto, [
+  'location',
+] as const) {}
 
 /** One answer to "Is this spot real?". */
 export class VoteSpotDto {

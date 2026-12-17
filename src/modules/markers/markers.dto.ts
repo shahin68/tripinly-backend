@@ -31,7 +31,7 @@ import {
   UserSummaryDto,
 } from '../users/user-summary';
 import { isListed } from '../places/spot-rules';
-import { isCustomSpot } from '../places/spot-sql';
+import { canTurnIntoSpot, isCustomSpot } from '../places/spot-sql';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -396,6 +396,12 @@ export class MarkerDto {
   spotPrivate: boolean;
 
   @ApiProperty({
+    description:
+      'Only to whoever added the stop, while they can still edit the trip: its place is a quick tap or an address, no spot yet, so the app offers Put on Spotlight (POST /markers/{id}/spot turns it into their spot, Shahin 2026-12-17). False for everyone else and in live events',
+  })
+  canBecomeSpot: boolean;
+
+  @ApiProperty({
     type: HiddenInfoDto,
     nullable: true,
     description:
@@ -454,6 +460,8 @@ export const MARKER_INCLUDE = {
       prominence: true,
       mapState: true,
       createdById: true,
+      communityAt: true,
+      spotDeletedAt: true,
       markers: { where: PUBLIC_STOP_WHERE, select: { id: true }, take: 1 },
       // The spot's own photos (a maker's uploads once it's public), for the delete dialog.
       _count: {
@@ -561,6 +569,12 @@ export function toMarkerDto(
       marker.trip.members.some((member) => member.userId === place.createdById),
     spotHidden: mine && place.mapState === 'hidden',
     spotPrivate: mine && place.mapState === 'private',
+    canBecomeSpot:
+      viewerId !== null &&
+      marker.createdById === viewerId &&
+      marker.hiddenAt === null &&
+      marker.trip.members.some((member) => member.userId === viewerId) &&
+      canTurnIntoSpot(place),
     hidden: hiddenStops.get(marker.id) ?? null,
     spotMadeById:
       isCustomSpot(place) &&

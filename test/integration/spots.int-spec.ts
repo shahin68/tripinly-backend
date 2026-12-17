@@ -473,6 +473,146 @@ describe('Custom spots on the map (integration)', () => {
         .expect(404);
     });
 
+    it('turns my quick-tap or address stop into my spot on Spotlight; only this stop moves', async () => {
+      // Shahin, 2026-12-17: Put on Spotlight on a stop at an address or a tapped point, private trip or public.
+      const privateTrip = await createTrip(alice, 'private');
+      const address = {
+        name: 'Herminengasse 11',
+        location: SPOT,
+        osmType: 'node',
+        osmId: '555',
+      };
+      const { body: stop } = await addStop(
+        alice,
+        privateTrip.days[0].id,
+        address,
+      ).expect(201);
+      const { body: other } = await addStop(
+        alice,
+        trip.days[0].id,
+        address,
+      ).expect(201);
+      expect(other.placeId).toBe(stop.placeId);
+      const view = await as(alice)
+        .get(`/v1/trips/${privateTrip.id}`)
+        .expect(200);
+      expect(view.body.days[0].markers[0].canBecomeSpot).toBe(true);
+      const addressDetails = await as(alice)
+        .get(`/v1/places/${stop.placeId as string}`)
+        .expect(200);
+      expect(addressDetails.body.isSpot).toBe(false);
+
+      // Not my stop: Bob can't, and sees no offer on Alice's public trip.
+      const seen = await as(bob).get(`/v1/trips/${trip.id}`).expect(200);
+      expect(seen.body.days[0].markers[0].canBecomeSpot).toBe(false);
+      await as(bob)
+        .post(`/v1/markers/${other.id as string}/spot`)
+        .send({ name: 'Mine', category: 'viewpoint', confirmed: true })
+        .expect(403);
+
+      const { body: spot } = await as(alice)
+        .post(`/v1/markers/${stop.id as string}/spot`)
+        .send({
+          name: 'Hola',
+          category: 'restaurant',
+          description: 'Tapas',
+          confirmed: true,
+        })
+        .expect(201);
+      expect(spot).toMatchObject({
+        name: 'Hola',
+        isSpot: true,
+        isNew: true,
+        mySpot: { state: 'new', isPublic: true, canDelete: true },
+      });
+      expect(await place(spot.id as string)).toMatchObject({
+        source: 'user',
+        osmType: null,
+        createdById: alice.userId,
+        mapState: 'spark',
+        description: 'Tapas',
+        lat: SPOT.lat,
+        lng: SPOT.lng,
+      });
+      const moved = await prisma.marker.findUniqueOrThrow({
+        where: { id: stop.id as string },
+      });
+      expect(moved).toMatchObject({ placeId: spot.id, name: 'Hola' });
+      // The other trip's stop keeps the address.
+      expect(
+        (await prisma.marker.findUniqueOrThrow({ where: { id: other.id } }))
+          .placeId,
+      ).toBe(stop.placeId);
+      const after = await as(alice)
+        .get(`/v1/trips/${privateTrip.id}`)
+        .expect(200);
+      expect(after.body.days[0].markers[0]).toMatchObject({
+        canBecomeSpot: false,
+        spotMadeById: alice.userId,
+        spotOnMap: true,
+      });
+      const mine = await as(alice).get('/v1/me/spots').expect(200);
+      expect(
+        (mine.body.items as { id: string }[]).map((item) => item.id),
+      ).toContain(spot.id);
+      // Already a spot: no second time.
+      await as(alice)
+        .post(`/v1/markers/${stop.id as string}/spot`)
+        .send({ name: 'Again', category: 'viewpoint', confirmed: true })
+        .expect(409);
+    });
+
+    it('turns a tapped point with no address into a spot; the tap place goes with its last stop', async () => {
+      const { body: stop } = await addStop(alice, trip.days[0].id, {
+        name: '48.20000, 16.37000',
+        location: SPOT,
+        osmType: 'node',
+        osmId: '556',
+      }).expect(201);
+      // What a quick tap with no address makes (PlacesService.placeAt): no OSM link, no maker.
+      await prisma.place.update({
+        where: { id: stop.placeId as string },
+        data: { osmType: null, osmId: null, createdById: null },
+      });
+      const tapDetails = await as(alice)
+        .get(`/v1/places/${stop.placeId as string}`)
+        .expect(200);
+      expect(tapDetails.body).toMatchObject({ isSpot: false, addedBy: null });
+      const view = await as(alice).get(`/v1/trips/${trip.id}`).expect(200);
+      expect(view.body.days[0].markers[0].canBecomeSpot).toBe(true);
+
+      const { body: spot } = await as(alice)
+        .post(`/v1/markers/${stop.id as string}/spot`)
+        .send({ name: 'Bench', category: 'viewpoint', confirmed: true })
+        .expect(201);
+      expect(spot.mySpot).toMatchObject({ state: 'new' });
+      expect(
+        await prisma.place.findUnique({ where: { id: stop.placeId } }),
+      ).toBeNull();
+    });
+
+    it('saves nothing when a stop turned into a spot is refused', async () => {
+      await makeSpot(alice, { name: 'Bench' }).expect(201);
+      const { body: stop } = await addStop(alice, trip.days[0].id, {
+        name: 'Herminengasse 11',
+        location: NEAR,
+        osmType: 'node',
+        osmId: '557',
+      }).expect(201);
+      const refused = await as(alice)
+        .post(`/v1/markers/${stop.id as string}/spot`)
+        .send({ name: 'Bench', category: 'viewpoint' })
+        .expect(409);
+      expect(refused.body.error.code).toBe('SIMILAR_SPOTS_FOUND');
+      expect(
+        (await prisma.marker.findUniqueOrThrow({ where: { id: stop.id } }))
+          .placeId,
+      ).toBe(stop.placeId);
+      expect(
+        await prisma.place.count({ where: { createdById: alice.userId } }),
+      ).toBe(2);
+    });
+
     it('checks similar spots nearby before another one goes on the map', async () => {
       const placeId = await aliceSpot();
       const bobsTrip = await createTrip(bob, 'public');

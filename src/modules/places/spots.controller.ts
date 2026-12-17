@@ -34,6 +34,7 @@ import {
   SimilarSpotsDto,
   SpotListQueryDto,
   SpotTripsQueryDto,
+  StopSpotDto,
   UpdateSpotDto,
   VoteSpotDto,
 } from './spots.dto';
@@ -45,6 +46,22 @@ import { SpotsService } from './spots.service';
 @Controller()
 export class SpotsController {
   constructor(private readonly spots: SpotsService) {}
+
+  @Post('markers/:id/spot')
+  @ApiOperation({
+    summary: 'Put a quick-tap or address stop on Spotlight',
+    description:
+      "Shahin 2026-12-17: only whoever added the stop (MarkerDto.canBecomeSpot), while they can edit the trip, private or public. Makes their new spot at the stop's point, moves only this stop onto it (renamed to the spot) and puts it on Spotlight, with the checks of POST /spots: 409 SIMILAR_SPOTS_FOUND unless confirmed, 403 SPOT_MAP_LIMIT, 429 SPOT_MAP_COOLDOWN (details.markerId). A refusal saves nothing. 403 FORBIDDEN: not my stop; 409 SPOT_NOT_EDITABLE: the stop is at an OSM place or a spot already. The address or tap place goes once no stop is left on it. Answers the spot with mySpot; the stop changes live (marker.updated).",
+  })
+  @ApiCreatedResponse({ type: PlaceDetailDto })
+  fromStop(
+    @CurrentUser() user: AuthUser,
+    @Param() { id }: IdParamDto,
+    @Body() body: StopSpotDto,
+    @I18nLang() lang: string,
+  ): Promise<PlaceDetailDto> {
+    return this.spots.fromStop(user.id, id, body, lang);
+  }
 
   @Post('places/similar')
   @HttpCode(HttpStatus.OK)
