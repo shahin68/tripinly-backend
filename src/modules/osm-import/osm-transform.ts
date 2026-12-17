@@ -8,7 +8,7 @@ import { representativePoint, type Geometry } from './geometry';
  * and docs/knowledge/10-maps-places-routing.md.
  */
 export const OSMIUM_TAG_FILTERS = [
-  'nwr/amenity=cafe,ice_cream,restaurant,food_court,fast_food,bar,pub,biergarten,nightclub,theatre,cinema,arts_centre,marketplace,ferry_terminal,bus_station,place_of_worship,doctors,clinic,dentist,hospital,pharmacy,public_bath,library,school,college,university,townhall,post_office,embassy',
+  'nwr/amenity=cafe,ice_cream,restaurant,food_court,fast_food,bar,pub,biergarten,nightclub,theatre,cinema,arts_centre,marketplace,ferry_terminal,bus_station,place_of_worship,doctors,clinic,dentist,hospital,pharmacy,public_bath,library,school,college,university,townhall,post_office,embassy,fuel,charging_station,atm,bank,bureau_de_change,toilets,bicycle_rental,car_rental,boat_rental',
   'nwr/shop=coffee,bakery,pastry,confectionery,mall,department_store,supermarket,convenience,greengrocer,clothes,shoes,boutique,jewelry,bag,watches,fashion_accessories,cosmetics,perfumery',
   'nwr/tourism=viewpoint,attraction,zoo,theme_park,aquarium,museum,gallery,artwork,hotel,hostel,guest_house,camp_site,caravan_site',
   'nwr/historic',
@@ -175,7 +175,45 @@ export const CATEGORY_RULES: readonly CategoryRule[] = [
     values: ['government', 'diplomatic'],
     category: 'public_office',
   },
+  // Practical kinds, shown only while their filter is on (FILTER_ONLY_CATEGORIES; Shahin, 2026-12-17). Most have no
+  // name: they take their brand or operator, or none, and the apps show the kind.
+  {
+    key: 'amenity',
+    values: ['fuel', 'charging_station'],
+    category: 'fuel',
+    when: notPrivate,
+  },
+  {
+    key: 'amenity',
+    values: ['atm', 'bank', 'bureau_de_change'],
+    category: 'money',
+  },
+  {
+    key: 'amenity',
+    values: ['toilets'],
+    category: 'toilets',
+    when: notPrivate,
+  },
+  {
+    key: 'amenity',
+    values: ['bicycle_rental', 'car_rental', 'boat_rental'],
+    category: 'rental',
+    when: notPrivate,
+  },
 ];
+
+/** Open to anyone, not only to residents, customers or members. */
+function notPrivate(tags: Tags): boolean {
+  return !['private', 'customers', 'members', 'no'].includes(tags.access);
+}
+
+/** Kinds imported without a name: most fuel stations, ATMs and toilets have none. */
+const NAMELESS_CATEGORIES: ReadonlySet<PlaceCategory> = new Set<PlaceCategory>([
+  'fuel',
+  'money',
+  'toilets',
+  'rental',
+]);
 
 export function categoryFor(tags: Tags): PlaceCategory | null {
   for (const rule of CATEGORY_RULES) {
@@ -270,10 +308,14 @@ export function transformFeature(feature: OsmFeature): StagedPlace | null {
   for (const [key, value] of Object.entries(feature.properties)) {
     if (typeof value === 'string') tags[key] = value.trim();
   }
-  const name = tags.name?.slice(0, MAX_NAME_LENGTH);
-  if (!name) return null;
   const category = categoryFor(tags);
   if (!category) return null;
+  // A practical kind without a name goes by its brand or operator ("OMV"), else by none: the apps show its kind.
+  const name = (
+    tags.name ||
+    (NAMELESS_CATEGORIES.has(category) ? tags.brand || tags.operator || '' : '')
+  ).slice(0, MAX_NAME_LENGTH);
+  if (!name && !NAMELESS_CATEGORIES.has(category)) return null;
   const point = representativePoint(feature.geometry);
   if (!point) return null;
 
@@ -298,7 +340,10 @@ export function transformFeature(feature: OsmFeature): StagedPlace | null {
     ...ids,
     name,
     normalizedName,
-    searchText: [...variants].join(' ').slice(0, MAX_SEARCH_TEXT_LENGTH),
+    searchText: [...variants]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, MAX_SEARCH_TEXT_LENGTH),
     names,
     category,
     tags: kept,

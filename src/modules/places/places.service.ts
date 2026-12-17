@@ -1528,10 +1528,25 @@ export function inBbox(bbox: Bbox): Prisma.Sql {
   return Prisma.sql`p.location && ST_MakeEnvelope(${bbox.minLng}, ${bbox.minLat}, ${bbox.maxLng}, ${bbox.maxLat}, 4326)::geography`;
 }
 
-function inCategories(categories: PlaceCategory[] | undefined): Prisma.Sql {
-  return categories
+/**
+ * OpenStreetMap kinds shown only while their filter is on (Shahin, 2026-12-17): fuel stations, ATMs, toilets and
+ * rentals would crowd the map, and the map without a filter stays exactly as it was. People's spots of these kinds
+ * show as always.
+ */
+export const FILTER_ONLY_CATEGORIES: readonly PlaceCategory[] = [
+  'fuel',
+  'money',
+  'toilets',
+  'rental',
+];
+
+/** The picked categories, or without any every category but OpenStreetMap's [FILTER_ONLY_CATEGORIES]. */
+export function inCategories(
+  categories: readonly PlaceCategory[] | undefined,
+): Prisma.Sql {
+  return categories?.length
     ? Prisma.sql`AND p.category = ANY(${categories}::"PlaceCategory"[])`
-    : Prisma.empty;
+    : Prisma.sql`AND NOT (p.source = 'osm' AND p.category = ANY(${FILTER_ONLY_CATEGORIES}::"PlaceCategory"[]))`;
 }
 
 /** Cell of a grid × grid split of the bbox, as "column, row". */

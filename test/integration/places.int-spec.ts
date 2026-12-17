@@ -715,6 +715,45 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       expect(cleared.body).toEqual(plain.body);
     });
 
+    it('shows fuel, money, toilets and rental from OpenStreetMap only while their filter is on', async () => {
+      await insertPlace(app, {
+        name: 'Café Central',
+        category: 'cafe',
+        lat: 48.2104,
+        lng: 16.3655,
+      });
+      await insertPlace(app, {
+        name: '',
+        category: 'toilets',
+        lat: 48.2106,
+        lng: 16.3657,
+      });
+      await insertPlace(app, {
+        name: 'Erste Bank',
+        category: 'money',
+        lat: 48.2102,
+        lng: 16.3653,
+        prominence: 40,
+      });
+      const get = (query: string) =>
+        as(alice)
+          .get(
+            `/v1/places/in-view?bbox=16.36,48.205,16.37,48.215&zoom=16${query}`,
+          )
+          .expect(200);
+
+      // The map without a filter stays as it was.
+      expect(names((await get('')).body.places)).toEqual(['Café Central']);
+      // A nameless one comes with an empty name; the apps show its kind.
+      const toilets = await get('&categories=toilets');
+      expect(toilets.body.places).toEqual([
+        expect.objectContaining({ name: '', category: 'toilets' }),
+      ]);
+      expect(
+        names((await get('&categories=money,cafe')).body.places).sort(),
+      ).toEqual(['Café Central', 'Erste Bank']);
+    });
+
     it('shows only Tripinly places below zoom 14, clustered when over the limit', async () => {
       for (let i = 0; i < 8; i++) {
         await insertPlace(app, {
