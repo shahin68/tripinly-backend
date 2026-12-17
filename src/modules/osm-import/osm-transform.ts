@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { OsmType, PlaceCategory } from '../../generated/prisma/client';
+import { I18N_PATH, SUPPORTED_LANGUAGES } from '../../common/i18n/i18n.config';
 import { normalizePlaceName } from '../places/normalize-name';
 import { representativePoint, type Geometry } from './geometry';
 
@@ -8,7 +11,7 @@ import { representativePoint, type Geometry } from './geometry';
  * and docs/knowledge/10-maps-places-routing.md.
  */
 export const OSMIUM_TAG_FILTERS = [
-  'nwr/amenity=cafe,ice_cream,restaurant,food_court,fast_food,bar,pub,biergarten,nightclub,theatre,cinema,arts_centre,marketplace,ferry_terminal,bus_station,place_of_worship,doctors,clinic,dentist,hospital,pharmacy,public_bath,library,school,college,university,townhall,post_office,embassy',
+  'nwr/amenity=cafe,ice_cream,restaurant,food_court,fast_food,bar,pub,biergarten,nightclub,theatre,cinema,arts_centre,marketplace,ferry_terminal,bus_station,place_of_worship,doctors,clinic,dentist,hospital,pharmacy,public_bath,library,school,college,university,townhall,post_office,embassy,parking,fuel,charging_station,atm,bank,bureau_de_change,toilets,bicycle_rental,car_rental,boat_rental',
   'nwr/shop=coffee,bakery,pastry,confectionery,mall,department_store,supermarket,convenience,greengrocer,clothes,shoes,boutique,jewelry,bag,watches,fashion_accessories,cosmetics,perfumery',
   'nwr/tourism=viewpoint,attraction,zoo,theme_park,aquarium,museum,gallery,artwork,hotel,hostel,guest_house,camp_site,caravan_site',
   'nwr/historic',
@@ -175,7 +178,88 @@ export const CATEGORY_RULES: readonly CategoryRule[] = [
     values: ['government', 'diplomatic'],
     category: 'public_office',
   },
+  // Practical kinds, shown only while their filter is on (FILTER_ONLY_CATEGORIES; Shahin, 2026-12-17). Most have no
+  // name: they take their brand or operator, or none, and the apps show the kind.
+  {
+    key: 'amenity',
+    values: ['fuel', 'charging_station'],
+    category: 'fuel',
+    when: notPrivate,
+  },
+  {
+    key: 'amenity',
+    values: ['atm', 'bank', 'bureau_de_change'],
+    category: 'money',
+  },
+  {
+    key: 'amenity',
+    values: ['toilets'],
+    category: 'toilets',
+    when: notPrivate,
+  },
+  {
+    key: 'amenity',
+    values: ['bicycle_rental', 'car_rental', 'boat_rental'],
+    category: 'rental',
+    when: notPrivate,
+  },
+  {
+    key: 'amenity',
+    values: ['parking'],
+    category: 'parking',
+    // Car parks people look for: named ones, garages and big lots, not every few spaces by a house (Shahin, 2026-12-17).
+    when: (tags) =>
+      notPrivate(tags) &&
+      (Boolean(tags.name) ||
+        tags.parking === 'multi-storey' ||
+        tags.parking === 'underground' ||
+        Number(tags.capacity) >= MIN_PARKING_SPACES),
+  },
 ];
+
+/** A car park without a name or a building is imported from this many spaces. */
+const MIN_PARKING_SPACES = 50;
+
+/** What a place of a practical kind is, in every language ("Toilets", "Toiletten", "Mosdó"), from its amenity. */
+function kindNames(tags: Tags): Record<string, string> | undefined {
+  const value = tags.amenity;
+  if (!value || !PLACE_NAMES.en[value]) return undefined;
+  return Object.fromEntries(
+    SUPPORTED_LANGUAGES.map((lang) => [
+      lang,
+      PLACE_NAMES[lang][value] ?? PLACE_NAMES.en[value],
+    ]),
+  );
+}
+
+/** Open to anyone, not only to residents, customers or members. */
+function notPrivate(tags: Tags): boolean {
+  return !['private', 'customers', 'members', 'no'].includes(tags.access);
+}
+
+/**
+ * The words a place of a practical kind without a name or brand goes by, per OSM value and language
+ * (i18n/<lang>/lists.json, placeNames): "Toilets", "Toiletten", "Mosdó".
+ */
+const PLACE_NAMES: Record<string, Record<string, string>> = Object.fromEntries(
+  SUPPORTED_LANGUAGES.map((lang) => [
+    lang,
+    (
+      JSON.parse(readFileSync(join(I18N_PATH, lang, 'lists.json'), 'utf8')) as {
+        placeNames: Record<string, string>;
+      }
+    ).placeNames,
+  ]),
+);
+
+/** Kinds imported without a name: most fuel stations, ATMs and toilets have none. */
+const NAMELESS_CATEGORIES: ReadonlySet<PlaceCategory> = new Set<PlaceCategory>([
+  'parking',
+  'fuel',
+  'money',
+  'toilets',
+  'rental',
+]);
 
 export function categoryFor(tags: Tags): PlaceCategory | null {
   for (const rule of CATEGORY_RULES) {
@@ -270,10 +354,22 @@ export function transformFeature(feature: OsmFeature): StagedPlace | null {
   for (const [key, value] of Object.entries(feature.properties)) {
     if (typeof value === 'string') tags[key] = value.trim();
   }
-  const name = tags.name?.slice(0, MAX_NAME_LENGTH);
-  if (!name) return null;
   const category = categoryFor(tags);
   if (!category) return null;
+  // A practical kind without a name goes by its brand or operator ("OMV"), else by what it is, in every language
+  // ("Toilets", name:de "Toiletten"); that word isn't searched, or every toilet would answer "toilets".
+  const brandName = NAMELESS_CATEGORIES.has(category)
+    ? tags.brand || tags.operator
+    : undefined;
+  const kindWords = NAMELESS_CATEGORIES.has(category)
+    ? kindNames(tags)
+    : undefined;
+  const name = (tags.name || brandName || kindWords?.en)?.slice(
+    0,
+    MAX_NAME_LENGTH,
+  );
+  if (!name) return null;
+  const named = Boolean(tags.name || brandName);
   const point = representativePoint(feature.geometry);
   if (!point) return null;
 
@@ -293,13 +389,24 @@ export function transformFeature(feature: OsmFeature): StagedPlace | null {
   for (const value of Object.values(names)) {
     variants.add(normalizePlaceName(value));
   }
+  // Named only by its kind: shown in each language, never searched by that word.
+  const shownNames =
+    !named && kindWords
+      ? Object.fromEntries(
+          Object.entries(kindWords)
+            .filter(([lang]) => lang !== 'en')
+            .map(([lang, word]) => [`name:${lang}`, word]),
+        )
+      : names;
 
   return {
     ...ids,
     name,
     normalizedName,
-    searchText: [...variants].join(' ').slice(0, MAX_SEARCH_TEXT_LENGTH),
-    names,
+    searchText: named
+      ? [...variants].join(' ').slice(0, MAX_SEARCH_TEXT_LENGTH)
+      : '',
+    names: shownNames,
     category,
     tags: kept,
     tagProminence: Math.round(100 * tagProminence(tags, names)),

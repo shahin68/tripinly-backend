@@ -58,5 +58,17 @@
     "year": "This year",
     "all": "All time",
     "upcoming": "Upcoming"
+  },
+  "placeNames": {
+    "fuel": "Fuel station",
+    "charging_station": "Charging station",
+    "atm": "ATM",
+    "bank": "Bank",
+    "bureau_de_change": "Currency exchange",
+    "toilets": "Toilets",
+    "bicycle_rental": "Bike rental",
+    "car_rental": "Car rental",
+    "boat_rental": "Boat rental",
+    "parking": "Parking"
   }
 }

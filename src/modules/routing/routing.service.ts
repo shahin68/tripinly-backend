@@ -15,6 +15,7 @@ import type { CategoryCountDto } from '../places/places.dto';
 import { listedOn, notBlockedMaker } from '../places/spot-sql';
 import {
   categoryPriority,
+  inCategories,
   osmPinsFilter,
   PLACE_COLUMNS,
   type PlaceRow,
@@ -707,7 +708,7 @@ export class RoutingService {
         WHERE p."isActive" AND ${listedOn('trip')} AND ${notBlockedMaker(userId)}
         ${osmPinsFilter(this.config.get('OSM_PINS_ENABLED', { infer: true }))}
           AND ST_DWithin(p.location, line.geog, ${bufferMeters})
-          ${categories?.length ? Prisma.sql`AND p.category = ANY(${categories}::"PlaceCategory"[])` : Prisma.empty}
+          ${inCategories(categories)}
           ${excludePlaceIds.length ? Prisma.sql`AND p.id <> ALL(${excludePlaceIds}::uuid[])` : Prisma.empty}
           ${
             excludeTripId
