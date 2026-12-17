@@ -838,6 +838,28 @@ describe('Custom spots on the map (integration)', () => {
       ).toBe(0);
     });
 
+    it('offers Delete spot only once a trip spot is on Spotlight', async () => {
+      // Shahin, 2026-12-17: a trip spot has only the stop's own delete.
+      const { body: stop } = await addStop(alice, trip.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+      }).expect(201);
+      const placeId = stop.placeId as string;
+      expect(await mySpot(alice, placeId)).toMatchObject({
+        state: 'private',
+        canDelete: false,
+        canPublish: true,
+      });
+      await as(alice)
+        .post(`/v1/places/${placeId}/publish`)
+        .send({ confirmed: true })
+        .expect(200);
+      expect(await mySpot(alice, placeId)).toMatchObject({
+        state: 'new',
+        canDelete: true,
+      });
+    });
+
     it('keeps a trip spot put on Spotlight after its last stop goes', async () => {
       const placeId = await aliceSpot();
       const stop = await prisma.marker.findFirstOrThrow({

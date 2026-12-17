@@ -896,7 +896,7 @@ export class MySpotDto {
 
   @ApiProperty({
     description:
-      'Delete spot shows: nobody else added to it (a comment, a vote or a photo; flames alone never count). Else canLeave',
+      'Delete spot shows: it was put on Spotlight (never for a trip spot, which goes with its last stop; 2026-12-17) and nobody else added to it (a comment, a vote or a photo; flames alone never count). Else canLeave',
   })
   canDelete: boolean;
 

@@ -1849,7 +1849,8 @@ export function mySpotOf(
     isPublic: LISTED_STATES.some((state) => state === place.mapState),
     // Put on Spotlight: a trip spot of mine; an out spot never comes back (Two worlds, 2026-12-13).
     canPublish: isPrivate,
-    canDelete: !place.contributed,
+    // A trip spot has only the stop's own delete: Delete spot once it is on Spotlight (Shahin, 2026-12-17).
+    canDelete: !isPrivate && !place.contributed,
     canLeave:
       place.contributed &&
       (isListed(place.mapState) || place.mapState === 'out'),
