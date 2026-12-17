@@ -149,7 +149,7 @@
   },
   "spot_days_over": {
     "title": "{place} hat Spotlight verlassen",
-    "body": "Er wurde nicht rechtzeitig bestätigt. Er bleibt in deinen Reisen."
+    "body": "Seine Tage auf Spotlight sind vorbei. Er bleibt in deinen Reisen."
   },
   "spot_hidden": {
     "title": "Dein Spot wurde nach Meldungen ausgeblendet",

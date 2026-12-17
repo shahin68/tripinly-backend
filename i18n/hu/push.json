@@ -149,7 +149,7 @@
   },
   "spot_days_over": {
     "title": "{place} lekerült a Spotlightról",
-    "body": "Nem kapott időben jóváhagyást. Az utazásaidban megmarad."
+    "body": "Lejártak a napjai a Spotlighton. Az utazásaidban megmarad."
   },
   "spot_hidden": {
     "title": "A helyedet bejelentések után elrejtettük",

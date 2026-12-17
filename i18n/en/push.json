@@ -149,7 +149,7 @@
   },
   "spot_days_over": {
     "title": "{place} left Spotlight",
-    "body": "It wasn't approved in time. It stays in your trips."
+    "body": "Its days on Spotlight are over. It stays in your trips."
   },
   "spot_hidden": {
     "title": "Your spot was hidden after reports",
