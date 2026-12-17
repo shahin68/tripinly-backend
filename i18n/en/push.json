@@ -133,7 +133,7 @@
   },
   "spot_on_map": {
     "title": "Your spot is on Spotlight",
-    "body": "{place} is on Spotlight. People can say if it's real and give it flames."
+    "body": "{place} is on Spotlight for {days} days. If people say it's real, it stays."
   },
   "spot_noticed": {
     "title": "Your spot is getting noticed",

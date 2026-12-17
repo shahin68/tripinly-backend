@@ -67,7 +67,12 @@ describe('NotificationRenderer', () => {
         NotificationRenderer,
         { provide: PrismaService, useValue: {} },
         { provide: StorageService, useValue: {} },
-        { provide: ConfigService, useValue: {} },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: (key: string) => ({ APP_SPOT_TRIAL_DAYS: 14 })[key],
+          },
+        },
         { provide: PlaceCoversService, useValue: {} },
       ],
     }).compile();
@@ -483,6 +488,10 @@ describe('NotificationRenderer', () => {
     expect(renderer.text(spot('spot_almost_hot', {}), context, 'en')).toEqual({
       title: 'Your spot is getting hot',
       body: 'Benchie is one flame away from being a hot spot.',
+    });
+    expect(renderer.text(spot('spot_on_map', {}), context, 'en')).toEqual({
+      title: 'Your spot is on Spotlight',
+      body: "Benchie is on Spotlight for 14 days. If people say it's real, it stays.",
     });
     expect(renderer.text(spot('spot_days_over', {}), context, 'en')).toEqual({
       title: 'Benchie left Spotlight',

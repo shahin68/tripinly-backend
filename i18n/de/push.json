@@ -133,7 +133,7 @@
   },
   "spot_on_map": {
     "title": "Dein Spot ist auf Spotlight",
-    "body": "{place} ist auf Spotlight. Andere können sagen, ob es ihn gibt, und Flammen geben."
+    "body": "{place} ist {days} Tage auf Spotlight. Sagen andere, dass es ihn gibt, bleibt er."
   },
   "spot_noticed": {
     "title": "Dein Spot wird entdeckt",
