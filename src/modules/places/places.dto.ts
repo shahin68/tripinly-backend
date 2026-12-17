@@ -1077,6 +1077,12 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
   })
   description: string | null;
 
+  @ApiProperty({
+    description:
+      'A custom spot someone made (not OSM, not an address from search or a map tap): only these have a maker, Report spot and Spotlight (added 2026-12-17)',
+  })
+  isSpot: boolean;
+
   @ApiProperty({ description: 'I made this custom spot' })
   isMine: boolean;
 

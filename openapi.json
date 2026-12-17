@@ -9308,6 +9308,10 @@
             "nullable": true,
             "description": "A custom spot's description, by its maker only (at most APP_SPOT_DESCRIPTION_MAX_CHARS); shown in full in the ⓘ details. Null for OSM places"
           },
+          "isSpot": {
+            "type": "boolean",
+            "description": "A custom spot someone made (not OSM, not an address from search or a map tap): only these have a maker, Report spot and Spotlight (added 2026-12-17)"
+          },
           "isMine": {
             "type": "boolean",
             "description": "I made this custom spot"
@@ -9392,6 +9396,7 @@
           "tripCovers",
           "addedBy",
           "description",
+          "isSpot",
           "isMine",
           "mySpot",
           "spotDeleted",

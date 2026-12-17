@@ -810,8 +810,10 @@ export class PlacesService {
       address: placeAddress(tags),
       tripCount,
       tripCovers,
-      addedBy,
+      // "Spot by" names only a custom spot's maker: an address someone added (Photon) has a creator but is no spot.
+      addedBy: isSpot ? addedBy : null,
       description: place.source === 'user' ? place.description : null,
+      isSpot,
       isMine,
       mySpot: mySpot?.dto ?? null,
       spotDeleted: place.spotDeletedAt !== null,
