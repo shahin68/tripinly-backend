@@ -135,9 +135,9 @@ export class MarkersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiTags('places')
   @ApiOperation({
-    summary: 'Delete my spot for everyone',
+    summary: 'Delete my spot from Spotlight',
     description:
-      "My custom spot in any state, while nobody else added to it (a comment, a vote or a photo; flames alone never count; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+      "My custom spot in any state, while nobody else added to it (a comment, a vote or a photo; flames alone never count; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. Delete from Spotlight (2026-12-17): my own stops stay, with their photos, on a new private trip spot of mine (name, kind, point, description); if the spot was out of Spotlight or hidden, that trip spot can never go on Spotlight again (mySpot.canPublish false, publish 409 SPOT_CANT_RETURN). Everyone else's stops stay in their trips on a private copy nobody can edit, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
   })
   @ApiNoContentResponse()
   deleteSpot(

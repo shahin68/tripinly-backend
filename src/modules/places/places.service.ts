@@ -966,19 +966,22 @@ export class PlacesService {
       createdAt: Date;
     },
   ): Promise<{ dto: MySpotDto; flames: number }> {
-    const [appeal, titles, [{ flames, contributed }]] = await Promise.all([
-      this.prisma.appeal.findFirst({
-        where: { targetType: 'place', targetId: place.id },
-        orderBy: { createdAt: 'desc' },
-        select: { status: true },
-      }),
-      makersTripTitles(this.prisma, userId, [place.id]),
-      this.prisma.$queryRaw<{ flames: number; contributed: boolean }[]>`
-        SELECT ${OTHERS_FLAMES} AS flames, ${OTHERS_CONTRIBUTED} AS contributed
+    const [appeal, titles, [{ flames, contributed, spotlightLocked }]] =
+      await Promise.all([
+        this.prisma.appeal.findFirst({
+          where: { targetType: 'place', targetId: place.id },
+          orderBy: { createdAt: 'desc' },
+          select: { status: true },
+        }),
+        makersTripTitles(this.prisma, userId, [place.id]),
+        this.prisma.$queryRaw<
+          { flames: number; contributed: boolean; spotlightLocked: boolean }[]
+        >`
+        SELECT ${OTHERS_FLAMES} AS flames, ${OTHERS_CONTRIBUTED} AS contributed, p."spotlightLocked"
         FROM places p WHERE p.id = ${place.id}::uuid`,
-    ]);
+      ]);
     const dto = mySpotOf(
-      { ...place, flames, contributed },
+      { ...place, flames, contributed, spotlightLocked },
       {
         bar: this.spotState.bar(),
         appealStatus: appeal?.status ?? null,
@@ -1828,6 +1831,8 @@ export function mySpotOf(
     outReason: SpotOutReason | null;
     /** Someone else added to it (OTHERS_CONTRIBUTED). */
     contributed: boolean;
+    /** Left from Delete from Spotlight of an out or hidden spot; only a trip spot can have it (Profile lists none). */
+    spotlightLocked?: boolean;
   },
   options: {
     bar: number;
@@ -1847,8 +1852,9 @@ export function mySpotOf(
     state: stateWord(place.mapState, place.popularity, options.bar),
     // New, hot or public after its days: on the map, ranked (Shahin, 2026-12-04).
     isPublic: LISTED_STATES.some((state) => state === place.mapState),
-    // Put on Spotlight: a trip spot of mine; an out spot never comes back (Two worlds, 2026-12-13).
-    canPublish: isPrivate,
+    // Put on Spotlight: a trip spot of mine; an out spot never comes back (Two worlds, 2026-12-13), nor the
+    // trip spot left from deleting one from Spotlight (Shahin, 2026-12-17).
+    canPublish: isPrivate && !place.spotlightLocked,
     // A trip spot has only the stop's own delete: Delete spot once it is on Spotlight (Shahin, 2026-12-17).
     canDelete: !isPrivate && !place.contributed,
     canLeave:

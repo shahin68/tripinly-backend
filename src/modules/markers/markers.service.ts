@@ -490,10 +490,11 @@ export class MarkersService {
    * DELETE /places/{id}: my custom spot goes for everyone (Shahin, 2026-11-30),
    * in any state, while nobody else added to it (Two worlds, 2026-12-13: a
    * comment, a vote or a photo, never flames alone; else 409
-   * SPOT_HAS_CONTRIBUTIONS and I can only leave it). My own stops on it go
-   * with everything on them; everyone else's stay in their trips on a copy
-   * nobody can edit or share, which goes with its last stop (Shahin,
-   * 2026-11-30). An open appeal about it ends; a strike it caused stays.
+   * SPOT_HAS_CONTRIBUTIONS and I can only leave it). Delete from Spotlight
+   * (Shahin, 2026-12-17): my own stops stay, on a new private trip spot of
+   * mine; everyone else's stay in their trips on a copy nobody can edit or
+   * share, which goes with its last stop (Shahin, 2026-11-30). An open appeal
+   * about it ends; a strike it caused stays.
    */
   async deleteSpot(userId: string, placeId: string): Promise<void> {
     const [place] = await this.prisma.$queryRaw<
@@ -510,12 +511,7 @@ export class MarkersService {
         HttpStatus.CONFLICT,
       );
     }
-    const mine = await this.prisma.marker.findMany({
-      where: { placeId, createdById: userId },
-      select: { id: true, tripId: true },
-    });
-    for (const stop of mine) await this.remove(userId, stop.id, stop.tripId);
-    await this.spotState.deleteSpot(userId, placeId);
+    await this.spotState.deleteSpot(userId, placeId, { keepMine: true });
     await this.prisma.appeal.deleteMany({
       where: { targetType: 'place', targetId: placeId, status: 'open' },
     });
