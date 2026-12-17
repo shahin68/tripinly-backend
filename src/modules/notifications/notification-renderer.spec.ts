@@ -495,7 +495,7 @@ describe('NotificationRenderer', () => {
     });
     expect(renderer.text(spot('spot_days_over', {}), context, 'en')).toEqual({
       title: 'Benchie left Spotlight',
-      body: "Its days on Spotlight are over. It stays in your trips.",
+      body: 'Its days on Spotlight are over. It stays in your trips.',
     });
     expect(renderer.deepLink(spot('spot_hidden', {}), context)).toBe(
       'tripinly://places/p',
