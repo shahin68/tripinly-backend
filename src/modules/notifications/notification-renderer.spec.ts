@@ -491,7 +491,7 @@ describe('NotificationRenderer', () => {
     });
     expect(renderer.text(spot('spot_on_map', {}), context, 'en')).toEqual({
       title: 'Your spot is on Spotlight',
-      body: "Benchie is on Spotlight for 14 days. If people say it's real, it stays.",
+      body: 'Benchie is on Spotlight for 14 days.',
     });
     expect(renderer.text(spot('spot_days_over', {}), context, 'en')).toEqual({
       title: 'Benchie left Spotlight',

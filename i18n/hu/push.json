@@ -133,7 +133,7 @@
   },
   "spot_on_map": {
     "title": "A helyed felkerült a Spotlightra",
-    "body": "{place} {days} napig a Spotlighton van. Ha mások szerint létezik, ott marad."
+    "body": "{place} {days} napig a Spotlighton van."
   },
   "spot_noticed": {
     "title": "A helyedet észrevették",
