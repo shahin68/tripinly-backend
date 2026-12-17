@@ -436,6 +436,12 @@ section 10 (also in the project files, `guides/osm-import-and-brand-logos.md`). 
 After a change to what is imported (like schools and public offices, 2026-11-30), the new places come with the next
 monthly run; run it once by hand to have them sooner.
 
+Filter-only kinds (2026-12-17): fuel and charging, ATMs, banks and exchange, public toilets, rentals, and parking (only
+named, multi-storey, underground or 50+ spaces) are imported too, but show only when someone picks their filter, never
+on the plain map, Around or along the way. Unnamed ones show the kind's name in the person's language. They need one
+import run after that deploy (Austria about 35k more places). Check in SQL:
+`SELECT category, count(*) FROM places WHERE category IN ('fuel','money','toilets','rental','parking') GROUP BY 1;`
+
 Countries' ISO codes on the borders (`area_borders.countryCode`, 2026-12-06) also come with an import: after that
 deploy, run `npm run osm:import` once (all regions) so a Country pick without its own border (older apps, old recents)
 finds its country border. If Geofabrik refuses the download (`ECONNREFUSED`), redeploy the worker and run it again.
@@ -471,10 +477,13 @@ downloads are fine.
 
 ## 8a. Custom spots on the map
 
-A spot someone makes (not from OpenStreetMap) is private in their trip until they switch **Public** on. Then:
+A spot someone makes (not from OpenStreetMap) lives in one of two worlds: a **trip spot** (private, only in trips) or a
+spot **on Spotlight** (the public map). Then:
 
-1. **Making one.** Spots are made only on Spotlight, public at once. A spot long-pressed in a trip is a trip spot
-   (private); its maker can **Put on Spotlight** later (new again, with fresh days). There is no way back to private.
+1. **Making one.** Spots made on Spotlight are public at once. A spot long-pressed in a trip is a trip spot
+   (private); its maker can **Put on Spotlight** later (new again, with fresh days). A quick-tap or address stop can be
+   put on Spotlight too (2026-12-17): it becomes its adder's new spot and the stop moves onto it. The dialog says the
+   trip and its photos stay private when the trip is private.
 2. **The check.** Before it goes on Spotlight we look within `APP_SPOT_NEARBY_CHECK_METERS` for spots with a similar
    name. If there are some, the app shows them; the maker uses one or says theirs is new.
 3. **The limits.** A person's first spot goes on at once. A new account shares only that one spot until it
@@ -490,8 +499,12 @@ A spot someone makes (not from OpenStreetMap) is private in their trip until the
    anyone can add photos to it from then on. When its days end it stays hot at the bar, approved if approved, else it
    goes out of Spotlight (the maker gets "<name> left Spotlight"). Out never comes back; only its maker still sees it in
    their Spots. Votes send no notices. It stays in every trip that has it.
-   **Delete or leave:** the maker deletes a spot only while nobody else added to it (a comment, a vote or a photo;
-   flames alone never count). After that they can only **leave** it: their name, photos and comments go and it becomes a
+   **Delete from Spotlight or leave** (2026-12-17): only a spot that was put on Spotlight shows **Delete from
+   Spotlight**, and only while nobody else added to it (a comment, a vote or a photo; flames alone never count). It
+   leaves Spotlight for everyone with its flames, votes, comments and public photos. The maker's own stops stay, on a
+   new trip spot of theirs; if the spot was out or hidden that trip spot can never go on Spotlight again
+   (`places.spotlightLocked`). Other people's stops keep a copy nobody can edit. A trip spot only goes with its last
+   stop. After someone else added to it the maker can only **leave** it: their name, photos and comments go and it becomes a
    community spot nobody edits; one that isn't hot ranks after every other pin. Account deletion does the same.
 6. **The trust star** (2026-12-13). Stars are earned, never bought: someone earns a small star on their avatar when
    their account is older than `APP_TRUST_MIN_ACCOUNT_DAYS` (Pro or not), they have no strike that still counts, and
