@@ -890,13 +890,13 @@ export class MySpotDto {
 
   @ApiProperty({
     description:
-      'Put on Spotlight shows: a trip spot of mine (private). Never for an out spot. Subject to GET /me spotShareWaitDays unless sharedBefore',
+      'Put on Spotlight shows: a trip spot of mine (private). Never for an out spot, nor for the trip spot left from deleting an out or hidden spot from Spotlight (2026-12-17). Subject to GET /me spotShareWaitDays unless sharedBefore',
   })
   canPublish: boolean;
 
   @ApiProperty({
     description:
-      'Delete spot shows: nobody else added to it (a comment, a vote or a photo; flames alone never count). Else canLeave',
+      'Delete from Spotlight shows: it was put on Spotlight (never for a trip spot, which goes with its last stop; 2026-12-17) and nobody else added to it (a comment, a vote or a photo; flames alone never count). Else canLeave',
   })
   canDelete: boolean;
 

@@ -254,7 +254,7 @@ export class AccountDeletionService {
             this.spots.makeCommunity(tx, spot.id),
           );
         } else {
-          await this.spots.deleteSpot(userId, spot.id);
+          await this.spots.deleteSpot(userId, spot.id, { keepMine: false });
         }
       }
       await this.spots.dropMapCache();

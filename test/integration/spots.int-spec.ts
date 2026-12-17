@@ -722,8 +722,12 @@ describe('Custom spots on the map (integration)', () => {
       expect((await place(placeId)).mapState).toBe('spark');
     });
 
-    it('deletes my spot for everyone; my stops go, others keep theirs on a copy nobody can edit or share', async () => {
+    it('deletes my spot from Spotlight; my stops keep my trip spot, others keep theirs on a copy nobody can edit or share', async () => {
       const placeId = await aliceSpot();
+      await as(alice)
+        .patch(`/v1/places/${placeId}`)
+        .send({ description: 'Best view of the river' })
+        .expect(200);
       const bobsTrip = await createTrip(bob, 'public');
       const bobsStop = await addStop(bob, bobsTrip.days[0].id, {
         placeId,
@@ -735,9 +739,23 @@ describe('Custom spots on the map (integration)', () => {
       expect(await prisma.place.findUnique({ where: { id: placeId } })).toBe(
         null,
       );
-      expect(
-        await prisma.marker.count({ where: { createdById: alice.userId } }),
-      ).toBe(0);
+      // Delete from Spotlight (Shahin, 2026-12-17): my stop stays, on a private trip spot of mine.
+      const mine = await prisma.marker.findFirstOrThrow({
+        where: { createdById: alice.userId },
+        include: { place: true },
+      });
+      expect(mine.place).toMatchObject({
+        name: 'Benchie',
+        description: 'Best view of the river',
+        createdById: alice.userId,
+        mapState: 'private',
+        spotDeletedAt: null,
+        spotlightLocked: false,
+      });
+      expect(await mySpot(alice, mine.placeId)).toMatchObject({
+        canPublish: true,
+        canDelete: false,
+      });
       const kept = await prisma.marker.findUniqueOrThrow({
         where: { id: bobsStop.body.id as string },
         include: { place: true },
@@ -776,6 +794,34 @@ describe('Custom spots on the map (integration)', () => {
       expect(await prisma.place.findUnique({ where: { id: copyId } })).toBe(
         null,
       );
+    });
+
+    it('locks the trip spot left from deleting an out spot from Spotlight: it never goes back', async () => {
+      const placeId = await aliceSpot();
+      await prisma.place.update({
+        where: { id: placeId },
+        data: { mapState: 'out', outReason: 'faded' },
+      });
+      await as(alice).delete(`/v1/places/${placeId}`).expect(204);
+
+      const mine = await prisma.marker.findFirstOrThrow({
+        where: { createdById: alice.userId },
+        include: { place: true },
+      });
+      expect(mine.place).toMatchObject({
+        createdById: alice.userId,
+        mapState: 'private',
+        spotlightLocked: true,
+      });
+      expect(await mySpot(alice, mine.placeId)).toMatchObject({
+        canPublish: false,
+      });
+      const refused = await as(alice)
+        .post(`/v1/places/${mine.placeId}/publish`)
+        .send({ confirmed: true })
+        .expect(409);
+      expect(refused.body.error.code).toBe('SPOT_CANT_RETURN');
+      expect((await place(mine.placeId)).mapState).toBe('private');
     });
 
     it('deletes a trip spot with its last stop and the photos of whoever deleted it', async () => {
@@ -836,6 +882,28 @@ describe('Custom spots on the map (integration)', () => {
       expect(
         await prisma.comment.count({ where: { tripId: privateTrip.id } }),
       ).toBe(0);
+    });
+
+    it('offers Delete spot only once a trip spot is on Spotlight', async () => {
+      // Shahin, 2026-12-17: a trip spot has only the stop's own delete.
+      const { body: stop } = await addStop(alice, trip.days[0].id, {
+        name: 'Benchie',
+        location: SPOT,
+      }).expect(201);
+      const placeId = stop.placeId as string;
+      expect(await mySpot(alice, placeId)).toMatchObject({
+        state: 'private',
+        canDelete: false,
+        canPublish: true,
+      });
+      await as(alice)
+        .post(`/v1/places/${placeId}/publish`)
+        .send({ confirmed: true })
+        .expect(200);
+      expect(await mySpot(alice, placeId)).toMatchObject({
+        state: 'new',
+        canDelete: true,
+      });
     });
 
     it('keeps a trip spot put on Spotlight after its last stop goes', async () => {

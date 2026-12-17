@@ -34,7 +34,7 @@ import { TrustService } from '../users/trust.service';
 
 /** The columns of a [LifeRow]. */
 const LIFE_COLUMNS = Prisma.sql`id, name, lat, lng, "createdById", "mapState", popularity, "flameCount", "hotBar", "sparkUntil",
-  "approvedAt", "photosOpenAt"`;
+  "approvedAt", "photosOpenAt", "spotlightLocked"`;
 
 type Tx = Prisma.TransactionClient;
 
@@ -94,6 +94,7 @@ interface LifeRow extends SpotRow {
   sparkUntil: Date | null;
   approvedAt: Date | null;
   photosOpenAt: Date | null;
+  spotlightLocked: boolean;
 }
 
 /** How similar two names must be for the check (pg_trgm word similarity, either way). */
@@ -221,7 +222,11 @@ export class SpotStateService {
       WHERE id = ${placeId}::uuid AND source = 'user' AND "osmType" IS NULL AND "isActive"
         AND "spotDeletedAt" IS NULL
       FOR UPDATE`;
-    if (row?.createdById === userId && row.mapState === 'out') {
+    // Out of Spotlight, or the trip spot left from deleting an out or hidden one (Shahin, 2026-12-17).
+    if (
+      row?.createdById === userId &&
+      (row.mapState === 'out' || row.spotlightLocked)
+    ) {
       return { kind: 'cant_return' };
     }
     if (!row || row.createdById !== userId || row.mapState !== 'private') {
@@ -626,9 +631,17 @@ export class SpotStateService {
    * `spotDeletedAt` set, so nobody can edit it or put it on the map again
    * (Shahin, 2026-11-30); their stop photos stay with the stop, and its
    * public photos stay with their uploaders, shown nowhere (Two worlds).
-   * Used by account deletion and by DELETE /places/{id}.
+   * With `keepMine` (Delete from Spotlight, DELETE /places/{id}; Shahin,
+   * 2026-12-17) the maker's own stops move to a new private trip spot of
+   * theirs instead, with its description; if the spot was out of Spotlight or
+   * hidden, that trip spot can never go on Spotlight again (`spotlightLocked`).
+   * Account deletion passes false.
    */
-  async deleteSpot(userId: string, placeId: string): Promise<void> {
+  async deleteSpot(
+    userId: string,
+    placeId: string,
+    options: { keepMine: boolean },
+  ): Promise<void> {
     const done = await this.prisma.$transaction(async (tx) => {
       // Serializes with new stops and photo uploads, like releaseUserPlaces.
       const [spot] = await tx.$queryRaw<
@@ -640,39 +653,67 @@ export class SpotStateService {
           lat: number;
           lng: number;
           brandId: string | null;
+          description: string | null;
           mapState: SpotChange['from'];
           countryCode: string | null;
           region: string | null;
           city: string | null;
         }[]
       >`
-        SELECT name, "normalizedName", "searchText", category, lat, lng, "brandId", "mapState",
+        SELECT name, "normalizedName", "searchText", category, lat, lng, "brandId", description, "mapState",
           "countryCode", region, city
         FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
       if (!spot) return null;
       const stops = await tx.marker.findMany({
         where: { placeId },
-        select: { id: true },
+        select: { id: true, createdById: true },
       });
-      const markerIds = stops.map((stop) => stop.id);
+      const isMine = (stop: { createdById: string | null }) =>
+        options.keepMine && stop.createdById === userId;
+      const mineIds = stops.filter(isMine).map((stop) => stop.id);
+      const othersIds = stops
+        .filter((stop) => !isMine(stop))
+        .map((stop) => stop.id);
+      const shared = {
+        name: spot.name,
+        normalizedName: spot.normalizedName,
+        searchText: spot.searchText,
+        category: spot.category,
+        lat: spot.lat,
+        lng: spot.lng,
+        brandId: spot.brandId,
+        countryCode: spot.countryCode,
+        region: spot.region,
+        city: spot.city,
+        source: 'user' as const,
+      };
       const copies: string[] = [];
-      if (markerIds.length > 0) {
+      if (mineIds.length > 0) {
+        // My stops keep it as my trip spot, private, as if it never went on Spotlight; an out or hidden spot
+        // can't come back this way (Shahin, 2026-12-17).
+        const tripSpot = await tx.place.create({
+          data: {
+            ...shared,
+            description: spot.description,
+            createdById: userId,
+            spotlightLocked:
+              spot.mapState === 'out' || spot.mapState === 'hidden',
+          },
+          select: { id: true },
+        });
+        copies.push(tripSpot.id);
+        await tx.marker.updateMany({
+          where: { id: { in: mineIds } },
+          data: { placeId: tripSpot.id },
+        });
+      }
+      if (othersIds.length > 0) {
         // Everyone else's stops keep the spot as it looked, on one copy with no
         // maker: nobody can edit it or put it on the map, its details say the
         // maker deleted it, and it goes with its last stop (Shahin, 2026-11-30).
         const copy = await tx.place.create({
           data: {
-            name: spot.name,
-            normalizedName: spot.normalizedName,
-            searchText: spot.searchText,
-            category: spot.category,
-            lat: spot.lat,
-            lng: spot.lng,
-            brandId: spot.brandId,
-            countryCode: spot.countryCode,
-            region: spot.region,
-            city: spot.city,
-            source: 'user',
+            ...shared,
             createdById: null,
             spotDeletedAt: new Date(),
           },
@@ -680,7 +721,7 @@ export class SpotStateService {
         });
         copies.push(copy.id);
         await tx.marker.updateMany({
-          where: { id: { in: markerIds } },
+          where: { id: { in: othersIds } },
           data: { placeId: copy.id },
         });
       }
@@ -689,7 +730,7 @@ export class SpotStateService {
       await tx.place.delete({ where: { id: placeId } });
       await this.popularity.recompute(tx, copies);
       return {
-        markerIds,
+        markerIds: [...mineIds, ...othersIds],
         change: {
           placeId,
           makerId: userId,

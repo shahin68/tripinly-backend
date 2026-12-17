@@ -499,6 +499,9 @@ model Place {
   hiddenFromState  PlaceMapState?
   /// Set on the copy that keeps other people's stops after the maker deleted the spot: no maker, nobody can edit it or put it on the map, and it goes once its last stop does (Shahin, 2026-11-30).
   spotDeletedAt    DateTime?
+  /// A trip spot left from Delete from Spotlight of a spot that was out of Spotlight or hidden: it can never go on
+  /// Spotlight again (Shahin, 2026-12-17).
+  spotlightLocked  Boolean                               @default(false)
   /// When "Is this spot real?" reached APP_SPOT_VOTE_YES_SCORE: approved, kept on Spotlight after its days. Sticks,
   /// except a name or kind change by its maker clears it with the scores and votes (Two worlds, 2026-12-13).
   approvedAt       DateTime?

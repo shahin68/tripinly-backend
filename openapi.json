@@ -2502,7 +2502,7 @@
         ]
       },
       "delete": {
-        "description": "My custom spot in any state, while nobody else added to it (a comment, a vote or a photo; flames alone never count; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. My own stops on it go with everything on them; everyone else's stops stay in their trips as plain private stops, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
+        "description": "My custom spot in any state, while nobody else added to it (a comment, a vote or a photo; flames alone never count; else 409 SPOT_HAS_CONTRIBUTIONS: leave it instead; Two worlds, 2026-12-13). It leaves every map with its flames and description; public photos stay with their uploaders, shown nowhere. Delete from Spotlight (2026-12-17): my own stops stay, with their photos, on a new private trip spot of mine (name, kind, point, description); if the spot was out of Spotlight or hidden, that trip spot can never go on Spotlight again (mySpot.canPublish false, publish 409 SPOT_CANT_RETURN). Everyone else's stops stay in their trips on a private copy nobody can edit, their photos with them. An open appeal about it ends; a strike stays. Sends spot.changed (to: deleted) and marker events. 404 for a place that is not my spot.",
         "operationId": "Markers_deleteSpot",
         "parameters": [
           {
@@ -2525,7 +2525,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete my spot for everyone",
+        "summary": "Delete my spot from Spotlight",
         "tags": [
           "markers",
           "places"
@@ -9097,11 +9097,11 @@
           },
           "canPublish": {
             "type": "boolean",
-            "description": "Put on Spotlight shows: a trip spot of mine (private). Never for an out spot. Subject to GET /me spotShareWaitDays unless sharedBefore"
+            "description": "Put on Spotlight shows: a trip spot of mine (private). Never for an out spot, nor for the trip spot left from deleting an out or hidden spot from Spotlight (2026-12-17). Subject to GET /me spotShareWaitDays unless sharedBefore"
           },
           "canDelete": {
             "type": "boolean",
-            "description": "Delete spot shows: nobody else added to it (a comment, a vote or a photo; flames alone never count). Else canLeave"
+            "description": "Delete from Spotlight shows: it was put on Spotlight (never for a trip spot, which goes with its last stop; 2026-12-17) and nobody else added to it (a comment, a vote or a photo; flames alone never count). Else canLeave"
           },
           "canLeave": {
             "type": "boolean",
