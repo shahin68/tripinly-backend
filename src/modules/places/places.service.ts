@@ -1529,11 +1529,12 @@ export function inBbox(bbox: Bbox): Prisma.Sql {
 }
 
 /**
- * OpenStreetMap kinds shown only while their filter is on (Shahin, 2026-12-17): fuel stations, ATMs, toilets and
- * rentals would crowd the map, and the map without a filter stays exactly as it was. People's spots of these kinds
+ * OpenStreetMap kinds shown only while their filter is on (Shahin, 2026-12-17): car parks, fuel stations, ATMs,
+ * toilets and rentals would crowd the map, and the map without a filter stays exactly as it was. People's spots of these kinds
  * show as always.
  */
 export const FILTER_ONLY_CATEGORIES: readonly PlaceCategory[] = [
+  'parking',
   'fuel',
   'money',
   'toilets',

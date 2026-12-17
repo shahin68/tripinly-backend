@@ -78,6 +78,8 @@ describe('categoryFor', () => {
     [{ leisure: 'swimming_pool', access: 'private' }],
     [{ leisure: 'playground', access: 'private' }],
     [{ amenity: 'parking' }],
+    [{ amenity: 'parking', capacity: '20' }],
+    [{ amenity: 'parking', name: 'Garage', access: 'private' }],
     [{ amenity: 'toilets', access: 'private' }],
     [{ aeroway: 'aerodrome' }],
     [{ historic: 'no' }],
@@ -159,15 +161,19 @@ describe('practical kinds', () => {
   const place = (properties: Record<string, string>) =>
     transformFeature({ id: 'n1', geometry, properties });
 
-  it('imports them without a name, by brand or operator when they have one', () => {
+  it('imports them without a name, by brand or operator, else by what they are', () => {
     expect(place({ amenity: 'toilets' })).toMatchObject({
-      name: '',
-      normalizedName: '',
+      name: 'Toilets',
+      names: { 'name:de': 'Toiletten', 'name:hu': 'Mosdó' },
+      normalizedName: 'toilets',
       searchText: '',
       category: 'toilets',
+      tagProminence: 0,
     });
     expect(place({ amenity: 'fuel', brand: 'OMV' })).toMatchObject({
       name: 'OMV',
+      names: {},
+      searchText: 'omv',
       category: 'fuel',
     });
     expect(place({ amenity: 'atm', operator: 'Erste Bank' })).toMatchObject({
@@ -176,6 +182,15 @@ describe('practical kinds', () => {
     });
     expect(place({ amenity: 'bicycle_rental' })?.category).toBe('rental');
     expect(place({ amenity: 'charging_station' })?.category).toBe('fuel');
+    expect(place({ amenity: 'parking', parking: 'underground' })).toMatchObject(
+      {
+        name: 'Parking',
+        category: 'parking',
+      },
+    );
+    expect(place({ amenity: 'parking', capacity: '120' })?.category).toBe(
+      'parking',
+    );
   });
 
   it('skips the ones not open to anyone, and other kinds still need a name', () => {

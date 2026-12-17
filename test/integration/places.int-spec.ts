@@ -723,7 +723,8 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         lng: 16.3655,
       });
       await insertPlace(app, {
-        name: '',
+        name: 'Toilets',
+        names: { 'name:de': 'Toiletten' },
         category: 'toilets',
         lat: 48.2106,
         lng: 16.3657,
@@ -744,10 +745,13 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
 
       // The map without a filter stays as it was.
       expect(names((await get('')).body.places)).toEqual(['Café Central']);
-      // A nameless one comes with an empty name; the apps show its kind.
-      const toilets = await get('&categories=toilets');
+      // A nameless one goes by what it is, in the asked language.
+      const toilets = await get('&categories=toilets').set(
+        'Accept-Language',
+        'de',
+      );
       expect(toilets.body.places).toEqual([
-        expect.objectContaining({ name: '', category: 'toilets' }),
+        expect.objectContaining({ name: 'Toiletten', category: 'toilets' }),
       ]);
       expect(
         names((await get('&categories=money,cafe')).body.places).sort(),

@@ -58,5 +58,17 @@
     "year": "Dieses Jahr",
     "all": "Alle Zeiten",
     "upcoming": "Demnächst"
+  },
+  "placeNames": {
+    "fuel": "Tankstelle",
+    "charging_station": "Ladestation",
+    "atm": "Geldautomat",
+    "bank": "Bank",
+    "bureau_de_change": "Wechselstube",
+    "toilets": "Toiletten",
+    "bicycle_rental": "Fahrradverleih",
+    "car_rental": "Autovermietung",
+    "boat_rental": "Bootsverleih",
+    "parking": "Parkplatz"
   }
 }

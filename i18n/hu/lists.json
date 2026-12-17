@@ -58,5 +58,17 @@
     "year": "Idén",
     "all": "Minden idők",
     "upcoming": "Közelgő"
+  },
+  "placeNames": {
+    "fuel": "Benzinkút",
+    "charging_station": "Töltőállomás",
+    "atm": "ATM",
+    "bank": "Bank",
+    "bureau_de_change": "Pénzváltó",
+    "toilets": "Mosdó",
+    "bicycle_rental": "Kerékpárkölcsönző",
+    "car_rental": "Autókölcsönző",
+    "boat_rental": "Csónakkölcsönző",
+    "parking": "Parkoló"
   }
 }
