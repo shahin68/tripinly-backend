@@ -12,6 +12,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { CommentDeletion, Prisma } from '../../generated/prisma/client';
 import { BlocksService } from '../moderation/blocks.service';
+import { hiddenInfoOf, type HiddenInfoDto } from '../moderation/hidden-info';
 import { TripAccessService } from '../trips/trip-access.service';
 import { toUserSummary, USER_SUMMARY_SELECT } from '../users/user-summary';
 import type { UrlSigner } from '../photos/photo-keys';
@@ -499,19 +500,15 @@ export class CommentsService {
   }
 
   /**
-   * Comments the viewer sees: not hidden (unless theirs), no block either way.
-   * A deleted account's grey line has no writer to block.
+   * Comments the viewer sees: no block either way. A deleted account's grey line has no writer to block. Someone
+   * else's comment hidden after reports stays in its place as a grey line, so its replies keep their place (Shahin,
+   * 2026-12-18); toCommentDto empties it.
    */
   private shownTo(userId: string): Prisma.CommentWhereInput {
     return {
-      AND: [
-        { OR: [{ hiddenAt: null }, { authorId: userId }] },
-        {
-          OR: [
-            { authorId: null },
-            { author: BlocksService.notBlockedWith(userId) },
-          ],
-        },
+      OR: [
+        { authorId: null },
+        { author: BlocksService.notBlockedWith(userId) },
       ],
     };
   }
@@ -598,13 +595,32 @@ export class CommentsService {
     const counts = new Map(
       replyCounts.map((group) => [group.parentId!, group._count._all]),
     );
+    // My own comments hidden after reports carry their appeal (the one check every list uses).
+    const hidden = await hiddenInfoOf(
+      this.prisma,
+      'comment',
+      kept
+        .filter((row) => row.hiddenAt && row.authorId === userId)
+        .map((row) => row.id),
+    );
     return toPage(rows, limit, position, (row) =>
-      toCommentDto(row, userId, canModerate, liked, counts, this.storage),
+      toCommentDto(
+        row,
+        userId,
+        canModerate,
+        liked,
+        counts,
+        this.storage,
+        hidden,
+      ),
     );
   }
 }
 
-/** A deleted comment shows only where it was: no text, writer, likes or mentions. */
+/**
+ * A deleted comment shows only where it was: no text, writer, likes or mentions. So does someone else's comment hidden
+ * after reports, as "removed" (Shahin, 2026-12-18); its writer sees it as it is, marked [hidden] with its appeal.
+ */
 function toCommentDto(
   comment: CommentWithAuthor,
   viewerId: string,
@@ -612,15 +628,22 @@ function toCommentDto(
   likedIds: ReadonlySet<string>,
   replyCounts: ReadonlyMap<string, number>,
   signer: UrlSigner,
+  hidden: ReadonlyMap<string, HiddenInfoDto> = new Map(),
 ): CommentDto {
-  const up = comment.deletion === null;
+  const mine = comment.authorId !== null && comment.authorId === viewerId;
+  const removedForMe = comment.hiddenAt !== null && !mine;
+  const up = comment.deletion === null && !removedForMe;
   return {
     id: comment.id,
     markerId: comment.markerId,
     placeId: comment.placeId,
     body: up ? comment.body : '',
     author: up && comment.author ? toUserSummary(comment.author, signer) : null,
-    deletion: comment.deletion,
+    deletion: comment.deletion ?? (removedForMe ? 'removed' : null),
+    hidden:
+      up && mine && comment.hiddenAt
+        ? (hidden.get(comment.id) ?? { reason: null, appealStatus: null })
+        : null,
     likeCount: up ? comment.likeCount : 0,
     likedByMe: up && likedIds.has(comment.id),
     canDelete: up && (canModerate || comment.authorId === viewerId),

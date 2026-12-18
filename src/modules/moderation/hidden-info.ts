@@ -14,7 +14,7 @@ export class HiddenInfoDto {
     type: String,
     nullable: true,
     description:
-      'The reason key (app-config reportReasons), shown as "Hidden after reports for “…”."; null when no reason is known',
+      'The reason key (app-config reportReasons); null when no reason is known. The apps never show it (Shahin, 2026-12-18: reasons are talked about outside the app)',
   })
   reason: ReportReason | null;
 
@@ -28,12 +28,12 @@ export class HiddenInfoDto {
 }
 
 /**
- * Why each of [ids] (photos, trips or stops the viewer owns, already hidden) is hidden, and its appeal: the one check every
+ * Why each of [ids] (photos, trips, stops or comments the viewer owns, already hidden) is hidden, and its appeal: the one check every
  * list uses, so the flag is the same everywhere. The newest strike and appeal of each win.
  */
 export async function hiddenInfoOf(
   db: Pick<Prisma.TransactionClient, 'userStrike' | 'appeal'>,
-  targetType: 'photo' | 'trip' | 'marker',
+  targetType: 'photo' | 'trip' | 'marker' | 'comment',
   ids: readonly string[],
 ): Promise<Map<string, HiddenInfoDto>> {
   if (!ids.length) return new Map();

@@ -45,7 +45,7 @@ export class AppealsService {
     private readonly events: EventEmitter2,
   ) {}
 
-  /** My hidden spot, photo, trip or stop; 404 when it isn't mine or isn't hidden. */
+  /** My hidden spot, photo, trip, stop or comment; 404 when it isn't mine or isn't hidden. */
   async create(userId: string, input: CreateAppealDto): Promise<AppealDto> {
     this.assertMessage(input.message);
     const hidden =
@@ -74,13 +74,22 @@ export class AppealsService {
                   hiddenAt: { not: null },
                 },
               })
-            : await this.prisma.photo.count({
-                where: {
-                  id: input.targetId,
-                  uploaderId: userId,
-                  hiddenAt: { not: null },
-                },
-              });
+            : input.targetType === 'comment'
+              ? await this.prisma.comment.count({
+                  where: {
+                    id: input.targetId,
+                    authorId: userId,
+                    deletion: null,
+                    hiddenAt: { not: null },
+                  },
+                })
+              : await this.prisma.photo.count({
+                  where: {
+                    id: input.targetId,
+                    uploaderId: userId,
+                    hiddenAt: { not: null },
+                  },
+                });
     if (hidden === 0) throw AppException.notFound();
     return this.insert(userId, input.targetType, input.targetId, input.message);
   }

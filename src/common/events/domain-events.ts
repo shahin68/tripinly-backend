@@ -29,6 +29,11 @@ export const DomainEvents = {
   PHOTO_DELETED: 'photo.deleted',
   COMMENT_CREATED: 'comment.created',
   COMMENT_DELETED: 'comment.deleted',
+  /**
+   * A comment hidden after reports or brought back (Shahin, 2026-12-18); data `{ commentId, markerId, placeId, hidden,
+   * commentCount }`. Its trip room (or its open spot) reloads its comments.
+   */
+  COMMENT_HIDDEN: 'comment.hidden',
   /** A comment on a spot on Spotlight (Two worlds, 2026-12-13): no trip room, only notices. */
   SPOT_COMMENT_CREATED: 'spot_comment.created',
   /** Any like or unlike; realtime sends it at once (see 05-realtime). */
@@ -47,7 +52,7 @@ export const DomainEvents = {
   APPEAL_DECIDED: 'appeal.decided',
   /** Someone's trust star was earned, paused or is back; data TrustChange. Notifications tell them. */
   TRUST_CHANGED: 'trust.changed',
-  /** My photo, trip or stop was hidden after reports; data ContentHidden. Notifications tell its owner. */
+  /** My photo, trip, stop or comment was hidden after reports; data ContentHidden. Notifications tell its owner. */
   CONTENT_HIDDEN: 'content.hidden',
   MEMBER_ADDED: 'member.added',
   MEMBER_REMOVED: 'member.removed',

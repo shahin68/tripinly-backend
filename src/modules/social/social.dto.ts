@@ -3,6 +3,7 @@ import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import type { Page } from '../../common/pagination/pagination';
 import { UserSummaryDto } from '../users/user-summary';
+import { HiddenInfoDto } from '../moderation/hidden-info';
 
 /**
  * What `/likes/{targetType}/…` likes. `place_image` is a place's Commons image
@@ -118,9 +119,17 @@ export class CommentDto {
     enum: ['deleted', 'removed'],
     nullable: true,
     description:
-      'Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner, the maker of the spot or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies.',
+      "Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner, the maker of the spot or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies. Someone else's comment hidden after reports is `removed` too (only its writer still sees it, with `hidden`).",
   })
   deletion: 'deleted' | 'removed' | null;
+
+  @ApiProperty({
+    type: HiddenInfoDto,
+    nullable: true,
+    description:
+      'Only on my own comment hidden after reports (Shahin, 2026-12-18): show it marked with Appeal (`appealStatus`); everyone else sees a `removed` grey line. The app never shows a reason.',
+  })
+  hidden: HiddenInfoDto | null;
 
   @ApiProperty()
   likeCount: number;

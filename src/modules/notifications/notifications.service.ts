@@ -1,4 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { AppException } from '../../common/errors/app.exception';
+import { ErrorCode } from '../../common/errors/error-codes';
+import { keptNoticeIds } from './kept-notices';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { I18nContext } from 'nestjs-i18n';
 import {
@@ -155,29 +158,54 @@ export class NotificationsService {
   /**
    * Takes one of my notifications out of the center (only the notification:
    * the comment, like or follow stays). Unknown or someone else's: nothing.
+   * A "hidden after reports" notice stays until its appeal is sent: 409 NOTIFICATION_KEPT.
    */
   async remove(userId: string, id: string): Promise<void> {
     const rows = await this.prisma.notification.findMany({
       where: { id, recipientId: userId },
-      select: { id: true, tripId: true },
+      select: {
+        id: true,
+        tripId: true,
+        type: true,
+        placeId: true,
+        payload: true,
+      },
     });
     if (rows.length === 0) return;
+    if ((await keptNoticeIds(this.prisma, rows)).size > 0) {
+      throw new AppException(ErrorCode.NOTIFICATION_KEPT, HttpStatus.CONFLICT);
+    }
     await this.prisma.notification.deleteMany({ where: { id } });
     await this.changed(userId, 'removed', rows);
   }
 
-  /** Empties my notification center. */
+  /** Empties my notification center, but for "hidden after reports" notices with no appeal sent yet. */
   async clear(userId: string): Promise<void> {
     const rows = await this.prisma.notification.findMany({
       where: { recipientId: userId },
-      distinct: ['tripId'],
-      select: { tripId: true },
+      select: {
+        id: true,
+        tripId: true,
+        type: true,
+        placeId: true,
+        payload: true,
+      },
     });
     if (rows.length === 0) return;
+    const kept = await keptNoticeIds(this.prisma, rows);
     await this.prisma.notification.deleteMany({
-      where: { recipientId: userId },
+      where: { recipientId: userId, id: { notIn: [...kept] } },
     });
-    await this.changed(userId, 'cleared', rows);
+    // With rows kept, other devices drop only what went.
+    if (kept.size) {
+      await this.changed(
+        userId,
+        'removed',
+        rows.filter((row) => !kept.has(row.id)),
+      );
+    } else {
+      await this.changed(userId, 'cleared', rows);
+    }
   }
 
   /**

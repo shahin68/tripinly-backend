@@ -14,16 +14,22 @@ import { ModerationService } from './moderation.service';
 import { SEVERE_REASONS } from './reports.dto';
 import { TrustService } from '../users/trust.service';
 
-/** What auto-hiding looks at: a custom spot, a photo, a trip or a stop. */
+/** What auto-hiding looks at: a custom spot, a photo, a trip, a stop or a comment (2026-12-18). */
 type HideableType = Extract<
   ReportTargetType,
-  'place' | 'photo' | 'trip' | 'marker'
+  'place' | 'photo' | 'trip' | 'marker' | 'comment'
 >;
-const HIDEABLE: readonly string[] = ['place', 'photo', 'trip', 'marker'];
+const HIDEABLE: readonly string[] = [
+  'place',
+  'photo',
+  'trip',
+  'marker',
+  'comment',
+];
 
 /**
  * Reports that act on their own (02-domain-rules.md, "Reports, strikes and
- * appeals"): a custom spot, a photo, a trip or a stop is hidden at APP_MAP_REPORTS_TO_HIDE
+ * appeals"): a custom spot, a photo, a trip, a stop or a comment is hidden at APP_MAP_REPORTS_TO_HIDE
  * counted reports, or at APP_MAP_SEVERE_REPORTS_TO_HIDE severe ones, which
  * also suspend its maker at once until reviewed. A profile is never hidden:
  * APP_MAP_SEVERE_REPORTS_TO_HIDE severe reports on it suspend it at once
@@ -198,6 +204,15 @@ export class AutoModerationService {
       });
       return trip && { makerId: trip.ownerId, hidden: trip.hiddenAt !== null };
     }
+    if (type === 'comment') {
+      const comment = await this.prisma.comment.findUnique({
+        where: { id },
+        select: { authorId: true, hiddenAt: true, deletion: true },
+      });
+      // A grey line has nothing left to hide.
+      if (!comment || comment.deletion) return null;
+      return { makerId: comment.authorId, hidden: comment.hiddenAt !== null };
+    }
     if (type === 'marker') {
       const marker = await this.prisma.marker.findUnique({
         where: { id },
@@ -238,6 +253,10 @@ export class AutoModerationService {
     // A stop goes for everyone but whoever added it, like a photo (Shahin, 2026-12-13).
     if (type === 'marker') {
       return this.moderation.setMarkerHidden(id, new Date());
+    }
+    // A comment goes for everyone but its writer, a grey line in its place (Shahin, 2026-12-18).
+    if (type === 'comment') {
+      return this.moderation.setCommentHidden(id, new Date());
     }
     return this.prisma.$transaction(async (tx) => {
       const photo = await tx.photo.findUnique({

@@ -198,18 +198,32 @@ export interface AppealPayload {
   tripTitle?: string;
   /** The stop's name, for a stop. */
   stopName?: string;
+  /** A comment's stop, or its spot: a tap opens its comments. */
+  markerId?: string;
+  placeId?: string;
 }
 
-/** What a content_hidden notice is about: my photo, trip or stop (a spot has spot_hidden). */
-export const HIDDEN_CONTENT_TYPES = ['photo', 'trip', 'marker'] as const;
+/** What a content_hidden notice is about: my photo, trip, stop or comment (a spot has spot_hidden). */
+export const HIDDEN_CONTENT_TYPES = [
+  'photo',
+  'trip',
+  'marker',
+  'comment',
+] as const;
 export type HiddenContentType = (typeof HIDDEN_CONTENT_TYPES)[number];
 
-/** content_hidden: my photo, trip or stop hidden after reports, why, and its name (a trip's title, a stop's name). */
+/**
+ * content_hidden: my photo, trip, stop or comment hidden after reports, why (kept for admins and history, never shown:
+ * Shahin 2026-12-18), and its name (a trip's title, a stop's name; for a comment, the stop or spot it is on).
+ */
 export interface ContentHiddenPayload {
   targetType: HiddenContentType;
   targetId: string;
   reason: ReportReason;
   name?: string;
+  /** A comment's stop, or its spot on Spotlight: a tap opens its comments. */
+  markerId?: string;
+  placeId?: string;
 }
 
 /** trust_star: my star was earned, paused by a strike, or is back (the row's actor is me, so it shows my star). */
