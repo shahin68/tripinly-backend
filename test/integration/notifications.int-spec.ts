@@ -831,13 +831,82 @@ describe('Notifications (integration)', () => {
         type: 'content_hidden',
         hiddenItem: 'trip',
         title: 'Your trip was hidden after reports',
-        body: 'Vienna. Open it to see why and appeal.',
+        body: 'Vienna. Open it to appeal.',
         deepLink: `tripinly://trips/${trip.id}`,
         actor: null,
       });
       await sleep(500);
       expect(push.to(OWNER_PHONE)).toEqual([]);
       expect(push.to(OWNER_TABLET)).toEqual([]);
+    });
+  });
+
+  describe('hidden notices stay until appealed', () => {
+    it("keeps a hidden trip's notice through swipes and Clear all until the appeal is sent", async () => {
+      await addMarker(editor);
+      await prisma.trip.update({
+        where: { id: trip.id },
+        data: { hiddenAt: new Date() },
+      });
+      const planner = worker.get(NotificationPlanner);
+      await planner.plan({
+        kind: 'content_hidden',
+        ownerId: owner.userId,
+        targetType: 'trip',
+        targetId: trip.id,
+        reason: 'spam',
+      });
+      await eventually(
+        async () => ((await list(owner)).items.length >= 2 ? true : undefined),
+        5000,
+        'two rows',
+      );
+      const hiddenRow = (await list(owner)).items.find(
+        (row) => row.type === 'content_hidden',
+      )!;
+      expect(hiddenRow).toMatchObject({ canRemove: false });
+      await as(owner)
+        .delete(`/v1/notifications/${hiddenRow.id}`)
+        .expect(409)
+        .expect(({ body }) =>
+          expect(body.error.code).toBe('NOTIFICATION_KEPT'),
+        );
+      await as(owner).delete('/v1/notifications').expect(204);
+      expect((await list(owner)).items.map((row) => row.id)).toEqual([
+        hiddenRow.id,
+      ]);
+
+      await as(owner)
+        .post('/v1/appeals')
+        .send({ targetType: 'trip', targetId: trip.id })
+        .expect(201);
+      expect((await list(owner)).items[0]).toMatchObject({ canRemove: true });
+      await as(owner).delete(`/v1/notifications/${hiddenRow.id}`).expect(204);
+    });
+
+    it("tells me my comment was hidden and opens its stop's comments", async () => {
+      const markerId = await addMarker(owner);
+      const commentId = (
+        await as(owner)
+          .post(`/v1/markers/${markerId}/comments`)
+          .send({ body: 'Buy my stuff' })
+          .expect(201)
+      ).body.id as string;
+      await worker.get(NotificationPlanner).plan({
+        kind: 'content_hidden',
+        ownerId: owner.userId,
+        targetType: 'comment',
+        targetId: commentId,
+        reason: 'spam',
+      });
+      const row = (await list(owner)).items.find(
+        (item) => item.type === 'content_hidden',
+      );
+      expect(row).toMatchObject({
+        hiddenItem: 'comment',
+        title: 'Your comment was hidden after reports',
+        deepLink: `tripinly://markers/${markerId}/comments`,
+      });
     });
   });
 

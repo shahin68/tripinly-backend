@@ -41,6 +41,7 @@ function row(overrides: Partial<Notification>): Notification {
 describe('NotificationRenderer', () => {
   let renderer: NotificationRenderer;
   const context: RenderContext = {
+    kept: new Set(),
     actors: new Map([
       [
         JONAS,
@@ -430,13 +431,13 @@ describe('NotificationRenderer', () => {
     const photo = hidden({ targetType: 'photo', targetId: 'ph' });
     expect(renderer.text(photo, context, 'en')).toEqual({
       title: 'Your photo was hidden after reports',
-      body: 'Open it to see why and appeal.',
+      body: 'Open it to appeal.',
     });
     expect(renderer.deepLink(photo, context)).toBe('tripinly://me/photos/ph');
     const trip = hidden({ targetType: 'trip', targetId: 't', name: 'Vienna' });
     expect(renderer.text(trip, context, 'en')).toEqual({
       title: 'Your trip was hidden after reports',
-      body: 'Vienna. Open it to see why and appeal.',
+      body: 'Vienna. Open it to appeal.',
     });
     expect(renderer.deepLink(trip, context)).toBe('tripinly://trips/t');
     const stop = hidden({
@@ -446,7 +447,7 @@ describe('NotificationRenderer', () => {
     });
     expect(renderer.text(stop, context, 'en')).toEqual({
       title: 'Your stop was hidden after reports',
-      body: 'Gelato. Open it to see why and appeal.',
+      body: 'Gelato. Open it to appeal.',
     });
     expect(renderer.deepLink(stop, context)).toBe('tripinly://markers/m');
     for (const lang of ['de', 'hu']) {

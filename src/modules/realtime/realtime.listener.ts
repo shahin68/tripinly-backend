@@ -26,6 +26,7 @@ const PASS_THROUGH = [
   DomainEvents.PHOTO_FAILED,
   DomainEvents.PHOTO_DELETED,
   DomainEvents.COMMENT_DELETED,
+  DomainEvents.COMMENT_HIDDEN,
 ];
 
 /** Events whose DTO was built for the actor; likedByMe and hotByMe are reset so the payload is viewer-neutral. */
@@ -161,6 +162,7 @@ export class RealtimeListener {
     DomainEvents.PLACE_HOT_CHANGED,
     DomainEvents.SPOT_COMMENT_CREATED,
     DomainEvents.COMMENT_DELETED,
+    DomainEvents.COMMENT_HIDDEN,
     DomainEvents.LIKE_COUNT_CHANGED,
     DomainEvents.PHOTO_READY,
     DomainEvents.PHOTO_DELETED,
@@ -226,6 +228,7 @@ export class RealtimeListener {
         return of(data.placeId, 'flames');
       case DomainEvents.SPOT_COMMENT_CREATED:
       case DomainEvents.COMMENT_DELETED:
+      case DomainEvents.COMMENT_HIDDEN:
         return of(data.placeId, 'comments');
       default:
         return of(data.placeId, 'spot');

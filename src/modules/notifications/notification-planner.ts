@@ -712,7 +712,7 @@ export class NotificationPlanner {
       select: { userId: true, targetType: true, targetId: true, status: true },
     });
     if (!appeal || appeal.status === 'open') return;
-    const [place, trip, stop] = await Promise.all([
+    const [place, trip, stop, comment] = await Promise.all([
       appeal.targetType === 'place'
         ? this.prisma.place.findUnique({
             where: { id: appeal.targetId },
@@ -731,6 +731,12 @@ export class NotificationPlanner {
             select: { name: true },
           })
         : null,
+      appeal.targetType === 'comment'
+        ? this.prisma.comment.findUnique({
+            where: { id: appeal.targetId },
+            select: { markerId: true, placeId: true },
+          })
+        : null,
     ]);
     const payload: AppealPayload = {
       appealId,
@@ -740,6 +746,8 @@ export class NotificationPlanner {
       placeName: place?.name,
       tripTitle: trip?.title,
       stopName: stop?.name,
+      ...(comment?.markerId && { markerId: comment.markerId }),
+      ...(comment?.placeId && { placeId: comment.placeId }),
     };
     await this.immediate(
       {
@@ -773,9 +781,10 @@ export class NotificationPlanner {
   }
 
   /**
-   * "Your photo / trip / stop was hidden after reports" to its owner, center only like a hidden spot (Shahin,
+   * "Your photo / trip / stop / comment was hidden after reports" to its owner, center only like a hidden spot (Shahin,
    * 2026-12-13: "whatever that was reported and got hidden should land in notifications center where the user can
-   * appeal"). A tap opens it, where its red line says why and offers Appeal.
+   * appeal"; comments 2026-12-18). A tap opens it, where Appeal is (no reason is shown, Shahin 2026-12-18); a comment
+   * opens its stop's or spot's comments.
    */
   private async contentHidden(
     input: Extract<PlanInput, { kind: 'content_hidden' }>,
@@ -785,6 +794,19 @@ export class NotificationPlanner {
       select: { status: true },
     });
     if (recipient?.status !== 'active') return;
+    const comment =
+      input.targetType === 'comment'
+        ? await this.prisma.comment.findUnique({
+            where: { id: input.targetId },
+            select: {
+              markerId: true,
+              placeId: true,
+              marker: { select: { name: true } },
+              place: { select: { name: true } },
+            },
+          })
+        : null;
+    if (input.targetType === 'comment' && !comment) return;
     const name =
       input.targetType === 'trip'
         ? (
@@ -800,12 +822,15 @@ export class NotificationPlanner {
                 select: { name: true },
               })
             )?.name
-          : undefined;
+          : (comment?.marker?.name ?? comment?.place?.name);
     const payload: ContentHiddenPayload = {
       targetType: input.targetType,
       targetId: input.targetId,
       reason: input.reason,
       ...(name !== undefined && { name }),
+      // Where a comment is, in the payload only: the row puts no "new" mark on the stop.
+      ...(comment?.markerId && { markerId: comment.markerId }),
+      ...(comment?.placeId && { placeId: comment.placeId }),
     };
     await this.immediate(
       {

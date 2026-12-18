@@ -619,6 +619,117 @@ describe('Moderation (integration)', () => {
       ).toBe(0);
     });
 
+    it('hides a comment after reports: a grey line for others, marked for its writer, back on appeal', async () => {
+      const commentId = (
+        await as(other)
+          .post(`/v1/markers/${markerId}/comments`)
+          .send({ body: 'Buy my stuff' })
+          .expect(201)
+      ).body.id as string;
+      await as(owner)
+        .post(`/v1/markers/${markerId}/comments`)
+        .send({ body: 'No thanks', parentId: commentId })
+        .expect(201);
+      type Item = {
+        id: string;
+        body: string;
+        author: unknown;
+        deletion: string | null;
+        hidden: unknown;
+        replyCount: number;
+      };
+      const commentFor = async (session: Session) =>
+        (
+          (
+            await as(session)
+              .get(`/v1/markers/${markerId}/comments`)
+              .expect(200)
+          ).body as { items: Item[] }
+        ).items.find((item) => item.id === commentId);
+      const countOf = async () =>
+        (
+          await prisma.marker.findUniqueOrThrow({
+            where: { id: markerId },
+            select: { commentCount: true },
+          })
+        ).commentCount;
+      // The comment and its reply.
+      expect(await countOf()).toBe(2);
+
+      await reportedByOld(5, 'comment', commentId, 'spam');
+
+      expect(await commentFor(other)).toMatchObject({
+        body: 'Buy my stuff',
+        deletion: null,
+        hidden: { reason: 'spam', appealStatus: null },
+      });
+      expect(await commentFor(reporter)).toMatchObject({
+        body: '',
+        author: null,
+        deletion: 'removed',
+        hidden: null,
+        replyCount: 1,
+      });
+      // Its replies keep their place under the grey line.
+      const replies = await as(reporter)
+        .get(`/v1/comments/${commentId}/replies`)
+        .expect(200);
+      expect((replies.body as { items: unknown[] }).items).toHaveLength(1);
+      expect(await countOf()).toBe(1);
+      expect(
+        await prisma.userStrike.count({
+          where: { userId: other.userId, targetType: 'comment' },
+        }),
+      ).toBe(1);
+      await as(reporter)
+        .post('/v1/appeals')
+        .send({ targetType: 'comment', targetId: commentId })
+        .expect(404);
+      const appeal = await as(other)
+        .post('/v1/appeals')
+        .send({ targetType: 'comment', targetId: commentId })
+        .expect(201);
+      expect((await commentFor(other))?.hidden).toEqual({
+        reason: 'spam',
+        appealStatus: 'open',
+      });
+      await as(admin)
+        .patch(`/v1/admin/appeals/${appeal.body.id as string}`)
+        .send({ decision: 'restore' })
+        .expect(200);
+      expect(await commentFor(reporter)).toMatchObject({
+        body: 'Buy my stuff',
+        deletion: null,
+        hidden: null,
+      });
+      expect((await commentFor(other))?.hidden).toBeNull();
+      expect(await countOf()).toBe(2);
+      expect(
+        await prisma.userStrike.count({
+          where: { userId: other.userId, removedAt: null },
+        }),
+      ).toBe(0);
+    });
+
+    it('keeps the count right when a hidden comment is deleted', async () => {
+      const commentId = (
+        await as(other)
+          .post(`/v1/markers/${markerId}/comments`)
+          .send({ body: 'Buy my stuff' })
+          .expect(201)
+      ).body.id as string;
+      await reportedByOld(5, 'comment', commentId, 'spam');
+      await as(other).delete(`/v1/comments/${commentId}`).expect(204);
+      expect(
+        (
+          await prisma.marker.findUniqueOrThrow({
+            where: { id: markerId },
+            select: { commentCount: true },
+          })
+        ).commentCount,
+      ).toBe(0);
+    });
+
     it('suspends a profile at once on severe reports; plain reports wait for an admin', async () => {
       await reportedByOld(5, 'user', other.userId, 'spam');
       await as(other).get('/v1/me').expect(200);

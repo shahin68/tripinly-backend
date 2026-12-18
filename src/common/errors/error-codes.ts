@@ -70,6 +70,7 @@ export const ErrorCode = {
   SPOT_NO_CONTRIBUTIONS: 'SPOT_NO_CONTRIBUTIONS',
   /** This item (or suspension) already has an appeal; the app shows Appealed (409). */
   ALREADY_APPEALED: 'ALREADY_APPEALED',
+  NOTIFICATION_KEPT: 'NOTIFICATION_KEPT',
   /** The appeal token is missing, expired or not for a suspended account (401). */
   APPEAL_TOKEN_INVALID: 'APPEAL_TOKEN_INVALID',
   /** This app version is too old for the endpoint (the old Explore and Search tabs); the app asks to update (410). */

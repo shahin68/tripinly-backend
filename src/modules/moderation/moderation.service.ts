@@ -26,6 +26,7 @@ import { placeImageThumbUrl } from '../places/place-image-keys';
 import { PopularityService } from '../places/popularity.service';
 import { SpotStateService } from '../places/spot-state.service';
 import { CommentsService } from '../social/comments.service';
+import { commentCountOf, countOff } from '../social/comment-deletion';
 import { lockTrip, TripsService, userPlaceIds } from '../trips/trips.service';
 import { refreshStopCovers } from '../photos/stop-covers';
 import {
@@ -45,7 +46,7 @@ import { TrustService } from '../users/trust.service';
 /** A photo, trip or stop just hidden after reports, for its owner's notice (DomainEvents.CONTENT_HIDDEN). */
 export interface ContentHidden {
   ownerId: string;
-  targetType: 'photo' | 'trip' | 'marker';
+  targetType: 'photo' | 'trip' | 'marker' | 'comment';
   targetId: string;
   reason: ReportReason;
 }
@@ -136,7 +137,8 @@ export class ModerationService {
           (ref.targetType === 'place' ||
             ref.targetType === 'photo' ||
             ref.targetType === 'trip' ||
-            ref.targetType === 'marker')
+            ref.targetType === 'marker' ||
+            ref.targetType === 'comment')
         ) {
           await this.prisma.userStrike.create({
             data: {
@@ -263,10 +265,7 @@ export class ModerationService {
         });
         return;
       case 'comment':
-        await this.prisma.comment.update({
-          where: { id: ref.targetId },
-          data: { hiddenAt: now },
-        });
+        await this.setCommentHidden(ref.targetId, now);
         return;
       case 'place_image':
         await this.prisma.placeImage.updateMany({
@@ -284,7 +283,8 @@ export class ModerationService {
       ref.targetType !== 'place' &&
       ref.targetType !== 'photo' &&
       ref.targetType !== 'trip' &&
-      ref.targetType !== 'marker'
+      ref.targetType !== 'marker' &&
+      ref.targetType !== 'comment'
     ) {
       return false;
     }
@@ -315,6 +315,8 @@ export class ModerationService {
       await this.setTripHidden(ref.targetId, null);
     } else if (ref.targetType === 'marker') {
       await this.setMarkerHidden(ref.targetId, null);
+    } else if (ref.targetType === 'comment') {
+      await this.setCommentHidden(ref.targetId, null);
     } else if (ref.targetType === 'photo') {
       await this.prisma.$transaction(async (tx) => {
         const photo = await tx.photo.findUnique({
@@ -353,8 +355,8 @@ export class ModerationService {
   }
 
   /**
-   * Tells the owner of a photo, trip or stop just hidden after reports (a spot tells its maker through its own move):
-   * a notice they can open to see why and appeal (Shahin, 2026-12-13).
+   * Tells the owner of a photo, trip, stop or comment just hidden after reports (a spot tells its maker through its own
+   * move): a notice they can open to appeal (Shahin, 2026-12-13; comments and no reason shown, 2026-12-18).
    */
   announceHidden(
     ownerId: string,
@@ -365,7 +367,8 @@ export class ModerationService {
     if (
       targetType !== 'photo' &&
       targetType !== 'trip' &&
-      targetType !== 'marker'
+      targetType !== 'marker' &&
+      targetType !== 'comment'
     ) {
       return;
     }
@@ -413,6 +416,54 @@ export class ModerationService {
       if (count === 1) await this.popularity.recompute(tx, [marker.placeId]);
       return count === 1;
     });
+  }
+
+  /**
+   * Hides a comment ([at]) or brings it back (null), Shahin 2026-12-18: its writer still sees it, marked with Appeal;
+   * everyone else sees the grey "Comment removed" line, its replies stay. Off its stop's comment count while hidden.
+   * False when nothing changed. Reports, admins and appeals share it.
+   */
+  async setCommentHidden(commentId: string, at: Date | null): Promise<boolean> {
+    const changed = await this.prisma.$transaction(async (tx) => {
+      const comment = await tx.comment.findUnique({
+        where: { id: commentId },
+        select: { tripId: true, markerId: true, placeId: true, authorId: true },
+      });
+      if (!comment) return null;
+      if (comment.tripId) await lockTrip(tx, comment.tripId);
+      const { count } = await tx.comment.updateMany({
+        where: {
+          id: commentId,
+          deletion: null,
+          hiddenAt: at ? null : { not: null },
+        },
+        data: { hiddenAt: at },
+      });
+      if (count === 0) return null;
+      if (comment.markerId) await countOff(tx, [comment.markerId], at ? 1 : -1);
+      return {
+        ...comment,
+        commentCount: await commentCountOf(tx, comment.markerId),
+      };
+    });
+    if (!changed) return false;
+    this.events.emit(
+      DomainEvents.COMMENT_HIDDEN,
+      domainEvent(
+        DomainEvents.COMMENT_HIDDEN,
+        // Its writer, so people with a block with them hear nothing, as for the comment itself.
+        changed.authorId ?? '',
+        {
+          commentId,
+          markerId: changed.markerId,
+          placeId: changed.placeId,
+          hidden: at !== null,
+          commentCount: changed.commentCount,
+        },
+        changed.tripId ?? undefined,
+      ),
+    );
+    return true;
   }
 
   /** A suspended account active again; the app greets it once (GET /me welcomeBack). */

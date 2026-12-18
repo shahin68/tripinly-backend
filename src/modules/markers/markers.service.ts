@@ -362,9 +362,13 @@ export class MarkersService {
         likes.filter((l) => l.targetType === type).map((l) => l.targetId);
       await recountLikes(tx, 'photo', unliked('photo'));
       await recountLikes(tx, 'comment', unliked('comment'));
+      // Hidden comments don't count (Shahin, 2026-12-18).
+      const commentCount = await tx.comment.count({
+        where: { markerId, deletion: null, hiddenAt: null },
+      });
       await tx.marker.update({
         where: { id: markerId },
-        data: { commentCount: otherComments.length },
+        data: { commentCount },
       });
 
       // Their photo as the cover passes to the stop's next best photo.
@@ -377,7 +381,7 @@ export class MarkersService {
         photoIds,
         commentIds,
         coverPhotoId,
-        commentCount: otherComments.length,
+        commentCount,
       };
     });
 

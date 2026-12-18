@@ -93,12 +93,12 @@ export class NotificationDto {
   trustStar: TrustStarPayload['change'] | null;
 
   @ApiProperty({
-    enum: ['photo', 'trip', 'stop'],
+    enum: ['photo', 'trip', 'stop', 'comment'],
     nullable: true,
     description:
-      'content_hidden rows: my photo, trip or stop hidden after reports; the row shows a crossed-out eye instead of a face (added 2026-12-13). Null for other types',
+      'content_hidden rows: my photo, trip, stop or comment (2026-12-18) hidden after reports; the row shows a crossed-out eye instead of a face (added 2026-12-13). Null for other types',
   })
-  hiddenItem: 'photo' | 'trip' | 'stop' | null;
+  hiddenItem: 'photo' | 'trip' | 'stop' | 'comment' | null;
 
   @ApiProperty({
     description:
@@ -130,6 +130,12 @@ export class NotificationDto {
 
   @ApiProperty()
   read: boolean;
+
+  @ApiProperty({
+    description:
+      'False on a "hidden after reports" notice (spot_hidden, content_hidden) while its item is still hidden and no appeal was sent (Shahin, 2026-12-18): the app offers no swipe to remove it, DELETE /notifications/{id} answers 409 NOTIFICATION_KEPT and Clear all leaves it',
+  })
+  canRemove: boolean;
 
   @ApiProperty()
   createdAt: string;
@@ -337,6 +343,7 @@ export function toNotificationDto(
     body: text.body,
     deepLink,
     read: row.readAt !== null,
+    canRemove: !context.kept.has(row.id),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -370,6 +377,6 @@ export interface NotificationsChange {
 
 function hiddenItemOf(
   payload: ContentHiddenPayload,
-): 'photo' | 'trip' | 'stop' {
+): 'photo' | 'trip' | 'stop' | 'comment' {
   return payload.targetType === 'marker' ? 'stop' : payload.targetType;
 }

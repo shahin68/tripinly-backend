@@ -44,6 +44,7 @@
   "SPOT_HAS_CONTRIBUTIONS": "Mások is hozzátettek ehhez a helyhez, ezért nekik megmarad. Helyette elhagyhatod.",
   "SPOT_NO_CONTRIBUTIONS": "Senki más nem tett hozzá ehhez a helyhez. Helyette törölheted.",
   "ALREADY_APPEALED": "Már fellebbeztél. Értesíteni fogunk.",
+  "NOTIFICATION_KEPT": "Ez addig marad, amíg nem fellebbezel.",
   "APPEAL_TOKEN_INVALID": "A fellebbezéshez jelentkezz be újra.",
   "APP_UPDATE_REQUIRED": "Frissítsd a Tripinlyt, hogy tovább használhasd a Felfedezés lapot.",
   "SERVICE_UNAVAILABLE": "A szolgáltatás átmenetileg nem érhető el. Kérjük, próbáld újra később.",

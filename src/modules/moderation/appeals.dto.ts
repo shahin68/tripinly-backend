@@ -12,7 +12,13 @@ import { PageQueryDto, type Page } from '../../common/pagination/pagination';
 import { ReportTargetDto, ReportUserDto } from './reports.dto';
 
 /** What a person can appeal while signed in: their hidden spot, photo, trip or stop. */
-export const APPEAL_ITEM_TYPES = ['place', 'photo', 'trip', 'marker'] as const;
+export const APPEAL_ITEM_TYPES = [
+  'place',
+  'photo',
+  'trip',
+  'marker',
+  'comment',
+] as const;
 export const APPEAL_TARGET_TYPES = [...APPEAL_ITEM_TYPES, 'user'] as const;
 export const APPEAL_STATUSES = ['open', 'upheld', 'restored'] as const;
 export const APPEAL_DECISIONS = ['restore', 'uphold'] as const;

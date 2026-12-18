@@ -44,6 +44,7 @@
   "SPOT_HAS_CONTRIBUTIONS": "Andere haben zu diesem Spot beigetragen, also bleibt er für sie. Du kannst ihn stattdessen verlassen.",
   "SPOT_NO_CONTRIBUTIONS": "Niemand sonst hat zu diesem Spot beigetragen. Du kannst ihn stattdessen löschen.",
   "ALREADY_APPEALED": "Du hast schon Einspruch eingelegt. Wir melden uns.",
+  "NOTIFICATION_KEPT": "Das bleibt, bis du Einspruch einlegst.",
   "APPEAL_TOKEN_INVALID": "Bitte melde dich erneut an, um Einspruch einzulegen.",
   "APP_UPDATE_REQUIRED": "Bitte aktualisiere Tripinly, um Entdecken weiter zu nutzen.",
   "SERVICE_UNAVAILABLE": "Der Dienst ist vorübergehend nicht verfügbar. Bitte versuche es später erneut.",

@@ -6317,6 +6317,7 @@
               "SPOT_HAS_CONTRIBUTIONS",
               "SPOT_NO_CONTRIBUTIONS",
               "ALREADY_APPEALED",
+              "NOTIFICATION_KEPT",
               "APPEAL_TOKEN_INVALID",
               "APP_UPDATE_REQUIRED",
               "SERVICE_UNAVAILABLE",
@@ -7510,7 +7511,7 @@
           "reason": {
             "type": "string",
             "nullable": true,
-            "description": "The reason key (app-config reportReasons), shown as \"Hidden after reports for “…”.\"; null when no reason is known"
+            "description": "The reason key (app-config reportReasons); null when no reason is known. The apps never show it (Shahin, 2026-12-18: reasons are talked about outside the app)"
           },
           "appealStatus": {
             "type": "string",
@@ -10753,7 +10754,17 @@
               "removed"
             ],
             "nullable": true,
-            "description": "Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner, the maker of the spot or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies."
+            "description": "Set on a deleted comment, shown as a grey line so its replies keep their place: `deleted` by its writer, `removed` by the trip owner, the maker of the spot or moderation. It has no text, writer, likes or mentions and takes no likes or reports; its thread stays open for replies. Someone else's comment hidden after reports is `removed` too (only its writer still sees it, with `hidden`)."
+          },
+          "hidden": {
+            "nullable": true,
+            "description": "Only on my own comment hidden after reports (Shahin, 2026-12-18): show it marked with Appeal (`appealStatus`); everyone else sees a `removed` grey line. The app never shows a reason.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HiddenInfoDto"
+              }
+            ]
           },
           "likeCount": {
             "type": "number"
@@ -10793,6 +10804,7 @@
           "body",
           "author",
           "deletion",
+          "hidden",
           "likeCount",
           "likedByMe",
           "canDelete",
@@ -11537,10 +11549,11 @@
             "enum": [
               "photo",
               "trip",
-              "stop"
+              "stop",
+              "comment"
             ],
             "nullable": true,
-            "description": "content_hidden rows: my photo, trip or stop hidden after reports; the row shows a crossed-out eye instead of a face (added 2026-12-13). Null for other types"
+            "description": "content_hidden rows: my photo, trip, stop or comment (2026-12-18) hidden after reports; the row shows a crossed-out eye instead of a face (added 2026-12-13). Null for other types"
           },
           "aboutComments": {
             "type": "boolean",
@@ -11574,6 +11587,10 @@
           "read": {
             "type": "boolean"
           },
+          "canRemove": {
+            "type": "boolean",
+            "description": "False on a \"hidden after reports\" notice (spot_hidden, content_hidden) while its item is still hidden and no appeal was sent (Shahin, 2026-12-18): the app offers no swipe to remove it, DELETE /notifications/{id} answers 409 NOTIFICATION_KEPT and Clear all leaves it"
+          },
           "createdAt": {
             "type": "string"
           },
@@ -11599,6 +11616,7 @@
           "body",
           "deepLink",
           "read",
+          "canRemove",
           "createdAt",
           "updatedAt"
         ]
@@ -12175,7 +12193,8 @@
               "place",
               "photo",
               "trip",
-              "marker"
+              "marker",
+              "comment"
             ]
           },
           "targetId": {
@@ -12207,6 +12226,7 @@
               "photo",
               "trip",
               "marker",
+              "comment",
               "user"
             ]
           },
@@ -12266,6 +12286,7 @@
               "photo",
               "trip",
               "marker",
+              "comment",
               "user"
             ]
           },

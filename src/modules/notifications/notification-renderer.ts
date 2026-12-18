@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { keptNoticeIds } from './kept-notices';
 import { ConfigService } from '@nestjs/config';
 import { I18nService } from 'nestjs-i18n';
 import type { Env } from '../../common/config/env';
@@ -33,6 +34,8 @@ export interface RenderContext {
   trips: Map<string, { id: string; title: string; visibility: string }>;
   /** Custom spots of spot notices, by place id: its image. */
   spots: Map<string, { coverThumbUrl: string | null }>;
+  /** Rows that can't be removed yet (keptNoticeIds): hidden after reports, no appeal sent. */
+  kept: ReadonlySet<string>;
 }
 
 const SPOT_TYPE_SET: ReadonlySet<string> = new Set(SPOT_TYPES);
@@ -82,7 +85,7 @@ export class NotificationRenderer {
     }
     // Every row is the same person's: the spot's image as its maker sees it on the map.
     const recipientId = rows[0]?.recipientId;
-    const [actors, trips, spots, covers] = await Promise.all([
+    const [actors, trips, spots, covers, kept] = await Promise.all([
       actorIds.size
         ? this.prisma.user.findMany({
             where: { id: { in: [...actorIds] } },
@@ -104,6 +107,7 @@ export class NotificationRenderer {
       spotIds.size && recipientId
         ? this.covers.coversOf(recipientId, [...spotIds])
         : new Map<string, PlaceCover>(),
+      keptNoticeIds(this.prisma, rows),
     ]);
     return {
       actors: new Map(
@@ -118,6 +122,7 @@ export class NotificationRenderer {
           },
         ]),
       ),
+      kept,
     };
   }
 
@@ -345,7 +350,8 @@ export class NotificationRenderer {
             ? 'stop'
             : payload.targetType === 'place' ||
                 payload.targetType === 'user' ||
-                payload.targetType === 'trip'
+                payload.targetType === 'trip' ||
+                payload.targetType === 'comment'
               ? payload.targetType
               : 'photo';
         return {
@@ -434,6 +440,14 @@ export class NotificationRenderer {
         if (payload.targetType === 'photo') {
           return `tripinly://me/photos/${payload.targetId}`;
         }
+        if (payload.targetType === 'comment') {
+          if (payload.markerId) {
+            return `tripinly://markers/${payload.markerId}/comments`;
+          }
+          return payload.placeId
+            ? `tripinly://places/${payload.placeId}/comments`
+            : 'tripinly://notifications';
+        }
         return payload.targetType === 'marker'
           ? `tripinly://markers/${payload.targetId}`
           : `tripinly://trips/${payload.targetId}`;
@@ -445,6 +459,12 @@ export class NotificationRenderer {
         }
         if (payload.targetType === 'marker') {
           return `tripinly://markers/${payload.targetId}`;
+        }
+        if (payload.targetType === 'comment' && payload.markerId) {
+          return `tripinly://markers/${payload.markerId}/comments`;
+        }
+        if (payload.targetType === 'comment' && payload.placeId) {
+          return `tripinly://places/${payload.placeId}/comments`;
         }
         return payload.targetType === 'trip'
           ? `tripinly://trips/${payload.targetId}`
