@@ -25,6 +25,8 @@ describe('ProScreenService', () => {
       'pro.perks.routes',
       'pro.perks.times',
       'pro.perks.along',
+      'pro.perks.unlimitedTrips',
+      'pro.perks.invites',
       'pro.perks.trips',
       'pro.perks.photos',
       'pro.perks.spots',
