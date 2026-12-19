@@ -24,7 +24,6 @@ import {
 } from '../places/places.service';
 import { BrandPolicy } from '../places/brands';
 import { TripAccessService } from '../trips/trip-access.service';
-import { limitReached } from '../trips/trips.service';
 import { encodePolyline, haversineMeters, type LatLng } from './geo';
 import { type CostMatrix, optimizeOrder, pathCost } from './route-order';
 import {
@@ -52,8 +51,6 @@ import {
 } from './transit/transit-regions';
 import { pathMeters, type TransitStep } from './transit/transit.provider';
 
-export const MAX_ROUTE_WAYPOINTS = 50;
-export const MAX_OPTIMIZE_MARKERS = 25;
 const ROUTE_CACHE_TTL_SECONDS = 7 * 86_400;
 
 /** Along-the-way search per mode (10-maps-places-routing.md). */
@@ -213,9 +210,7 @@ export class RoutingService {
       apply ? 'edit_content' : 'view',
     );
     const markers = await this.dayMarkers(dayId);
-    if (markers.length > MAX_OPTIMIZE_MARKERS) {
-      throw limitReached('optimizeMarkers', MAX_OPTIMIZE_MARKERS);
-    }
+    // A whole day (at most APP_TRIP_MAX_STOPS_PER_DAY = 50): 2,500 travel times, inside ORS's 3,500 per call.
     let durations: CostMatrix | null = null;
     let degraded = false;
     if (markers.length > 2) {
@@ -745,7 +740,7 @@ export class RoutingService {
       where: { dayId, hiddenAt: null },
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
       select: { id: true, lat: true, lng: true },
-      take: MAX_ROUTE_WAYPOINTS,
+      take: this.config.get('APP_TRIP_MAX_STOPS_PER_DAY', { infer: true }),
     });
   }
 }

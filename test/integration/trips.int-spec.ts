@@ -218,9 +218,9 @@ describe('Trips, days and members (integration)', () => {
       });
     });
 
-    it('limits trips per user', async () => {
+    it('limits trips per free user; Pro has none; after Pro all count', async () => {
       await prisma.trip.createMany({
-        data: Array.from({ length: 200 }, (_, i) => ({
+        data: Array.from({ length: 10 }, (_, i) => ({
           ownerId: owner.userId,
           title: `T${i}`,
           visibility: 'public' as const,
@@ -232,7 +232,30 @@ describe('Trips, days and members (integration)', () => {
         .expect(422);
       expect(response.body.error).toMatchObject({
         code: 'LIMIT_REACHED',
-        details: { resource: 'trips', max: 200 },
+        message: 'You reached the trip limit. Delete one or get Pro for more.',
+        details: { resource: 'trips', max: 10, upgrade: true },
+      });
+
+      await prisma.entitlement.create({
+        data: { userId: owner.userId, feature: 'routes', source: 'manual' },
+      });
+      await as(owner)
+        .post('/v1/trips')
+        .send({ title: 'Pro trip', startDate: '2026-10-09' })
+        .expect(201);
+
+      await prisma.entitlement.deleteMany({ where: { userId: owner.userId } });
+      expect(
+        await prisma.trip.count({ where: { ownerId: owner.userId } }),
+      ).toBe(11);
+      const after = await as(owner)
+        .post('/v1/trips')
+        .send({ title: 'After Pro', startDate: '2026-10-09' })
+        .expect(422);
+      expect(after.body.error.details).toEqual({
+        resource: 'trips',
+        max: 10,
+        upgrade: true,
       });
     });
 
@@ -768,6 +791,38 @@ describe('Trips, days and members (integration)', () => {
       await as(stranger)
         .get(`/v1/invites/${'x'.repeat(43)}`)
         .expect(404);
+    });
+
+    it('limits open invites in a free trip; a Pro owner has none', async () => {
+      const trip = await createTrip();
+      await prisma.tripInvite.createMany({
+        data: Array.from({ length: 20 }, (_, i) => ({
+          tripId: trip.id,
+          tokenHash: `hash-${i}`,
+          createdById: owner.userId,
+          expiresAt: new Date(Date.now() + 86_400_000),
+        })),
+      });
+      const limited = await as(owner)
+        .post(`/v1/trips/${trip.id}/invites`)
+        .expect(422);
+      expect(limited.body.error).toMatchObject({
+        code: 'LIMIT_REACHED',
+        message:
+          'You reached the invite link limit. Remove one or get Pro for more.',
+        details: { resource: 'invites', max: 20, upgrade: true },
+      });
+      await prisma.entitlement.create({
+        data: { userId: owner.userId, feature: 'routes', source: 'manual' },
+      });
+      const invite = await as(owner)
+        .post(`/v1/trips/${trip.id}/invites`)
+        .expect(201);
+      // APP_INVITE_TTL_DAYS (7)
+      const days =
+        (new Date(invite.body.expiresAt).getTime() - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(6.9);
+      expect(days).toBeLessThanOrEqual(7);
     });
 
     it('hides invites across a block with the owner', async () => {

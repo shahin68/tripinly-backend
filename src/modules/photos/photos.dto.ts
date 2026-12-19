@@ -1,5 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import type { Photo, PhotoStatus } from '../../generated/prisma/client';
 import { HiddenInfoDto } from '../moderation/hidden-info';
 import { ImageCreditDto } from '../places/places.dto';
@@ -19,9 +28,33 @@ export const PHOTO_MIME_TYPES = [
 ] as const;
 export type PhotoMimeType = (typeof PHOTO_MIME_TYPES)[number];
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
-export const MAX_PHOTOS_PER_MARKER = 30;
-/** A place's gallery shows at most this many photos, the most liked first. */
-export const MAX_PLACE_GALLERY = 100;
+/** A place's album page when none is asked for; the album itself has no cap (Shahin 2026-12-19). */
+export const PLACE_ALBUM_PAGE = 100;
+
+export class PlaceAlbumQueryDto {
+  @ApiPropertyOptional({
+    minimum: 0,
+    default: 0,
+    description: 'Photos to skip: the count already loaded',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: PLACE_ALBUM_PAGE,
+    default: PLACE_ALBUM_PAGE,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(PLACE_ALBUM_PAGE)
+  limit?: number;
+}
 
 export const PHOTO_SOURCES = ['user', 'commons'] as const;
 export type PhotoSource = (typeof PHOTO_SOURCES)[number];

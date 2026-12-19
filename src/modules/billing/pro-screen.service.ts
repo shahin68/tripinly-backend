@@ -31,8 +31,11 @@ export class ProScreenService {
       { key: 'transit', shown: regions.length > 0 },
       { key: 'times', shown: true },
       { key: 'along', shown: true },
+      { key: 'unlimitedTrips', shown: true },
+      { key: 'invites', shown: true },
       { key: 'trips', shown: true },
       { key: 'photos', shown: true },
+      { key: 'spots', shown: true },
     ];
     // The region names in this language, falling back to the region's own name.
     const regionName = (id: string): string => {

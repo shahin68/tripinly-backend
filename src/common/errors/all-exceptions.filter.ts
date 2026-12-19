@@ -38,7 +38,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       throw exception;
     }
     const response = host.switchToHttp().getResponse<Response>();
-    const { status, code, details, args } = this.normalize(exception);
+    const { status, code, details, args, messageKey } =
+      this.normalize(exception);
 
     if (status >= 500) {
       this.logger.error(
@@ -51,7 +52,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const body: ErrorResponseDto = {
       error: {
         code,
-        message: this.i18n.t(`errors.${code}`, { lang, args }),
+        message: this.i18n.t(messageKey ?? `errors.${code}`, { lang, args }),
         details,
       },
     };
@@ -67,6 +68,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     code: ErrorCode;
     details: Record<string, unknown>;
     args: Record<string, string | number>;
+    messageKey?: string;
   } {
     if (exception instanceof AppException) {
       return {
@@ -74,6 +76,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         code: exception.code,
         details: exception.details,
         args: exception.messageArgs,
+        messageKey: exception.messageKey,
       };
     }
     if (exception instanceof HttpException) {

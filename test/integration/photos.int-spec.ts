@@ -234,15 +234,56 @@ describe('Photos (integration)', () => {
         .expect(403);
 
       const uploaderId = owner.userId;
+      const addPhotos = (from: number, count: number) =>
+        prisma.photo.createMany({
+          data: Array.from({ length: count }, (_, i) => ({
+            kind: 'trip' as const,
+            markerId,
+            tripId: trip.id,
+            uploaderId,
+            mimeType: 'image/jpeg',
+            bytes: 1000,
+            position: from + i,
+            status: 'ready' as const,
+          })),
+        });
+      await addPhotos(0, 5);
+      const free = await as(owner)
+        .post(`/v1/markers/${markerId}/photos/upload-url`)
+        .send({ mimeType: 'image/jpeg', bytes: 1000 })
+        .expect(422);
+      expect(free.body.error).toEqual(
+        expect.objectContaining({
+          code: 'PHOTO_LIMIT_REACHED',
+          message:
+            'You reached the upload limit. Delete some or get Pro for more.',
+          details: { scope: 'location', max: 5, upgrade: true },
+        }),
+      );
+
+      // Per person: another member still adds to this stop.
+      await as(editor)
+        .post(`/v1/markers/${markerId}/photos/upload-url`)
+        .send({ mimeType: 'image/jpeg', bytes: 1000 })
+        .expect(201);
+
+      // Pro: APP_PRO_PHOTOS_PER_LOCATION (10), and no Pro offer at its end.
+      await prisma.entitlement.create({
+        data: { userId: uploaderId, feature: 'routes', source: 'manual' },
+      });
+      await as(owner)
+        .post(`/v1/markers/${markerId}/photos/upload-url`)
+        .send({ mimeType: 'image/jpeg', bytes: 1000 })
+        .expect(201);
       await prisma.photo.createMany({
-        data: Array.from({ length: 30 }, (_, position) => ({
+        data: Array.from({ length: 4 }, (_, i) => ({
           kind: 'trip' as const,
           markerId,
           tripId: trip.id,
           uploaderId,
           mimeType: 'image/jpeg',
           bytes: 1000,
-          position,
+          position: 6 + i,
           status: 'ready' as const,
         })),
       });
@@ -253,9 +294,27 @@ describe('Photos (integration)', () => {
       expect(limit.body.error).toEqual(
         expect.objectContaining({
           code: 'PHOTO_LIMIT_REACHED',
-          details: { max: 30 },
+          message: 'You reached the upload limit.',
+          details: { scope: 'location', max: 10 },
         }),
       );
+
+      // Pro ends: everything stays, and all of it counts against the free 5.
+      await prisma.entitlement.deleteMany({ where: { userId: uploaderId } });
+      const after = await as(owner)
+        .post(`/v1/markers/${markerId}/photos/upload-url`)
+        .send({ mimeType: 'image/jpeg', bytes: 1000 })
+        .expect(422);
+      expect(after.body.error.details).toEqual({
+        scope: 'location',
+        max: 5,
+        upgrade: true,
+      });
+      expect(
+        await prisma.photo.count({
+          where: { markerId, uploaderId },
+        }),
+      ).toBe(10);
     });
 
     it('completes only uploaded files of the right size, by the uploader, once', async () => {

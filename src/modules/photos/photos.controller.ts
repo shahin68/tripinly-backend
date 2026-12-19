@@ -30,6 +30,7 @@ import { PageQueryDto } from '../../common/pagination/pagination';
 import { UsernameParamDto } from '../users/users.dto';
 import {
   PhotoDto,
+  PlaceAlbumQueryDto,
   ProfilePhotoPageDto,
   RemoveTripPhotoParamDto,
   StopPhotosDto,
@@ -49,7 +50,7 @@ export class PhotosController {
   @ApiOperation({
     summary: 'Start a photo upload',
     description:
-      'Creates the photo (pending_upload) and returns a pre-signed PUT URL valid 10 minutes. PUT the file with the given headers, then call POST /photos/{id}/complete. JPEG, PNG or WebP (convert HEIC to JPEG first), at most 15 MB, 30 photos per marker. 503 while storage is not configured.',
+      'Creates the photo (pending_upload) and returns a pre-signed PUT URL valid 10 minutes. PUT the file with the given headers, then call POST /photos/{id}/complete. JPEG, PNG or WebP (convert HEIC to JPEG first), at most 15 MB, APP_PHOTOS_PER_STOP photos per stop (APP_PRO_PHOTOS_PER_STOP for Pro); over it 422 PHOTO_LIMIT_REACHED (details.max, details.upgrade for a free person). 503 while storage is not configured.',
   })
   @ApiCreatedResponse({ type: UploadUrlResponseDto })
   uploadUrl(
@@ -111,14 +112,15 @@ export class PhotosController {
   @ApiOperation({
     summary: "A place's public album",
     description:
-      'Ready photos added to the place (never trip photos), most liked, then first uploaded; then its Commons images; at most 100. Empty for a trip spot (not on the map) and a hidden spot. Your own place photos still processing or failed are included. A photo by someone you blocked (or who blocked you) shows without its uploader.',
+      'Ready photos added to the place (never trip photos), most liked, then first uploaded; then its Commons images. No total cap: pages by offset (photos already loaded) and limit (1-100, default 100); a page shorter than limit is the last. Empty for a trip spot (not on the map) and a hidden spot. Your own place photos still processing or failed are included. A photo by someone you blocked (or who blocked you) shows without its uploader.',
   })
   @ApiOkResponse({ type: [PhotoDto] })
   placeGallery(
     @CurrentUser() user: AuthUser,
     @Param() { id }: IdParamDto,
+    @Query() page: PlaceAlbumQueryDto,
   ): Promise<PhotoDto[]> {
-    return this.photos.placeGallery(user.id, id);
+    return this.photos.placeGallery(user.id, id, page);
   }
 
   @Post('photos/:id/complete')

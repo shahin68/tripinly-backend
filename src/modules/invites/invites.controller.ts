@@ -37,7 +37,10 @@ export class InvitesController {
   @Post('trips/:id/invites')
   @Idempotent()
   @ApiOperation({
-    summary: 'Owner creates an invite link (valid 7 days, reusable)',
+    summary:
+      'Owner creates an invite link (valid APP_INVITE_TTL_DAYS, reusable)',
+    description:
+      "A free owner's trip holds at most APP_TRIP_MAX_INVITES open links (Pro owner: no limit) → 422 LIMIT_REACHED resource=invites with details.upgrade.",
   })
   @ApiCreatedResponse({ type: InviteDto })
   create(

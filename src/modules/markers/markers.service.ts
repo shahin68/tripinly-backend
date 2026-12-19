@@ -32,7 +32,6 @@ import {
 } from '../places/user-places';
 import { recountLikes } from '../social/counters.service';
 import { TripAccessService } from '../trips/trip-access.service';
-import { TripLimits } from '../trips/trip-limits';
 import { limitReached, lockTrip } from '../trips/trips.service';
 import {
   coverPeople,
@@ -69,6 +68,11 @@ export class MarkersService {
     private readonly popularity: PopularityService,
   ) {}
 
+  /** Most stops in one day, for everyone (APP_TRIP_MAX_STOPS_PER_DAY). */
+  private get maxStopsPerDay(): number {
+    return this.config.get('APP_TRIP_MAX_STOPS_PER_DAY', { infer: true });
+  }
+
   async create(
     userId: string,
     dayId: string,
@@ -102,8 +106,8 @@ export class MarkersService {
         await lockTrip(tx, trip.id);
         await assertDayInTrip(tx, dayId, trip.id);
         const count = await tx.marker.count({ where: { dayId } });
-        if (count >= TripLimits.MARKERS_PER_DAY) {
-          throw limitReached('markers', TripLimits.MARKERS_PER_DAY);
+        if (count >= this.maxStopsPerDay) {
+          throw limitReached('markers', this.maxStopsPerDay);
         }
         const place = await this.places.match(tx, placeInput, userId);
         if (place.created && input.description) {
@@ -214,8 +218,8 @@ export class MarkersService {
           const count = await tx.marker.count({
             where: { dayId: targetDayId },
           });
-          if (count >= TripLimits.MARKERS_PER_DAY) {
-            throw limitReached('markers', TripLimits.MARKERS_PER_DAY);
+          if (count >= this.maxStopsPerDay) {
+            throw limitReached('markers', this.maxStopsPerDay);
           }
         }
         // Take the marker out of its day, then insert it at the target position.
@@ -670,8 +674,8 @@ export class MarkersService {
       await lockTrip(tx, trip.id);
       await assertDayInTrip(tx, input.dayId, trip.id);
       const count = await tx.marker.count({ where: { dayId: input.dayId } });
-      if (count >= TripLimits.MARKERS_PER_DAY) {
-        throw limitReached('markers', TripLimits.MARKERS_PER_DAY);
+      if (count >= this.maxStopsPerDay) {
+        throw limitReached('markers', this.maxStopsPerDay);
       }
       const position = Math.min(input.position ?? count, count);
       await tx.marker.updateMany({

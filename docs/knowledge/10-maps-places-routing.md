@@ -166,7 +166,7 @@ Returns:
 
 - Route lines (a day's route and A→B) with along-the-way places: **Tripinly Pro** (entitlement `routes`; 403 `PREMIUM_REQUIRED` otherwise). Without Pro the app joins the day's stops with its own curved direction lines (no server call). (Product owner, 2026-10-18.)
 - **Best order (reorder a day):** **free for everyone**, a simple reordering: ORS matrix (`/v2/matrix/{profile}`, durations) + our ordering (nearest neighbour + 2-opt, first marker fixed) + `savedMinutes`; straight-line distances with `degraded: true` when travel times are unavailable.
-- Limits: ≤ 25 markers per optimization, ≤ 50 waypoints per day route.
+- Limits: a day has at most `APP_TRIP_MAX_STOPS_PER_DAY` (50) stops, which both the day route (ORS takes 50 points) and Best order (2,500 travel times, inside ORS's 3,500 per call) cover.
 - Anyone who can see the trip may ask for a proposal; saving it (`apply=true`) needs owner or editor.
 
 **Resilience:** ORS timeouts (5 s), 429s and 5xx (retried once) → `ROUTING_UNAVAILABLE` (503) for route requests; the optimize endpoint falls back to straight-line with `mode: "straight_line"` and `degraded: true`.

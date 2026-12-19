@@ -324,35 +324,85 @@ describe('Place photos and stop deletion (integration)', () => {
       ).toMatchObject({ public: [], hasPublicAlbum: false });
     });
 
-    it('enforces the daily limit per person', async () => {
-      const yesterday = new Date(Date.now() - 25 * 60 * 60 * 1000);
-      const today = new Date();
-      for (let i = 0; i < 20; i++) {
-        await prisma.photo.create({
-          data: {
-            kind: 'place',
-            placeId,
+    it('pages the album with no total cap', async () => {
+      await prisma.photo.createMany({
+        data: Array.from({ length: 7 }, (_, i) => ({
+          kind: 'place' as const,
+          placeId,
+          uploaderId: editor.userId,
+          mimeType: 'image/jpeg',
+          bytes: 10,
+          position: 0,
+          likeCount: i,
+          status: 'ready' as const,
+        })),
+      });
+      const ids = async (query: string) =>
+        (
+          (
+            await as(owner)
+              .get(`/v1/places/${placeId}/photos${query}`)
+              .expect(200)
+          ).body as PhotoBody[]
+        ).map((photo) => photo.id);
+      const all = await ids('');
+      expect(all.length).toBeGreaterThanOrEqual(7);
+      expect(await ids('?limit=3')).toEqual(all.slice(0, 3));
+      expect(await ids('?offset=3&limit=3')).toEqual(all.slice(3, 6));
+      expect(await ids(`?offset=6&limit=100`)).toEqual(all.slice(6));
+      await as(owner).get(`/v1/places/${placeId}/photos?limit=101`).expect(400);
+    });
+
+    it('limits photos per person at a place and per account', async () => {
+      const seed = (count: number, at: string | null) =>
+        prisma.photo.createMany({
+          data: Array.from({ length: count }, () => ({
+            kind: at ? ('place' as const) : ('trip' as const),
+            placeId: at,
             uploaderId: stranger.userId,
             mimeType: 'image/jpeg',
             bytes: 10,
             position: 0,
-            status: 'ready',
-            createdAt: i === 0 ? yesterday : today,
-          },
+            status: 'ready' as const,
+          })),
         });
-      }
-      // 19 today: one more fits.
+      await seed(4, placeId);
+      // 4 here: one more fits (APP_PHOTOS_PER_LOCATION, 5).
       await readyPlacePhoto(app, stranger, placeId);
       const refused = await as(stranger)
         .post(`/v1/places/${placeId}/photos/upload-url`)
         .send({ mimeType: 'image/jpeg', bytes: 1000 })
         .expect(422);
       expect(refused.body.error).toMatchObject({
-        code: 'DAILY_PHOTO_LIMIT_REACHED',
-        details: { max: 20 },
+        code: 'PHOTO_LIMIT_REACHED',
+        message:
+          'You reached the upload limit. Delete some or get Pro for more.',
+        details: { scope: 'location', max: 5, upgrade: true },
       });
-      // Someone else is unaffected.
+      // Someone else still adds here: the place itself has no cap.
       await readyPlacePhoto(app, editor, placeId);
+
+      // 195 more of theirs elsewhere: 200 in all (APP_PHOTOS_PER_ACCOUNT).
+      await seed(195, null);
+      const otherPlace = await insertPlace(app, {
+        name: 'Karlskirche',
+        lat: 48.1982,
+        lng: 16.3718,
+      });
+      const full = await as(stranger)
+        .post(`/v1/places/${otherPlace}/photos/upload-url`)
+        .send({ mimeType: 'image/jpeg', bytes: 1000 })
+        .expect(422);
+      expect(full.body.error.details).toEqual({
+        scope: 'account',
+        max: 200,
+        upgrade: true,
+      });
+      const blocked = await as(stranger)
+        .post(`/v1/places/${placeId}/photos/upload-url`)
+        .send({ mimeType: 'image/jpeg', bytes: 1000 })
+        .expect(422);
+      expect(blocked.body.error.details.scope).toBe('location');
     });
 
     it('is deleted only by its uploader and stays when stops go', async () => {
