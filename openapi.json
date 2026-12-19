@@ -1138,7 +1138,7 @@
     },
     "/v1/trips": {
       "post": {
-        "description": "One day per date, or one \"Day 1\" without dates.",
+        "description": "One day per date, or one \"Day 1\" without dates. A free person owns at most APP_TRIPS_PER_USER trips (Pro: no limit) → 422 LIMIT_REACHED resource=trips with details.upgrade.",
         "operationId": "Trips_create",
         "parameters": [
           {
@@ -3681,6 +3681,7 @@
     },
     "/v1/trips/{id}/invites": {
       "post": {
+        "description": "A free owner's trip holds at most APP_TRIP_MAX_INVITES open links (Pro owner: no limit) → 422 LIMIT_REACHED resource=invites with details.upgrade.",
         "operationId": "Invites_create",
         "parameters": [
           {
@@ -3721,7 +3722,7 @@
             "bearer": []
           }
         ],
-        "summary": "Owner creates an invite link (valid 7 days, reusable)",
+        "summary": "Owner creates an invite link (valid APP_INVITE_TTL_DAYS, reusable)",
         "tags": [
           "invites"
         ]
@@ -3876,7 +3877,7 @@
     },
     "/v1/markers/{id}/photos/upload-url": {
       "post": {
-        "description": "Creates the photo (pending_upload) and returns a pre-signed PUT URL valid 10 minutes. PUT the file with the given headers, then call POST /photos/{id}/complete. JPEG, PNG or WebP (convert HEIC to JPEG first), at most 15 MB, 30 photos per marker. 503 while storage is not configured.",
+        "description": "Creates the photo (pending_upload) and returns a pre-signed PUT URL valid 10 minutes. PUT the file with the given headers, then call POST /photos/{id}/complete. JPEG, PNG or WebP (convert HEIC to JPEG first), at most 15 MB, APP_PHOTOS_PER_STOP photos per stop (APP_PRO_PHOTOS_PER_STOP for Pro); over it 422 PHOTO_LIMIT_REACHED (details.max, details.upgrade for a free person). 503 while storage is not configured.",
         "operationId": "Photos_uploadUrl",
         "parameters": [
           {
@@ -5224,7 +5225,7 @@
     },
     "/v1/days/{id}/optimize": {
       "post": {
-        "description": "Free for everyone. The first marker stays first. By real travel times for mode, with savedMinutes; by straight-line distance with degraded=true when travel times are unavailable. Up to 25 markers. apply=true saves the order (owner or editor) and emits markers.reordered.",
+        "description": "Free for everyone. The first marker stays first. By real travel times for mode, with savedMinutes; by straight-line distance with degraded=true when travel times are unavailable. Works on the whole day (at most APP_TRIP_MAX_STOPS_PER_DAY stops). apply=true saves the order (owner or editor) and emits markers.reordered.",
         "operationId": "Routing_optimize",
         "parameters": [
           {

@@ -195,7 +195,12 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_PLACE_RANK_MIN_HOT_COUNT`     | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker**                                           |
 | `APP_PLACE_PHOTO_DAILY_LIMIT`      | 20      | ≥ 1       |     | Place photos one person may add a day                                                                                           |
 | `APP_PRO_PHOTO_DAILY_LIMIT`        | 200     | 1–10000   |     | Pro's hidden safety cap on place photos a day. Pro never sees a limit                                                           |
-| `APP_PRO_PHOTOS_PER_STOP`          | 200     | 30–1000   |     | Pro's hidden safety cap on photos in one stop's trip album when a Pro person adds one (everyone else stops at 30)               |
+| `APP_TRIP_MAX_STOPS_PER_DAY`       | 50      | 1–50      |     | Most stops in one day of a trip, for everyone, Pro too. Max 50: openrouteservice routes 50 points; route and Best route read it too |
+| `APP_TRIPS_PER_USER`               | 10      | 1–10000   |     | Most trips one free person owns; Pro has no limit. After Pro ends all trips count: over it, delete one or get Pro to make a new one |
+| `APP_TRIP_MAX_INVITES`             | 20      | 1–500     |     | Most open invite links in one free trip; a Pro owner's trip has no limit                                                        |
+| `APP_INVITE_TTL_DAYS`              | 7       | 1–90      |     | Days an invite link works                                                                                                       |
+| `APP_PHOTOS_PER_STOP`              | 5       | 1–1000    |     | Photos in one stop's trip album when a free person adds one (all photos there count)                                            |
+| `APP_PRO_PHOTOS_PER_STOP`          | 10      | 1–1000    |     | Same for a Pro person (changed 2026-12-19: was 200, range 30–1000). Set it only once the 2026-12-19 change is deployed           |
 | `APP_EXPLORE_NEARBY_RADIUS_KM`     | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                                                                    |
 | `APP_EXPLORE_MIN_PER_KIND`         | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are                                              |
 

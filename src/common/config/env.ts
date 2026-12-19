@@ -162,6 +162,22 @@ export const envSchema = z
     /** Pro owners' hidden cap on days in one trip, in place of APP_TRIP_MAX_DAYS. Api. */
     APP_PRO_TRIP_MAX_DAYS: z.coerce.number().int().min(1).max(365).default(365),
     /**
+     * Most stops in one day of a trip, for everyone, Pro too (Shahin 2026-12-19).
+     * At most 50: openrouteservice routes 50 points at most, and the day's route reads this too. Api.
+     */
+    APP_TRIP_MAX_STOPS_PER_DAY: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(50),
+    /** Most trips one person owns. Pro has none (Shahin 2026-12-19). Over it after Pro ends: all kept, no new ones. Api. */
+    APP_TRIPS_PER_USER: z.coerce.number().int().min(1).max(10000).default(10),
+    /** Most open invite links in one trip. A Pro owner has none (Shahin 2026-12-19). Api. */
+    APP_TRIP_MAX_INVITES: z.coerce.number().int().min(1).max(500).default(20),
+    /** Days an invite link works. Api. */
+    APP_INVITE_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+    /**
      * Worker: every notification pushes at once; the same one again from the
      * same person (like, unlike, like) within this many seconds is dropped.
      * 0 turns the check off.
@@ -389,13 +405,15 @@ export const envSchema = z
       .min(1)
       .max(10000)
       .default(200),
-    /** Pro's hidden cap on photos in one stop's trip album, in place of the fixed 30. Api. */
+    /** Photos in one stop's trip album when a free user adds one (Shahin 2026-12-19). Api. */
+    APP_PHOTOS_PER_STOP: z.coerce.number().int().min(1).max(1000).default(5),
+    /** Pro's photos in one stop's trip album, in place of APP_PHOTOS_PER_STOP (Shahin 2026-12-19). Api. */
     APP_PRO_PHOTOS_PER_STOP: z.coerce
       .number()
       .int()
-      .min(30)
+      .min(1)
       .max(1000)
-      .default(200),
+      .default(10),
     /** Explore's Nearby filter: trips with a stop within this many km of the user. */
     APP_EXPLORE_NEARBY_RADIUS_KM: z.coerce.number().min(1).max(500).default(50),
     /** Explore under All: each page of 30 holds at least this many trips and this many spots while there are (Shahin 2026-12-03). */

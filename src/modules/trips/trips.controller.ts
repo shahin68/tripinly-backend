@@ -58,7 +58,8 @@ export class TripsController {
   @Idempotent()
   @ApiOperation({
     summary: 'Create a trip',
-    description: 'One day per date, or one "Day 1" without dates.',
+    description:
+      'One day per date, or one "Day 1" without dates. A free person owns at most APP_TRIPS_PER_USER trips (Pro: no limit) → 422 LIMIT_REACHED resource=trips with details.upgrade.',
   })
   @ApiCreatedResponse({ type: TripDto })
   create(

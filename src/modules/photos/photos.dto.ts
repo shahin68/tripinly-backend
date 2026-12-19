@@ -19,7 +19,6 @@ export const PHOTO_MIME_TYPES = [
 ] as const;
 export type PhotoMimeType = (typeof PHOTO_MIME_TYPES)[number];
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
-export const MAX_PHOTOS_PER_MARKER = 30;
 /** A place's gallery shows at most this many photos, the most liked first. */
 export const MAX_PLACE_GALLERY = 100;
 

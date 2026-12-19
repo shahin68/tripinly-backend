@@ -90,7 +90,7 @@ export class RoutingController {
   @ApiOperation({
     summary: 'Best order for a day',
     description:
-      'Free for everyone. The first marker stays first. By real travel times for mode, with savedMinutes; by straight-line distance with degraded=true when travel times are unavailable. Up to 25 markers. apply=true saves the order (owner or editor) and emits markers.reordered.',
+      'Free for everyone. The first marker stays first. By real travel times for mode, with savedMinutes; by straight-line distance with degraded=true when travel times are unavailable. Works on the whole day (at most APP_TRIP_MAX_STOPS_PER_DAY stops). apply=true saves the order (owner or editor) and emits markers.reordered.',
   })
   @ApiOkResponse({ type: OptimizeResultDto })
   optimize(

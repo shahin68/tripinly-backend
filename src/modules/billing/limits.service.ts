@@ -2,13 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../common/config/env';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { MAX_PHOTOS_PER_MARKER } from '../photos/photos.dto';
 import { EntitlementService } from './entitlement.service';
 
 /**
- * Limits that depend on who someone is (Two worlds, 2026-12-13): Pro has no
- * visible caps, only hidden safety caps with their own higher Railway numbers
- * (APP_PRO_*), and Pro or trusted people skip a new account's first-spot wait.
+ * Limits that depend on who someone is (Two worlds, 2026-12-13): Pro gets its
+ * own Railway numbers (APP_PRO_*) or no limit (null), and Pro or trusted
+ * people skip a new account's first-spot wait. Every limit is a Railway
+ * variable (Shahin 2026-12-19). Someone over a free limit after Pro ends keeps
+ * everything and just can't add more.
  * Pro never buys approval or a place on trip maps; those rules live elsewhere.
  */
 @Injectable()
@@ -43,7 +44,21 @@ export class LimitsService {
   async photosPerStop(userId: string): Promise<number> {
     return (await this.entitlements.isPro(userId))
       ? this.config.get('APP_PRO_PHOTOS_PER_STOP', { infer: true })
-      : MAX_PHOTOS_PER_MARKER;
+      : this.config.get('APP_PHOTOS_PER_STOP', { infer: true });
+  }
+
+  /** Trips one person owns; null = no limit (Pro). */
+  async tripsPerUser(userId: string): Promise<number | null> {
+    return (await this.entitlements.isPro(userId))
+      ? null
+      : this.config.get('APP_TRIPS_PER_USER', { infer: true });
+  }
+
+  /** Open invite links in one trip: the owner's Pro decides; null = no limit. */
+  async tripMaxInvites(ownerId: string): Promise<number | null> {
+    return (await this.entitlements.isPro(ownerId))
+      ? null
+      : this.config.get('APP_TRIP_MAX_INVITES', { infer: true });
   }
 
   /** People in a trip, owner included: the owner's Pro decides. */
@@ -58,6 +73,10 @@ export class LimitsService {
     return (await this.entitlements.isPro(ownerId))
       ? this.config.get('APP_PRO_TRIP_MAX_DAYS', { infer: true })
       : this.config.get('APP_TRIP_MAX_DAYS', { infer: true });
+  }
+
+  isPro(userId: string): Promise<boolean> {
+    return this.entitlements.isPro(userId);
   }
 
   private async isTrusted(userId: string): Promise<boolean> {

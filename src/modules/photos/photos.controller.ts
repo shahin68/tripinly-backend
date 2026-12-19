@@ -49,7 +49,7 @@ export class PhotosController {
   @ApiOperation({
     summary: 'Start a photo upload',
     description:
-      'Creates the photo (pending_upload) and returns a pre-signed PUT URL valid 10 minutes. PUT the file with the given headers, then call POST /photos/{id}/complete. JPEG, PNG or WebP (convert HEIC to JPEG first), at most 15 MB, 30 photos per marker. 503 while storage is not configured.',
+      'Creates the photo (pending_upload) and returns a pre-signed PUT URL valid 10 minutes. PUT the file with the given headers, then call POST /photos/{id}/complete. JPEG, PNG or WebP (convert HEIC to JPEG first), at most 15 MB, APP_PHOTOS_PER_STOP photos per stop (APP_PRO_PHOTOS_PER_STOP for Pro); over it 422 PHOTO_LIMIT_REACHED (details.max, details.upgrade for a free person). 503 while storage is not configured.',
   })
   @ApiCreatedResponse({ type: UploadUrlResponseDto })
   uploadUrl(

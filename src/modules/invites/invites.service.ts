@@ -9,24 +9,23 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { BlocksService } from '../moderation/blocks.service';
 import { MembersService } from '../trips/members.service';
 import { TripAccessService } from '../trips/trip-access.service';
-import { TripLimits } from '../trips/trip-limits';
 import { limitReached, TripsService } from '../trips/trips.service';
 import type { TripDto } from '../trips/trips.dto';
 import { toUserSummary, USER_SUMMARY_SELECT } from '../users/user-summary';
 import type { InviteDto, InvitePreviewDto, InvitesDto } from './invites.dto';
 import { StorageService } from '../../common/storage/storage.service';
 
-export const INVITE_TTL_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Invite links: a random token (stored hashed) tied to one trip, valid for
- * 7 days, reusable until then, revocable by the owner. Accepting makes the
+ * APP_INVITE_TTL_DAYS (7), reusable until then, revocable by the owner. Accepting makes the
  * caller an editor.
  */
 @Injectable()
 export class InvitesService {
   private readonly linkBase: string;
+  private readonly inviteTtlDays: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -37,18 +36,20 @@ export class InvitesService {
     config: ConfigService<Env, true>,
     private readonly storage: StorageService,
   ) {
+    this.inviteTtlDays = config.get('APP_INVITE_TTL_DAYS', { infer: true });
     this.linkBase = config
       .get('APP_LINK_BASE_URL', { infer: true })
       .replace(/\/+$/, '');
   }
 
   async create(userId: string, tripId: string): Promise<InviteDto> {
-    await this.access.assert(userId, tripId, 'manage');
+    const { trip } = await this.access.assert(userId, tripId, 'manage');
+    const maxInvites = await this.trips.maxInvites(trip.ownerId);
     const active = await this.prisma.tripInvite.count({
       where: { tripId, revokedAt: null, expiresAt: { gt: new Date() } },
     });
-    if (active >= TripLimits.ACTIVE_INVITES_PER_TRIP) {
-      throw limitReached('invites', TripLimits.ACTIVE_INVITES_PER_TRIP);
+    if (maxInvites !== null && active >= maxInvites) {
+      throw limitReached('invites', maxInvites, true);
     }
     const token = randomToken();
     const invite = await this.prisma.tripInvite.create({
@@ -56,7 +57,7 @@ export class InvitesService {
         tripId,
         tokenHash: sha256Hex(token),
         createdById: userId,
-        expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * DAY_MS),
+        expiresAt: new Date(Date.now() + this.inviteTtlDays * DAY_MS),
       },
     });
     return {

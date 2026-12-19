@@ -15,7 +15,7 @@
   "JOIN_REQUEST_DECLINED": "Az utazás tulajdonosa elutasította a csatlakozási kérésedet.",
   "USER_BLOCKED": "Ezzel a felhasználóval nem léphetsz kapcsolatba.",
   "INVITE_EXPIRED": "Ez a meghívó link lejárt vagy visszavonták.",
-  "PHOTO_LIMIT_REACHED": "Ehhez a helyhez már elérted a fotók maximális számát.",
+  "PHOTO_LIMIT_REACHED": "Ezen a megállón már a lehető legtöbb fotó van.",
   "DAILY_PHOTO_LIMIT_REACHED": "Mára elérted a hozzáadható helyfotók maximális számát. Próbáld újra holnap.",
   "STOP_HAS_OTHERS_CONTENT": "Ezen a megállón mások fotói, hozzászólásai vagy kedvelései is vannak. A hozzászólások és kedvelések törlődnek. A fotók azoknál maradnak, akik hozzáadták őket.",
   "LIMIT_REACHED": "Elérted ennek a korlátját.",

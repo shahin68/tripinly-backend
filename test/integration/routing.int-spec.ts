@@ -553,17 +553,14 @@ describe('Routing (integration)', () => {
       });
     });
 
-    it('optimizes at most 25 markers', async () => {
+    it('optimizes a day of more than 25 markers', async () => {
       for (let i = 0; i < 26; i++) {
         await addMarker(48.2 + i * 0.001, 16.36);
       }
       const { body } = await as(owner)
         .post(`/v1/days/${trip.days[0].id}/optimize`)
-        .expect(422);
-      expect(body.error).toMatchObject({
-        code: 'LIMIT_REACHED',
-        details: { resource: 'optimizeMarkers', max: 25 },
-      });
+        .expect(200);
+      expect(body.markerIds).toHaveLength(26);
     });
   });
 });

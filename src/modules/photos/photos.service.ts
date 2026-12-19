@@ -107,8 +107,11 @@ export class PhotosService {
       'edit_content',
     );
     assertUploadable(input);
-    // Pro has no visible cap here, only a hidden one (APP_PRO_PHOTOS_PER_STOP).
-    const maxPerStop = await this.limits.photosPerStop(userId);
+    // APP_PHOTOS_PER_STOP, or APP_PRO_PHOTOS_PER_STOP for Pro.
+    const [maxPerStop, isPro] = await Promise.all([
+      this.limits.photosPerStop(userId),
+      this.limits.isPro(userId),
+    ]);
 
     const photo = await this.prisma.$transaction(async (tx) => {
       await lockTrip(tx, trip.id);
@@ -120,7 +123,9 @@ export class PhotosService {
         throw new AppException(
           ErrorCode.PHOTO_LIMIT_REACHED,
           HttpStatus.UNPROCESSABLE_ENTITY,
+          { max: maxPerStop, ...(!isPro && { upgrade: true }) },
           { max: maxPerStop },
+          isPro ? undefined : 'limits.photosPro',
         );
       }
       const last = await tx.photo.aggregate({

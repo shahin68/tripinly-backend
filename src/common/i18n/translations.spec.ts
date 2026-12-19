@@ -25,12 +25,15 @@ function keyPaths(value: unknown, prefix = ''): string[] {
   );
 }
 
-describe.each(['push', 'email', 'export'])('%s translations', (file) => {
-  const read = (lang: string) =>
-    JSON.parse(readFileSync(join(I18N_PATH, lang, `${file}.json`), 'utf8'));
-  const english = keyPaths(read('en')).sort();
+describe.each(['push', 'email', 'export', 'limits'])(
+  '%s translations',
+  (file) => {
+    const read = (lang: string) =>
+      JSON.parse(readFileSync(join(I18N_PATH, lang, `${file}.json`), 'utf8'));
+    const english = keyPaths(read('en')).sort();
 
-  it.each(SUPPORTED_LANGUAGES)('%s has the same keys as English', (lang) => {
-    expect(keyPaths(read(lang)).sort()).toEqual(english);
-  });
-});
+    it.each(SUPPORTED_LANGUAGES)('%s has the same keys as English', (lang) => {
+      expect(keyPaths(read(lang)).sort()).toEqual(english);
+    });
+  },
+);

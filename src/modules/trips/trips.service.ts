@@ -39,7 +39,6 @@ import { PopularityService } from '../places/popularity.service';
 import { likedAmong } from '../social/liked';
 import { normalizeUsername } from '../users/username';
 import { TripAccessService } from './trip-access.service';
-import { TripLimits } from './trip-limits';
 import {
   dayDate,
   destinationColumns,
@@ -61,14 +60,25 @@ import type {
 
 type Tx = Prisma.TransactionClient;
 
-export function limitReached(resource: string, max: number): AppException {
+/**
+ * `upgrade`: Pro would lift this limit, so the message says so and the app
+ * offers Pro (details.upgrade). Its message is limits.<resource>Pro (limits.json in each language).
+ */
+export function limitReached(
+  resource: string,
+  max: number,
+  upgrade = false,
+): AppException {
   return new AppException(
     ErrorCode.LIMIT_REACHED,
     HttpStatus.UNPROCESSABLE_ENTITY,
-    {
-      resource,
-      max,
-    },
+    { resource, max, ...(upgrade && { upgrade: true }) },
+    { max },
+    upgrade
+      ? `limits.${resource}Pro`
+      : resource === 'markers'
+        ? 'limits.markers'
+        : undefined,
   );
 }
 
@@ -96,6 +106,11 @@ export class TripsService {
     private readonly photoJobs: PhotoJobsService,
   ) {}
 
+  /** Most open invite links in one trip: APP_TRIP_MAX_INVITES, none for a Pro owner (null). */
+  maxInvites(ownerId: string): Promise<number | null> {
+    return this.limits.tripMaxInvites(ownerId);
+  }
+
   /** Most people in one trip, owner included: APP_TRIP_MAX_MEMBERS, or Pro's hidden cap for a Pro owner. */
   maxMembers(ownerId: string): Promise<number> {
     return this.limits.tripMaxMembers(ownerId);
@@ -120,7 +135,10 @@ export class TripsService {
       input.memberUsernames ?? [],
       'memberUsernames',
     );
-    const maxMembers = await this.maxMembers(userId);
+    const [maxMembers, maxTrips] = await Promise.all([
+      this.maxMembers(userId),
+      this.limits.tripsPerUser(userId),
+    ]);
     if (editorIds.length + 1 > maxMembers) {
       throw limitReached('members', maxMembers);
     }
@@ -129,8 +147,8 @@ export class TripsService {
       // Serialize a user's trip creation so the limit holds under concurrency.
       await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       const owned = await tx.trip.count({ where: { ownerId: userId } });
-      if (owned >= TripLimits.TRIPS_PER_USER) {
-        throw limitReached('trips', TripLimits.TRIPS_PER_USER);
+      if (maxTrips !== null && owned >= maxTrips) {
+        throw limitReached('trips', maxTrips, true);
       }
       const trip = await tx.trip.create({
         data: {

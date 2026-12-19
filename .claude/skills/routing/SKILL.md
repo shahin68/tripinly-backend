@@ -59,7 +59,7 @@ ORDER BY frac;
 
 ## Best route — `POST /days/{id}/optimize`
 
-- Requires `edit_content` to apply; ≤ 25 markers; first marker fixed as start.
+- Requires `edit_content` to apply; the whole day (≤ `APP_TRIP_MAX_STOPS_PER_DAY`, 50); first marker fixed as start.
 - **Free for everyone:** ORS matrix durations → nearest neighbour + 2-opt → `mode: "travel_time"`, `savedMinutes` = current order duration − new order duration (rounded, ≥ 0).
 - ORS failure → straight-line (haversine) distances, same algorithm, `mode: "straight_line"`, `degraded: true`.
 - Route lines (`GET /routes`, `GET /days/{id}/route`) need `EntitlementService.has(user, 'routes')`, else 403 `PREMIUM_REQUIRED`.

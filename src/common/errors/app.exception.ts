@@ -15,6 +15,8 @@ export class AppException extends Error {
     readonly details: ErrorDetails = {},
     /** Values interpolated into the translated message. Never put personal data here. */
     readonly messageArgs: Record<string, string | number> = {},
+    /** Another i18n key for the message (e.g. limits.tripsPro), when one code has several cases. */
+    readonly messageKey?: string,
   ) {
     super(code);
     this.name = 'AppException';

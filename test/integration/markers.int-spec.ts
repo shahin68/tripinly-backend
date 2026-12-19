@@ -335,7 +335,10 @@ describe('Markers and place matching (integration)', () => {
       ).expect(404);
     });
 
-    it('limits markers per day', async () => {
+    it('limits markers per day, for Pro too', async () => {
+      await prisma.entitlement.create({
+        data: { userId: owner.userId, feature: 'routes', source: 'manual' },
+      });
       const place = await addMarker({ name: 'P', location: SACHER }).expect(
         201,
       );
@@ -358,6 +361,9 @@ describe('Markers and place matching (integration)', () => {
         resource: 'markers',
         max: 50,
       });
+      expect(response.body.error.message).toBe(
+        'A day can have up to 50 stops.',
+      );
     });
 
     it('emits marker.created after saving', async () => {

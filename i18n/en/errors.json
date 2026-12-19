@@ -15,7 +15,7 @@
   "JOIN_REQUEST_DECLINED": "The trip owner declined your request to join.",
   "USER_BLOCKED": "You can't interact with this user.",
   "INVITE_EXPIRED": "This invite link has expired or was revoked.",
-  "PHOTO_LIMIT_REACHED": "This place already has the maximum number of photos.",
+  "PHOTO_LIMIT_REACHED": "This stop already has the most photos it can hold.",
   "DAILY_PHOTO_LIMIT_REACHED": "You've added the most place photos allowed for today. Try again tomorrow.",
   "STOP_HAS_OTHERS_CONTENT": "This stop has photos, comments or likes from other people. Comments and likes will be deleted. Photos stay with the people who added them.",
   "LIMIT_REACHED": "You've reached the limit for this.",
