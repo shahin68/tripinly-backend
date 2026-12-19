@@ -33,18 +33,18 @@ export class LimitsService {
       : this.config.get('APP_SPOT_MAP_CAP', { infer: true });
   }
 
-  /** Place photos in 24 hours. */
-  async placePhotoDailyLimit(userId: string): Promise<number> {
+  /** Photos one person adds at one stop, place or spot. */
+  async photosPerLocation(userId: string): Promise<number> {
     return (await this.entitlements.isPro(userId))
-      ? this.config.get('APP_PRO_PHOTO_DAILY_LIMIT', { infer: true })
-      : this.config.get('APP_PLACE_PHOTO_DAILY_LIMIT', { infer: true });
+      ? this.config.get('APP_PRO_PHOTOS_PER_LOCATION', { infer: true })
+      : this.config.get('APP_PHOTOS_PER_LOCATION', { infer: true });
   }
 
-  /** Photos in one stop's trip album when this person adds one. */
-  async photosPerStop(userId: string): Promise<number> {
+  /** Photos one person has in all (trip and place photos). */
+  async photosPerAccount(userId: string): Promise<number> {
     return (await this.entitlements.isPro(userId))
-      ? this.config.get('APP_PRO_PHOTOS_PER_STOP', { infer: true })
-      : this.config.get('APP_PHOTOS_PER_STOP', { infer: true });
+      ? this.config.get('APP_PRO_PHOTOS_PER_ACCOUNT', { infer: true })
+      : this.config.get('APP_PHOTOS_PER_ACCOUNT', { infer: true });
   }
 
   /** Trips one person owns; null = no limit (Pro). */

@@ -73,7 +73,8 @@ export function limitReached(
     ErrorCode.LIMIT_REACHED,
     HttpStatus.UNPROCESSABLE_ENTITY,
     { resource, max, ...(upgrade && { upgrade: true }) },
-    { max },
+    // Messages never name the number: it changes on Railway (Shahin 2026-12-19).
+    {},
     upgrade
       ? `limits.${resource}Pro`
       : resource === 'markers'

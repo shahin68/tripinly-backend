@@ -169,40 +169,40 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 
 All optional. A value outside its range stops the boot, so check the range first.
 
-| Variable                           | Default | Range     | App | What it changes                                                                                                                 |
-| ---------------------------------- | ------- | --------- | --- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_PLACES_REFRESH_SECONDS`       | 300     | ≥ 10      | ✓   | How old a map square's places get before the app reloads them                                                                   |
-| `APP_PHOTO_MAX_EDGE_PX`            | 2560    | 1024–4096 | ✓   | Longest photo edge the app uploads (bigger = more R2 storage)                                                                   |
-| `APP_PHOTO_JPEG_QUALITY`           | 85      | 50–100    | ✓   | JPEG quality of uploads                                                                                                         |
-| `APP_PHOTO_PARALLEL_UPLOADS`       | 2       | 1–4       | ✓   | Photos uploaded at once                                                                                                         |
-| `APP_PIN_LARGE_MIN_PROMINENCE`     | 95      | 0–100     | ✓   | Prominence from which a pin is largest                                                                                          |
-| `APP_PIN_MEDIUM_MIN_PROMINENCE`    | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                                                                                     |
-| `APP_MAP_MAX_PINS`                 | 150     | 20–1000   | ✓   | Most place pins on the map at once                                                                                              |
-| `APP_MAP_NEW_SPOT_SHARE`           | 33      | 0–100     |     | Per cent of the pins new spots may take below zoom 14 (closer: all show)                                                        |
-| `APP_MAP_FILTER_MIN_PINS`          | 20      | 1–1000    |     | With a category picked, zoom 10–13: tops up with that category's lower-ranked places to this many pins (no category: unchanged) |
-| `APP_PHOTO_PIN_MIN_PROMINENCE`     | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                                                                        |
-| `APP_MAP_MAX_PHOTO_PINS`           | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                                                           |
-| `APP_PIN_DOT_BELOW_ZOOM`           | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                                                            |
-| `APP_PIN_GROW_ALL_FROM_ZOOM`       | 18      | 0–22      | ✓   | From this zoom on, every place pin is full (dots too), ignoring room                                                            |
-| `APP_AROUND_MAX_PINS`              | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring                                                                            |
-| `APP_ALONG_THE_WAY_PLACES_PER_LEG` | 20      | 1–200     |     | Places along the way each leg (stop to next stop) adds, kept between the min and the max                                        |
-| `APP_ALONG_THE_WAY_MIN_PLACES`     | 40      | 10–1000   |     | Fewest places along a route (A→B always gets this)                                                                              |
-| `APP_ALONG_THE_WAY_MAX_PLACES`     | 40      | 10–1000   |     | Most places along a route, spread over ten stretches; wins over the min                                                         |
-| `APP_TRIP_MAX_MEMBERS`             | 50      | ≥ 2       |     | Most people in one trip, owner included                                                                                         |
-| `APP_TRIP_MAX_DAYS`                | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day                                                        |
-| `APP_PRO_TRIP_MAX_MEMBERS`         | 200     | 2–1000    |     | Pro's hidden safety cap on people in one trip. The owner's Pro decides; Pro never sees it                                       |
-| `APP_PRO_TRIP_MAX_DAYS`            | 365     | 1–365     |     | Pro's hidden safety cap on days in one trip. The owner's Pro decides (`GET /me` `tripMaxDays`)                                  |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`     | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker**                                           |
-| `APP_PLACE_PHOTO_DAILY_LIMIT`      | 20      | ≥ 1       |     | Place photos one person may add a day                                                                                           |
-| `APP_PRO_PHOTO_DAILY_LIMIT`        | 200     | 1–10000   |     | Pro's hidden safety cap on place photos a day. Pro never sees a limit                                                           |
+| Variable                           | Default | Range     | App | What it changes                                                                                                                     |
+| ---------------------------------- | ------- | --------- | --- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_PLACES_REFRESH_SECONDS`       | 300     | ≥ 10      | ✓   | How old a map square's places get before the app reloads them                                                                       |
+| `APP_PHOTO_MAX_EDGE_PX`            | 2560    | 1024–4096 | ✓   | Longest photo edge the app uploads (bigger = more R2 storage)                                                                       |
+| `APP_PHOTO_JPEG_QUALITY`           | 85      | 50–100    | ✓   | JPEG quality of uploads                                                                                                             |
+| `APP_PHOTO_PARALLEL_UPLOADS`       | 2       | 1–4       | ✓   | Photos uploaded at once                                                                                                             |
+| `APP_PIN_LARGE_MIN_PROMINENCE`     | 95      | 0–100     | ✓   | Prominence from which a pin is largest                                                                                              |
+| `APP_PIN_MEDIUM_MIN_PROMINENCE`    | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                                                                                         |
+| `APP_MAP_MAX_PINS`                 | 150     | 20–1000   | ✓   | Most place pins on the map at once                                                                                                  |
+| `APP_MAP_NEW_SPOT_SHARE`           | 33      | 0–100     |     | Per cent of the pins new spots may take below zoom 14 (closer: all show)                                                            |
+| `APP_MAP_FILTER_MIN_PINS`          | 20      | 1–1000    |     | With a category picked, zoom 10–13: tops up with that category's lower-ranked places to this many pins (no category: unchanged)     |
+| `APP_PHOTO_PIN_MIN_PROMINENCE`     | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                                                                            |
+| `APP_MAP_MAX_PHOTO_PINS`           | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                                                               |
+| `APP_PIN_DOT_BELOW_ZOOM`           | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                                                                |
+| `APP_PIN_GROW_ALL_FROM_ZOOM`       | 18      | 0–22      | ✓   | From this zoom on, every place pin is full (dots too), ignoring room                                                                |
+| `APP_AROUND_MAX_PINS`              | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring                                                                                |
+| `APP_ALONG_THE_WAY_PLACES_PER_LEG` | 20      | 1–200     |     | Places along the way each leg (stop to next stop) adds, kept between the min and the max                                            |
+| `APP_ALONG_THE_WAY_MIN_PLACES`     | 40      | 10–1000   |     | Fewest places along a route (A→B always gets this)                                                                                  |
+| `APP_ALONG_THE_WAY_MAX_PLACES`     | 40      | 10–1000   |     | Most places along a route, spread over ten stretches; wins over the min                                                             |
+| `APP_TRIP_MAX_MEMBERS`             | 50      | ≥ 2       |     | Most people in one trip, owner included                                                                                             |
+| `APP_TRIP_MAX_DAYS`                | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day                                                            |
+| `APP_PRO_TRIP_MAX_MEMBERS`         | 200     | 2–1000    |     | Pro's hidden safety cap on people in one trip. The owner's Pro decides; Pro never sees it                                           |
+| `APP_PRO_TRIP_MAX_DAYS`            | 365     | 1–365     |     | Pro's hidden safety cap on days in one trip. The owner's Pro decides (`GET /me` `tripMaxDays`)                                      |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`     | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker**                                               |
 | `APP_TRIP_MAX_STOPS_PER_DAY`       | 50      | 1–50      |     | Most stops in one day of a trip, for everyone, Pro too. Max 50: openrouteservice routes 50 points; route and Best route read it too |
 | `APP_TRIPS_PER_USER`               | 10      | 1–10000   |     | Most trips one free person owns; Pro has no limit. After Pro ends all trips count: over it, delete one or get Pro to make a new one |
-| `APP_TRIP_MAX_INVITES`             | 20      | 1–500     |     | Most open invite links in one free trip; a Pro owner's trip has no limit                                                        |
-| `APP_INVITE_TTL_DAYS`              | 7       | 1–90      |     | Days an invite link works                                                                                                       |
-| `APP_PHOTOS_PER_STOP`              | 5       | 1–1000    |     | Photos in one stop's trip album when a free person adds one (all photos there count)                                            |
-| `APP_PRO_PHOTOS_PER_STOP`          | 10      | 1–1000    |     | Same for a Pro person (changed 2026-12-19: was 200, range 30–1000). Set it only once the 2026-12-19 change is deployed           |
-| `APP_EXPLORE_NEARBY_RADIUS_KM`     | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                                                                    |
-| `APP_EXPLORE_MIN_PER_KIND`         | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are                                              |
+| `APP_TRIP_MAX_INVITES`             | 20      | 1–500     |     | Most open invite links in one free trip; a Pro owner's trip has no limit                                                            |
+| `APP_INVITE_TTL_DAYS`              | 7       | 1–90      |     | Days an invite link works                                                                                                           |
+| `APP_PHOTOS_PER_LOCATION`          | 5       | 1–1000    |     | Photos one free person adds at one location: a stop's trip album, a place or a spot. Counted per person; a place has no total cap   |
+| `APP_PRO_PHOTOS_PER_LOCATION`      | 10      | 1–1000    |     | Same for a Pro person                                                                                                               |
+| `APP_PHOTOS_PER_ACCOUNT`           | 200     | 1–100000  |     | Photos one free person has in all (trip and place photos, not the profile photo). After Pro ends all count                          |
+| `APP_PRO_PHOTOS_PER_ACCOUNT`       | 2000    | 1–100000  |     | Same for a Pro person                                                                                                               |
+| `APP_EXPLORE_NEARBY_RADIUS_KM`     | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                                                                        |
+| `APP_EXPLORE_MIN_PER_KIND`         | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are                                                  |
 
 "Showing more photos on pins" (which of these to turn, biggest effect first) is in `docs/deploy/railway-staging.md`.
 
@@ -565,6 +565,24 @@ app (RevenueCat SDK) ──buys──▶ App Store / Google Play ──▶ Reven
   products come with the store accounts.
 - **What Pro unlocks** (decided on the server, never by the app): street routes with places along the way (day and
   A → B), public transport routes, Around a pin. Best order is free.
+- **Limits, free vs Pro** (all Railway variables on the api, section 5; Shahin 2026-12-19: no limit is fixed in code):
+
+  | What                                      | Free               | Pro                    | Variables                                                                |
+  | ----------------------------------------- | ------------------ | ---------------------- | ------------------------------------------------------------------------ |
+  | Stops in one trip day                     | 50                 | 50                     | `APP_TRIP_MAX_STOPS_PER_DAY` (max 50: openrouteservice routes 50 points) |
+  | Trips one person owns                     | 10                 | no limit               | `APP_TRIPS_PER_USER`                                                     |
+  | Open invite links in a trip (owner's Pro) | 20                 | no limit               | `APP_TRIP_MAX_INVITES`; links work `APP_INVITE_TTL_DAYS` (7)             |
+  | Days in a trip (owner's Pro)              | 20                 | 365                    | `APP_TRIP_MAX_DAYS`, `APP_PRO_TRIP_MAX_DAYS`                             |
+  | People in a trip (owner's Pro)            | 50                 | 200                    | `APP_TRIP_MAX_MEMBERS`, `APP_PRO_TRIP_MAX_MEMBERS`                       |
+  | My photos at one stop, place or spot      | 5                  | 10                     | `APP_PHOTOS_PER_LOCATION`, `APP_PRO_PHOTOS_PER_LOCATION`                 |
+  | My photos in all (profile photo aside)    | 200                | 2000                   | `APP_PHOTOS_PER_ACCOUNT`, `APP_PRO_PHOTOS_PER_ACCOUNT`                   |
+  | Spots put on Spotlight in the cooldown    | `APP_SPOT_MAP_CAP` | `APP_PRO_SPOT_MAP_CAP` | plus `APP_SPOT_MAP_COOLDOWN_HOURS`                                       |
+
+  A place's album has no total cap (it loads in pages). When Pro ends nothing is removed and everything counts: over
+  a free limit people keep using what they have, but adding more asks them to delete some or get Pro (the error
+  carries `details.upgrade`, the app shows a Get Pro button). Limit messages never name the number, so changing a
+  variable never makes a text wrong. Rate limits (requests a minute) are our own cooldowns and stay in code.
+
 - **The webhook:** RevenueCat → Integrations → Webhooks, URL `https://<api host>/v1/billing/revenuecat/webhook`,
   Authorization header = `REVENUECAT_WEBHOOK_AUTH`. On every purchase, renewal, cancellation, billing issue, expiry,
   refund or transfer the api re-reads the customer from RevenueCat and tells all their phones (`pro.changed`).

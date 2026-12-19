@@ -4034,7 +4034,7 @@
     },
     "/v1/places/{id}/photos": {
       "get": {
-        "description": "Ready photos added to the place (never trip photos), most liked, then first uploaded; then its Commons images; at most 100. Empty for a trip spot (not on the map) and a hidden spot. Your own place photos still processing or failed are included. A photo by someone you blocked (or who blocked you) shows without its uploader.",
+        "description": "Ready photos added to the place (never trip photos), most liked, then first uploaded; then its Commons images. No total cap: pages by offset (photos already loaded) and limit (1-100, default 100); a page shorter than limit is the last. Empty for a trip spot (not on the map) and a hidden spot. Your own place photos still processing or failed are included. A photo by someone you blocked (or who blocked you) shows without its uploader.",
         "operationId": "Photos_placeGallery",
         "parameters": [
           {
@@ -4044,6 +4044,28 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Photos to skip: the count already loaded",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100,
+              "type": "number"
             }
           }
         ],
@@ -6290,7 +6312,6 @@
               "USER_BLOCKED",
               "INVITE_EXPIRED",
               "PHOTO_LIMIT_REACHED",
-              "DAILY_PHOTO_LIMIT_REACHED",
               "STOP_HAS_OTHERS_CONTENT",
               "LIMIT_REACHED",
               "UPLOAD_TOO_LARGE",

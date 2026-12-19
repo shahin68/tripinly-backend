@@ -362,7 +362,7 @@ describe('Markers and place matching (integration)', () => {
         max: 50,
       });
       expect(response.body.error.message).toBe(
-        'A day can have up to 50 stops.',
+        'This day reached its stop limit.',
       );
     });
 

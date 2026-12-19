@@ -34,7 +34,7 @@ import { Prisma, type PhotoStatus } from '../../generated/prisma/client';
 import { photoKeys } from './photo-keys';
 import {
   MAX_PHOTO_BYTES,
-  MAX_PLACE_GALLERY,
+  PLACE_ALBUM_PAGE,
   PHOTO_INCLUDE,
   PHOTO_MIME_TYPES,
   type PhotoDto,
@@ -107,27 +107,12 @@ export class PhotosService {
       'edit_content',
     );
     assertUploadable(input);
-    // APP_PHOTOS_PER_STOP, or APP_PRO_PHOTOS_PER_STOP for Pro.
-    const [maxPerStop, isPro] = await Promise.all([
-      this.limits.photosPerStop(userId),
-      this.limits.isPro(userId),
-    ]);
+    const room = await this.photoRoom(userId);
 
     const photo = await this.prisma.$transaction(async (tx) => {
       await lockTrip(tx, trip.id);
       // Always the stop's trip album: nothing added in a trip goes public (Two worlds, 2026-12-13).
-      const count = await tx.photo.count({
-        where: { markerId, status: { not: 'failed' } },
-      });
-      if (count >= maxPerStop) {
-        throw new AppException(
-          ErrorCode.PHOTO_LIMIT_REACHED,
-          HttpStatus.UNPROCESSABLE_ENTITY,
-          { max: maxPerStop, ...(!isPro && { upgrade: true }) },
-          { max: maxPerStop },
-          isPro ? undefined : 'limits.photosPro',
-        );
-      }
+      await room.assert(tx, { markerId });
       const last = await tx.photo.aggregate({
         where: { markerId },
         _max: { position: true },
@@ -191,31 +176,14 @@ export class PhotosService {
       throw AppException.forbidden();
     }
     assertUploadable(input);
-    // Pro has no visible daily limit, only a hidden one (APP_PRO_PHOTO_DAILY_LIMIT).
-    const max = await this.limits.placePhotoDailyLimit(userId);
+    const room = await this.photoRoom(userId);
 
     const photo = await this.prisma.$transaction(async (tx) => {
-      // The place lock keeps a user place from being removed (with its photos) mid-upload,
-      // and the user lock makes the daily count exact under parallel uploads.
+      // The place lock keeps a user place from being removed (with its photos) mid-upload.
       const place = await tx.$queryRaw<unknown[]>`
         SELECT 1 FROM places WHERE id = ${placeId}::uuid FOR UPDATE`;
       if (place.length === 0) throw AppException.notFound();
-      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
-      const today = await tx.photo.count({
-        where: {
-          uploaderId: userId,
-          kind: 'place',
-          status: { not: 'failed' },
-          createdAt: { gt: new Date(Date.now() - DAY_MS) },
-        },
-      });
-      if (today >= max) {
-        throw new AppException(
-          ErrorCode.DAILY_PHOTO_LIMIT_REACHED,
-          HttpStatus.UNPROCESSABLE_ENTITY,
-          { max },
-        );
-      }
+      await room.assert(tx, { kind: 'place', placeId });
       return tx.photo.create({
         data: {
           kind: 'place',
@@ -402,21 +370,67 @@ export class PhotosService {
   }
 
   /**
-   * A place's public album (at most MAX_PLACE_GALLERY): people's public
-   * photos (see `placeItems`), then its Commons images, most liked first. The
-   * uploader also sees their own place photos still processing or failed.
+   * A place's public album, one page (`offset`, `limit`; no total cap):
+   * people's public photos (see `placeItems`), then its Commons images, most
+   * liked first. The uploader also sees their own place photos still
+   * processing or failed. A page shorter than `limit` is the last.
    */
-  async placeGallery(userId: string, placeId: string): Promise<PhotoDto[]> {
+  async placeGallery(
+    userId: string,
+    placeId: string,
+    page: { offset?: number; limit?: number } = {},
+  ): Promise<PhotoDto[]> {
     await this.places.assertVisible(this.prisma, userId, placeId);
     const { photos, commons } = await this.placeItems(userId, placeId, {
       ownUploads: true,
+      ...page,
     });
-    const gallery = [
-      ...photos,
-      ...commons.slice(0, MAX_PLACE_GALLERY - photos.length),
-    ];
+    const gallery = [...photos, ...commons];
     const liked = await this.likedOf(userId, gallery);
     return gallery.map((dto) => withLiked(dto, liked));
+  }
+
+  /**
+   * Room for one more photo (Shahin 2026-12-19): APP_PHOTOS_PER_LOCATION per
+   * person at one stop, place or spot, and APP_PHOTOS_PER_ACCOUNT in all (Pro:
+   * the APP_PRO_* numbers; failed uploads don't count). Locks the user so the
+   * counts hold under parallel uploads. A free person over it is offered Pro
+   * (details.upgrade); messages never name the number.
+   */
+  private async photoRoom(userId: string) {
+    const [perLocation, perAccount, isPro] = await Promise.all([
+      this.limits.photosPerLocation(userId),
+      this.limits.photosPerAccount(userId),
+      this.limits.isPro(userId),
+    ]);
+    const full = (scope: 'location' | 'account', max: number) =>
+      new AppException(
+        ErrorCode.PHOTO_LIMIT_REACHED,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        { scope, max, ...(!isPro && { upgrade: true }) },
+        {},
+        isPro ? undefined : 'limits.photosPro',
+      );
+    return {
+      assert: async (
+        tx: Prisma.TransactionClient,
+        location: Prisma.PhotoWhereInput,
+      ): Promise<void> => {
+        await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+        const mine = {
+          uploaderId: userId,
+          status: { not: 'failed' as const },
+        };
+        const [here, all] = await Promise.all([
+          tx.photo.count({ where: { ...mine, ...location } }),
+          tx.photo.count({
+            where: { ...mine, kind: { in: ['trip', 'place'] } },
+          }),
+        ]);
+        if (here >= perLocation) throw full('location', perLocation);
+        if (all >= perAccount) throw full('account', perAccount);
+      },
+    };
   }
 
   /** Which of these photos and Commons images the viewer liked. */
@@ -440,7 +454,7 @@ export class PhotosService {
   /**
    * A place's public album (Two worlds, 2026-12-13), when it has one
    * (`hasPublicAlbum`): the photos added to the place, most liked, then first
-   * uploaded (at most MAX_PLACE_GALLERY); with `ownUploads`, the viewer's own
+   * uploaded (one page of the album); with `ownUploads`, the viewer's own
    * still processing or failed too. Trip photos never show here. And its
    * ready Commons images, most liked first. Blocks don't hide place photos
    * (C7), only who uploaded them. likedByMe is left false.
@@ -448,48 +462,60 @@ export class PhotosService {
   private async placeItems(
     userId: string,
     placeId: string,
-    { ownUploads }: { ownUploads: boolean },
+    {
+      ownUploads,
+      offset = 0,
+      limit = PLACE_ALBUM_PAGE,
+    }: { ownUploads: boolean; offset?: number; limit?: number },
   ): Promise<{ photos: PhotoDto[]; commons: PhotoDto[] }> {
     if (!(await hasPublicAlbum(this.prisma, placeId))) {
       return { photos: [], commons: [] };
     }
-    const [photos, images] = await Promise.all([
-      this.prisma.photo.findMany({
-        where: {
-          kind: 'place',
-          placeId,
-          OR: [
-            {
-              status: 'ready',
-              hiddenAt: null,
-              // A block either way hides their photos for the viewer (Two worlds, 2026-12-13).
-              uploader: {
-                status: 'active',
-                ...BlocksService.notBlockedWith(userId),
-              },
-            },
-            ...(ownUploads
-              ? [
-                  {
-                    uploaderId: userId,
-                    status: {
-                      in: ['processing', 'ready', 'failed'] as PhotoStatus[],
-                    },
-                  },
-                ]
-              : []),
-          ],
+    // One window over people's photos, then its Commons images: the album has no cap (Shahin 2026-12-19).
+    const where: Prisma.PhotoWhereInput = {
+      kind: 'place',
+      placeId,
+      OR: [
+        {
+          status: 'ready',
+          hiddenAt: null,
+          // A block either way hides their photos for the viewer (Two worlds, 2026-12-13).
+          uploader: {
+            status: 'active',
+            ...BlocksService.notBlockedWith(userId),
+          },
         },
+        ...(ownUploads
+          ? [
+              {
+                uploaderId: userId,
+                status: {
+                  in: ['processing', 'ready', 'failed'] as PhotoStatus[],
+                },
+              },
+            ]
+          : []),
+      ],
+    };
+    const [photos, people] = await Promise.all([
+      this.prisma.photo.findMany({
+        where,
         orderBy: [{ likeCount: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
-        take: MAX_PLACE_GALLERY,
+        skip: offset,
+        take: limit,
         include: PHOTO_INCLUDE,
       }),
-      this.prisma.placeImage.findMany({
-        where: { placeId, status: 'ready' },
-        orderBy: COMMONS_ORDER,
-        take: MAX_PLACE_GALLERY,
-      }),
+      this.prisma.photo.count({ where }),
     ]);
+    const images =
+      photos.length < limit
+        ? await this.prisma.placeImage.findMany({
+            where: { placeId, status: 'ready' },
+            orderBy: COMMONS_ORDER,
+            skip: Math.max(0, offset - people),
+            take: limit - photos.length,
+          })
+        : [];
     const mineHidden = await this.hiddenInfo(userId, photos);
     return {
       photos: photos.map((photo) =>
@@ -792,8 +818,6 @@ export class PhotosService {
     return photo;
   }
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Sets likedByMe on a DTO built for this request. */
 function withLiked(dto: PhotoDto, liked: ReadonlySet<string>): PhotoDto {

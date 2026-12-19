@@ -232,8 +232,7 @@ describe('Trips, days and members (integration)', () => {
         .expect(422);
       expect(response.body.error).toMatchObject({
         code: 'LIMIT_REACHED',
-        message:
-          'Free accounts can have up to 10 trips. Delete one or get Pro for more.',
+        message: 'You reached the trip limit. Delete one or get Pro for more.',
         details: { resource: 'trips', max: 10, upgrade: true },
       });
 
@@ -810,7 +809,7 @@ describe('Trips, days and members (integration)', () => {
       expect(limited.body.error).toMatchObject({
         code: 'LIMIT_REACHED',
         message:
-          'Free trips can have up to 20 open invite links. Remove one or get Pro for more.',
+          'You reached the invite link limit. Remove one or get Pro for more.',
         details: { resource: 'invites', max: 20, upgrade: true },
       });
       await prisma.entitlement.create({

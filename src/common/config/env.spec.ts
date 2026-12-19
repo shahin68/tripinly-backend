@@ -21,7 +21,8 @@ describe('validateEnv', () => {
       APP_PHOTO_JPEG_QUALITY: 85,
       APP_PHOTO_PARALLEL_UPLOADS: 2,
       APP_PLACE_RANK_MIN_HOT_COUNT: 5,
-      APP_PLACE_PHOTO_DAILY_LIMIT: 20,
+      APP_PHOTOS_PER_LOCATION: 5,
+      APP_PHOTOS_PER_ACCOUNT: 200,
       APP_EXPLORE_NEARBY_RADIUS_KM: 50,
       APP_TRIP_MAX_MEMBERS: 50,
       APP_TRIP_MAX_DAYS: 20,
@@ -216,13 +217,14 @@ describe('validateEnv', () => {
     ).toThrow(EnvValidationError);
   });
 
-  it('needs a daily place photo limit of at least one', () => {
-    expect(
-      validateEnv({ ...valid, APP_PLACE_PHOTO_DAILY_LIMIT: '5' })
-        .APP_PLACE_PHOTO_DAILY_LIMIT,
-    ).toBe(5);
+  it('needs photo limits of at least one, defaulting to 5 and 200', () => {
+    const env = validateEnv(valid);
+    expect(env.APP_PHOTOS_PER_LOCATION).toBe(5);
+    expect(env.APP_PRO_PHOTOS_PER_LOCATION).toBe(10);
+    expect(env.APP_PHOTOS_PER_ACCOUNT).toBe(200);
+    expect(env.APP_PRO_PHOTOS_PER_ACCOUNT).toBe(2000);
     expect(() =>
-      validateEnv({ ...valid, APP_PLACE_PHOTO_DAILY_LIMIT: '0' }),
+      validateEnv({ ...valid, APP_PHOTOS_PER_LOCATION: '0' }),
     ).toThrow(EnvValidationError);
   });
 

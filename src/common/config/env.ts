@@ -396,24 +396,35 @@ export const envSchema = z
       .min(1)
       .max(90)
       .default(14),
-    /** Place photos one person may add in 24 hours, across all places. */
-    APP_PLACE_PHOTO_DAILY_LIMIT: z.coerce.number().int().min(1).default(20),
-    /** Pro's hidden place photo cap in 24 hours, in place of APP_PLACE_PHOTO_DAILY_LIMIT. Api. */
-    APP_PRO_PHOTO_DAILY_LIMIT: z.coerce
+    /**
+     * Photos one person adds at one location: a stop's trip album, a place or a spot
+     * (Shahin 2026-12-19). Pro: APP_PRO_PHOTOS_PER_LOCATION. Api.
+     */
+    APP_PHOTOS_PER_LOCATION: z.coerce
       .number()
       .int()
       .min(1)
-      .max(10000)
-      .default(200),
-    /** Photos in one stop's trip album when a free user adds one (Shahin 2026-12-19). Api. */
-    APP_PHOTOS_PER_STOP: z.coerce.number().int().min(1).max(1000).default(5),
-    /** Pro's photos in one stop's trip album, in place of APP_PHOTOS_PER_STOP (Shahin 2026-12-19). Api. */
-    APP_PRO_PHOTOS_PER_STOP: z.coerce
+      .max(1000)
+      .default(5),
+    APP_PRO_PHOTOS_PER_LOCATION: z.coerce
       .number()
       .int()
       .min(1)
       .max(1000)
       .default(10),
+    /** Photos one person has in all (trip and place photos, not the profile photo). Pro: APP_PRO_PHOTOS_PER_ACCOUNT. Api. */
+    APP_PHOTOS_PER_ACCOUNT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100000)
+      .default(200),
+    APP_PRO_PHOTOS_PER_ACCOUNT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100000)
+      .default(2000),
     /** Explore's Nearby filter: trips with a stop within this many km of the user. */
     APP_EXPLORE_NEARBY_RADIUS_KM: z.coerce.number().min(1).max(500).default(50),
     /** Explore under All: each page of 30 holds at least this many trips and this many spots while there are (Shahin 2026-12-03). */
