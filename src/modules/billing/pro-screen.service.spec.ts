@@ -27,6 +27,7 @@ describe('ProScreenService', () => {
       'pro.perks.along',
       'pro.perks.trips',
       'pro.perks.photos',
+      'pro.perks.spots',
     ]);
     expect(texts(true, [])).not.toContain('pro.perks.transit');
   });

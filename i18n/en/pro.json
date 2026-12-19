@@ -6,7 +6,8 @@
     "times": "Travel time for each part of your day",
     "along": "Places worth a stop along the way",
     "trips": "Longer trips with more people",
-    "photos": "More photos for every stop and place"
+    "photos": "More photos for every stop",
+    "spots": "Share more spots on Spotlight"
   },
   "regions": {
     "vienna": "Vienna",

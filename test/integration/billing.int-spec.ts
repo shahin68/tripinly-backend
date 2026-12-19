@@ -235,7 +235,8 @@ describe('Billing (integration)', () => {
         { text: 'Travel time for each part of your day' },
         { text: 'Places worth a stop along the way' },
         { text: 'Longer trips with more people' },
-        { text: 'More photos for every stop and place' },
+        { text: 'More photos for every stop' },
+        { text: 'Share more spots on Spotlight' },
       ],
       plans: {
         yearly: {
