@@ -295,7 +295,7 @@ describe('Public transport routes (integration)', () => {
       expect(motis.requests).toHaveLength(0);
     });
 
-    it('is Tripinly Pro and validates the times', async () => {
+    it('is Pindover Pro and validates the times', async () => {
       await prisma.entitlement.deleteMany({ where: { userId: rider.userId } });
       const pro = await as(rider).get(route('')).expect(403);
       expect(pro.body.error.code).toBe('PREMIUM_REQUIRED');

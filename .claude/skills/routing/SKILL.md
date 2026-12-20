@@ -1,6 +1,6 @@
 ---
 name: routing
-description: Use for Tripinly routes — openrouteservice integration, route lines between points or through a day's markers, places along the way, best-order optimization (free, ORS matrix travel times), routes Pro-only, caching and fallbacks.
+description: Use for Pindover routes — openrouteservice integration, route lines between points or through a day's markers, places along the way, best-order optimization (free, ORS matrix travel times), routes Pro-only, caching and fallbacks.
 ---
 
 # Routing

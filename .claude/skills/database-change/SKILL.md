@@ -1,6 +1,6 @@
 ---
 name: database-change
-description: Use for any Tripinly schema change — Prisma schema edits, migrations, indexes, PostGIS columns, backfills and denormalized counters.
+description: Use for any Pindover schema change — Prisma schema edits, migrations, indexes, PostGIS columns, backfills and denormalized counters.
 ---
 
 # Database changes

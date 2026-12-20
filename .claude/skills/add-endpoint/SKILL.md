@@ -1,6 +1,6 @@
 ---
 name: add-endpoint
-description: Use when adding or changing any Tripinly REST endpoint — DTOs, validation, auth, access checks, OpenAPI docs, error codes, tests and client handoff.
+description: Use when adding or changing any Pindover REST endpoint — DTOs, validation, auth, access checks, OpenAPI docs, error codes, tests and client handoff.
 ---
 
 # Add or change a REST endpoint

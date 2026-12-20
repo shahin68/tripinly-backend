@@ -188,7 +188,7 @@ export async function describeTargets(
     });
   }
   for (const i of placeImages) {
-    // Commons images have no owner in Tripinly; admins can only hide them.
+    // Commons images have no owner in Pindover; admins can only hide them.
     put('place_image', i.id, {
       ownerId: null,
       text: `${i.place.name}: ${i.commonsTitle}`,

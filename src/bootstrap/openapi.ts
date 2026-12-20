@@ -10,9 +10,9 @@ export const OPENAPI_JSON_PATH = 'v1/openapi.json';
 
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
-    .setTitle('Tripinly API')
+    .setTitle('Pindover API')
     .setDescription(
-      'REST API for the Tripinly apps. Errors use `{ error: { code, message, details } }`; switch on `code`.',
+      'REST API for the Pindover apps. Errors use `{ error: { code, message, details } }`; switch on `code`.',
     )
     .setVersion('1')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })

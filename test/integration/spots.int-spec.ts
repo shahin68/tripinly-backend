@@ -167,7 +167,7 @@ describe('Custom spots on the map (integration)', () => {
       const seen = await as(bob).get(`/v1/places/${placeId}`).expect(200);
       expect(seen.body).toMatchObject({
         isNew: true,
-        isTripinly: true,
+        isPindover: true,
         isMine: false,
         mySpot: null,
       });

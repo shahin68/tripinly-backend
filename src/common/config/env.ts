@@ -130,7 +130,7 @@ export const envSchema = z
       .default(20),
     /** Most places Around a pin sends (and the app draws) at once, spread over the ring. */
     APP_AROUND_MAX_PINS: z.coerce.number().int().min(10).max(500).default(150),
-    /** A pin shows its place's photo when it's a Tripinly place (a spot on the map, or a place with flames) or its prominence is at least this. */
+    /** A pin shows its place's photo when it's a Pindover place (a spot on the map, or a place with flames) or its prominence is at least this. */
     APP_PHOTO_PIN_MIN_PROMINENCE: z.coerce
       .number()
       .int()
@@ -232,9 +232,9 @@ export const envSchema = z
       .string()
       .regex(
         /^[a-z][a-z0-9+.-]*:\/\/\S+$/,
-        'must be a URL such as https://tripinly.app',
+        'must be a URL such as https://pindover.com',
       )
-      .default('tripinly://app'),
+      .default('pindover://app'),
     // Photo storage: Cloudflare R2 (any S3-compatible store; VersityGW locally).
     // Photo endpoints answer 503 while unset.
     R2_ACCOUNT_ID: optionalString,
@@ -527,7 +527,7 @@ export const envSchema = z
     FIREBASE_SERVICE_ACCOUNT_JSON: optionalString,
     // Email: Resend. Emails are skipped (with a warning) while unset.
     RESEND_API_KEY: optionalString,
-    /** Sender, e.g. "Tripinly <no-reply@mail.tripinly.app>" on a domain verified in Resend. */
+    /** Sender, e.g. "Pindover <no-reply@pindover.com>" on a domain verified in Resend. */
     EMAIL_FROM: optionalString,
     /** RevenueCat secret API key (v1): the webhook reads purchases with it, account deletion deletes the customer. */
     REVENUECAT_API_KEY: optionalString,

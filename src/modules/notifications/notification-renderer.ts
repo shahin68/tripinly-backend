@@ -385,11 +385,11 @@ export class NotificationRenderer {
       (row.type === 'likes_grouped' &&
         (row.payload as Partial<LikesPayload>).targetType === 'comment');
     if (aboutComments && row.markerId) {
-      return `tripinly://markers/${row.markerId}/comments`;
+      return `pindover://markers/${row.markerId}/comments`;
     }
     // A spot's comments on Spotlight (Two worlds, 2026-12-13).
     if (aboutComments && row.placeId) {
-      return `tripinly://places/${row.placeId}/comments`;
+      return `pindover://places/${row.placeId}/comments`;
     }
     switch (row.type) {
       case 'followed':
@@ -399,33 +399,33 @@ export class NotificationRenderer {
         const star = row.payload as unknown as TrustStarPayload;
         if (row.type === 'trust_star') {
           if (star.change === 'paused') {
-            if (star.placeId) return `tripinly://places/${star.placeId}`;
-            if (star.markerId) return `tripinly://markers/${star.markerId}`;
-            if (star.tripId) return `tripinly://trips/${star.tripId}`;
-            if (star.photoId) return `tripinly://me/photos/${star.photoId}`;
+            if (star.placeId) return `pindover://places/${star.placeId}`;
+            if (star.markerId) return `pindover://markers/${star.markerId}`;
+            if (star.tripId) return `pindover://trips/${star.tripId}`;
+            if (star.photoId) return `pindover://me/photos/${star.photoId}`;
           }
-          return 'tripinly://me/star';
+          return 'pindover://me/star';
         }
         if (row.type === 'followed' && shownActorIds(row).length > 1) {
-          return 'tripinly://me/followers';
+          return 'pindover://me/followers';
         }
         const actor = row.actorId ? context.actors.get(row.actorId) : undefined;
         return actor
-          ? `tripinly://users/${actor.username}`
-          : 'tripinly://notifications';
+          ? `pindover://users/${actor.username}`
+          : 'pindover://notifications';
       }
       case 'join_requested':
         return row.tripId
-          ? `tripinly://trips/${row.tripId}/members`
-          : 'tripinly://notifications';
+          ? `pindover://trips/${row.tripId}/members`
+          : 'pindover://notifications';
       // The trip is public (a join request): open it to see why, or ask elsewhere.
       case 'join_declined':
-        return `tripinly://trips/${(row.payload as unknown as MembershipPayload).tripId}`;
+        return `pindover://trips/${(row.payload as unknown as MembershipPayload).tripId}`;
       case 'removed_from_trip':
-        return 'tripinly://notifications';
+        return 'pindover://notifications';
       // The spot's own map (Shahin, 2026-11-23), not the creator's stop.
       case 'place_hot':
-        return `tripinly://places/${(row.payload as unknown as PlaceHotPayload).placeId}`;
+        return `pindover://places/${(row.payload as unknown as PlaceHotPayload).placeId}`;
       // A spot's notices open its pin on the spot's map, also when hidden (its maker sees why there).
       case 'spot_on_map':
       case 'spot_noticed':
@@ -433,48 +433,48 @@ export class NotificationRenderer {
       case 'spot_hot':
       case 'spot_days_over':
       case 'spot_hidden':
-        return `tripinly://places/${(row.payload as unknown as SpotPayload).placeId}`;
+        return `pindover://places/${(row.payload as unknown as SpotPayload).placeId}`;
       // My hidden photo opens in my Photos, a trip or stop on its map: each with why and Appeal.
       case 'content_hidden': {
         const payload = row.payload as unknown as ContentHiddenPayload;
         if (payload.targetType === 'photo') {
-          return `tripinly://me/photos/${payload.targetId}`;
+          return `pindover://me/photos/${payload.targetId}`;
         }
         if (payload.targetType === 'comment') {
           if (payload.markerId) {
-            return `tripinly://markers/${payload.markerId}/comments`;
+            return `pindover://markers/${payload.markerId}/comments`;
           }
           return payload.placeId
-            ? `tripinly://places/${payload.placeId}/comments`
-            : 'tripinly://notifications';
+            ? `pindover://places/${payload.placeId}/comments`
+            : 'pindover://notifications';
         }
         return payload.targetType === 'marker'
-          ? `tripinly://markers/${payload.targetId}`
-          : `tripinly://trips/${payload.targetId}`;
+          ? `pindover://markers/${payload.targetId}`
+          : `pindover://trips/${payload.targetId}`;
       }
       case 'appeal_decided': {
         const payload = row.payload as unknown as AppealPayload;
         if (payload.targetType === 'place') {
-          return `tripinly://places/${payload.targetId}`;
+          return `pindover://places/${payload.targetId}`;
         }
         if (payload.targetType === 'marker') {
-          return `tripinly://markers/${payload.targetId}`;
+          return `pindover://markers/${payload.targetId}`;
         }
         if (payload.targetType === 'comment' && payload.markerId) {
-          return `tripinly://markers/${payload.markerId}/comments`;
+          return `pindover://markers/${payload.markerId}/comments`;
         }
         if (payload.targetType === 'comment' && payload.placeId) {
-          return `tripinly://places/${payload.placeId}/comments`;
+          return `pindover://places/${payload.placeId}/comments`;
         }
         return payload.targetType === 'trip'
-          ? `tripinly://trips/${payload.targetId}`
-          : 'tripinly://notifications';
+          ? `pindover://trips/${payload.targetId}`
+          : 'pindover://notifications';
       }
       default:
-        if (row.markerId) return `tripinly://markers/${row.markerId}`;
+        if (row.markerId) return `pindover://markers/${row.markerId}`;
         return row.tripId
-          ? `tripinly://trips/${row.tripId}`
-          : 'tripinly://notifications';
+          ? `pindover://trips/${row.tripId}`
+          : 'pindover://notifications';
     }
   }
 

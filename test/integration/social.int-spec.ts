@@ -133,7 +133,7 @@ describe('Social (integration)', () => {
       expect(await popularity()).toBe(1);
 
       const place = await as(stranger).get(`/v1/places/${placeId}`);
-      expect(place.body).toMatchObject({ isTripinly: true, hotCount: 1 });
+      expect(place.body).toMatchObject({ isPindover: true, hotCount: 1 });
 
       const removed = await as(stranger)
         .delete(`/v1/places/${placeId}/hot`)

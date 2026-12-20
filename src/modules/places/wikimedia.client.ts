@@ -4,7 +4,7 @@ import type { CommonsFileInfo, ExtMetadata } from './commons-metadata';
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
 /** Wikimedia's User-Agent policy asks for a contact (Shahin's OK, 2026-10-11). */
-const USER_AGENT = 'TripinlyPlaceImages/1.0 (tripinly@gmail.com)';
+const USER_AGENT = 'PindoverPlaceImages/1.0 (hello@pindover.com)';
 /** Both APIs take at most 50 ids or titles per request. */
 export const WIKIMEDIA_BATCH = 50;
 /** A standard Commons thumbnail width; other widths are refused since 2026. */

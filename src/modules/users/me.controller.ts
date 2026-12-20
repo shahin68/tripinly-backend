@@ -59,7 +59,7 @@ export class MeController {
   @ApiOperation({
     summary: 'The trusted star screen',
     description:
-      'Its words and what the star gives, in the Accept-Language language (Shahin 2026-12-13): the list changes here, without an app update. Opened by the earned and back notices (tripinly://me/star) and from my own star.',
+      'Its words and what the star gives, in the Accept-Language language (Shahin 2026-12-13): the list changes here, without an app update. Opened by the earned and back notices (pindover://me/star) and from my own star.',
   })
   @ApiOkResponse({ type: StarScreenDto })
   getStar(

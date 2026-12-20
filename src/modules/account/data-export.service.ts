@@ -52,7 +52,7 @@ export class DataExportService {
       return;
     }
 
-    const dir = await mkdtemp(join(tmpdir(), 'tripinly-export-'));
+    const dir = await mkdtemp(join(tmpdir(), 'pindover-export-'));
     const path = join(dir, 'export.zip');
     try {
       await this.writeZip(row.userId, row.createdAt, row.user.locale, path);

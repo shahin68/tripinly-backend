@@ -39,7 +39,7 @@ export class PlacesController {
   @ApiOperation({
     summary: 'Places for the visible map area',
     description:
-      'Tripinly places first; from zoom 14 also OSM places spread over the view; below zoom 14 Tripinly places only, clustered when there are more than `limit`. A bbox too large for the zoom returns BBOX_TOO_LARGE.',
+      'Pindover places first; from zoom 14 also OSM places spread over the view; below zoom 14 Pindover places only, clustered when there are more than `limit`. A bbox too large for the zoom returns BBOX_TOO_LARGE.',
   })
   @ApiOkResponse({ type: InViewResponseDto })
   inView(
@@ -153,9 +153,9 @@ export class PlacesController {
 
   @Get('around')
   @ApiOperation({
-    summary: 'Places around a point, by kind (Tripinly Pro)',
+    summary: 'Places around a point, by kind (Pindover Pro)',
     description:
-      'Every place within radiusMeters of the point: hot spots first, Tripinly spots before OSM places, then nearest; categoryCounts says how many of each kind the circle holds (for filter chips). 403 PREMIUM_REQUIRED without Tripinly Pro. The point is used for this query only.',
+      'Every place within radiusMeters of the point: hot spots first, Pindover spots before OSM places, then nearest; categoryCounts says how many of each kind the circle holds (for filter chips). 403 PREMIUM_REQUIRED without Pindover Pro. The point is used for this query only.',
   })
   @ApiOkResponse({ type: AroundResponseDto })
   around(
@@ -170,7 +170,7 @@ export class PlacesController {
   @ApiOperation({
     summary: 'Popular spots in the visible area',
     description:
-      'Tripinly places only, by popularity. excludeTripId leaves out places already in that trip.',
+      'Pindover places only, by popularity. excludeTripId leaves out places already in that trip.',
   })
   @ApiOkResponse({ type: PopularResponseDto })
   popular(

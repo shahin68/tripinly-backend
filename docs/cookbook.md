@@ -1,21 +1,21 @@
-# Tripinly cookbook
+# Pindover cookbook
 
-How to run Tripinly day to day: what runs where and how the parts are connected, every variable and switch, the
+How to run Pindover day to day: what runs where and how the parts are connected, every variable and switch, the
 scheduled jobs, what is live in the apps and what needs an app update, payments, maps, pushes, costs, and what to do
-when something breaks. It is written for operating Tripinly, not for building it: the knowledge files
+when something breaks. It is written for operating Pindover, not for building it: the knowledge files
 (`docs/knowledge/`) explain the rules, this explains the knobs.
 
 Every change that adds a variable, a job, a provider or a cost updates this file in the same PR. The copy in the
 project files (`guides/cookbook.md`) is kept the same. Last full pass: 2026-11-24.
 
-**Contents:** 1 How Tripinly runs · 2 Where each account lives · 3 How a change reaches people · 4 What is live in the
-apps · 5 Every variable · 6 Switches · 7 Scheduled jobs · 8 Maps, places and routes · 9 Payments (Tripinly Pro) ·
+**Contents:** 1 How Pindover runs · 2 Where each account lives · 3 How a change reaches people · 4 What is live in the
+apps · 5 Every variable · 6 Switches · 7 Scheduled jobs · 8 Maps, places and routes · 9 Payments (Pindover Pro) ·
 10 Push, email and live updates · 11 Costs · 12 Everyday tasks · 13 Troubleshooting · 14 The apps · 15 Before
 production
 
 ---
 
-## 1. How Tripinly runs
+## 1. How Pindover runs
 
 ```
   Android / iOS app ──HTTPS + WebSocket──▶ api ──┬──▶ postgres (PostGIS)      our data, places included
@@ -57,7 +57,7 @@ emails go out, and account deletions and exports wait until it is back (nothing 
 | Hosting                 | Railway project `tripinly`, environment `staging`        | the six services above, their variables and logs                                          |
 | Photo storage           | Cloudflare R2, bucket `tripinly-staging`                 | user photos, place images, brand logos, data exports, transit packages                    |
 | Push                    | Firebase project `tripingly-45cb053e`                    | FCM; the service account JSON (worker), the app config values (`local.properties`)        |
-| Purchases               | RevenueCat project "Tripinly"                            | products `monthly`, `yearly`, `lifetime`, entitlement `tripinly_pro`, the webhook         |
+| Purchases               | RevenueCat project "Pindover"                            | products `monthly`, `yearly`, `lifetime`, entitlement `tripinly_pro`, the webhook         |
 | Maps and Google sign-in | Google Cloud Console                                     | Maps SDK keys (Android, iOS), OAuth clients (web, Android, iOS)                           |
 | Street routes           | HeiGIT openrouteservice dashboard                        | `ORS_API_KEY`                                                                             |
 | Email                   | Resend (not set up yet: needs our domain)                | `RESEND_API_KEY`, the sending domain                                                      |
@@ -133,7 +133,7 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 | -------------------------------------------------------------------------- | ---------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `GOOGLE_CLIENT_IDS`                                                        | unset            | comma-separated client ids (web, Android, iOS) | Google sign-in; unset answers 503                                                          |
 | `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` 🔑 | unset            | all four or none                               | Sign in with Apple (needs the Apple Developer account); unset answers 503                  |
-| `APP_LINK_BASE_URL`                                                        | `tripinly://app` | URL                                            | Start of invite and share links; becomes `https://<domain>` once we have one               |
+| `APP_LINK_BASE_URL`                                                        | `pindover://app` | URL                                            | Start of invite and share links; becomes `https://<domain>` once we have one               |
 | `DEV_AUTH_ENABLED`                                                         | `false`          | `true` / `false`                               | Developer sign-in (`tester`, `tester2`). Refused in production                             |
 | `DEV_AUTH_SECRET` 🔑                                                       | unset            | ≥ 32 characters on staging                     | The header developer sign-in needs on staging                                              |
 | `DEV_ACCOUNTS_PRO`                                                         | `false`          | `true` / `false`                               | Developer accounts get Pro. **Temporary**, needs `DEV_AUTH_ENABLED`, refused in production |
@@ -553,7 +553,7 @@ notices, then recomputes the spots' states. Without `--yes` it changes nothing.
 
 ---
 
-## 9. Payments (Tripinly Pro)
+## 9. Payments (Pindover Pro)
 
 ```
 app (RevenueCat SDK) ──buys──▶ App Store / Google Play ──▶ RevenueCat ──webhook──▶ api ──▶ users.pro…
@@ -742,8 +742,8 @@ the same name works in CI):
 | Key                                                                                                                         | What                                                                                                       | Without it                                  |
 | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `MAPS_API_KEY`, `MAPS_API_KEY_IOS`                                                                                          | Google Maps SDK keys (restrict to the app's package and SHA-1 / bundle id before release)                  | the map stays blank                         |
-| `tripinly.googleWebClientId`                                                                                                | The backend's Google web client id (not secret)                                                            | no Google sign-in                           |
-| `tripinly.devAuthSecret`                                                                                                    | Staging's developer sign-in secret (debug builds)                                                          | no developer sign-in                        |
+| `pindover.googleWebClientId`                                                                                                | The backend's Google web client id (not secret)                                                            | no Google sign-in                           |
+| `pindover.devAuthSecret`                                                                                                    | Staging's developer sign-in secret (debug builds)                                                          | no developer sign-in                        |
 | `firebase.projectId`, `firebase.senderId`, `firebase.appId`, `firebase.apiKey`, `firebase.ios.appId`, `firebase.ios.apiKey` | Firebase app values (from `google-services.json` / `GoogleService-Info.plist`, which stay out of the repo) | no push                                     |
 | `revenuecat.androidKey`, `revenuecat.iosKey`                                                                                | RevenueCat public keys (`test_…` for the Test Store now)                                                   | the paywall says purchases aren't available |
 

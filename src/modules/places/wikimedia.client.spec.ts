@@ -64,7 +64,7 @@ describe('WikimediaClient', () => {
     expect(url.searchParams.has('maxlag')).toBe(false);
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect((init.headers as Record<string, string>)['User-Agent']).toContain(
-      'tripinly@gmail.com',
+      'hello@pindover.com',
     );
   });
 

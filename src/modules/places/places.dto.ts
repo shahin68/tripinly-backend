@@ -360,9 +360,9 @@ export class PlaceItemDto {
 
   @ApiProperty({
     description:
-      'A Tripinly place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Tripinly pin style',
+      'A Pindover place: a custom spot on the map (new, hot or public), or an OSM place with flames. Show the Pindover pin style',
   })
-  isTripinly: boolean;
+  isPindover: boolean;
 
   @ApiProperty({
     description:
@@ -389,7 +389,7 @@ export class PlaceItemDto {
     format: 'uuid',
     nullable: true,
     description:
-      'Id of the cover when it is a Tripinly photo (a place photo or a trip photo), or null (a Commons cover has only coverImageId)',
+      'Id of the cover when it is a Pindover photo (a place photo or a trip photo), or null (a Commons cover has only coverImageId)',
   })
   coverPhotoId: string | null;
 
@@ -398,7 +398,7 @@ export class PlaceItemDto {
     format: 'uuid',
     nullable: true,
     description:
-      'Id of the cover image, a Tripinly photo or a Commons image (stable; cache the image by it and coverSource), or null',
+      'Id of the cover image, a Pindover photo or a Commons image (stable; cache the image by it and coverSource), or null',
   })
   coverImageId: string | null;
 
@@ -406,7 +406,7 @@ export class PlaceItemDto {
     enum: COVER_SOURCES,
     nullable: true,
     description:
-      '`trip`: a Tripinly photo (a place photo or a trip photo); `commons`: a Wikimedia Commons image (credit it on tap from GET /places/{id}); null without a cover',
+      '`trip`: a Pindover photo (a place photo or a trip photo); `commons`: a Wikimedia Commons image (credit it on tap from GET /places/{id}); null without a cover',
   })
   coverSource: CoverSource | null;
 
@@ -449,7 +449,7 @@ export class PlaceItemDto {
 }
 
 export class PlaceClusterDto {
-  @ApiProperty({ description: 'Tripinly places in this cluster' })
+  @ApiProperty({ description: 'Pindover places in this cluster' })
   count: number;
 
   @ApiProperty({
@@ -463,14 +463,14 @@ export class InViewResponseDto {
   @ApiProperty({
     type: [PlaceItemDto],
     description:
-      'Tripinly places first (by popularity), then OSM places from zoom 14',
+      'Pindover places first (by popularity), then OSM places from zoom 14',
   })
   places: PlaceItemDto[];
 
   @ApiProperty({
     type: [PlaceClusterDto],
     description:
-      'Below zoom 14, when there are more Tripinly places than `limit`; else empty',
+      'Below zoom 14, when there are more Pindover places than `limit`; else empty',
   })
   clusters: PlaceClusterDto[];
 
@@ -517,7 +517,7 @@ export class NearbyPageDto {
   @ApiProperty({
     type: [NearbyPlaceDto],
     description:
-      'Tripinly places by popularity and distance. When fewer than 10 are in range, the first page is topped up with OSM sights by distance.',
+      'Pindover places by popularity and distance. When fewer than 10 are in range, the first page is topped up with OSM sights by distance.',
   })
   items: NearbyPlaceDto[];
 
@@ -617,7 +617,7 @@ export class AroundResponseDto {
   @ApiProperty({
     type: [NearbyPlaceDto],
     description:
-      'Hot spots first (from APP_PLACE_RANK_MIN_HOT_COUNT, most hot first), Tripinly spots before OSM places, then nearest first',
+      'Hot spots first (from APP_PLACE_RANK_MIN_HOT_COUNT, most hot first), Pindover spots before OSM places, then nearest first',
   })
   items: NearbyPlaceDto[];
 
@@ -666,7 +666,7 @@ export class SearchResultDto {
   location: LocationDto;
 
   @ApiProperty()
-  isTripinly: boolean;
+  isPindover: boolean;
 
   @ApiProperty()
   hotCount: number;
@@ -994,7 +994,7 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
   'name',
   'category',
   'location',
-  'isTripinly',
+  'isPindover',
   'isNew',
   'hotCount',
   'prominence',

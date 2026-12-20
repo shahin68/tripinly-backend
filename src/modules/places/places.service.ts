@@ -473,14 +473,14 @@ export class PlacesService {
   }
 
   /**
-   * Around a pin (Tripinly Pro, the same entitlement as routes): the places
+   * Around a pin (Pindover Pro, the same entitlement as routes): the places
    * in the circle, at most APP_AROUND_MAX_PINS, with how many of each kind
    * the circle holds. When the circle holds more, they are spread over it
    * (Shahin, 2026-11-18): the ring is cut into a grid of cells (a quarter of
    * the radius wide) and each cell's best place goes first (hot spots, then
-   * Tripinly spots, then the best known, then nearest), so a bigger ring
+   * Pindover spots, then the best known, then nearest), so a bigger ring
    * shows places out to its edge instead of only the nearest ones. The ones
-   * picked are listed hot spots first, Tripinly spots before OSM places, then
+   * picked are listed hot spots first, Pindover spots before OSM places, then
    * nearest. Private spots never count (popularity only counts public trips).
    * The pin the ring is around (excludePlaceId) is left out. The point is
    * used for this query only.
@@ -1171,7 +1171,7 @@ export class PlacesService {
     map: MapScope,
   ): Promise<InViewResponseDto> {
     const minLikes = this.rankMinLikes();
-    const tripinly = await this.prisma.$queryRaw<PlaceRow[]>`
+    const pindover = await this.prisma.$queryRaw<PlaceRow[]>`
       SELECT ${PLACE_COLUMNS} FROM places p
       WHERE p."isActive" AND ${listedOn(map)} AND (${hotSpot(minLikes)} OR ${NEW_SPOT})
         ${osmPinsFilter(this.osmPins())} AND ${inBbox(bbox)} ${inCategories(categories)}
@@ -1181,13 +1181,13 @@ export class PlacesService {
       bbox,
       zoom,
       categories,
-      limit - tripinly.length,
+      limit - pindover.length,
       minLikes,
       false,
       map,
     );
     return {
-      places: [...tripinly, ...osm].map((row) =>
+      places: [...pindover, ...osm].map((row) =>
         toPlaceItem(row, lang, this.brands),
       ),
       clusters: [],
@@ -1468,7 +1468,7 @@ export class PlacesService {
           name: item.name,
           category: item.category,
           location: item.location,
-          isTripinly: item.isTripinly,
+          isPindover: item.isPindover,
           hotCount: item.hotCount,
           prominence: item.prominence,
           type: null,
@@ -1730,7 +1730,7 @@ export function toPlaceItem(
     name: localizedName(row, lang),
     category: row.category,
     location: { lat: row.lat, lng: row.lng },
-    isTripinly:
+    isPindover:
       row.source === 'user' ? isListed(row.mapState) : row.popularity > 0,
     isNew: row.mapState === 'spark',
     hotCount: row.flameCount,

@@ -1,5 +1,5 @@
 {
-  "title": "Tripinly Pro",
+  "title": "Pindover Pro",
   "perks": {
     "routes": "Routen zu Fuß, mit dem Rad und mit dem Auto",
     "transit": "Straßenbahn-, Zug- und Busrouten",
@@ -17,7 +17,7 @@
   },
   "transit": {
     "link": "Wo es geht",
-    "title": "Öffentliche Verkehrsmittel in Tripinly",
+    "title": "Öffentliche Verkehrsmittel in Pindover",
     "areas": {
       "vienna": "U-Bahn, Straßenbahnen und Busse der Wiener Linien. S-Bahn und Regionalzüge noch nicht.",
       "austria": "Züge, S-Bahn, U-Bahn, Straßenbahnen und Busse in ganz Österreich."
@@ -46,7 +46,7 @@
   "terms": "AGB",
   "privacy": "Datenschutz",
   "active": {
-    "title": "Du hast Tripinly Pro",
+    "title": "Du hast Pindover Pro",
     "body": "Alles ist freigeschaltet. Viel Spaß!",
     "manage": "Abo verwalten"
   }

@@ -60,7 +60,7 @@ describe('Routing (integration)', () => {
     ors.requests = [];
     owner = await onboardedUser(app, 'owner');
     stranger = await onboardedUser(app, 'stranger');
-    // Routes are Tripinly Pro; both have it unless a test takes it away.
+    // Routes are Pindover Pro; both have it unless a test takes it away.
     await prisma.entitlement.createMany({
       data: [owner, stranger].map((user) => ({
         userId: user.userId,
@@ -403,7 +403,7 @@ describe('Routing (integration)', () => {
     });
   });
 
-  describe('Tripinly Pro', () => {
+  describe('Pindover Pro', () => {
     it('routes only with an active routes entitlement', async () => {
       await addMarker(48.2, 16.36);
       await addMarker(48.2, 16.38);

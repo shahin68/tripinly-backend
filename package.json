@@ -1,7 +1,7 @@
 {
   "name": "tripinly-backend",
   "version": "0.1.0",
-  "description": "Tripinly REST API, real-time server and worker",
+  "description": "Pindover REST API, real-time server and worker",
   "private": true,
   "license": "UNLICENSED",
   "engines": {

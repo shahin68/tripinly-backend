@@ -68,7 +68,7 @@ export const DomainEvents = {
    */
   NOTIFICATIONS_CHANGED: 'notifications.changed',
   /**
-   * My Tripinly Pro changed (purchase, renewal, expiry, refund, restore …);
+   * My Pindover Pro changed (purchase, renewal, expiry, refund, restore …);
    * data ProStatusDto. Sent to my own room so every device has the same Pro
    * at once (2026-11-21).
    */

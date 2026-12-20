@@ -27,6 +27,7 @@ describe('usernames', () => {
   });
 
   it('knows reserved names', () => {
+    expect(isReservedUsername('pindover')).toBe(true);
     expect(isReservedUsername('tripinly')).toBe(true);
     expect(isReservedUsername('jonas')).toBe(false);
   });

@@ -6,8 +6,8 @@ import type { Env } from '../../common/config/env';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 
-const ISSUER = 'tripinly';
-const AUDIENCE = 'tripinly-app';
+const ISSUER = 'pindover';
+const AUDIENCE = 'pindover-app';
 
 export interface AccessTokenClaims {
   sub: string;

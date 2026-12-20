@@ -1,5 +1,5 @@
 {
-  "title": "Tripinly Pro",
+  "title": "Pindover Pro",
   "perks": {
     "routes": "Walking, cycling and driving routes",
     "transit": "Trams, trains and bus routes",
@@ -17,7 +17,7 @@
   },
   "transit": {
     "link": "Where it works",
-    "title": "Public transport in Tripinly",
+    "title": "Public transport in Pindover",
     "areas": {
       "vienna": "U-Bahn, trams and buses of Wiener Linien. Not S-Bahn or regional trains yet.",
       "austria": "Trains, S-Bahn, U-Bahn, trams and buses all over Austria."
@@ -46,7 +46,7 @@
   "terms": "Terms",
   "privacy": "Privacy",
   "active": {
-    "title": "You have Tripinly Pro",
+    "title": "You have Pindover Pro",
     "body": "Everything is unlocked. Enjoy!",
     "manage": "Manage subscription"
   }

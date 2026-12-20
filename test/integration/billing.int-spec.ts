@@ -213,7 +213,7 @@ describe('Billing (integration)', () => {
           .expect(200)
       ).body;
     expect(await screen()).toEqual({
-      title: 'Tripinly Pro',
+      title: 'Pindover Pro',
       perks: [
         { text: 'Walking, cycling and driving routes' },
         {
@@ -221,7 +221,7 @@ describe('Billing (integration)', () => {
           // Where it works (Shahin, 2026-12-15).
           link: {
             label: 'Where it works',
-            title: 'Public transport in Tripinly',
+            title: 'Public transport in Pindover',
             areas: [
               {
                 name: 'Vienna',
@@ -263,7 +263,7 @@ describe('Billing (integration)', () => {
       restore: 'Restore purchases',
       terms: 'Terms',
       privacy: 'Privacy',
-      activeTitle: 'You have Tripinly Pro',
+      activeTitle: 'You have Pindover Pro',
       activeBody: 'Everything is unlocked. Enjoy!',
       manage: 'Manage subscription',
     });

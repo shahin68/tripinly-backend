@@ -1,4 +1,4 @@
-// Tripinly database schema. docs/knowledge/03-data-model.md describes the intent;
+// Pindover database schema. docs/knowledge/03-data-model.md describes the intent;
 // this file is the implementation. Spatial columns are declared as
 // Unsupported("geography(Point,4326)") and queried with parameterized $queryRaw.
 

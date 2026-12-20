@@ -17,6 +17,8 @@ export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   'moderator',
   'null',
   'official',
+  'pindover',
+  'pinigle',
   'root',
   'security',
   'settings',

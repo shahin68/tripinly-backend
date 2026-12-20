@@ -1,6 +1,6 @@
 ---
 name: geo-discovery
-description: Use for Tripinly place features — place matching when markers are created, place popularity, in-view map places, search (our places + Photon), Nearby, Popular spots, Explore ranking and PostGIS queries.
+description: Use for Pindover place features — place matching when markers are created, place popularity, in-view map places, search (our places + Photon), Nearby, Popular spots, Explore ranking and PostGIS queries.
 ---
 
 # Geo and discovery
@@ -38,7 +38,7 @@ Follow the algorithm in `10-maps-places-routing.md` (hot spots (`APP_PLACE_RANK_
 Response item:
 ```json
 { "id": "…", "name": "…", "category": "cafe", "location": {"lat":…, "lng":…},
-  "isTripinly": true, "hotCount": 1200, "coverPhotoId": "uuid|null", "coverThumbUrl": "…|null", "hotByMe": false }
+  "isPindover": true, "hotCount": 1200, "coverPhotoId": "uuid|null", "coverThumbUrl": "…|null", "hotByMe": false }
 ```
 or `{ "cluster": true, "count": 37, "location": {…} }`. Include `"attribution": "© OpenStreetMap contributors"` at the top level.
 
@@ -60,7 +60,7 @@ Parallel: pg_trgm similarity on our places (active only, boosted by popularity a
 
 ## Popular spots — `GET /places/popular`
 
-Tripinly places only (popularity > 0) in the bbox, ordered by popularity, limit 20, excluding places used in `excludeTripId` (caller must be able to view that trip).
+Pindover places only (popularity > 0) in the bbox, ordered by popularity, limit 20, excluding places used in `excludeTripId` (caller must be able to view that trip).
 
 ## Explore — `GET /explore` (one list, 2026-12-03)
 

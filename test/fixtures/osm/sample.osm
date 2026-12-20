@@ -2,7 +2,7 @@
 <!-- Import test fixture near Vienna: named and unnamed POIs, a closed-way museum
      (L-shaped), a multipolygon park and an open historic way. Osmium needs
      nodes, then ways, then relations, each sorted by id. -->
-<osm version="0.6" generator="tripinly-fixture">
+<osm version="0.6" generator="pindover-fixture">
   <node id="1" version="1" lat="48.2085" lon="16.3731">
     <tag k="amenity" v="cafe"/>
     <tag k="name" v="Café Central"/>

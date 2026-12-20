@@ -8,7 +8,7 @@ import { PHOTON_STUB_URL } from '../utils/photon-stub';
 
 const S3_KEY = process.env.TEST_S3_ACCESS_KEY ?? 'minioadmin';
 const S3_SECRET = process.env.TEST_S3_SECRET_KEY ?? 'minioadmin';
-const TEST_BUCKET = 'tripinly-test';
+const TEST_BUCKET = 'pindover-test';
 
 async function createBucket(endpoint: string): Promise<void> {
   const client = new S3Client({
@@ -41,7 +41,7 @@ export default async function globalSetup(): Promise<void> {
     const postgres = await new PostgreSqlContainer(
       'postgis/postgis:16-3.4-alpine',
     )
-      .withDatabase('tripinly_test')
+      .withDatabase('pindover_test')
       .start();
     containers.push(postgres);
     databaseUrl = postgres.getConnectionUri();
@@ -89,7 +89,7 @@ export default async function globalSetup(): Promise<void> {
     DEV_AUTH_ENABLED: 'true',
     GOOGLE_CLIENT_IDS: 'test-google-client-id',
     // Apple verification uses a local key set in tests; the code exchange is stubbed.
-    APPLE_BUNDLE_ID: 'com.tripinly.test',
+    APPLE_BUNDLE_ID: 'com.pindover.test',
     APPLE_TEAM_ID: 'TESTTEAM01',
     APPLE_KEY_ID: 'TESTKEY001',
     APPLE_PRIVATE_KEY: 'unused-in-tests',

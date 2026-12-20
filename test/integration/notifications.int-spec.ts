@@ -182,7 +182,7 @@ describe('Notifications (integration)', () => {
       title: 'owner hat dich zu Vienna hinzugefügt',
       // Vienna is public: the notice says what that means (Shahin, 2026-12-03).
       body: 'Die Reise ist öffentlich, also sehen andere deine Aktivität.',
-      deepLink: `tripinly://trips/${trip.id}`,
+      deepLink: `pindover://trips/${trip.id}`,
       read: false,
       count: 1,
     });
@@ -202,7 +202,7 @@ describe('Notifications (integration)', () => {
       body: 'Tap to accept or decline.',
       data: {
         type: 'join_requested',
-        deepLink: `tripinly://trips/${trip.id}/members`,
+        deepLink: `pindover://trips/${trip.id}/members`,
         channel: 'join_requests',
       },
       channel: 'join_requests',
@@ -224,7 +224,7 @@ describe('Notifications (integration)', () => {
     expect(accepted).toMatchObject({
       title: 'owner accepted your request',
       body: "You're in Vienna now. It's a public trip, so others can see your activity.",
-      data: { type: 'join_accepted', deepLink: `tripinly://trips/${trip.id}` },
+      data: { type: 'join_accepted', deepLink: `pindover://trips/${trip.id}` },
     });
   });
 
@@ -244,7 +244,7 @@ describe('Notifications (integration)', () => {
     expect(declined).toMatchObject({
       title: 'owner declined your request',
       body: "You can't join Vienna.",
-      data: { type: 'join_declined', deepLink: `tripinly://trips/${trip.id}` },
+      data: { type: 'join_declined', deepLink: `pindover://trips/${trip.id}` },
     });
 
     // Removed from a private trip: the entry stays although the trip is gone from view.
@@ -263,7 +263,7 @@ describe('Notifications (integration)', () => {
     );
     expect(removed).toMatchObject({
       title: 'owner eltávolított innen: Vienna',
-      data: { type: 'removed_from_trip', deepLink: 'tripinly://notifications' },
+      data: { type: 'removed_from_trip', deepLink: 'pindover://notifications' },
     });
     expect((await list(editor)).items[0]).toMatchObject({
       type: 'removed_from_trip',
@@ -313,7 +313,7 @@ describe('Notifications (integration)', () => {
         body: 'Go early in the morning, the queue gets long after ten!',
         data: {
           type: 'comment_on_marker',
-          deepLink: `tripinly://markers/${markerId}/comments`,
+          deepLink: `pindover://markers/${markerId}/comments`,
         },
       });
       expect(de.title).toBe('stranger hat Albertina kommentiert');
@@ -340,7 +340,7 @@ describe('Notifications (integration)', () => {
         title: 'stranger commented 2 times on Albertina',
         body: 'two',
         actors: [{ id: stranger.userId }],
-        deepLink: `tripinly://markers/${markerId}/comments`,
+        deepLink: `pindover://markers/${markerId}/comments`,
       });
       const third = await comment(editor, 'three');
       await eventually(async () => (await list(owner)).items[0]?.count === 3);
@@ -405,7 +405,7 @@ describe('Notifications (integration)', () => {
       expect((await list(owner)).items[0]).toMatchObject({
         title: 'stranger commented 2 times on DC Flats',
         body: 'two',
-        deepLink: `tripinly://places/${spotId}/comments`,
+        deepLink: `pindover://places/${spotId}/comments`,
       });
       await eventually(
         () =>
@@ -679,10 +679,10 @@ describe('Notifications (integration)', () => {
       );
       expect(message).toMatchObject({
         title: 'Vienna most már nyilvános',
-        body: 'owner nyilvánossá tette. Mostantól a Tripinlyn bárki láthatja, és a terveit is.',
+        body: 'owner nyilvánossá tette. Mostantól a Pindoveren bárki láthatja, és a terveit is.',
         data: {
           type: 'trip_made_public',
-          deepLink: `tripinly://trips/${trip.id}`,
+          deepLink: `pindover://trips/${trip.id}`,
           channel: 'added_to_trips',
         },
       });
@@ -690,7 +690,7 @@ describe('Notifications (integration)', () => {
         type: 'trip_made_public',
         trip: { id: trip.id },
         title: 'Vienna is public now',
-        body: 'owner made it public. Anyone on Tripinly can see it and its plans now.',
+        body: 'owner made it public. Anyone on Pindover can see it and its plans now.',
       });
       await sleep(300);
       expect(push.to(OWNER_PHONE)).toEqual([]);
@@ -762,7 +762,7 @@ describe('Notifications (integration)', () => {
         title: 'Megkaptad a megbízhatósági csillagot ⭐',
         data: {
           type: 'trust_star',
-          deepLink: 'tripinly://me/star',
+          deepLink: 'pindover://me/star',
           channel: 'likes',
         },
       });
@@ -798,7 +798,7 @@ describe('Notifications (integration)', () => {
           type: 'trust_star',
           title: 'Your trusted star is paused',
           body: 'One of your photos was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
-          deepLink: `tripinly://me/photos/${photoId}`,
+          deepLink: `pindover://me/photos/${photoId}`,
         },
         {
           type: 'trust_star',
@@ -832,7 +832,7 @@ describe('Notifications (integration)', () => {
         hiddenItem: 'trip',
         title: 'Your trip was hidden after reports',
         body: 'Vienna. Open it to appeal.',
-        deepLink: `tripinly://trips/${trip.id}`,
+        deepLink: `pindover://trips/${trip.id}`,
         actor: null,
       });
       await sleep(500);
@@ -905,7 +905,7 @@ describe('Notifications (integration)', () => {
       expect(row).toMatchObject({
         hiddenItem: 'comment',
         title: 'Your comment was hidden after reports',
-        deepLink: `tripinly://markers/${markerId}/comments`,
+        deepLink: `pindover://markers/${markerId}/comments`,
       });
     });
   });
@@ -994,7 +994,7 @@ describe('Notifications (integration)', () => {
         type: 'likes_grouped',
         title: 'editor and 1 other liked your trip',
         body: 'Vienna',
-        deepLink: `tripinly://trips/${trip.id}`,
+        deepLink: `pindover://trips/${trip.id}`,
         count: 2,
       });
       await sleep(500);
@@ -1021,7 +1021,7 @@ describe('Notifications (integration)', () => {
         title: 'stranger and 4 others liked your trip',
         data: {
           type: 'likes_grouped',
-          deepLink: `tripinly://trips/${trip.id}`,
+          deepLink: `pindover://trips/${trip.id}`,
         },
       });
       await sleep(500);
@@ -1080,7 +1080,7 @@ describe('Notifications (integration)', () => {
         body: '"you coming?" on Albertina',
         data: {
           type: 'likes_grouped',
-          deepLink: `tripinly://markers/${markerId}/comments`,
+          deepLink: `pindover://markers/${markerId}/comments`,
         },
       });
     });
@@ -1135,7 +1135,7 @@ describe('Notifications (integration)', () => {
         type: 'trip_saved',
         title: 'stranger saved your trip',
         body: 'Vienna',
-        deepLink: `tripinly://trips/${trip.id}`,
+        deepLink: `pindover://trips/${trip.id}`,
       });
       await sleep(500);
       expect(push.to(OWNER_TABLET)).toEqual([]);
@@ -1161,7 +1161,7 @@ describe('Notifications (integration)', () => {
         {
           type: 'followed',
           title: 'editor and stranger followed you',
-          deepLink: 'tripinly://me/followers',
+          deepLink: 'pindover://me/followers',
         },
       ]);
       // Each new follower still pushes, once.
@@ -1181,7 +1181,7 @@ describe('Notifications (integration)', () => {
       expect(followed).toMatchObject({
         title: 'stranger followed you',
         body: 'Follow back to become friends.',
-        data: { type: 'followed', deepLink: 'tripinly://users/stranger' },
+        data: { type: 'followed', deepLink: 'pindover://users/stranger' },
       });
       await device(stranger, 'stranger-phone-token-0000004', 'en');
       await as(owner).put(`/v1/users/${stranger.userId}/follow`).expect(204);
@@ -1195,7 +1195,7 @@ describe('Notifications (integration)', () => {
       );
       expect(friends).toMatchObject({
         title: 'You and owner are now friends',
-        data: { type: 'became_friends', deepLink: 'tripinly://users/owner' },
+        data: { type: 'became_friends', deepLink: 'pindover://users/owner' },
       });
       await sleep(500);
       expect(push.to(OWNER_TABLET)).toHaveLength(1);
@@ -1278,7 +1278,7 @@ describe('Notifications (integration)', () => {
         title: 'DC Flats is getting hot',
         body: '5 people marked your spot hot. Nice find!',
         // Opens the spot map (2026-11-23), not the creator's stop.
-        data: { deepLink: `tripinly://places/${spotId}` },
+        data: { deepLink: `pindover://places/${spotId}` },
       });
       await flame(25);
       await eventually(
@@ -1631,7 +1631,7 @@ describe('Notifications (integration)', () => {
         'email',
       );
       expect(message.to).toBe('someone@example.com');
-      expect(message.subject).toBe('Deine Tripinly-Daten sind bereit');
+      expect(message.subject).toBe('Deine Pindover-Daten sind bereit');
       expect(message.text).toContain(
         'Meine Daten herunterladen: https://files.example.com/export.zip?sig=a&b=<c>',
       );

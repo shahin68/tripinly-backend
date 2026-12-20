@@ -35,7 +35,7 @@ export class LegalDocumentDto {
   @ApiProperty({ example: 'en' })
   locale: string;
 
-  @ApiProperty({ example: 'https://tripinly.example/legal/terms' })
+  @ApiProperty({ example: 'https://pindover.example/legal/terms' })
   url: string;
 
   @ApiProperty()

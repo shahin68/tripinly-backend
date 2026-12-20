@@ -24,13 +24,13 @@ describe('presignGetUrl', () => {
 
     const expected = await getSignedUrl(
       client,
-      new GetObjectCommand({ Bucket: 'tripinly', Key: key }),
+      new GetObjectCommand({ Bucket: 'pindover', Key: key }),
       { expiresIn: 7200, signingDate },
     );
     const actual = presignGetUrl({
       endpoint,
       region: 'auto',
-      bucket: 'tripinly',
+      bucket: 'pindover',
       key,
       ...credentials,
       signingDate,

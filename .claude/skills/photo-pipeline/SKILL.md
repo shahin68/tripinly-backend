@@ -1,6 +1,6 @@
 ---
 name: photo-pipeline
-description: Use for Tripinly photo work — pre-signed uploads, upload confirmation, thumbnail/display generation, EXIF stripping, gallery order, cover photo rules and storage cleanup.
+description: Use for Pindover photo work — pre-signed uploads, upload confirmation, thumbnail/display generation, EXIF stripping, gallery order, cover photo rules and storage cleanup.
 ---
 
 # Photo pipeline
