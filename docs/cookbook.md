@@ -162,6 +162,7 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 | Variable              | Default | Values                                     | What it does                                                             |
 | --------------------- | ------- | ------------------------------------------ | ------------------------------------------------------------------------ |
 | `OSM_PINS_ENABLED`    | `true`  | `true` / `false`                           | OpenStreetMap places at all (section 6). App: `osmPinsEnabled`           |
+| `LOGO_ANIMATIONS_ENABLED` | `true` | `true` / `false`                      | The living logo (sign-in, tabs' bar) moves; `false` keeps it still. App: `logoAnimationsEnabled`, kept from the last answer |
 | `BRAND_LOGOS_ENABLED` | `false` | `true` / `false`                           | Brand logos on square pins, the brand picker, "Brand store" on new spots |
 | `BRAND_LOGOS_SHOWN`   | empty   | names or Wikidata ids, e.g. `Zara,Q178516` | The only brands whose logo shows                                         |
 

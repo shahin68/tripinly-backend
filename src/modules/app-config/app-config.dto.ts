@@ -189,6 +189,13 @@ export class AppConfigDto {
   osmPinsEnabled!: boolean;
 
   @ApiProperty({
+    example: true,
+    description:
+      "Whether the apps' living logo moves (LOGO_ANIMATIONS_ENABLED). Off: it stays still everywhere. The apps keep the last value and start with true before the first answer; the phone's reduce-motion setting also keeps it still.",
+  })
+  logoAnimationsEnabled!: boolean;
+
+  @ApiProperty({
     example: 200,
     description:
       "Longest custom spot description (APP_SPOT_DESCRIPTION_MAX_CHARS); the field's counter and the server's limit",
