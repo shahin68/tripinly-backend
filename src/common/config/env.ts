@@ -462,6 +462,15 @@ export const envSchema = z
       .enum(['true', 'false', '1', '0'])
       .default('true')
       .transform((value) => value === 'true' || value === '1'),
+    /**
+     * Off, the apps' living logo (sign-in, the tabs' top bar) stays still: no reactions, no blinks (Shahin,
+     * 2026-12-20, a way out if it ever costs too much). Served as app-config logoAnimationsEnabled; the apps keep the
+     * last value they got and start with on before the first answer.
+     */
+    LOGO_ANIMATIONS_ENABLED: z
+      .enum(['true', 'false', '1', '0'])
+      .default('true')
+      .transform((value) => value === 'true' || value === '1'),
     /** The transit service, on Railway's private network. */
     TRANSIT_BASE_URL: z
       .string()

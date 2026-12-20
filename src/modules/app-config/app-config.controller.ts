@@ -67,6 +67,9 @@ export class AppConfigController {
       osmPinsEnabled: this.config.get('OSM_PINS_ENABLED', {
         infer: true,
       }),
+      logoAnimationsEnabled: this.config.get('LOGO_ANIMATIONS_ENABLED', {
+        infer: true,
+      }),
       spotDescriptionMaxChars: this.config.get(
         'APP_SPOT_DESCRIPTION_MAX_CHARS',
         { infer: true },
