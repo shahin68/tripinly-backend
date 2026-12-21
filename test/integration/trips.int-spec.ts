@@ -735,7 +735,7 @@ describe('Trips, days and members (integration)', () => {
         .post(`/v1/trips/${trip.id}/invites`)
         .expect(201);
       expect(invite.body.url).toBe(
-        `tripinly://app/invites/${invite.body.token}`,
+        `pindover://app/invites/${invite.body.token}`,
       );
       await as(editor).post(`/v1/trips/${trip.id}/invites`).expect(404);
 

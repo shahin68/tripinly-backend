@@ -30,7 +30,7 @@ interface PlaceBody {
   id: string;
   name: string;
   category: string;
-  isTripinly: boolean;
+  isPindover: boolean;
   hotCount: number;
   distanceMeters?: number;
 }
@@ -331,7 +331,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
   });
 
   describe('GET /v1/places/in-view', () => {
-    it('lists Tripinly places by popularity, then OSM places, never unliked user places', async () => {
+    it('lists Pindover places by popularity, then OSM places, never unliked user places', async () => {
       await insertPlace(app, {
         name: 'Liked a little',
         lat: 48.205,
@@ -373,7 +373,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         name: 'Liked a lot',
         category: 'attraction',
         location: { lat: 48.206, lng: 16.371 },
-        isTripinly: true,
+        isPindover: true,
         hotCount: 9,
         prominence: 0,
         coverPhotoId: null,
@@ -387,7 +387,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         isNew: false,
         brand: null,
       });
-      expect(body.places[2].isTripinly).toBe(false);
+      expect(body.places[2].isPindover).toBe(false);
       expect(body.clusters).toEqual([]);
       expect(body.attribution).toBe('© OpenStreetMap contributors');
     });
@@ -758,7 +758,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       ).toEqual(['Café Central', 'Erste Bank']);
     });
 
-    it('shows only Tripinly places below zoom 14, clustered when over the limit', async () => {
+    it('shows only Pindover places below zoom 14, clustered when over the limit', async () => {
       for (let i = 0; i < 8; i++) {
         await insertPlace(app, {
           name: `West ${i}`,
@@ -1043,7 +1043,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           name: 'Museum of Art History',
           category: 'museum',
           location: { lat: 48.2037, lng: 16.3618 },
-          isTripinly: false,
+          isPindover: false,
           hotCount: 0,
           prominence: 0,
           type: null,
@@ -1574,7 +1574,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       await as(alice).get(around('&excludePlaceId=nope')).expect(400);
     });
 
-    it('is Tripinly Pro', async () => {
+    it('is Pindover Pro', async () => {
       const { body } = await as(bob).get(around()).expect(403);
       expect(body.error.code).toBe('PREMIUM_REQUIRED');
     });
@@ -2009,7 +2009,7 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         name: 'Café Central',
         category: 'cafe',
         location: { lat: 48.2104, lng: 16.3655 },
-        isTripinly: false,
+        isPindover: false,
         hotCount: 0,
         prominence: 0,
         coverPhotoId: null,

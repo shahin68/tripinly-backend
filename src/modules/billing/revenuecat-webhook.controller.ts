@@ -42,7 +42,7 @@ export class RevenueCatWebhookController {
   @ApiOperation({
     summary: 'RevenueCat purchase events (called by RevenueCat, not the apps)',
     description:
-      'Authorized by the Authorization header set in RevenueCat (REVENUECAT_WEBHOOK_AUTH). Reads the named customers from RevenueCat and writes their Tripinly Pro entitlements; 503 while REVENUECAT_API_KEY is unset, so RevenueCat retries.',
+      'Authorized by the Authorization header set in RevenueCat (REVENUECAT_WEBHOOK_AUTH). Reads the named customers from RevenueCat and writes their Pindover Pro entitlements; 503 while REVENUECAT_API_KEY is unset, so RevenueCat retries.',
   })
   @ApiNoContentResponse()
   @ApiUnauthorizedResponse({

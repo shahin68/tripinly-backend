@@ -131,8 +131,8 @@ describe('validateEnv', () => {
 
   it('checks the Firebase service account and the email sender', () => {
     const account = {
-      project_id: 'tripinly',
-      client_email: 'push@tripinly.iam.gserviceaccount.com',
+      project_id: 'pindover',
+      client_email: 'push@pindover.iam.gserviceaccount.com',
       private_key:
         '-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n',
     };

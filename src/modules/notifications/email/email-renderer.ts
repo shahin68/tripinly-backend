@@ -52,7 +52,7 @@ export class EmailRenderer {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:24px;background:#f6f7f9;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1b1f24">
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px">
-<p style="font-size:14px;font-weight:600;letter-spacing:.04em;color:#1f6feb;margin:0 0 16px">Tripinly</p>
+<p style="font-size:14px;font-weight:600;letter-spacing:.04em;color:#1f6feb;margin:0 0 16px">Pindover</p>
 <h1 style="font-size:22px;margin:0 0 16px">${escapeHtml(heading)}</h1>
 <p style="font-size:16px;line-height:1.5;margin:0">${escapeHtml(body)}</p>
 ${button}

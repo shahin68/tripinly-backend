@@ -18,7 +18,7 @@ import {
 import { devSignIn, resetState, type Session } from '../utils/auth-helpers';
 import { createTestApp } from '../utils/create-test-app';
 
-const APPLE_BUNDLE_ID = 'com.tripinly.test';
+const APPLE_BUNDLE_ID = 'com.pindover.test';
 
 describe('Auth (integration)', () => {
   let app: INestApplication;
@@ -376,8 +376,8 @@ describe('Auth (integration)', () => {
       const expired = await new SignJWT({ role: 'user', onb: false })
         .setProtectedHeader({ alg: 'HS256' })
         .setSubject(session.userId)
-        .setIssuer('tripinly')
-        .setAudience('tripinly-app')
+        .setIssuer('pindover')
+        .setAudience('pindover-app')
         .setIssuedAt(past - 900)
         .setExpirationTime(past)
         .sign(secret);
@@ -392,8 +392,8 @@ describe('Auth (integration)', () => {
       const forged = await new SignJWT({ role: 'admin', onb: true })
         .setProtectedHeader({ alg: 'HS256' })
         .setSubject('00000000-0000-0000-0000-000000000000')
-        .setIssuer('tripinly')
-        .setAudience('tripinly-app')
+        .setIssuer('pindover')
+        .setAudience('pindover-app')
         .setExpirationTime('5m')
         .sign(
           new TextEncoder().encode('another-secret-that-is-long-enough-000'),

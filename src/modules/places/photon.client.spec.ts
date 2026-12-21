@@ -23,7 +23,7 @@ describe('Photon result mapping', () => {
       name: 'Wien',
       category: null,
       location: { lat: 48.2083, lng: 16.3725 },
-      isTripinly: false,
+      isPindover: false,
       hotCount: 0,
       prominence: 0,
       type: 'city',

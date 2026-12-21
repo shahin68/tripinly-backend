@@ -176,7 +176,7 @@ async function fetchPhoton(url: URL): Promise<{ features?: unknown }> {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(url, {
-        headers: { 'User-Agent': 'Tripinly/1.0', Accept: 'application/json' },
+        headers: { 'User-Agent': 'Pindover/1.0', Accept: 'application/json' },
         signal: AbortSignal.timeout(PHOTON_TIMEOUT_MS),
       });
       if (!response.ok) throw new PhotonHttpError(response.status);
@@ -322,7 +322,7 @@ export function toResult(feature: PhotonFeature): SearchResultDto | null {
     name: name.slice(0, 120),
     category: null,
     location: { lat, lng },
-    isTripinly: false,
+    isPindover: false,
     hotCount: 0,
     prominence: 0,
     type: text(props.type) ?? null,

@@ -1,6 +1,6 @@
 ---
 name: account-deletion
-description: Use for Tripinly account deletion (DELETE /me) and GDPR data export (POST /me/export), and whenever a new table or storage path holds user data that must be deleted or exported.
+description: Use for Pindover account deletion (DELETE /me) and GDPR data export (POST /me/export), and whenever a new table or storage path holds user data that must be deleted or exported.
 ---
 
 # Account deletion and data export

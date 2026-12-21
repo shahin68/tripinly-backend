@@ -1,6 +1,6 @@
-# How Tripinly's places database is made
+# How Pindover's places database is made
 
-Tripinly's map shows places from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0). Tripinly adds a popularity rank to them, which makes its places table a Derivative Database under the ODbL. As section 4.6(b) of the licence allows, this page describes the method we use to make it from the original data, so anyone can make the same database.
+Pindover's map shows places from OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0). Pindover adds a popularity rank to them, which makes its places table a Derivative Database under the ODbL. As section 4.6(b) of the licence allows, this page describes the method we use to make it from the original data, so anyone can make the same database.
 
 ## Sources
 
@@ -35,4 +35,4 @@ Tripinly's map shows places from OpenStreetMap, © OpenStreetMap contributors, a
 
 The map lists places within a view by category (sights, then parks, then food and drink), and by prominence within each. Below zoom 14 it lists only places with prominence 60 or more.
 
-Places that Tripinly users like on public trips rank by those likes as well. Likes are user activity, not part of the derived data.
+Places that Pindover users like on public trips rank by those likes as well. Likes are user activity, not part of the derived data.

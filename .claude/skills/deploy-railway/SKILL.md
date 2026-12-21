@@ -1,6 +1,6 @@
 ---
 name: deploy-railway
-description: Use for Tripinly environments and deployment on Railway — services, environment variables, PostGIS setup, migrations as a release step, health checks, rollbacks and domains.
+description: Use for Pindover environments and deployment on Railway — services, environment variables, PostGIS setup, migrations as a release step, health checks, rollbacks and domains.
 ---
 
 # Deploying on Railway

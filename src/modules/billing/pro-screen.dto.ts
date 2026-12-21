@@ -53,7 +53,7 @@ export class ProPerkLinkDto {
   label: string;
 
   @ApiProperty({
-    example: 'Public transport in Tripinly',
+    example: 'Public transport in Pindover',
     description: "The sheet's title",
   })
   title: string;
@@ -86,7 +86,7 @@ export class ProPerkDto {
  * language, so they change without an app update. Prices always come from the store.
  */
 export class ProScreenDto {
-  @ApiProperty({ example: 'Tripinly Pro' })
+  @ApiProperty({ example: 'Pindover Pro' })
   title: string;
 
   @ApiProperty({
@@ -112,7 +112,7 @@ export class ProScreenDto {
   privacy: string;
 
   @ApiProperty({
-    example: 'You have Tripinly Pro',
+    example: 'You have Pindover Pro',
     description: 'Shown instead of the plans while I have Pro',
   })
   activeTitle: string;

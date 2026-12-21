@@ -19,7 +19,7 @@ import type { Env } from '../config/env';
           family: 0,
           maxRetriesPerRequest: null,
         },
-        prefix: 'tripinly',
+        prefix: 'pindover',
         defaultJobOptions: {
           removeOnComplete: { count: 100 },
           removeOnFail: { count: 500 },

@@ -1,6 +1,6 @@
 # Third-party services and costs
 
-As of 2026-12-08. Shared copy: Claude Doc "Tripinly third-party services and costs"
+As of 2026-12-08. Shared copy: Claude Doc "Pindover third-party services and costs"
 (https://claude.ai/artifact/85u4bq67YXS5gA2yHXy8Xb). Copies: backend `docs/third-party-services.md`, app
 `docs/knowledge/10-third-party-services.md`, project files `guides/third-party-services.md`. Every change to a
 provider or a plan updates all of them and the cookbook's section 11 (Costs).

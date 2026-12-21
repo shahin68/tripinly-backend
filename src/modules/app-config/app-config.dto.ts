@@ -149,7 +149,7 @@ export class AppConfigDto {
   @ApiProperty({
     example: 90,
     description:
-      "A place's pin shows its photo (`coverThumbUrl`) when it is a Tripinly place (`isTripinly`: a custom spot on the map, or a place with flames), or when its `prominence` is at least this; no flames needed (Shahin, 2026-11-30).",
+      "A place's pin shows its photo (`coverThumbUrl`) when it is a Pindover place (`isPindover`: a custom spot on the map, or a place with flames), or when its `prominence` is at least this; no flames needed (Shahin, 2026-11-30).",
   })
   photoPinMinProminence!: number;
 

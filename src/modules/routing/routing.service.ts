@@ -85,7 +85,7 @@ export interface TransitTime {
 
 /**
  * Route lines (day and A→B), places along the way, and best order
- * (routing skill). Route lines need the routes entitlement (Tripinly Pro);
+ * (routing skill). Route lines need the routes entitlement (Pindover Pro);
  * the best order by real travel times is free for everyone.
  */
 @Injectable()
@@ -258,7 +258,7 @@ export class RoutingService {
     };
   }
 
-  /** Routes are Tripinly Pro (premium-feature skill). */
+  /** Routes are Pindover Pro (premium-feature skill). */
   private async assertRoutes(userId: string): Promise<void> {
     if (!(await this.entitlements.has(userId, PremiumFeature.ROUTES))) {
       throw new AppException(ErrorCode.PREMIUM_REQUIRED, HttpStatus.FORBIDDEN);
@@ -617,7 +617,7 @@ export class RoutingService {
 
   /**
    * Listed places near the line, spread over ten stretches of the route
-   * (Tripinly places first, then sights), in route order. The places at the
+   * (Pindover places first, then sights), in route order. The places at the
    * route's ends ([excludePlaceIds]) are left out: they are its ends.
    */
   /**

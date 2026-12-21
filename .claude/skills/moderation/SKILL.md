@@ -1,6 +1,6 @@
 ---
 name: moderation
-description: Use for Tripinly reporting, blocking and admin review — report intake, block effects across features, hiding content, suspending users and admin audit logging.
+description: Use for Pindover reporting, blocking and admin review — report intake, block effects across features, hiding content, suspending users and admin audit logging.
 ---
 
 # Moderation
@@ -37,7 +37,7 @@ Implement block filtering through shared helpers (`blockFilter(userId)` for Pris
   - `hide_content` → set `hiddenAt` on the target (trip/marker/photo/comment); hidden content disappears for everyone except admins and a "hidden" state for the author. Recompute popularity if a public marker/trip is hidden.
   - `suspend_user` → `users.status = suspended`, revoke tokens, disconnect sockets; their public content is hidden from discovery while suspended. Sign-in then answers `ACCOUNT_SUSPENDED` with a one-hour appeal token (appeal or delete account only); restoring (an admin's appeal decision) clears all its strikes and the Redis revocation mark (`SessionRevocationService.clear`).
   - `delete_content` → hard delete via the normal service (with storage cleanup).
-  - Place images have no owner in Tripinly: only `dismiss` and `hide_content` (status `hidden`, kept hidden by every later sync) apply; `delete_content` and `suspend_user` answer 400, since a deleted Commons link would come back with the next sync.
+  - Place images have no owner in Pindover: only `dismiss` and `hide_content` (status `hidden`, kept hidden by every later sync) apply; `delete_content` and `suspend_user` answer 400, since a deleted Commons link would come back with the next sync.
 - Resolving one report can resolve all open reports on the same target.
 - Every admin action writes an **audit log** entry (admin ID, action, target, time, note).
 - Admin role is set manually in the database for now; there's no admin UI in scope — admins use the API (or a simple internal tool later).

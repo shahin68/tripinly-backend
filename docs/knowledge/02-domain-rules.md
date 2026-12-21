@@ -1,4 +1,4 @@
-# Tripinly — Domain Rules
+# Pindover — Domain Rules
 
 These rules are product decisions. Implement them exactly; ask the user before changing any of them.
 
@@ -13,7 +13,7 @@ These rules are product decisions. Implement them exactly; ask the user before c
 
 - 3–30 chars, lowercase `a-z`, `0-9`, `.` and `_`; cannot start/end with `.`; no consecutive `..`.
 - Unique, case-insensitive. Stored lowercase.
-- Reserved list (e.g. `admin`, `tripinly`, `support`, `api`, `help`) cannot be taken.
+- Reserved list (e.g. `admin`, `pindover`, `support`, `api`, `help`) cannot be taken.
 - Searchable by prefix; search results exclude users who blocked you or whom you blocked.
 - A freed username (account deleted) is held for 30 days before reuse. Exception: test accounts deleted through the developer endpoint (`DELETE /auth/dev/accounts`, local and staging only) free their username at once.
 - Users may change their username once every 30 days after onboarding; the old handle is held for 30 days so nobody can impersonate them right away.
@@ -78,7 +78,7 @@ These rules are product decisions. Implement them exactly; ask the user before c
 - **Liking your own things** (Shahin, 2026-11-30: "we are good here, no change needed"): my own photos and comments can take my heart; my own trip and my own spot can't, so the app shows them as a count only (no heart on my trip's map, a count on my trip cards in Explore and profiles, a grey flame or plain count on my spot). An editor may heart a trip they joined on its map; on cards a trip I'm in shows the count only. The server doesn't refuse a heart on my own trip or a flame on my own spot (only `canMarkHot: false` says so), left as it is by Shahin's choice; a maker's own flame never counts toward a spot's popularity. Commons images have no owner.
 - A like doesn't count as a change to the trip (`updatedAt` stays), so it doesn't reorder My Trips.
 - Deleting a trip, marker, photo or comment deletes its likes (database triggers, including rows removed by cascade).
-- **Place popularity** = the place's flames (hot marks). For an OSM place it counts every flame; a custom spot counts them while it is new, hot or public (not its maker's own flame), and 0 while private or hidden, so a restore is exact. "Tripinly places" (`isTripinly`) are custom spots on the map (new, hot or public) and OSM places with flames; OSM places with none are background suggestions. Blocked relationships don't change global counts but blocked users' content is hidden from the viewer.
+- **Place popularity** = the place's flames (hot marks). For an OSM place it counts every flame; a custom spot counts them while it is new, hot or public (not its maker's own flame), and 0 while private or hidden, so a restore is exact. "Pindover places" (`isPindover`) are custom spots on the map (new, hot or public) and OSM places with flames; OSM places with none are background suggestions. Blocked relationships don't change global counts but blocked users' content is hidden from the viewer.
 - **A place's image** (`coverThumbUrl` / `coverPhotoId`, drawn on its map pin and card, and the up to 10 photos on the place detail; 2026-12-13): only its public album photos (`kind: place`, while it has a public album), ready, not hidden, uploader active, place not hidden, then its Commons images. Trip photos never represent a place. The cover is the most liked candidate, a tie going to the first uploaded. **Wikimedia until a like** (Shahin, 2026-11-29): a place with a ready Commons image keeps it as its cover until one of people's photos has at least one like; a place without one shows its first photo at once. A photo by someone with a block with the viewer isn't shown. Place `popularity` and like counts don't change with this rule.
 - Counters (`likeCount`, `commentCount`, `popularity` = a place's hot count) move in the same transaction as the like or comment; a nightly job rebuilds them from source rows.
 - Explore ranks public trips by likes and saves (the viewer's own included, with `role: owner`, so the app shows no Save on them; Shahin 2026-10-16), by likes only: saves never count (Shahin 2026-10-16). Filters: trips created in the last week, month or year (Shahin 2026-10-18; the season filter was removed 2026-11-23), and trips with a stop near the user (location used for the query only). Only trips with at least one marker are listed; owners with a block either way are left out.
@@ -163,8 +163,8 @@ Users build the map. Full wording, screens and edge cases: the spots flow canvas
 ## Blocking and reporting
 
 - Blocking is mutual in effect: neither side sees the other's profile, trips, markers, photos, comments or likes in lists; they can't comment on each other's content, add each other to trips or accept each other's invites. Blocking removes the blocked user from the blocker's trips as editor and vice versa, and removes follows in both directions.
-- Users can report a user, trip, marker, photo, comment, custom spot or a place's Wikimedia Commons image with a reason; `copyright` is the reason for someone else's photo. Admins review reports and can hide content, dismiss, or suspend a user. A Commons image can only be hidden (it has no Tripinly author).
-- **Photo licence:** the Terms of Service grant Tripinly a licence to show a user's public trip photos in that trip and their public album photos on the place, its pin and the public map; the privacy policy says so. Draft wording for legal review: `docs/legal/photo-licence-clauses.md` (Shahin, 2026-10-15).
+- Users can report a user, trip, marker, photo, comment, custom spot or a place's Wikimedia Commons image with a reason; `copyright` is the reason for someone else's photo. Admins review reports and can hide content, dismiss, or suspend a user. A Commons image can only be hidden (it has no Pindover author).
+- **Photo licence:** the Terms of Service grant Pindover a licence to show a user's public trip photos in that trip and their public album photos on the place, its pin and the public map; the privacy policy says so. Draft wording for legal review: `docs/legal/photo-licence-clauses.md` (Shahin, 2026-10-15).
 
 ## Account deletion
 
@@ -182,6 +182,6 @@ When a user deletes their account, **everything about them is deleted**:
 
 ## Premium
 
-- **Routes** (route lines along streets for a day or A→B, with places along the way) are a paid feature (entitlement `routes`, Tripinly Pro). Free users see the app's curved direction lines between stops.
+- **Routes** (route lines along streets for a day or A→B, with places along the way) are a paid feature (entitlement `routes`, Pindover Pro). Free users see the app's curved direction lines between stops.
 - **Best order** (reordering a day's stops by real travel times) is free for everyone; straight-line distance only when travel times are unavailable.
 - Entitlements are checked server-side through `EntitlementService`. Purchases go through **RevenueCat** (entitlement `tripinly_pro`; products monthly, yearly, lifetime); its webhook keeps the `entitlements` table current. See the `premium-feature` skill.

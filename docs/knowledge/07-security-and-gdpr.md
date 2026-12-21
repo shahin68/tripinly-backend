@@ -1,4 +1,4 @@
-# Tripinly — Security and GDPR
+# Pindover — Security and GDPR
 
 ## Authentication
 
@@ -8,7 +8,7 @@
 - **Access token:** JWT, 15 minutes, claims `sub`, `role`, `onb` (onboarded), `auth_time` (when the user last signed in with Google/Apple; a refresh keeps it), `iat`, `exp`, `jti`.
 - **Recent sign-in:** `DELETE /me` needs `auth_time` within the last 10 minutes, else 403 `REAUTH_REQUIRED`. The app then asks "Confirm it's you", gets a fresh Google/Apple token and sends it to `POST /me/deletion`, which verifies it belongs to the same account (403 `REAUTH_FAILED` otherwise). The token is never stored or logged and no session is created from it.
 - **Refresh token:** random 256-bit value, stored as a hash, 60 days, **rotated on every refresh**. Tokens share a `familyId`; presenting an already-rotated token revokes the whole family (`REFRESH_TOKEN_REUSED`) and the user must sign in again. Exception: within 30 seconds of its rotation, while its successor is still unused, the token is answered again (the successor is rotated instead), because the first answer may never have reached the phone.
-- Suspended users: refresh fails with `ACCOUNT_SUSPENDED`; open sockets are disconnected. Sign-in answers `ACCOUNT_SUSPENDED` with an **appeal token** (2026-11-29): a JWT with its own audience `tripinly-appeal`, one hour, signed with `JWT_ACCESS_SECRET`, so it is never an access token. It allows only `POST /auth/appeal` and `POST /auth/appeal/delete-account` while the account is still suspended; restoring the account clears the Redis revocation mark.
+- Suspended users: refresh fails with `ACCOUNT_SUSPENDED`; open sockets are disconnected. Sign-in answers `ACCOUNT_SUSPENDED` with an **appeal token** (2026-11-29): a JWT with its own audience `pindover-appeal`, one hour, signed with `JWT_ACCESS_SECRET`, so it is never an access token. It allows only `POST /auth/appeal` and `POST /auth/appeal/delete-account` while the account is still suspended; restoring the account clears the Redis revocation mark.
 - **Ending live sessions:** suspension and account deletion revoke every refresh token and mark the user in Redis (`auth:revoked:{userId}`) for one access-token lifetime, so still-valid access tokens are refused at once (`ACCOUNT_SUSPENDED`, or `UNAUTHENTICATED` after deletion). If Redis is down the check fails open and the account status and revoked refresh tokens end access within 15 minutes.
 - Admin endpoints require `role = admin` checked by a guard (against the database, not the token claim) **and** audited in `admin_audit_logs` (who did what, when, why).
 

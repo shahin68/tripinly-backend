@@ -1,6 +1,6 @@
-# Tripinly backend
+# Pindover backend
 
-REST API (`/v1`), real-time server and background worker for Tripinly, a social travel-planning app. The Kotlin Multiplatform apps consume the API through the generated OpenAPI document (`openapi.json`, also served at `/v1/openapi.json`).
+REST API (`/v1`), real-time server and background worker for Pindover, a social travel-planning app. The Kotlin Multiplatform apps consume the API through the generated OpenAPI document (`openapi.json`, also served at `/v1/openapi.json`).
 
 - **Stack:** Node 24, NestJS 12, TypeScript, PostgreSQL 16 + PostGIS via Prisma 7, Redis, Socket.IO, BullMQ. Hosted on Railway.
 - **Agent instructions:** `CLAUDE.md`. **Knowledge base:** `docs/knowledge/`. **Skills:** `.claude/skills/`.

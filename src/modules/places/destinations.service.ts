@@ -115,7 +115,7 @@ function toResult(row: DestinationHit, lang: string): SearchResultDto {
     name,
     category: null,
     location: { lat: row.lat, lng: row.lng },
-    isTripinly: false,
+    isPindover: false,
     hotCount: 0,
     prominence: 0,
     type: row.kind,

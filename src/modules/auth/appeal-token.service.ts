@@ -5,9 +5,9 @@ import type { Env } from '../../common/config/env';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 
-const ISSUER = 'tripinly';
+const ISSUER = 'pindover';
 /** Its own audience, so an access token is never an appeal token and the other way round. */
-const AUDIENCE = 'tripinly-appeal';
+const AUDIENCE = 'pindover-appeal';
 const TTL_SECONDS = 60 * 60;
 
 /**

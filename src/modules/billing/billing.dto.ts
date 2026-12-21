@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { ProStatus } from './entitlement.service';
 
-/** My Tripinly Pro, as `POST /me/pro/sync` answers and the `pro.changed` event carries it. */
+/** My Pindover Pro, as `POST /me/pro/sync` answers and the `pro.changed` event carries it. */
 export class ProStatusDto {
   @ApiProperty({
     type: [String],

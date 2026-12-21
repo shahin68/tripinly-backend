@@ -1,6 +1,6 @@
 ---
 name: trip-access
-description: Use whenever Tripinly code reads or writes trip-scoped data (trips, days, markers, photos, comments, likes, invites, members) to apply visibility, role and block checks correctly.
+description: Use whenever Pindover code reads or writes trip-scoped data (trips, days, markers, photos, comments, likes, invites, members) to apply visibility, role and block checks correctly.
 ---
 
 # Trip access checks

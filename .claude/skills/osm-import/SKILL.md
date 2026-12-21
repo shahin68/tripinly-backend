@@ -1,6 +1,6 @@
 ---
 name: osm-import
-description: Use when importing or refreshing OpenStreetMap POIs (cafés, restaurants, attractions, museums, historic sites, parks) from Geofabrik extracts into the Tripinly places table, or changing which categories are imported.
+description: Use when importing or refreshing OpenStreetMap POIs (cafés, restaurants, attractions, museums, historic sites, parks) from Geofabrik extracts into the Pindover places table, or changing which categories are imported.
 ---
 
 # OSM POI import

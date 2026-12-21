@@ -10,7 +10,7 @@ export interface Bbox {
   maxLat: number;
 }
 
-/** From this zoom on, in-view adds OSM places; below it, only Tripinly places (clustered). */
+/** From this zoom on, in-view adds OSM places; below it, only Pindover places (clustered). */
 export const OSM_FILL_MIN_ZOOM = 14;
 
 /**

@@ -132,10 +132,10 @@ describe('NotificationRenderer', () => {
     const madePublic = row({ type: 'trip_made_public' });
     expect(renderer.text(madePublic, publicTrip, 'en')).toEqual({
       title: 'Vienna is public now',
-      body: 'Jonas made it public. Anyone on Tripinly can see it and its plans now.',
+      body: 'Jonas made it public. Anyone on Pindover can see it and its plans now.',
     });
     expect(renderer.deepLink(madePublic, publicTrip)).toBe(
-      `tripinly://trips/${TRIP}`,
+      `pindover://trips/${TRIP}`,
     );
     // No ":" in these notes, in any language (Shahin, 2026-12-03).
     for (const lang of ['en', 'de', 'hu']) {
@@ -155,7 +155,7 @@ describe('NotificationRenderer', () => {
     expect(renderer.text(one, context, 'en').body).toBe(
       'Jonas liked your post in Vienna',
     );
-    expect(renderer.deepLink(one, context)).toBe(`tripinly://trips/${TRIP}`);
+    expect(renderer.deepLink(one, context)).toBe(`pindover://trips/${TRIP}`);
     const many = row({
       type: 'likes_grouped',
       tripId: null,
@@ -165,7 +165,7 @@ describe('NotificationRenderer', () => {
     expect(renderer.text(many, context, 'en').body).toBe(
       '12 people liked your posts',
     );
-    expect(renderer.deepLink(many, context)).toBe('tripinly://notifications');
+    expect(renderer.deepLink(many, context)).toBe('pindover://notifications');
   });
 
   it('falls back when the actor account is gone and links comments to the marker', () => {
@@ -180,7 +180,7 @@ describe('NotificationRenderer', () => {
       body: 'Nice',
     });
     expect(renderer.deepLink(comment, context)).toBe(
-      `tripinly://markers/${MARKER}/comments`,
+      `pindover://markers/${MARKER}/comments`,
     );
   });
 
@@ -251,14 +251,14 @@ describe('NotificationRenderer', () => {
     expect(renderer.text(follows, people, 'en').title).toBe(
       'Jonas and Anna followed you',
     );
-    expect(renderer.deepLink(follows, people)).toBe('tripinly://me/followers');
+    expect(renderer.deepLink(follows, people)).toBe('pindover://me/followers');
     const follow = row({
       type: 'followed',
       tripId: null,
       groupKey: 'follows:r',
       payload: { actorIds: [JONAS] },
     });
-    expect(renderer.deepLink(follow, people)).toBe('tripinly://users/jonas');
+    expect(renderer.deepLink(follow, people)).toBe('pindover://users/jonas');
 
     const saves = row({
       type: 'trip_saved',
@@ -269,7 +269,7 @@ describe('NotificationRenderer', () => {
     expect(renderer.text(saves, people, 'de').title).toBe(
       'Jonas und 2 weitere haben deine Reise gespeichert',
     );
-    expect(renderer.deepLink(saves, people)).toBe(`tripinly://trips/${TRIP}`);
+    expect(renderer.deepLink(saves, people)).toBe(`pindover://trips/${TRIP}`);
   });
 
   it('says what was liked and opens its stop', () => {
@@ -281,7 +281,7 @@ describe('NotificationRenderer', () => {
       title: 'Jonas liked your trip',
       body: 'Vienna',
     });
-    expect(renderer.deepLink(trip, context)).toBe(`tripinly://trips/${TRIP}`);
+    expect(renderer.deepLink(trip, context)).toBe(`pindover://trips/${TRIP}`);
     const photo = row({
       type: 'likes_grouped',
       markerId: MARKER,
@@ -297,7 +297,7 @@ describe('NotificationRenderer', () => {
       body: 'Albertina · Vienna',
     });
     expect(renderer.deepLink(photo, context)).toBe(
-      `tripinly://markers/${MARKER}`,
+      `pindover://markers/${MARKER}`,
     );
     const comment = row({
       type: 'likes_grouped',
@@ -322,20 +322,20 @@ describe('NotificationRenderer', () => {
       title: 'Jonas followed you',
       body: 'Follow back to become friends.',
     });
-    expect(renderer.deepLink(followed, context)).toBe('tripinly://users/jonas');
+    expect(renderer.deepLink(followed, context)).toBe('pindover://users/jonas');
     const friends = row({ type: 'became_friends', tripId: null });
     expect(renderer.text(friends, context, 'hu').title).toBe(
       'Jonas és te mostantól barátok vagytok',
     );
     expect(renderer.deepLink({ ...friends, actorId: null }, context)).toBe(
-      'tripinly://notifications',
+      'pindover://notifications',
     );
     const request = row({ type: 'join_requested' });
     expect(renderer.text(request, context, 'en').title).toBe(
       'Jonas wants to join Vienna',
     );
     expect(renderer.deepLink(request, context)).toBe(
-      `tripinly://trips/${TRIP}/members`,
+      `pindover://trips/${TRIP}/members`,
     );
     const accepted = row({ type: 'join_accepted' });
     expect(renderer.text(accepted, context, 'en')).toEqual({
@@ -357,28 +357,28 @@ describe('NotificationRenderer', () => {
       title: 'Your trusted star is paused',
       body: 'Benchie was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
     });
-    expect(renderer.deepLink(spot, context)).toBe('tripinly://places/p');
+    expect(renderer.deepLink(spot, context)).toBe('pindover://places/p');
     const photo = paused({ photoId: 'ph' });
     expect(renderer.text(photo, context, 'en').body).toBe(
       'One of your photos was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
     );
-    expect(renderer.deepLink(photo, context)).toBe('tripinly://me/photos/ph');
+    expect(renderer.deepLink(photo, context)).toBe('pindover://me/photos/ph');
     const trip = paused({ tripId: 't', tripTitle: 'Vienna' });
     expect(renderer.text(trip, context, 'en').body).toBe(
       'Vienna was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
     );
-    expect(renderer.deepLink(trip, context)).toBe('tripinly://trips/t');
+    expect(renderer.deepLink(trip, context)).toBe('pindover://trips/t');
     const stop = paused({ markerId: 'm', stopName: 'Gelato', tripId: 't' });
     expect(renderer.text(stop, context, 'en').body).toBe(
       'Gelato was reported and hidden. Your star comes back with time. Appeal to get it back sooner.',
     );
-    expect(renderer.deepLink(stop, context)).toBe('tripinly://markers/m');
+    expect(renderer.deepLink(stop, context)).toBe('pindover://markers/m');
     // An admin's strike on the account itself: no item, the star screen.
     const account = paused({});
     expect(renderer.text(account, context, 'en').body).toBe(
       'Your star comes back with time.',
     );
-    expect(renderer.deepLink(account, context)).toBe('tripinly://me/star');
+    expect(renderer.deepLink(account, context)).toBe('pindover://me/star');
     // Earned and back open the star screen too (Shahin 2026-12-13).
     for (const change of ['earned', 'back']) {
       expect(
@@ -391,7 +391,7 @@ describe('NotificationRenderer', () => {
           }),
           context,
         ),
-      ).toBe('tripinly://me/star');
+      ).toBe('pindover://me/star');
     }
     const appeal = (status: string) =>
       row({
@@ -413,7 +413,7 @@ describe('NotificationRenderer', () => {
       'Vienna stays hidden.',
     );
     expect(renderer.deepLink(appeal('restored'), context)).toBe(
-      'tripinly://trips/t',
+      'pindover://trips/t',
     );
     expect(renderer.text(spot, context, 'de').body).toBe(
       'Benchie wurde gemeldet und ausgeblendet. Dein Stern kommt mit der Zeit zurück. Mit einem Einspruch geht es schneller.',
@@ -433,13 +433,13 @@ describe('NotificationRenderer', () => {
       title: 'Your photo was hidden after reports',
       body: 'Open it to appeal.',
     });
-    expect(renderer.deepLink(photo, context)).toBe('tripinly://me/photos/ph');
+    expect(renderer.deepLink(photo, context)).toBe('pindover://me/photos/ph');
     const trip = hidden({ targetType: 'trip', targetId: 't', name: 'Vienna' });
     expect(renderer.text(trip, context, 'en')).toEqual({
       title: 'Your trip was hidden after reports',
       body: 'Vienna. Open it to appeal.',
     });
-    expect(renderer.deepLink(trip, context)).toBe('tripinly://trips/t');
+    expect(renderer.deepLink(trip, context)).toBe('pindover://trips/t');
     const stop = hidden({
       targetType: 'marker',
       targetId: 'm',
@@ -449,7 +449,7 @@ describe('NotificationRenderer', () => {
       title: 'Your stop was hidden after reports',
       body: 'Gelato. Open it to appeal.',
     });
-    expect(renderer.deepLink(stop, context)).toBe('tripinly://markers/m');
+    expect(renderer.deepLink(stop, context)).toBe('pindover://markers/m');
     for (const lang of ['de', 'hu']) {
       for (const item of [photo, trip, stop]) {
         const text = renderer.text(item, context, lang);
@@ -472,10 +472,10 @@ describe('NotificationRenderer', () => {
       body: '25 people marked your spot hot. Nice find!',
     });
     // The spot's own map, with or without a stop of the creator's there.
-    expect(renderer.deepLink(hot, context)).toBe('tripinly://places/p');
+    expect(renderer.deepLink(hot, context)).toBe('pindover://places/p');
     expect(
       renderer.deepLink({ ...hot, markerId: null, tripId: null }, context),
-    ).toBe('tripinly://places/p');
+    ).toBe('pindover://places/p');
   });
 
   it("tells a spot's maker how their spot does on the map, in every language", () => {
@@ -499,7 +499,7 @@ describe('NotificationRenderer', () => {
       body: 'Its days on Spotlight are over. It stays in your trips.',
     });
     expect(renderer.deepLink(spot('spot_hidden', {}), context)).toBe(
-      'tripinly://places/p',
+      'pindover://places/p',
     );
     for (const lang of ['en', 'de', 'hu']) {
       for (const type of [

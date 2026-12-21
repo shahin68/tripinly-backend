@@ -125,7 +125,7 @@ export class NotificationDto {
   @ApiProperty()
   body: string;
 
-  @ApiProperty({ example: 'tripinly://trips/0b7c…' })
+  @ApiProperty({ example: 'pindover://trips/0b7c…' })
   deepLink: string;
 
   @ApiProperty()

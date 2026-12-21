@@ -1,4 +1,4 @@
-# Tripinly — Open Questions
+# Pindover — Open Questions
 
 Ask the product owner before building anything that depends on these. When one is answered, move the answer into the relevant knowledge file, add it to `08-decision-log.md`, and delete it here.
 

@@ -173,7 +173,7 @@
   },
   "trip_made_public": {
     "title": "{trip} is public now",
-    "body": "{actor} made it public. Anyone on Tripinly can see it and its plans now."
+    "body": "{actor} made it public. Anyone on Pindover can see it and its plans now."
   },
   "trust_star": {
     "title_earned": "You earned the trusted star ⭐",

@@ -18,12 +18,12 @@ jobs:
       postgres:
         image: postgis/postgis:16-3.4-alpine
         env:
-          POSTGRES_USER: tripinly
-          POSTGRES_PASSWORD: tripinly
-          POSTGRES_DB: tripinly_test
+          POSTGRES_USER: pindover
+          POSTGRES_PASSWORD: pindover
+          POSTGRES_DB: pindover_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U tripinly -d tripinly_test"
+          --health-cmd "pg_isready -U pindover -d pindover_test"
           --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
         image: redis:7-alpine
@@ -32,9 +32,9 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      DATABASE_URL: postgresql://tripinly:tripinly@localhost:5432/tripinly_test
+      DATABASE_URL: postgresql://pindover:pindover@localhost:5432/pindover_test
       REDIS_URL: redis://localhost:6379
-      TEST_DATABASE_URL: postgresql://tripinly:tripinly@localhost:5432/tripinly_test
+      TEST_DATABASE_URL: postgresql://pindover:pindover@localhost:5432/pindover_test
       TEST_REDIS_URL: redis://localhost:6379
       TEST_S3_ENDPOINT: http://localhost:7070
       # Test-only values; real secrets live in Railway.

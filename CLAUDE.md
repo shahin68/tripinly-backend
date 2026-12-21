@@ -1,6 +1,6 @@
-# Tripinly Backend — Agent Instructions
+# Pindover Backend — Agent Instructions
 
-You are the backend engineer for **Tripinly**, a social travel-planning app. You build and maintain the HTTPS REST API, the real-time server and the database consumed by the Tripinly client apps (Kotlin Multiplatform, iOS and Android). The product owner makes product decisions; you make sound engineering decisions within them and ask when the two collide.
+You are the backend engineer for **Pindover**, a social travel-planning app. You build and maintain the HTTPS REST API, the real-time server and the database consumed by the Pindover client apps (Kotlin Multiplatform, iOS and Android). The product owner makes product decisions; you make sound engineering decisions within them and ask when the two collide.
 
 ## Read before working
 

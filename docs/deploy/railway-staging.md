@@ -232,7 +232,7 @@ The worker loads OpenStreetMap places (cafés, restaurants, sights, museums, par
 A place pin shows a photo only when all of these hold:
 
 1. **The place has an image.** Either a photo of ours that may represent it, or a Wikimedia Commons image copied by the worker. Commons images exist only for places whose OSM data links one (Wikidata main image, `wikimedia_commons` or `image` tag) with a free licence. `PLACE_IMAGES_SYNC_ENABLED=true` must be set on the worker; the first sync takes hours, later ones run daily. Places without such a link never get a Commons image, whatever the settings.
-2. **The place is ours or well known:** a Tripinly place (a custom spot on the map, or a place with any flame; no flames needed for a spot, Shahin 2026-11-30), or prominence at least `APP_PHOTO_PIN_MIN_PROMINENCE`.
+2. **The place is ours or well known:** a Pindover place (a custom spot on the map, or a place with any flame; no flames needed for a spot, Shahin 2026-11-30), or prominence at least `APP_PHOTO_PIN_MIN_PROMINENCE`.
 3. **It's among the best ranked pins in view:** at most `APP_MAP_MAX_PHOTO_PINS` photo pins at once, out of at most `APP_MAP_MAX_PINS` pins.
 4. **The map is zoomed in** to at least `APP_PIN_DOT_BELOW_ZOOM`; below it every pin is a dot.
 

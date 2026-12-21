@@ -1,5 +1,5 @@
 {
-  "title": "Tripinly Pro",
+  "title": "Pindover Pro",
   "perks": {
     "routes": "Gyalogos, kerékpáros és autós útvonalak",
     "transit": "Villamos-, vonat- és buszútvonalak",
@@ -17,7 +17,7 @@
   },
   "transit": {
     "link": "Hol működik",
-    "title": "Tömegközlekedés a Tripinlyben",
+    "title": "Tömegközlekedés a Pindoverben",
     "areas": {
       "vienna": "A Wiener Linien metrói, villamosai és buszai. Az S-Bahn és a regionális vonatok még nem.",
       "austria": "Vonatok, S-Bahn, metró, villamosok és buszok egész Ausztriában."
@@ -46,7 +46,7 @@
   "terms": "Feltételek",
   "privacy": "Adatvédelem",
   "active": {
-    "title": "Van Tripinly Prod",
+    "title": "Van Pindover Prod",
     "body": "Minden funkció a tiéd. Jó utat!",
     "manage": "Előfizetés kezelése"
   }

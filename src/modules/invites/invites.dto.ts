@@ -7,7 +7,7 @@ export class InviteDto {
   id: string;
 
   @ApiProperty({
-    example: 'tripinly://app/invites/3q2…',
+    example: 'pindover://app/invites/3q2…',
     description: 'Only returned when the invite is created',
   })
   url?: string;

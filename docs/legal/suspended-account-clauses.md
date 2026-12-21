@@ -6,7 +6,7 @@ Draft for the stage 11 legal texts. Shahin's lawyer reviews it before anything i
 
 If your account was suspended when you deleted it, we keep a scrambled code made from your Google or Apple sign-in for
 one year. It isn't your email or your name, and it can't be turned back into either; it only lets us recognise the
-same sign-in if it is used to create a new Tripinly account. We keep it so a suspension can't be avoided by deleting
+same sign-in if it is used to create a new Pindover account. We keep it so a suspension can't be avoided by deleting
 the account and signing up again (our legitimate interest in keeping the community safe, GDPR Art. 6(1)(f)). After one
 year it is deleted. Accounts that weren't suspended leave nothing like this behind.
 

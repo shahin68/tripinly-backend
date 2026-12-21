@@ -1,6 +1,6 @@
 ---
 name: premium-feature
-description: Use when building or changing anything behind a Tripinly paid entitlement — currently routes along streets — including entitlement checks, free fallbacks and the billing module.
+description: Use when building or changing anything behind a Pindover paid entitlement — currently routes along streets — including entitlement checks, free fallbacks and the billing module.
 ---
 
 # Premium features

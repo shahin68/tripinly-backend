@@ -41,7 +41,7 @@ export const MAX_SEEN_DROP = 0.2;
 const STAGING_BATCH = 5_000;
 const QRANK_BATCH = 5_000;
 /** Wikimedia's User-Agent policy asks for a contact (Shahin's OK, 2026-10-11). */
-const QRANK_USER_AGENT = 'Tripinly-OSM-import/1.0 (tripinly@gmail.com)';
+const QRANK_USER_AGENT = 'Pindover-OSM-import/1.0 (hello@pindover.com)';
 const MAX_INT = 2_147_483_647;
 const UPSERT_BATCH = 10_000;
 const OSMIUM_TIMEOUT_MS = 60 * 60 * 1000;
@@ -259,7 +259,7 @@ export class OsmImportService {
     region: string,
     workDir: string,
   ): Promise<{ path: string; extractAt: Date | null }> {
-    const headers = { 'User-Agent': 'Tripinly-OSM-import/1.0' };
+    const headers = { 'User-Agent': 'Pindover-OSM-import/1.0' };
     const path = join(workDir, 'extract.osm.pbf');
 
     const response = await fetch(url, { headers });

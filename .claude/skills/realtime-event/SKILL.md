@@ -1,6 +1,6 @@
 ---
 name: realtime-event
-description: Use when adding or changing Tripinly WebSocket (Socket.IO) events, rooms, subscriptions or the gateway, so live updates stay authorized, consistent and documented.
+description: Use when adding or changing Pindover WebSocket (Socket.IO) events, rooms, subscriptions or the gateway, so live updates stay authorized, consistent and documented.
 ---
 
 # Real-time events
