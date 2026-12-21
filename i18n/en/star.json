@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "You're a star!",
+    "body": "People trust your spots and photos.",
+    "footer": "Keep sharing real places.",
+    "button": "Yay!"
+  },
+  "paused": {
+    "title": "Your star is paused",
+    "body": "Something you shared was hidden after reports. Your star comes back with time.",
+    "footer": "Appeal what was hidden to get it back sooner.",
+    "button": "Got it"
+  },
+  "none": {
+    "title": "Earn the trusted star",
+    "body": "Share real places and good photos. People will notice.",
+    "footer": "It comes once people love your spots or photos.",
+    "button": "Got it"
+  },
+  "perks": {
+    "star": "Everyone sees your star",
+    "vote": "Your vote on new spots counts more",
+    "brand_photos": "Add photos to chain places"
+  }
+}

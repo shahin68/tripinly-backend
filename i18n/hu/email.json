@@ -1,0 +1,28 @@
+{
+  "footer": "Ezt az e-mailt a Pindover-fiókod miatt kapod. Automatikusan küldtük, a válaszokat nem olvassuk.",
+  "data_export_ready": {
+    "subject": "Elkészültek a Pindover-adataid",
+    "heading": "Elkészült az adatexportod",
+    "body": "Másolatot kértél a Pindover-adataidról. Az alábbi gombbal letöltheted. A link 7 napig érvényes.",
+    "button": "Adataim letöltése",
+    "ignore": "Ha nem te kérted, hagyd figyelmen kívül ezt az e-mailt, és jelentkezz ki a Pindoverből a többi eszközödön."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Töröltük a Pindover-fiókodat",
+    "heading": "A fiókodat töröltük",
+    "body": "Kérésedre töröltük a Pindover-fiókodat és a hozzá kapcsolódó adatokat. Több e-mailt nem küldünk.",
+    "ignore": "Köszönjük, hogy velünk utaztál."
+  },
+  "appeal_restored": {
+    "subject": "A Pindover-fiókod újra aktív",
+    "heading": "Üdv újra",
+    "body": "Megnéztük a fellebbezésedet, és a fiókod újra aktív. A szokásos módon bejelentkezhetsz a Pindoverbe.",
+    "ignore": "Köszönjük a türelmedet."
+  },
+  "appeal_upheld": {
+    "subject": "Megválaszoltuk a Pindover-fellebbezésedet",
+    "heading": "A fiókod felfüggesztve marad",
+    "body": "Alaposan megnéztük a fellebbezésedet. A fiókod felfüggesztve marad. A bejelentkezési képernyőn továbbra is törölheted a fiókodat.",
+    "ignore": "Köszönjük, hogy időt szántál arra, hogy írj nekünk."
+  }
+}

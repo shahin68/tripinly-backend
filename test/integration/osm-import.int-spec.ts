@@ -1,0 +1,397 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { INestApplication } from '@nestjs/common';
+import type { Redis } from 'ioredis';
+import { PrismaService } from '../../src/common/prisma/prisma.service';
+import { REDIS } from '../../src/common/redis/redis.module';
+import { OsmImportModule } from '../../src/modules/osm-import/osm-import.module';
+import { OsmImportService } from '../../src/modules/osm-import/osm-import.service';
+import { IN_VIEW_CACHE_VERSION_KEY } from '../../src/modules/places/places-cache';
+import { resetState } from '../utils/auth-helpers';
+import { createTestApp } from '../utils/create-test-app';
+
+const FIXTURE = join(__dirname, '..', 'fixtures', 'osm', 'sample.osm');
+const REGION = 'europe/test';
+
+/** Needs osmium-tool on the PATH (CI installs it; `apt install osmium-tool` locally). */
+describe('OSM import (integration)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let imports: OsmImportService;
+  let workDir: string;
+
+  beforeAll(async () => {
+    app = await createTestApp({ imports: [OsmImportModule] });
+    prisma = app.get(PrismaService);
+    imports = app.get(OsmImportService);
+    workDir = mkdtempSync(join(tmpdir(), 'osm-fixture-'));
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(async () => {
+    await resetState(app);
+  });
+
+  /** The sample with edits applied, written to a temp file. */
+  const variant = (name: string, edit: (xml: string) => string): string => {
+    const path = join(workDir, `${name}.osm`);
+    writeFileSync(path, edit(readFileSync(FIXTURE, 'utf8')));
+    return path;
+  };
+  /** A qrank.csv.gz with these ranks. */
+  const qrank = (name: string, ranks: Record<string, number>): string => {
+    const path = join(workDir, `${name}.csv.gz`);
+    const rows = Object.entries(ranks).map(([id, rank]) => `${id},${rank}`);
+    writeFileSync(path, gzipSync(['Entity,QRank', ...rows, ''].join('\n')));
+    return path;
+  };
+  const ranks = () =>
+    prisma.place.findMany({
+      orderBy: { name: 'asc' },
+      select: {
+        name: true,
+        qrank: true,
+        prominence: true,
+        imageTagsHash: true,
+      },
+    });
+  const withoutNode = (xml: string, id: number) =>
+    xml.replace(new RegExp(`  <node id="${id}" [^]*?</node>\\n`), '');
+
+  const places = () =>
+    prisma.place.findMany({
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        source: true,
+        osmType: true,
+        osmId: true,
+        osmRegion: true,
+        names: true,
+        tags: true,
+        lat: true,
+        lng: true,
+        isActive: true,
+        popularity: true,
+        searchText: true,
+      },
+    });
+
+  it('imports named, mapped features with localized names and a point per area', async () => {
+    const result = await imports.runRegion(REGION, { sourceFile: FIXTURE });
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        region: REGION,
+        status: 'succeeded',
+        seen: 7,
+        inserted: 7,
+        updated: 0,
+        deactivated: 0,
+      }),
+    );
+    const rows = await places();
+    expect(rows.map((p) => [p.name, p.category, p.osmType, p.osmId])).toEqual([
+      ['Augarten', 'park', 'relation', 30n],
+      ['Bakery', 'bakery', 'node', 3n],
+      ['Café Central', 'cafe', 'node', 1n],
+      ['Griechenbeisl', 'restaurant', 'node', 6n],
+      ['Kunsthistorisches Museum', 'museum', 'way', 10n],
+      ['Stadtmauer', 'historic', 'way', 40n],
+      ['Stephansdom', 'landmark', 'node', 5n],
+    ]);
+    const cafe = rows.find((p) => p.name === 'Café Central')!;
+    expect(cafe).toEqual(
+      expect.objectContaining({
+        source: 'osm',
+        osmRegion: REGION,
+        names: { 'name:de': 'Café Central', 'name:hu': 'Central kávéház' },
+        tags: {
+          website: 'https://example.com',
+          opening_hours: 'Mo-Su 08:00-21:00',
+        },
+        searchText: 'cafe central central kavehaz',
+        lat: 48.2085,
+        lng: 16.3731,
+      }),
+    );
+    // The L-shaped museum's point lies inside the L, not in its notch.
+    const museum = rows.find((p) => p.osmType === 'way' && p.osmId === 10n)!;
+    const inWideArm = museum.lat >= 48.2 && museum.lat <= 48.201;
+    const inTallArm = museum.lng >= 16.36 && museum.lng <= 16.361;
+    expect(inWideArm || inTallArm).toBe(true);
+
+    const run = await prisma.osmImportRun.findUniqueOrThrow({
+      where: { id: result.runId },
+    });
+    expect(run).toEqual(
+      expect.objectContaining({
+        status: 'succeeded',
+        seen: 7,
+        finishedAt: expect.any(Date),
+      }),
+    );
+    expect(await app.get<Redis>(REDIS).get(IN_VIEW_CACHE_VERSION_KEY)).toBe(
+      '1',
+    );
+  });
+
+  it('keeps a tag holding a line separator in one record (Node 24 readline split it)', async () => {
+    const file = variant('line-separator', (xml) =>
+      xml.replace('Mo-Su 08:00-21:00', 'Mo-Su 08:00-21:00&#x2028;PH off'),
+    );
+
+    const result = await imports.runRegion(REGION, { sourceFile: file });
+
+    expect(result).toEqual(
+      expect.objectContaining({ status: 'succeeded', seen: 7 }),
+    );
+    const cafe = (await places()).find((p) => p.name === 'Café Central')!;
+    expect(cafe.tags).toEqual(
+      expect.objectContaining({
+        opening_hours: 'Mo-Su 08:00-21:00 PH off',
+      }),
+    );
+  });
+
+  it('changes nothing when the same extract runs again', async () => {
+    await imports.runRegion(REGION, { sourceFile: FIXTURE });
+    const before = await places();
+
+    const again = await imports.runRegion(REGION, { sourceFile: FIXTURE });
+
+    expect(again).toEqual(
+      expect.objectContaining({ inserted: 0, updated: 0, deactivated: 0 }),
+    );
+    expect(await places()).toEqual(before);
+  });
+
+  it('updates changed places, keeping their ids and popularity', async () => {
+    await imports.runRegion(REGION, { sourceFile: FIXTURE });
+    const cafe = await prisma.place.findFirstOrThrow({ where: { osmId: 1n } });
+    await prisma.place.update({
+      where: { id: cafe.id },
+      data: { popularity: 7 },
+    });
+
+    const renamed = variant('renamed', (xml) =>
+      xml.replace(
+        '<tag k="name" v="Café Central"/>',
+        '<tag k="name" v="Café Central Wien"/>',
+      ),
+    );
+    const result = await imports.runRegion(REGION, { sourceFile: renamed });
+
+    expect(result).toEqual(
+      expect.objectContaining({ inserted: 0, updated: 1 }),
+    );
+    const after = await prisma.place.findUniqueOrThrow({
+      where: { id: cafe.id },
+    });
+    expect(after.name).toBe('Café Central Wien');
+    expect(after.popularity).toBe(7);
+  });
+
+  it('adds brands from brand:wikidata and ties the shops to them', async () => {
+    const branded = variant('branded', (xml) =>
+      xml.replace(
+        '<tag k="name" v="Bakery"/>',
+        '<tag k="name" v="Bakery"/>\n    <tag k="brand" v="Anker"/>\n    <tag k="brand:wikidata" v="Q566915;Q1"/>',
+      ),
+    );
+    await imports.runRegion(REGION, { sourceFile: branded });
+    const brand = await prisma.brand.findUniqueOrThrow({
+      where: { wikidataId: 'Q566915' },
+    });
+    expect(brand.name).toBe('Anker');
+    const bakery = await prisma.place.findFirstOrThrow({
+      where: { osmId: 3n },
+    });
+    expect(bakery.brandId).toBe(brand.id);
+
+    // Our name stays once the brand is ours; a second run changes nothing.
+    await prisma.brand.update({
+      where: { id: brand.id },
+      data: { name: 'Anker Brot' },
+    });
+    await imports.runRegion(REGION, { sourceFile: branded });
+    expect(await prisma.brand.count()).toBe(1);
+    expect(
+      (await prisma.brand.findUniqueOrThrow({ where: { id: brand.id } })).name,
+    ).toBe('Anker Brot');
+
+    // The tag gone, the shop is let go; the brand stays.
+    await imports.runRegion(REGION, { sourceFile: FIXTURE });
+    expect(
+      (await prisma.place.findFirstOrThrow({ where: { osmId: 3n } })).brandId,
+    ).toBeNull();
+    expect(await prisma.brand.count()).toBe(1);
+  });
+
+  it('ranks places by QRank and by their tags', async () => {
+    // Stephansdom's tag lists two items; the better known one counts.
+    const twoItems = variant('two-items', (xml) =>
+      xml.replace('v="Q167679"', 'v="Q1;Q167679"'),
+    );
+    await imports.runRegion(REGION, {
+      sourceFile: twoItems,
+      qrankFile: qrank('ranks', { Q1: 5, Q167679: 250_000, Q42: 9 }),
+    });
+
+    const byName = new Map((await ranks()).map((p) => [p.name, p]));
+    // 100 × log10(1 + 250,000) / 6
+    expect(byName.get('Stephansdom')).toEqual(
+      expect.objectContaining({
+        qrank: 250_000,
+        prominence: 90,
+        imageTagsHash: expect.any(String),
+      }),
+    );
+    // No Wikidata item: two names in other languages give 2 × 2.
+    expect(byName.get('Café Central')).toEqual(
+      expect.objectContaining({
+        qrank: null,
+        prominence: 4,
+        imageTagsHash: null,
+      }),
+    );
+  });
+
+  it('updates ranks without counting the place as changed', async () => {
+    await imports.runRegion(REGION, {
+      sourceFile: FIXTURE,
+      qrankFile: qrank('before', { Q167679: 250_000 }),
+    });
+    const before = await prisma.place.findFirstOrThrow({
+      where: { name: 'Stephansdom' },
+    });
+
+    const result = await imports.runRegion(REGION, {
+      sourceFile: FIXTURE,
+      qrankFile: qrank('after', { Q167679: 999 }),
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({ inserted: 0, updated: 0 }),
+    );
+    const after = await prisma.place.findUniqueOrThrow({
+      where: { id: before.id },
+    });
+    expect(after).toEqual(
+      expect.objectContaining({ qrank: 999, prominence: 50 }),
+    );
+    expect(after.importedAt).toEqual(before.importedAt);
+  });
+
+  it('keeps the ranks it has when QRank cannot be read', async () => {
+    await imports.runRegion(REGION, {
+      sourceFile: FIXTURE,
+      qrankFile: qrank('ranks', { Q167679: 250_000 }),
+    });
+    const broken = join(workDir, 'broken.csv.gz');
+    writeFileSync(broken, 'not gzip');
+
+    const result = await imports.runRegion(REGION, {
+      sourceFile: FIXTURE,
+      qrankFile: broken,
+    });
+    // A run from a local extract alone downloads nothing either.
+    await imports.runRegion(REGION, { sourceFile: FIXTURE });
+
+    expect(result.status).toBe('succeeded');
+    expect(
+      await prisma.place.findFirstOrThrow({ where: { name: 'Stephansdom' } }),
+    ).toEqual(expect.objectContaining({ qrank: 250_000, prominence: 90 }));
+  });
+
+  it('gives user places that carry the same OSM ids the tags, nothing else', async () => {
+    const userPlace = await prisma.place.create({
+      data: {
+        name: 'Our café',
+        normalizedName: 'our cafe',
+        category: 'other',
+        lat: 48.2,
+        lng: 16.3,
+        source: 'user',
+        osmType: 'node',
+        osmId: 1n,
+      },
+    });
+
+    const result = await imports.runRegion(REGION, { sourceFile: FIXTURE });
+
+    expect(result).toEqual(
+      expect.objectContaining({ seen: 7, inserted: 6, updated: 0 }),
+    );
+    expect(
+      await prisma.place.findUniqueOrThrow({ where: { id: userPlace.id } }),
+    ).toEqual({
+      ...userPlace,
+      tags: {
+        website: 'https://example.com',
+        opening_hours: 'Mo-Su 08:00-21:00',
+      },
+      prominence: 4,
+      updatedAt: expect.any(Date),
+    });
+  });
+
+  it('deactivates places that left the region, never deleting them', async () => {
+    await imports.runRegion(REGION, { sourceFile: FIXTURE });
+    const result = await imports.runRegion(REGION, {
+      sourceFile: variant('fewer', (xml) => withoutNode(xml, 6)),
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({ status: 'succeeded', seen: 6, deactivated: 1 }),
+    );
+    const gone = await prisma.place.findFirstOrThrow({
+      where: { osmId: 6n, osmType: 'node' },
+    });
+    expect(gone.isActive).toBe(false);
+
+    // Back in the next extract: active again.
+    await imports.runRegion(REGION, { sourceFile: FIXTURE });
+    expect(
+      (await prisma.place.findUniqueOrThrow({ where: { id: gone.id } }))
+        .isActive,
+    ).toBe(true);
+  });
+
+  it('skips deactivation when an extract shrinks by more than 20%', async () => {
+    await imports.runRegion(REGION, { sourceFile: FIXTURE });
+    const truncated = variant('truncated', (xml) =>
+      [5, 6]
+        .reduce(withoutNode, xml)
+        .replace(/  <relation [^]*?<\/relation>\n/, ''),
+    );
+
+    const result = await imports.runRegion(REGION, { sourceFile: truncated });
+
+    expect(result).toEqual(
+      expect.objectContaining({ status: 'degraded', seen: 4, deactivated: 0 }),
+    );
+    expect(await prisma.place.count({ where: { isActive: false } })).toBe(0);
+  });
+
+  it('records a failed run', async () => {
+    await expect(
+      imports.runRegion(REGION, {
+        sourceFile: join(workDir, 'missing.osm.pbf'),
+      }),
+    ).rejects.toThrow();
+    const run = await prisma.osmImportRun.findFirstOrThrow({
+      where: { region: REGION },
+    });
+    expect(run.status).toBe('failed');
+    expect(run.error).toEqual(expect.any(String));
+  });
+});

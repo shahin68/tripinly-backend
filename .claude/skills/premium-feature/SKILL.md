@@ -1,6 +1,6 @@
 ---
 name: premium-feature
-description: Use when building or changing anything behind a Tripinly paid entitlement — currently best route with real travel times — including entitlement checks, free fallbacks and the billing module.
+description: Use when building or changing anything behind a Pindover paid entitlement — currently routes along streets — including entitlement checks, free fallbacks and the billing module.
 ---
 
 # Premium features
@@ -9,7 +9,7 @@ description: Use when building or changing anything behind a Tripinly paid entit
 
 | Feature key | What it unlocks | Free fallback |
 |---|---|---|
-| `best_route_realtime` | `POST /days/{id}/optimize` using real travel times (openrouteservice matrix), returns `savedMinutes` | Straight-line ordering (nearest neighbour from the first marker, then 2-opt improvement), no time estimate |
+| `routes` | `GET /routes` and `GET /days/{id}/route`: route lines along streets with places along the way | None on the server (403 `PREMIUM_REQUIRED`); the app draws curved direction lines between stops |
 
 ## Rules
 
@@ -19,15 +19,17 @@ description: Use when building or changing anything behind a Tripinly paid entit
 - Premium status of the **caller** counts, not the trip owner's (an editor with premium can optimize a shared trip).
 - Cache entitlement lookups for ≤ 60 s; invalidate on billing webhook.
 
-## Before building billing
+## Billing: RevenueCat (decided 2026-09-28)
 
-**Stop and ask the user** about how purchases are made (see `09-open-questions.md` #1; RevenueCat is recommended but not confirmed). Don't wire a payment provider on your own.
+- Purchases happen in the apps through the RevenueCat SDK. The client calls `Purchases.logIn(<our user UUID>)`, so RevenueCat's `app_user_id` is our user ID.
+- RevenueCat entitlement **`pindover_pro`** unlocks our feature keys (today: `routes`). Products: `monthly`, `yearly`, `lifetime`.
+- `POST /v1/billing/revenuecat/webhook` (public, authenticated by comparing the `Authorization` header with `REVENUECAT_WEBHOOK_AUTH` in constant time) upserts `entitlements` rows (built 2026-10-20, `RevenueCatWebhookService`): `source = revenuecat`, `externalRef` = the RevenueCat product id, `expiresAt` from the entitlement (the later of expiry and billing grace period), **`null` for lifetime** (never expires); no active `pindover_pro` deletes the user's `revenuecat` rows (manual grants stay). Treat events as idempotent and out-of-order safe: re-fetch the subscriber with `REVENUECAT_API_KEY` (`GET /v1/subscribers/{app_user_id}`) and write the resulting state rather than applying deltas.
+- Staging accepts sandbox and RevenueCat Test Store purchases; production ignores them (`is_sandbox` on the purchase).
+- The sync runs in the request, not as a BullMQ job: RevenueCat retries a failed delivery itself, and the app polls `GET /me` right after a purchase.
+- Account deletion also deletes the RevenueCat customer (`DELETE /v1/subscribers/{app_user_id}`), see the `account-deletion` skill.
+- `EntitlementService` reads the `entitlements` table; `npm run entitlement:grant` still grants one by hand (support, testing).
 
-Until then:
-- Implement `EntitlementService` backed by the `entitlements` table, plus an admin/dev-only way to grant an entitlement for testing.
-- Build best route fully (free and premium paths) following the `routing` skill.
-
-Route lines and places along the way are **free for everyone**; only reordering by real travel time is premium.
+Route lines and places along the way are **premium** (`routes`); the best order by real travel times is **free for everyone** (product owner, 2026-10-18).
 
 ## Adding a new premium feature
 

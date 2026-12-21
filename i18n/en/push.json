@@ -1,0 +1,200 @@
+{
+  "someone": "Someone",
+  "comment_on_marker": {
+    "title": "{actor} commented on {marker}",
+    "body": "{excerpt}",
+    "title_times": "{actor} commented {count} times on {marker}",
+    "title_two": "{actor} and {actor2} commented on {marker}",
+    "title_many": {
+      "one": "{actor} and 1 other commented on {marker}",
+      "other": "{actor} and {count} others commented on {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "{actor} replied on {marker}",
+    "body": "{excerpt}",
+    "title_times": "{actor} replied {count} times on {marker}",
+    "title_two": "{actor} and {actor2} replied on {marker}",
+    "title_many": {
+      "one": "{actor} and 1 other replied on {marker}",
+      "other": "{actor} and {count} others replied on {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} mentioned you on {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Comment deleted",
+  "added_to_trip": {
+    "title": "{actor} added you to {trip}",
+    "body": "Open it to plan together.",
+    "body_public": "It's a public trip, so others can see your activity."
+  },
+  "join_requested": {
+    "title": "{actor} wants to join {trip}",
+    "body": "Tap to accept or decline."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Changes in {trip}",
+    "places_added": {
+      "one": "{actor} added a place",
+      "other": "{actor} added {count} places"
+    },
+    "one_actor": {
+      "one": "{actor} made a change",
+      "other": "{actor} made {count} changes"
+    },
+    "many_actors": {
+      "one": "{actor} and others made a change",
+      "other": "{actor} and others made {count} changes"
+    }
+  },
+  "likes_grouped": {
+    "title": "New likes",
+    "in_trip": {
+      "one": "{actor} liked your post in {trip}",
+      "other": "{count} people liked your posts in {trip}"
+    },
+    "anywhere": {
+      "one": "{actor} liked your post",
+      "other": "{count} people liked your posts"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} accepted your request",
+    "body": "You're in {trip} now.",
+    "body_public": "You're in {trip} now. It's a public trip, so others can see your activity."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} liked your trip",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} and 1 other liked your trip",
+        "other": "{actor} and {count} others liked your trip"
+      }
+    },
+    "photo": {
+      "title": "{actor} liked your photo",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} and 1 other liked your photo",
+        "other": "{actor} and {count} others liked your photo"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} liked your comment",
+      "body": "\"{excerpt}\" on {marker}",
+      "title_others": {
+        "one": "{actor} and 1 other liked your comment",
+        "other": "{actor} and {count} others liked your comment"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} followed you",
+    "body": "Follow back to become friends.",
+    "title_times": "{actor} followed you",
+    "title_two": "{actor} and {actor2} followed you",
+    "title_many": {
+      "one": "{actor} and 1 other followed you",
+      "other": "{actor} and {count} others followed you"
+    }
+  },
+  "became_friends": {
+    "title": "You and {actor} are now friends",
+    "body": "You can add each other to trips."
+  },
+  "trip_saved": {
+    "title": "{actor} saved your trip",
+    "body": "{trip}",
+    "title_times": "{actor} saved your trip",
+    "title_two": "{actor} and {actor2} saved your trip",
+    "title_many": {
+      "one": "{actor} and 1 other saved your trip",
+      "other": "{actor} and {count} others saved your trip"
+    }
+  },
+  "place_hot": {
+    "title": "{place} is getting hot",
+    "body": {
+      "one": "{count} person marked your spot hot. Nice find!",
+      "other": "{count} people marked your spot hot. Nice find!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} declined your request",
+    "body": "You can't join {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} removed you from {trip}",
+    "body": "You can't see the trip any more."
+  },
+  "spot_on_map": {
+    "title": "Your spot is on Spotlight",
+    "body": "{place} is on Spotlight for {days} days."
+  },
+  "spot_noticed": {
+    "title": "Your spot is getting noticed",
+    "body": "{place} got its first flame."
+  },
+  "spot_almost_hot": {
+    "title": "Your spot is getting hot",
+    "body": "{place} is one flame away from being a hot spot."
+  },
+  "spot_hot": {
+    "title": "Your spot is a hot spot",
+    "body": "{place} is a hot spot now. It shows on trip maps too. Nice find!"
+  },
+  "spot_days_over": {
+    "title": "{place} left Spotlight",
+    "body": "Its days on Spotlight are over. It stays in your trips."
+  },
+  "spot_hidden": {
+    "title": "Your spot was hidden after reports",
+    "body": "{place}. Open it to appeal."
+  },
+  "appeal_decided": {
+    "title_restored": "Your appeal was accepted",
+    "title_upheld": "Your appeal was declined",
+    "place_restored": "{place} is back on the map.",
+    "place_upheld": "{place} stays hidden.",
+    "photo_restored": "Your photo is back.",
+    "photo_upheld": "Your photo stays hidden.",
+    "trip_restored": "{trip} is back.",
+    "trip_upheld": "{trip} stays hidden.",
+    "user_restored": "Your account is active again.",
+    "user_upheld": "Your account stays suspended.",
+    "stop_restored": "{stop} is back.",
+    "stop_upheld": "{stop} stays hidden.",
+    "comment_restored": "Your comment is back.",
+    "comment_upheld": "Your comment stays hidden."
+  },
+  "trip_made_public": {
+    "title": "{trip} is public now",
+    "body": "{actor} made it public. Anyone on Pindover can see it and its plans now."
+  },
+  "trust_star": {
+    "title_earned": "You earned the trusted star ⭐",
+    "body_earned": "Congrats! 🎉 People trust your spots and photos. Everyone sees the star next to your name.",
+    "title_paused": "Your trusted star is paused",
+    "body_paused": "Your star comes back with time.",
+    "body_paused_place": "{place} was reported and hidden. Your star comes back with time. Appeal to get it back sooner.",
+    "body_paused_photo": "One of your photos was reported and hidden. Your star comes back with time. Appeal to get it back sooner.",
+    "body_paused_trip": "{trip} was reported and hidden. Your star comes back with time. Appeal to get it back sooner.",
+    "title_back": "Your trusted star is back ⭐",
+    "body_back": "Welcome back! 🎉 Everyone sees it next to your name again.",
+    "body_paused_stop": "{stop} was reported and hidden. Your star comes back with time. Appeal to get it back sooner."
+  },
+  "content_hidden": {
+    "title_photo": "Your photo was hidden after reports",
+    "body_photo": "Open it to appeal.",
+    "title_trip": "Your trip was hidden after reports",
+    "body_trip": "{name}. Open it to appeal.",
+    "title_stop": "Your stop was hidden after reports",
+    "body_stop": "{name}. Open it to appeal.",
+    "title_comment": "Your comment was hidden after reports",
+    "body_comment": "{name}. Open it to appeal."
+  }
+}

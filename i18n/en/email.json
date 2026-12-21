@@ -1,0 +1,28 @@
+{
+  "footer": "You're receiving this email because of your Pindover account. It was sent automatically, so replies aren't read.",
+  "data_export_ready": {
+    "subject": "Your Pindover data is ready",
+    "heading": "Your data export is ready",
+    "body": "You asked for a copy of your Pindover data. You can download it with the button below. The link works for 7 days.",
+    "button": "Download my data",
+    "ignore": "If you didn't ask for this, you can ignore this email, and consider signing out of Pindover on your other devices."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Your Pindover account has been deleted",
+    "heading": "Your account has been deleted",
+    "body": "As you asked, your Pindover account and the data connected to it have been deleted. We won't email you again.",
+    "ignore": "Thanks for travelling with us."
+  },
+  "appeal_restored": {
+    "subject": "Your Pindover account is active again",
+    "heading": "Welcome back",
+    "body": "We looked at your appeal and your account is active again. You can sign in to Pindover as before.",
+    "ignore": "Thanks for your patience."
+  },
+  "appeal_upheld": {
+    "subject": "Your Pindover appeal was answered",
+    "heading": "Your account stays suspended",
+    "body": "We looked at your appeal carefully. Your account stays suspended. You can still delete your account from the sign-in screen.",
+    "ignore": "Thanks for taking the time to write to us."
+  }
+}

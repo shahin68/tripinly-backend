@@ -1,6 +1,6 @@
 ---
 name: deploy-railway
-description: Use for Tripinly environments and deployment on Railway — services, environment variables, PostGIS setup, migrations as a release step, health checks, rollbacks and domains.
+description: Use for Pindover environments and deployment on Railway — services, environment variables, PostGIS setup, migrations as a release step, health checks, rollbacks and domains.
 ---
 
 # Deploying on Railway
@@ -9,7 +9,7 @@ description: Use for Tripinly environments and deployment on Railway — service
 
 | Service | Start command | Notes |
 |---|---|---|
-| `api` | `node dist/main.js` | Public domain; health check `/health/ready` |
+| `api` | `node dist/main.js` | Public domain; health check `/v1/health/ready` |
 | `worker` | `node dist/main.worker.js` | No public domain |
 | `postgres` | PostGIS-enabled Postgres 16 | Enable `postgis` in the first migration |
 | `redis` | Railway Redis | |
@@ -22,7 +22,7 @@ Both `api` and `worker` build from the same repo and Dockerfile (multi-stage: in
 2. Deploy to **staging** first.
 3. Migrations run once as a pre-deploy command on the `api` service: `npx prisma migrate deploy`. The worker never runs migrations.
 4. Migrations must be backward compatible with the currently running version (expand → migrate → contract across releases), because old instances keep serving during the rollout.
-5. Smoke test staging: `/health/ready`, sign-in with a test account, create trip, add marker, upload photo, receive realtime event.
+5. Smoke test staging: `DEV_AUTH_SECRET=... node scripts/smoke-test.mjs https://<api-domain>` (health, test sign-in, trip, marker, realtime event, photo, route, deletion). The step-by-step first setup is `docs/deploy/railway-staging.md`; service settings (start commands, pre-deploy migrations, healthcheck) are entered by hand in Railway as that guide lists, because Config as Code is closed to new services.
 6. Promote to **production** only when the user says so.
 
 ## Environment variables
@@ -31,7 +31,8 @@ The full list is in `docs/knowledge/06-architecture-and-infra.md`. Rules:
 - Set them in Railway per environment; use Railway reference variables for `DATABASE_URL` and `REDIS_URL`.
 - Staging and production use **separate** R2 buckets, Firebase projects, Resend domains/keys and Apple/Google client configuration where possible.
 - Never print variables in build logs.
-- When adding a variable: add it to the config schema (boot fails if missing), to `06-architecture-and-infra.md`, and tell the user which value to set in Railway.
+- Behaviour-tuning values (numbers adjusted like feature flags, e.g. `APP_PLACES_REFRESH_SECONDS`, `APP_PLACE_RANK_MIN_HOT_COUNT`) start with `APP_`; no other variable does (Shahin, 2026-10-11).
+- When adding a variable: add it to the config schema (boot fails if missing), to `06-architecture-and-infra.md`, `.env.example` and the checklist in `docs/deploy/railway-staging.md` (APP_ values in its tuning table), and tell the user in your reply, not only in the PR body: name, service, default, range, whether to add it now.
 
 ## Operations
 

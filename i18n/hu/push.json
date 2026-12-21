@@ -1,0 +1,200 @@
+{
+  "someone": "Valaki",
+  "comment_on_marker": {
+    "title": "{actor} hozzászólt: {marker}",
+    "body": "{excerpt}",
+    "title_times": "{actor} {count} hozzászólást írt: {marker}",
+    "title_two": "{actor} és {actor2} hozzászólt: {marker}",
+    "title_many": {
+      "one": "{actor} és még 1 ember hozzászólt: {marker}",
+      "other": "{actor} és még {count} ember hozzászólt: {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "{actor} válaszolt: {marker}",
+    "body": "{excerpt}",
+    "title_times": "{actor} {count} választ írt: {marker}",
+    "title_two": "{actor} és {actor2} válaszolt: {marker}",
+    "title_many": {
+      "one": "{actor} és még 1 ember válaszolt: {marker}",
+      "other": "{actor} és még {count} ember válaszolt: {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} megemlített: {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Törölt hozzászólás",
+  "added_to_trip": {
+    "title": "{actor} hozzáadott ehhez: {trip}",
+    "body": "Nyisd meg, és tervezzetek együtt.",
+    "body_public": "Ez az út nyilvános, így mások is látják a tevékenységedet."
+  },
+  "join_requested": {
+    "title": "{actor} csatlakozna ehhez: {trip}",
+    "body": "Koppints az elfogadáshoz vagy az elutasításhoz."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Változások: {trip}",
+    "places_added": {
+      "one": "{actor} hozzáadott egy helyet",
+      "other": "{actor} {count} helyet adott hozzá"
+    },
+    "one_actor": {
+      "one": "{actor} módosított valamit",
+      "other": "{actor} {count} módosítást végzett"
+    },
+    "many_actors": {
+      "one": "{actor} és mások módosítottak valamit",
+      "other": "{actor} és mások {count} módosítást végeztek"
+    }
+  },
+  "likes_grouped": {
+    "title": "Új kedvelések",
+    "in_trip": {
+      "one": "{actor} kedvelte a bejegyzésedet itt: {trip}",
+      "other": "{count} ember kedvelte a bejegyzéseidet itt: {trip}"
+    },
+    "anywhere": {
+      "one": "{actor} kedvelte a bejegyzésedet",
+      "other": "{count} ember kedvelte a bejegyzéseidet"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} elfogadta a kérésedet",
+    "body": "Mostantól te is benne vagy: {trip}.",
+    "body_public": "Bent vagy. {trip} nyilvános, így mások is látják a tevékenységedet."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} kedveli az utadat",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} és még 1 ember kedveli az utadat",
+        "other": "{actor} és még {count} ember kedveli az utadat"
+      }
+    },
+    "photo": {
+      "title": "{actor} kedveli a fotódat",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} és még 1 ember kedveli a fotódat",
+        "other": "{actor} és még {count} ember kedveli a fotódat"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} kedveli a hozzászólásodat",
+      "body": "„{excerpt}” – {marker}",
+      "title_others": {
+        "one": "{actor} és még 1 ember kedveli a hozzászólásodat",
+        "other": "{actor} és még {count} ember kedveli a hozzászólásodat"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} követ téged",
+    "body": "Kövesd vissza, és barátok lesztek.",
+    "title_times": "{actor} követ téged",
+    "title_two": "{actor} és {actor2} követ téged",
+    "title_many": {
+      "one": "{actor} és még 1 ember követ téged",
+      "other": "{actor} és még {count} ember követ téged"
+    }
+  },
+  "became_friends": {
+    "title": "{actor} és te mostantól barátok vagytok",
+    "body": "Mostantól hozzáadhatjátok egymást utakhoz."
+  },
+  "trip_saved": {
+    "title": "{actor} elmentette az utadat",
+    "body": "{trip}",
+    "title_times": "{actor} elmentette az utadat",
+    "title_two": "{actor} és {actor2} elmentette az utadat",
+    "title_many": {
+      "one": "{actor} és még 1 ember elmentette az utadat",
+      "other": "{actor} és még {count} ember elmentette az utadat"
+    }
+  },
+  "place_hot": {
+    "title": "{place} kezd hotspottá válni",
+    "body": {
+      "one": "{count} ember jelölte hotspotként a helyedet. Szép találat!",
+      "other": "{count} ember jelölte hotspotként a helyedet. Szép találat!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} elutasította a kérésedet",
+    "body": "Nem csatlakozhatsz ehhez az úthoz: {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} eltávolított innen: {trip}",
+    "body": "Már nem látod az utat."
+  },
+  "spot_on_map": {
+    "title": "A helyed felkerült a Spotlightra",
+    "body": "{place} {days} napig a Spotlighton van."
+  },
+  "spot_noticed": {
+    "title": "A helyedet észrevették",
+    "body": "{place} megkapta az első lángját."
+  },
+  "spot_almost_hot": {
+    "title": "A helyed kezd felforrósodni",
+    "body": "{place} egy lángra van attól, hogy hot spot legyen."
+  },
+  "spot_hot": {
+    "title": "A helyed hot spot lett",
+    "body": "{place} mostantól hot spot. Az utazások térképein is látszik. Remek felfedezés!"
+  },
+  "spot_days_over": {
+    "title": "{place} lekerült a Spotlightról",
+    "body": "Lejártak a napjai a Spotlighton. Az utazásaidban megmarad."
+  },
+  "spot_hidden": {
+    "title": "A helyedet bejelentések után elrejtettük",
+    "body": "{place}. Nyisd meg, és fellebbezz."
+  },
+  "appeal_decided": {
+    "title_restored": "Elfogadtuk a fellebbezésedet",
+    "title_upheld": "Elutasítottuk a fellebbezésedet",
+    "place_restored": "{place} újra a térképen van.",
+    "place_upheld": "{place} rejtve marad.",
+    "photo_restored": "A fotód újra látható.",
+    "photo_upheld": "A fotód rejtve marad.",
+    "trip_restored": "A(z) {trip} út újra látható.",
+    "trip_upheld": "A(z) {trip} út rejtve marad.",
+    "user_restored": "A fiókod újra aktív.",
+    "user_upheld": "A fiókod felfüggesztve marad.",
+    "stop_restored": "A(z) {stop} megálló újra látható.",
+    "stop_upheld": "A(z) {stop} megálló rejtve marad.",
+    "comment_restored": "A hozzászólásod újra látható.",
+    "comment_upheld": "A hozzászólásod rejtve marad."
+  },
+  "trip_made_public": {
+    "title": "{trip} most már nyilvános",
+    "body": "{actor} nyilvánossá tette. Mostantól a Pindoveren bárki láthatja, és a terveit is."
+  },
+  "trust_star": {
+    "title_earned": "Megkaptad a megbízhatósági csillagot ⭐",
+    "body_earned": "Gratulálunk! 🎉 Mások megbíznak a helyeidben és fotóidban. Mindenki látja a csillagot a neved mellett.",
+    "title_paused": "A megbízhatósági csillagod szünetel",
+    "body_paused": "A csillagod idővel visszajön.",
+    "body_paused_place": "A(z) {place} helyet jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod.",
+    "body_paused_photo": "Az egyik fotódat jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod.",
+    "body_paused_trip": "A(z) {trip} utat jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod.",
+    "title_back": "Visszakaptad a megbízhatósági csillagot ⭐",
+    "body_back": "Örülünk, hogy újra a tiéd! 🎉 Mindenki újra látja a neved mellett.",
+    "body_paused_stop": "A(z) {stop} megállót jelentették, ezért elrejtettük. A csillagod idővel visszajön. Fellebbezéssel hamarabb visszakapod."
+  },
+  "content_hidden": {
+    "title_photo": "A fotódat bejelentések után elrejtettük",
+    "body_photo": "Nyisd meg, és fellebbezz.",
+    "title_trip": "Az utadat bejelentések után elrejtettük",
+    "body_trip": "{name}. Nyisd meg, és fellebbezz.",
+    "title_stop": "A megállódat bejelentések után elrejtettük",
+    "body_stop": "{name}. Nyisd meg, és fellebbezz.",
+    "title_comment": "A hozzászólásodat bejelentések után elrejtettük",
+    "body_comment": "{name}. Nyisd meg, és fellebbezz."
+  }
+}

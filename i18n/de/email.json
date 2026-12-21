@@ -1,0 +1,28 @@
+{
+  "footer": "Du erhältst diese E-Mail wegen deines Pindover-Kontos. Sie wurde automatisch gesendet, Antworten werden daher nicht gelesen.",
+  "data_export_ready": {
+    "subject": "Deine Pindover-Daten sind bereit",
+    "heading": "Dein Datenexport ist bereit",
+    "body": "Du hast eine Kopie deiner Pindover-Daten angefordert. Du kannst sie über den Button unten herunterladen. Der Link ist 7 Tage gültig.",
+    "button": "Meine Daten herunterladen",
+    "ignore": "Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren. Melde dich am besten auf deinen anderen Geräten von Pindover ab."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Dein Pindover-Konto wurde gelöscht",
+    "heading": "Dein Konto wurde gelöscht",
+    "body": "Wie gewünscht wurden dein Pindover-Konto und die damit verbundenen Daten gelöscht. Wir schreiben dir nicht mehr.",
+    "ignore": "Danke, dass du mit uns gereist bist."
+  },
+  "appeal_restored": {
+    "subject": "Dein Pindover-Konto ist wieder aktiv",
+    "heading": "Willkommen zurück",
+    "body": "Wir haben uns deinen Einspruch angesehen und dein Konto ist wieder aktiv. Du kannst dich wie gewohnt bei Pindover anmelden.",
+    "ignore": "Danke für deine Geduld."
+  },
+  "appeal_upheld": {
+    "subject": "Dein Einspruch bei Pindover wurde beantwortet",
+    "heading": "Dein Konto bleibt gesperrt",
+    "body": "Wir haben uns deinen Einspruch genau angesehen. Dein Konto bleibt gesperrt. Du kannst dein Konto weiterhin über den Anmeldebildschirm löschen.",
+    "ignore": "Danke, dass du dir die Zeit genommen hast, uns zu schreiben."
+  }
+}

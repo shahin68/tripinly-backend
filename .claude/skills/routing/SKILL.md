@@ -1,6 +1,6 @@
 ---
 name: routing
-description: Use for Tripinly routes — openrouteservice integration, route lines between points or through a day's markers, places along the way, best-route optimization (straight-line free, ORS matrix premium), caching and fallbacks.
+description: Use for Pindover routes — openrouteservice integration, route lines between points or through a day's markers, places along the way, best-order optimization (free, ORS matrix travel times), routes Pro-only, caching and fallbacks.
 ---
 
 # Routing
@@ -16,7 +16,7 @@ interface RoutingProvider {
   matrix(points: LatLng[], mode: Mode): Promise<{ durations: number[][] }>;
 }
 ```
-ORS implementation: `POST {ORS_BASE_URL}/v2/directions/{profile}/geojson` and `POST /v2/matrix/{profile}` (`metrics: ["duration"]`), profiles `foot-walking`, `cycling-regular`, `driving-car`. Note ORS takes `[lng, lat]`. Timeout 5 s, one retry on 5xx, no retry on 429. Log provider latency and status, never coordinates.
+ORS implementation: `POST {ORS_BASE_URL}/v2/directions/{profile}/geojson` and `POST {ORS_BASE_URL}/v2/matrix/{profile}` (`metrics: ["duration"]`), profiles `foot-walking`, `cycling-regular`, `driving-car`. Note ORS takes `[lng, lat]`. Timeout 5 s, one retry on 5xx, no retry on 429. Log provider latency and status, never coordinates. `ORS_BASE_URL` defaults to `https://api.heigit.org/openrouteservice` (api.openrouteservice.org was shut down 2026-08-24); it has a path, so append paths to it rather than resolving them with `new URL(path, base)`.
 
 ## Endpoints
 
@@ -59,10 +59,10 @@ ORDER BY frac;
 
 ## Best route — `POST /days/{id}/optimize`
 
-- Requires `edit_content` to apply; ≤ 25 markers; first marker fixed as start.
-- **Free** (no entitlement): straight-line (haversine) distances → nearest neighbour + 2-opt → `mode: "straight_line"`, no `savedMinutes`.
-- **Premium** (`EntitlementService.has(user, 'best_route_realtime')`): ORS matrix durations → same algorithm → `mode: "travel_time"`, `savedMinutes` = current order duration − new order duration (rounded, ≥ 0).
-- ORS failure on premium → straight-line with `degraded: true`.
+- Requires `edit_content` to apply; the whole day (≤ `APP_TRIP_MAX_STOPS_PER_DAY`, 50); first marker fixed as start.
+- **Free for everyone:** ORS matrix durations → nearest neighbour + 2-opt → `mode: "travel_time"`, `savedMinutes` = current order duration − new order duration (rounded, ≥ 0).
+- ORS failure → straight-line (haversine) distances, same algorithm, `mode: "straight_line"`, `degraded: true`.
+- Route lines (`GET /routes`, `GET /days/{id}/route`) need `EntitlementService.has(user, 'routes')`, else 403 `PREMIUM_REQUIRED`.
 - `?apply=true` writes positions in one transaction, emits `markers.reordered`, invalidates the day route cache.
 
 ## Quotas
@@ -71,4 +71,4 @@ Track ORS calls per day in Redis; at 80% of the plan quota log a warning; at 100
 
 ## Tests
 
-Provider mocked: route/along-the-way response shape, buffer by mode, segment spreading, exclusion of trip places, cache hit and invalidation, optimize free vs premium, degraded fallback, 25-marker limit, access checks.
+Provider mocked: route/along-the-way response shape, buffer by mode, segment spreading, exclusion of trip places, cache hit and invalidation, routes with and without Pro, optimize by travel time and its fallback, degraded fallback, 25-marker limit, access checks.

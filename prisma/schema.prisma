@@ -1,0 +1,1312 @@
+// Pindover database schema. docs/knowledge/03-data-model.md describes the intent;
+// this file is the implementation. Spatial columns are declared as
+// Unsupported("geography(Point,4326)") and queried with parameterized $queryRaw.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["postgresqlExtensions", "partialIndexes"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [postgis, pg_trgm]
+}
+
+// ─── Identity ────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  user
+  admin
+}
+
+enum UserStatus {
+  active
+  suspended
+  deleting
+}
+
+enum TripVisibility {
+  public
+  private
+}
+
+enum AuthProvider {
+  google
+  apple
+  /// Local development only (DEV_AUTH_ENABLED); never accepted in production.
+  dev
+}
+
+enum ConsentDocumentType {
+  terms
+  privacy
+  marketing
+}
+
+enum DevicePlatform {
+  ios
+  android
+}
+
+model User {
+  id                    String         @id @default(uuid()) @db.Uuid
+  /// Null until chosen during onboarding. Stored lowercase; unique.
+  username              String?        @unique
+  usernameChangedAt     DateTime?
+  displayName           String?
+  /// Never shown to other users; used for the 16+ check.
+  birthDate             DateTime?      @db.Date
+  locale                String         @default("en")
+  defaultTripVisibility TripVisibility @default(private)
+  role                  UserRole       @default(user)
+  status                UserStatus     @default(active)
+  onboardedAt           DateTime?
+  /// When I last opened the notification center; newer entries count as unseen.
+  notificationsSeenAt   DateTime?
+  /// When this person's first custom spot went on the public map; the next one waits APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS after it.
+  firstSpotOnMapAt      DateTime?
+  /// The star as shown (Two worlds, 2026-12-13): set while the star is earned (trustEarnedAt) and the account is active
+  /// with no strike younger than APP_MAP_STRIKE_EXPIRY_DAYS; a strike or suspension pauses it, the trust check brings it back.
+  trustedAt             DateTime?
+  /// When the star was first earned: an account older than APP_TRUST_MIN_ACCOUNT_DAYS (Pro or not), no active strike, and
+  /// others confirmed its work (APP_TRUST_MIN_APPROVED_SPOTS approved spots or APP_TRUST_MIN_PHOTO_LIKES photo likes).
+  /// Never cleared: the star is earned once and kept (Shahin, 2026-12-13).
+  trustEarnedAt         DateTime?
+  /// When an admin last restored this suspended account on appeal; the app greets once after it.
+  restoredAt            DateTime?
+  /// The profile photo: a ready photo with no stop and no place. Optional; null shows the letter avatar.
+  avatarPhotoId         String?        @unique @db.Uuid
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  avatarPhoto   Photo?         @relation("UserAvatar", fields: [avatarPhotoId], references: [id], onDelete: SetNull)
+  identities    AuthIdentity[]
+  refreshTokens RefreshToken[]
+  consents      Consent[]
+  devices       Device[]
+
+  ownedTrips           Trip[]                @relation("TripOwner")
+  memberships          TripMember[]          @relation("TripMemberUser")
+  membersAdded         TripMember[]          @relation("TripMemberAddedBy")
+  invitesCreated       TripInvite[]
+  markersCreated       Marker[]
+  placesCreated        Place[]
+  placeVotes           PlaceVote[]
+  photosUploaded       Photo[]
+  comments             Comment[]
+  commentMentions      CommentMention[]
+  likes                Like[]
+  entitlements         Entitlement[]
+  notifications        Notification[]        @relation("NotificationRecipient")
+  notificationsCaused  Notification[]        @relation("NotificationActor")
+  notificationSettings NotificationSettings?
+  reportsFiled         Report[]              @relation("ReportReporter")
+  reportsReviewed      Report[]              @relation("ReportReviewer")
+  adminActions         AdminAuditLog[]
+  dataExports          DataExport[]
+  blocksGiven          Block[]               @relation("Blocker")
+  blocksReceived       Block[]               @relation("Blocked")
+  /// Rows where this user follows someone.
+  following            Follow[]              @relation("Follower")
+  /// Rows where someone follows this user.
+  followers            Follow[]              @relation("Followee")
+  tripSaves            TripSave[]
+  joinRequests         TripJoinRequest[]
+  spotMapUses          SpotMapUse[]
+  strikes              UserStrike[]
+  appeals              Appeal[]              @relation("AppealAuthor")
+  appealsDecided       Appeal[]              @relation("AppealDecider")
+
+  @@map("users")
+}
+
+model AuthIdentity {
+  id                String       @id @default(uuid()) @db.Uuid
+  userId            String       @db.Uuid
+  provider          AuthProvider
+  providerSubject   String
+  /// As given by the provider (may be an Apple private relay address). Never an identity key.
+  email             String?
+  /// AES-256-GCM encrypted; needed to revoke the Apple session on account deletion.
+  appleRefreshToken String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@map("auth_identities")
+}
+
+model RefreshToken {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
+  /// SHA-256 of the token; the token itself is never stored.
+  tokenHash       String    @unique
+  familyId        String    @db.Uuid
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  replacedById    String?   @db.Uuid
+  deviceLabel     String?
+  /// When the user signed in with Google/Apple; carried across rotations.
+  /// Sensitive actions (account deletion) need a recent one.
+  authenticatedAt DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Consent {
+  id           String              @id @default(uuid()) @db.Uuid
+  userId       String              @db.Uuid
+  documentType ConsentDocumentType
+  version      String
+  locale       String
+  grantedAt    DateTime?
+  withdrawnAt  DateTime?
+  createdAt    DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, documentType, createdAt])
+  @@map("consents")
+}
+
+model LegalDocument {
+  id                String              @id @default(uuid()) @db.Uuid
+  documentType      ConsentDocumentType
+  version           String
+  locale            String
+  url               String
+  publishedAt       DateTime
+  /// When true, users who accepted an older version get CONSENT_REQUIRED until they accept this one.
+  requiresReconsent Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+
+  @@unique([documentType, version, locale])
+  @@index([documentType, publishedAt])
+  @@map("legal_documents")
+}
+
+model Device {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @db.Uuid
+  fcmToken   String         @unique
+  platform   DevicePlatform
+  locale     String
+  lastSeenAt DateTime       @default(now())
+  createdAt  DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("devices")
+}
+
+/// Freed usernames stay reserved until releasedAt (30 days after account deletion or a handle change).
+model UsernameHold {
+  id         String   @id @default(uuid()) @db.Uuid
+  username   String   @unique
+  releasedAt DateTime
+  createdAt  DateTime @default(now())
+
+  @@map("username_holds")
+}
+
+// ─── Trips ───────────────────────────────────────────────────────────────────
+
+enum TripRole {
+  owner
+  editor
+}
+
+model Trip {
+  id              String         @id @default(uuid()) @db.Uuid
+  ownerId         String         @db.Uuid
+  title           String
+  /// With a start date, endDate = startDate + days - 1 (kept in sync by TripsService).
+  startDate       DateTime?      @db.Date
+  endDate         DateTime?      @db.Date
+  /// Optional destination ("Paris"), picked from place search: all three set or all null.
+  destinationName String?
+  destinationLat  Float?
+  destinationLng  Float?
+  visibility      TripVisibility
+  likeCount       Int            @default(0)
+  /// Set by moderation; hidden trips are visible only to their owner and admins.
+  hiddenAt        DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  owner         User              @relation("TripOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members       TripMember[]
+  saves         TripSave[]
+  joinRequests  TripJoinRequest[]
+  days          TripDay[]
+  invites       TripInvite[]
+  markers       Marker[]
+  photos        Photo[]
+  comments      Comment[]
+  notifications Notification[]
+
+  @@index([ownerId])
+  @@index([visibility, likeCount(sort: Desc)], map: "trips_explore_idx", where: raw("((visibility = 'public'::\"TripVisibility\") AND (\"hiddenAt\" IS NULL))"))
+  /// Explore's search phrase on trip titles (ILIKE).
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "trips_title_trgm_idx", type: Gin)
+  @@map("trips")
+}
+
+model TripMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  role      TripRole
+  addedById String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  trip    Trip  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user    User  @relation("TripMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  addedBy User? @relation("TripMemberAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@unique([tripId, userId])
+  @@index([userId])
+  @@map("trip_members")
+}
+
+/// "Save": someone else's trip in my trips, read-only and always the live original.
+/// Kept while the trip turns private or hidden (it just isn't listed then).
+model TripSave {
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([tripId, userId])
+  @@index([userId])
+  @@map("trip_saves")
+}
+
+enum JoinRequestStatus {
+  pending
+  declined
+}
+
+/// Asking the owner to join a public trip as an editor. Accepting adds the
+/// member and deletes the request; a declined request stays so it can't be
+/// sent again.
+model TripJoinRequest {
+  id        String            @id @default(uuid()) @db.Uuid
+  tripId    String            @db.Uuid
+  userId    String            @db.Uuid
+  status    JoinRequestStatus @default(pending)
+  createdAt DateTime          @default(now())
+  decidedAt DateTime?
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId])
+  @@index([tripId, status, createdAt])
+  @@index([userId])
+  @@map("trip_join_requests")
+}
+
+/// A day's date is derived: trip.startDate + position (none when the trip has no dates).
+model TripDay {
+  id        String   @id @default(uuid()) @db.Uuid
+  tripId    String   @db.Uuid
+  /// 0-based; contiguous within a trip.
+  position  Int
+  createdAt DateTime @default(now())
+
+  trip    Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  markers Marker[]
+
+  @@unique([tripId, position])
+  @@map("trip_days")
+}
+
+model TripInvite {
+  id          String    @id @default(uuid()) @db.Uuid
+  tripId      String    @db.Uuid
+  /// SHA-256 of the link token; the token itself is never stored.
+  tokenHash   String    @unique
+  createdById String    @db.Uuid
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  trip      Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@map("trip_invites")
+}
+
+// ─── Places and markers ──────────────────────────────────────────────────────
+
+/// One category per place (10-maps-places-routing.md). `other` is shown as "Spot": everything that fits nowhere else.
+enum PlaceCategory {
+  cafe
+  restaurant
+  bar
+  attraction
+  museum
+  historic
+  park
+  nature
+  landmark
+  other
+  bakery
+  fast_food
+  viewpoint
+  beach
+  entertainment
+  shopping
+  stay
+  transport
+  cinema
+  nightlife
+  health
+  pharmacy
+  groceries
+  market
+  sports
+  spa
+  zoo
+  kids
+  library
+  camping
+  winery
+  parking
+  fuel
+  money
+  toilets
+  rental
+  photo_spot
+  romantic
+  education
+  public_office
+}
+
+enum PlaceSource {
+  osm
+  user
+}
+
+enum OsmType {
+  node
+  way
+  relation
+}
+
+/// Where a custom spot (a user place) is on the public map (02-domain-rules.md, "Custom spots on the map").
+/// OSM places are always `private` here and listed by their source instead.
+enum PlaceMapState {
+  /// Only in its trips (never shared, or taken off the map by its maker).
+  private
+  /// New on the map for APP_SPOT_TRIAL_DAYS ("spark" is only the code name): promoted whatever its flames.
+  spark
+  /// At its bar: ranked first on the map.
+  hot
+  /// On the map after its days, below its bar: listed, ranked by flames among all places (2026-12-04; was off_map).
+  public
+  /// Hidden after reports until its review or appeal is over.
+  hidden
+  /// Out of Spotlight (Two worlds, 2026-12-13): faded at the end of its days without approval, or voted not real.
+  /// Only its maker sees it; it can't be put on Spotlight again.
+  out
+}
+
+/// Why a spot is out of Spotlight.
+enum SpotOutReason {
+  /// Not approved (and not hot) at the end of its APP_SPOT_TRIAL_DAYS.
+  faded
+  /// The No score reached APP_SPOT_VOTE_NO_SCORE before approval.
+  votes
+}
+
+/// OSM POIs and user-created places. Never Google data.
+model Place {
+  id               String                                @id @default(uuid()) @db.Uuid
+  name             String
+  /// Lowercase, diacritics removed, whitespace collapsed; used for matching and search.
+  normalizedName   String
+  /// Normalized name plus every name:<lang> variant, space-separated; trigram-searched.
+  searchText       String                                @default("")
+  /// name:<lang> variants from OSM.
+  names            Json                                  @default("{}")
+  category         PlaceCategory                         @default(other)
+  lat              Float
+  lng              Float
+  /// Generated from lat/lng (see the migration); read-only, for PostGIS queries.
+  location         Unsupported("geography(Point,4326)")? @default(dbgenerated("(st_setsrid(st_makepoint(lng, lat), 4326))::geography"))
+  source           PlaceSource
+  osmType          OsmType?
+  osmId            BigInt?
+  /// Geofabrik region of the last import that saw this place (osm source only).
+  osmRegion        String?
+  /// ISO 3166-1 alpha-2 country at the place's point (Photon), filled in the background (PlaceAreasService) for the
+  /// places Explore can show (user places, places with flames or a stop); '' when Photon names none. Explore's picked
+  /// country matches it (Shahin, 2026-12-06: no country mixups, no boxes).
+  countryCode      String?                               @db.VarChar(2)
+  /// The region (Photon `state`) and city at the place's point, in local spelling, filled with countryCode; null
+  /// when Photon names none. Explore's picked region or city matches them.
+  region           String?
+  city             String?
+  tags             Json                                  @default("{}")
+  isActive         Boolean                               @default(true)
+  importedAt       DateTime?
+  /// Likes on public markers here + direct place likes (denormalized).
+  /// Every flame shown on it (hotCount): popularity's rule without the account age, so a young account's flame
+  /// shows but decides nothing (Shahin, 2026-12-13).
+  flameCount       Int                                   @default(0)
+  popularity       Int                                   @default(0)
+  /// 0–100, set by the OSM import from QRank and OSM tags: how well known the place is (10-maps-places-routing.md).
+  prominence       Int                                   @default(0) @db.SmallInt
+  /// QRank of the place's Wikidata item (Wikipedia page views), when it has one.
+  qrank            Int?
+  /// Hash of the wikidata, wikimedia_commons and image tags, so image syncs can spot changes.
+  imageTagsHash    String?
+  /// The imageTagsHash the place-images sync last applied; differs when its images need a sync.
+  imagesSyncedHash String?
+  /// Who made a user place (its first stop); credited as "added by" while they have it in a public trip. Null for OSM places.
+  createdById      String?                               @db.Uuid
+  /// The brand this place is a store of: from OSM's brand:wikidata for imported places, picked by the creator for user places.
+  brandId          String?                               @db.Uuid
+  /// User places only: where the spot is on the public map.
+  mapState         PlaceMapState                         @default(private)
+  /// End of its days as a new spot on the map (APP_SPOT_TRIAL_DAYS from its first share): on the map whatever its flames until then. Never restarts: kept while private and after the days end.
+  sparkUntil       DateTime?
+  /// The bar (APP_PLACE_RANK_MIN_HOT_COUNT) when it first went on the map; the lower of it and today's applies.
+  hotBar           Int?
+  /// Optional, by its maker only (APP_SPOT_DESCRIPTION_MAX_CHARS).
+  description      String?
+  /// When it first went on the public map.
+  wentPublicAt     DateTime?
+  /// Hidden after reports: when, why, and the state an appeal restores.
+  hiddenAt         DateTime?
+  hiddenReason     ReportReason?
+  hiddenFromState  PlaceMapState?
+  /// Set on the copy that keeps other people's stops after the maker deleted the spot: no maker, nobody can edit it or put it on the map, and it goes once its last stop does (Shahin, 2026-11-30).
+  spotDeletedAt    DateTime?
+  /// A trip spot left from Delete from Spotlight of a spot that was out of Spotlight or hidden: it can never go on
+  /// Spotlight again (Shahin, 2026-12-17).
+  spotlightLocked  Boolean                               @default(false)
+  /// When "Is this spot real?" reached APP_SPOT_VOTE_YES_SCORE: approved, kept on Spotlight after its days. Sticks,
+  /// except a name or kind change by its maker clears it with the scores and votes (Two worlds, 2026-12-13).
+  approvedAt       DateTime?
+  /// Weighed Yes and No votes on "Is this spot real?" (place_votes, each with its weight at vote time).
+  yesScore         Int                                   @default(0)
+  noScore          Int                                   @default(0)
+  /// Set the first time the spot is hot or becomes a community spot, never cleared: from then anyone adds public photos.
+  photosOpenAt     DateTime?
+  /// Its maker left it (POST /places/{id}/leave, or account deletion with others' contributions): no maker, nobody
+  /// edits or deletes it, reports still work.
+  communityAt      DateTime?
+  /// Why it is out of Spotlight (mapState out).
+  outReason        SpotOutReason?
+  createdAt        DateTime                              @default(now())
+  updatedAt        DateTime                              @updatedAt
+
+  createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  brand         Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  markers       Marker[]
+  images        PlaceImage[]
+  photos        Photo[]
+  notifications Notification[]
+  mapUses       SpotMapUse[]
+  votes         PlaceVote[]
+  comments      Comment[]
+
+  @@unique([osmType, osmId])
+  @@index([location], type: Gist)
+  @@index([location], map: "places_location_popular_idx", type: Gist, where: raw("(popularity > 0)"))
+  @@index([normalizedName(ops: raw("gin_trgm_ops"))], map: "places_normalized_name_trgm_idx", type: Gin)
+  @@index([searchText(ops: raw("gin_trgm_ops"))], map: "places_search_text_trgm_idx", type: Gin)
+  @@index([osmRegion])
+  @@index([countryCode])
+  @@index([id], map: "places_user_no_country_idx", where: raw("((\"countryCode\" IS NULL) AND (source = 'user'::\"PlaceSource\"))"))
+  @@index([popularity(sort: Desc)])
+  /// Explore's unflamed places, the best known first (Shahin, 2026-12-06).
+  @@index([prominence(sort: Desc), id(sort: Desc)], map: "places_explore_rest_idx", where: raw("(\"isActive\" AND (popularity = 0))"))
+  @@index([category])
+  @@index([brandId])
+  @@index([mapState, sparkUntil])
+  @@index([location], map: "places_location_listed_spots_idx", type: Gist, where: raw("(\"mapState\" = ANY (ARRAY['spark'::\"PlaceMapState\", 'hot'::\"PlaceMapState\", 'public'::\"PlaceMapState\"]))"))
+  @@map("places")
+}
+
+/// One answer to "Is this spot real?": one per person and spot, with the weight it had when given (1, Pro
+/// APP_VOTE_WEIGHT_PRO, trusted APP_VOTE_WEIGHT_TRUSTED), so a score never changes later.
+model PlaceVote {
+  id        String   @id @default(uuid()) @db.Uuid
+  placeId   String   @db.Uuid
+  userId    String   @db.Uuid
+  real      Boolean
+  weight    Int      @db.SmallInt
+  createdAt DateTime @default(now())
+
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([placeId, userId])
+  @@index([userId])
+  @@map("place_votes")
+}
+
+/// One custom spot put on the map (first time or again), for the hidden cap (APP_SPOT_MAP_CAP per
+/// APP_SPOT_MAP_COOLDOWN_HOURS). Rows older than the window are deleted by the spot check.
+model SpotMapUse {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  placeId   String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  place Place? @relation(fields: [placeId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("spot_map_uses")
+}
+
+/// Where a brand's logo came from: Wikimedia (Wikidata P154 on Commons) or our own upload, which wins.
+enum BrandLogoSource {
+  wikimedia
+  upload
+}
+
+/// A brand with stores on the map (Zara, KFC): our list, seeded from OSM's brand:wikidata (10-maps-places-routing.md, Brands).
+model Brand {
+  id            String           @id @default(uuid()) @db.Uuid
+  name          String
+  /// Wikidata item (Q-id); null for a brand we added ourselves.
+  wikidataId    String?          @unique
+  /// The logo as a small square WebP (96 px, a few KB), served by GET /v1/brands/{id}/logo/{hash}.
+  logo          Bytes?
+  /// Hash of `logo`, part of its URL so phones can cache it forever.
+  logoHash      String?
+  logoSource    BrandLogoSource?
+  /// The Commons file the Wikimedia logo came from.
+  commonsTitle  String?
+  /// When the Wikimedia logo was last looked for; null: look soon.
+  logoCheckedAt DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  places Place[]
+
+  @@map("brands")
+}
+
+/// Where a place image's Commons file was linked from, in priority order.
+enum PlaceImageOrigin {
+  /// Wikidata P18 (main image) of the place's `wikidata` tag.
+  wikidata_p18
+  /// OSM `wikimedia_commons=File:…`.
+  osm_wikimedia_commons
+  /// OSM `image=` pointing to a Commons file.
+  osm_image
+}
+
+enum PlaceImageStatus {
+  /// Found, not yet checked or copied.
+  pending
+  /// Copied to storage; may be shown.
+  ready
+  /// Failed the licence or size filter (`rejectReason`).
+  rejected
+  /// Deleted on Commons or no longer linked from the place; files removed.
+  removed
+  /// Hidden by an admin after a report.
+  hidden
+}
+
+/// A Wikimedia Commons image of a place, copied to our storage with its credit.
+/// Files: place-images/{id}/thumb.webp and place-images/{id}/display.webp.
+model PlaceImage {
+  id                  String           @id @default(uuid()) @db.Uuid
+  placeId             String           @db.Uuid
+  origin              PlaceImageOrigin
+  /// "File:…" title on Commons.
+  commonsTitle        String
+  /// Commons ObjectName, used as the title in credits for licences before 4.0.
+  objectName          String?
+  wikidataId          String?
+  /// Display order within the place, 0 first.
+  rank                Int              @default(0)
+  width               Int?
+  height              Int?
+  /// Where the square thumb was cut along the long side: 0 left/top, 0.5 centre, 1 right/bottom. Null until known.
+  thumbCrop           Float?
+  mime                String?
+  /// sha1 Commons reports for the file; a new one means download again.
+  commonsSha1         String?
+  /// Artist, HTML stripped to text.
+  authorText          String?
+  /// The uploader's attribution= wording, used instead of the author when present.
+  attributionText     String?
+  /// Normalized licence code from Commons, such as cc-by-sa-4.0, cc0 or pd.
+  licenseCode         String?
+  licenseShortName    String?
+  licenseUrl          String?
+  attributionRequired Boolean          @default(true)
+  filePageUrl         String?
+  likeCount           Int              @default(0)
+  status              PlaceImageStatus @default(pending)
+  rejectReason        String?
+  fetchedAt           DateTime?
+  checkedAt           DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@unique([placeId, commonsTitle])
+  @@index([placeId, status, rank])
+  @@index([commonsTitle])
+  @@map("place_images")
+}
+
+model Marker {
+  id                 String                                @id @default(uuid()) @db.Uuid
+  dayId              String                                @db.Uuid
+  /// Denormalized from the day for access checks.
+  tripId             String                                @db.Uuid
+  placeId            String                                @db.Uuid
+  name               String
+  lat                Float
+  lng                Float
+  /// Generated from lat/lng (see the migration); read-only, for PostGIS queries.
+  location           Unsupported("geography(Point,4326)")? @default(dbgenerated("(st_setsrid(st_makepoint(lng, lat), 4326))::geography"))
+  /// Local time "HH:mm", or null.
+  time               String?
+  /// 0-based; contiguous within a day.
+  position           Int
+  createdById        String?                               @db.Uuid
+  copiedFromMarkerId String?                               @db.Uuid
+  /// The stop's own best photo, kept by the server (refreshStopCovers): the trip owner's most liked, then members',
+  /// first uploaded on a tie (Two worlds, 2026-12-13). Nobody picks it. With none, the pin shows the place's image.
+  coverPhotoId       String?                               @db.Uuid
+  commentCount       Int                                   @default(0)
+  hiddenAt           DateTime?
+  createdAt          DateTime                              @default(now())
+  updatedAt          DateTime                              @updatedAt
+
+  day           TripDay        @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  trip          Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  place         Place          @relation(fields: [placeId], references: [id], onDelete: Restrict)
+  createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  copiedFrom    Marker?        @relation("MarkerCopies", fields: [copiedFromMarkerId], references: [id], onDelete: SetNull)
+  copies        Marker[]       @relation("MarkerCopies")
+  photos        Photo[]        @relation("MarkerPhotos")
+  coverPhoto    Photo?         @relation("MarkerCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
+  comments      Comment[]
+  notifications Notification[]
+
+  @@index([dayId, position])
+  @@index([tripId])
+  @@index([placeId])
+  @@index([createdById])
+  @@index([coverPhotoId])
+  @@index([location], type: Gist)
+  @@map("markers")
+}
+
+// ─── Moderation ──────────────────────────────────────────────────────────────
+
+/// Mutual in effect: queries check both directions.
+model Block {
+  id        String   @id @default(uuid()) @db.Uuid
+  blockerId String   @db.Uuid
+  blockedId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocks")
+}
+
+/// One-way follow, no approval. Two users who follow each other are friends.
+/// Blocking removes follows in both directions.
+model Follow {
+  followerId String   @db.Uuid
+  followeeId String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  follower User @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee User @relation("Followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  @@index([followeeId])
+  @@map("follows")
+}
+
+enum OsmImportStatus {
+  running
+  succeeded
+  /// Places were upserted but deactivation was skipped (seen count dropped more than 20%).
+  degraded
+  failed
+}
+
+/// A country's, region's, county's, city's or district's border from the OSM import (boundary=administrative,
+/// admin_level 2-10), so Explore can keep exactly the places inside a picked one (Shahin, 2026-12-06: no country
+/// mixups). Replaced by every import of its region; geometry simplified to about 10 m.
+model AreaBorder {
+  id          String           @id @default(uuid()) @db.Uuid
+  osmType     OsmType
+  osmId       BigInt
+  name        String
+  adminLevel  Int
+  /// A country border's ISO 3166-1 alpha-2 code (OSM tag ISO3166-1), so Explore finds it from a country code alone.
+  countryCode String?
+  /// Names in other languages from OSM name:* tags ({"en":"Vienna","de":"Wien","hu":"Bécs"}), for destination search.
+  names       Json             @default("{}")
+  /// OSM population tag, when it has one; ranks destinations with the same start.
+  population  Int?
+  /// The import region that last saw it (e.g. europe/hungary).
+  region      String
+  updatedAt   DateTime         @default(now())
+  parts       AreaBorderPart[]
+
+  @@unique([osmType, osmId])
+  @@index([region])
+  @@index([countryCode])
+  @@map("area_borders")
+}
+
+/// A border cut into small pieces (ST_Subdivide), so "is this point inside" reads a few small polygons.
+model AreaBorderPart {
+  id       BigInt                                @id @default(autoincrement())
+  borderId String                                @db.Uuid
+  border   AreaBorder                            @relation(fields: [borderId], references: [id], onDelete: Cascade)
+  geom     Unsupported("geometry(Polygon,4326)")
+
+  @@index([borderId])
+  @@index([geom], type: Gist)
+  @@map("area_border_parts")
+}
+
+enum DestinationSource {
+  osm
+  naturalearth
+}
+
+/// A city, region or country that destination search finds without Photon (Shahin, 2026-12-15): Austria and
+/// Hungary from the OSM import's borders, the world from Natural Earth. Rebuilt by every OSM import (destinations.ts).
+model Destination {
+  id          String            @id @db.Uuid
+  source      DestinationSource
+  /// Photon's words: country, state, county, city, district.
+  kind        String
+  /// The local name; `names` holds the en/de/hu ones.
+  name        String
+  names       Json              @default("{}")
+  /// Every name as normalizePlaceName writes it, between pipes ("|wien|vienna|becs|"), for prefix and typo search.
+  searchText  String
+  lat         Float
+  lng         Float
+  /// The area's box; null for a Natural Earth city without one.
+  minLat      Float?
+  minLng      Float?
+  maxLat      Float?
+  maxLng      Float?
+  countryCode String?
+  population  Int               @default(0)
+  /// The OSM border, for Explore's `border`; null from Natural Earth.
+  osmType     OsmType?
+  osmId       BigInt?
+  updatedAt   DateTime          @default(now())
+
+  @@index([source])
+  @@index([osmType, osmId])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], map: "destinations_searchText_trgm_idx", type: Gin)
+  @@map("destinations")
+}
+
+/// One OSM import of one Geofabrik region (osm-import skill).
+model OsmImportRun {
+  id          String          @id @default(uuid()) @db.Uuid
+  region      String
+  status      OsmImportStatus @default(running)
+  /// Last-Modified of the downloaded extract.
+  extractAt   DateTime?
+  seen        Int             @default(0)
+  inserted    Int             @default(0)
+  updated     Int             @default(0)
+  deactivated Int             @default(0)
+  /// Short failure reason for operators; never user data.
+  error       String?
+  startedAt   DateTime        @default(now())
+  finishedAt  DateTime?
+
+  @@index([region, startedAt(sort: Desc)])
+  @@map("osm_import_runs")
+}
+
+enum PhotoStatus {
+  pending_upload
+  processing
+  ready
+  failed
+}
+
+/// What a photo is (Two worlds, 2026-12-13): a trip photo in a stop's trip album, a place photo in a place's public
+/// album, or a profile photo. Every photo belongs to its uploader: a deleted stop, trip or place (or leaving a trip)
+/// only takes it off, and it waits in their profile's Photos tab, shown nowhere.
+enum PhotoKind {
+  trip
+  place
+  avatar
+}
+
+/// Storage keys derive from the id: photos/{id}/original, thumb.webp, display.webp.
+model Photo {
+  id         String      @id @default(uuid()) @db.Uuid
+  kind       PhotoKind
+  /// A trip photo's stop; null once the stop, day or trip is gone, the uploader left the trip, or the owner removed it.
+  markerId   String?     @db.Uuid
+  /// Denormalized from the marker for access checks; null for place and profile photos, and once off its trip.
+  tripId     String?     @db.Uuid
+  /// A place photo's place; null once the place is deleted.
+  placeId    String?     @db.Uuid
+  /// Restrict: account deletion removes a user's photos (and their files) first.
+  uploaderId String      @db.Uuid
+  status     PhotoStatus @default(pending_upload)
+  /// Declared at upload: image/jpeg, image/png or image/webp.
+  mimeType   String
+  /// Declared size of the original upload.
+  bytes      Int
+  width      Int?
+  height     Int?
+  /// Where the square thumb was cut along the long side: 0 left/top, 0.5 centre, 1 right/bottom. Null until known.
+  thumbCrop  Float?
+  /// 0-based gallery order within the marker.
+  position   Int
+  likeCount  Int         @default(0)
+  hiddenAt   DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  marker   Marker?  @relation("MarkerPhotos", fields: [markerId], references: [id], onDelete: SetNull)
+  trip     Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  place    Place?   @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  uploader User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+  coverOf  Marker[] @relation("MarkerCover")
+  avatarOf User?    @relation("UserAvatar")
+
+  @@index([markerId, position])
+  @@index([tripId])
+  @@index([uploaderId, createdAt])
+  @@index([placeId, likeCount(sort: Desc), createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+  @@map("photos")
+}
+
+// ─── Social ──────────────────────────────────────────────────────────────────
+
+/// Who took a comment down: its writer, or someone else (the trip owner, moderation).
+enum CommentDeletion {
+  deleted
+  removed
+}
+
+/// Comments on markers (flat list, plain text).
+/// A comment on a stop (markerId + tripId) or on a spot on Spotlight (placeId), never both (a check in the
+/// migration; Two worlds, 2026-12-13).
+model Comment {
+  id        String           @id @default(uuid()) @db.Uuid
+  markerId  String?          @db.Uuid
+  /// Denormalized from the marker for access checks.
+  tripId    String?          @db.Uuid
+  /// A spot comment: the spot on Spotlight it is on.
+  placeId   String?          @db.Uuid
+  /// Null only on a deleted comment whose writer deleted their account (it stays for the replies under it).
+  authorId  String?          @db.Uuid
+  /// The main comment this one replies to; null for a main comment. Replies are one level deep.
+  parentId  String?          @db.Uuid
+  body      String
+  likeCount Int              @default(0)
+  hiddenAt  DateTime?
+  /// Set when it was deleted: it stays as a grey line with no text, writer, likes or mentions (Shahin, 2026-12-01).
+  deletion  CommentDeletion?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  marker   Marker?          @relation(fields: [markerId], references: [id], onDelete: Cascade)
+  trip     Trip?            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  place    Place?           @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  author   User?            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[]        @relation("CommentReplies")
+  mentions CommentMention[]
+
+  @@index([markerId, createdAt, id])
+  @@index([markerId, likeCount, createdAt, id])
+  @@index([placeId, likeCount, createdAt, id])
+  @@index([parentId, createdAt, id])
+  @@index([tripId])
+  @@index([authorId])
+  @@map("comments")
+}
+
+/// Trip people a comment @mentions (checked when it was written).
+model CommentMention {
+  commentId String @db.Uuid
+  userId    String @db.Uuid
+
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+  @@map("comment_mentions")
+}
+
+enum LikeTargetType {
+  trip
+  marker
+  photo
+  comment
+  place
+  place_image
+}
+
+/// One like per user and target. Likes on a deleted trip, marker, photo or
+/// comment are removed by database triggers (see the social migration).
+model Like {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @db.Uuid
+  targetType LikeTargetType
+  targetId   String         @db.Uuid
+  createdAt  DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@index([targetType, targetId])
+  /// Explore counts the likes given since its first page (frozen ranking).
+  @@index([targetType, createdAt])
+  @@map("likes")
+}
+
+// ─── Billing ─────────────────────────────────────────────────────────────────
+
+/// A paid feature a user has (premium-feature skill). Written by the billing
+/// webhook later; until then by the grant script for testing.
+model Entitlement {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  /// Feature key, e.g. routes.
+  feature     String
+  /// Who granted it: revenuecat, or manual (grant script).
+  source      String
+  /// Null never expires (lifetime purchases, manual grants).
+  expiresAt   DateTime?
+  externalRef String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, feature, source])
+  @@map("entitlements")
+}
+
+enum NotificationType {
+  comment_on_marker
+  added_to_trip
+  trip_changed_by_collaborator
+  likes_grouped
+  join_requested
+  followed
+  became_friends
+  join_accepted
+  trip_saved
+  place_hot
+  comment_reply
+  comment_mention
+  join_declined
+  removed_from_trip
+  /// Custom spots, to their maker; one center row per spot (groupKey spot:<placeId>).
+  spot_on_map
+  spot_noticed
+  spot_almost_hot
+  spot_hot
+  spot_days_over
+  spot_hidden
+  appeal_decided
+  trip_made_public
+  /// My trust star was earned, paused by a strike, or is back (payload change).
+  trust_star
+  /// My photo, trip or stop was hidden after reports (payload ContentHiddenPayload); center only, a tap opens it.
+  content_hidden
+}
+
+/// In-app notifications (docs/knowledge/05-realtime-and-notifications.md).
+/// Grouped types collect into the unread row of their groupKey; once it is
+/// read, the next one starts a new row under the same key.
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  recipientId String           @db.Uuid
+  type        NotificationType
+  /// The latest actor; null after that account is deleted.
+  actorId     String?          @db.Uuid
+  tripId      String?          @db.Uuid
+  markerId    String?          @db.Uuid
+  /// The custom spot a spot notice is about.
+  placeId     String?          @db.Uuid
+  payload     Json             @default("{}")
+  groupKey    String?
+  count       Int              @default(1)
+  readAt      DateTime?
+  pushedAt    DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  recipient User    @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User?   @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  trip      Trip?   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  marker    Marker? @relation(fields: [markerId], references: [id], onDelete: Cascade)
+  place     Place?  @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt, id])
+  @@index([actorId])
+  @@index([tripId])
+  @@index([markerId])
+  @@index([placeId])
+  @@index([groupKey])
+  @@map("notifications")
+}
+
+/// Per-type push switches. No row means everything is on.
+model NotificationSettings {
+  userId                    String   @id @db.Uuid
+  commentOnMarker           Boolean  @default(true)
+  addedToTrip               Boolean  @default(true)
+  tripChangedByCollaborator Boolean  @default(true)
+  likesGrouped              Boolean  @default(true)
+  joinRequested             Boolean  @default(true)
+  newFollowers              Boolean  @default(true)
+  updatedAt                 DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
+}
+
+// ─── Moderation ─────────────────────────────────────────────────────────────
+
+enum ReportTargetType {
+  user
+  trip
+  marker
+  photo
+  comment
+  /// A Wikimedia Commons image shown for a place (place_images).
+  place_image
+  /// A custom spot on the map (places).
+  place
+}
+
+enum ReportReason {
+  spam
+  harassment
+  nudity
+  violence
+  hate
+  /// Copyright or ownership: someone else's photo.
+  copyright
+  other
+  /// A spot that isn't there or isn't what it says.
+  fake_place
+  child_safety
+}
+
+enum ReportStatus {
+  open
+  actioned
+  dismissed
+}
+
+enum ModerationAction {
+  dismiss
+  hide_content
+  suspend_user
+  delete_content
+  /// Closed because the target or its author was deleted.
+  target_deleted
+  /// Hidden by counted reports (APP_MAP_REPORTS_TO_HIDE), with no admin.
+  auto_hide
+  /// An appeal's answer: the item (or account) is back, or stays as it is.
+  appeal_restored
+  appeal_upheld
+  /// A strike an admin gave by hand (POST /admin/users/{id}/strike).
+  strike_user
+}
+
+model Report {
+  id           String            @id @default(uuid()) @db.Uuid
+  /// Null once the reporter deletes their account.
+  reporterId   String?           @db.Uuid
+  targetType   ReportTargetType
+  targetId     String            @db.Uuid
+  reason       ReportReason
+  details      String?
+  status       ReportStatus      @default(open)
+  action       ModerationAction?
+  reviewedById String?           @db.Uuid
+  reviewedAt   DateTime?
+  createdAt    DateTime          @default(now())
+
+  reporter   User? @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reviewedBy User? @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  /// One open report per reporter and target (a repeat answers 200).
+  @@unique([reporterId, targetType, targetId], map: "reports_one_open_per_reporter", where: raw("(status = 'open'::\"ReportStatus\")"))
+  @@index([status, createdAt, id])
+  @@index([targetType, targetId, status])
+  @@index([reporterId, createdAt])
+  @@map("reports")
+}
+
+/// Every admin action (security doc: admin endpoints are audited).
+model AdminAuditLog {
+  id         String           @id @default(uuid()) @db.Uuid
+  adminId    String?          @db.Uuid
+  action     ModerationAction
+  targetType ReportTargetType
+  targetId   String           @db.Uuid
+  reportId   String?          @db.Uuid
+  note       String?
+  createdAt  DateTime         @default(now())
+
+  admin User? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+/// A hidden spot or photo counts against its maker for APP_MAP_STRIKE_EXPIRY_DAYS; APP_MAP_STRIKES_TO_SUSPEND
+/// of them suspend the account. Never shown as a number.
+model UserStrike {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @db.Uuid
+  targetType ReportTargetType
+  targetId   String           @db.Uuid
+  reason     ReportReason
+  createdAt  DateTime         @default(now())
+  /// Set when an appeal restores the item, or an admin restores the account.
+  removedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([targetType, targetId])
+  @@map("user_strikes")
+}
+
+enum AppealStatus {
+  open
+  /// The item stays hidden (or the account suspended).
+  upheld
+  /// The item is back exactly as before (or the account active again).
+  restored
+}
+
+/// One appeal per item (a hidden spot or photo, or a suspension: targetType user), from any device.
+model Appeal {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @db.Uuid
+  targetType  ReportTargetType
+  targetId    String           @db.Uuid
+  message     String?
+  status      AppealStatus     @default(open)
+  decidedById String?          @db.Uuid
+  decidedAt   DateTime?
+  createdAt   DateTime         @default(now())
+
+  user      User  @relation("AppealAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation("AppealDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  /// One appeal per hidden spot or photo; a suspension can be appealed again only once the last one is answered.
+  @@unique([targetType, targetId], map: "appeals_one_per_item", where: raw("((status = 'open'::\"AppealStatus\") OR (\"targetType\" <> 'user'::\"ReportTargetType\"))"))
+  @@index([status, createdAt, id])
+  @@index([userId])
+  @@map("appeals")
+}
+
+// ─── Account ────────────────────────────────────────────────────────────────
+
+enum DataExportStatus {
+  pending
+  ready
+  failed
+  expired
+}
+
+/// GDPR exports (POST /me/export). The ZIP lives at exports/{userId}/{id}.zip until expiresAt.
+model DataExport {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  status    DataExportStatus @default(pending)
+  bytes     BigInt?
+  readyAt   DateTime?
+  expiresAt DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// One export at a time per user.
+  @@unique([userId], map: "data_exports_one_pending", where: raw("(status = 'pending'::\"DataExportStatus\")"))
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@map("data_exports")
+}
+
+/// The sign-in of an account deleted while suspended (02-domain-rules.md, "Suspension"):
+/// the same Google or Apple account can't sign up again until `until`
+/// (SUSPENDED_SIGN_IN_HOLD_DAYS). Only a keyed hash: no email, no link to any user row.
+model SignInHold {
+  /// HMAC-SHA256 of "provider:subject" with ENCRYPTION_KEY.
+  hash      String   @id
+  until     DateTime
+  createdAt DateTime @default(now())
+
+  @@index([until])
+  @@map("sign_in_holds")
+}
+
+/// The minimal consent record kept after account deletion (07-security-and-gdpr.md),
+/// purged after CONSENT_PROOF_RETENTION_YEARS. No link to any user row.
+model ConsentProof {
+  id           String              @id @default(uuid()) @db.Uuid
+  /// HMAC-SHA256 of the deleted user's id with ENCRYPTION_KEY.
+  subjectHash  String
+  documentType ConsentDocumentType
+  version      String
+  locale       String
+  grantedAt    DateTime?
+  withdrawnAt  DateTime?
+  retainUntil  DateTime
+  createdAt    DateTime            @default(now())
+
+  @@index([subjectHash])
+  @@index([retainUntil])
+  @@map("consent_proofs")
+}

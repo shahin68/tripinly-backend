@@ -1,0 +1,53 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Routen zu Fuß, mit dem Rad und mit dem Auto",
+    "transit": "Straßenbahn-, Zug- und Busrouten",
+    "times": "Fahrzeit für jeden Teil deines Tages",
+    "along": "Orte für einen Halt unterwegs",
+    "unlimitedTrips": "Unbegrenzt viele Reisen",
+    "invites": "Unbegrenzt viele Einladungslinks",
+    "trips": "Längere Reisen mit mehr Leuten",
+    "photos": "Mehr Fotos für jeden Halt",
+    "spots": "Mehr Spots auf Spotlight teilen"
+  },
+  "regions": {
+    "vienna": "Wien",
+    "austria": "Österreich"
+  },
+  "transit": {
+    "link": "Wo es geht",
+    "title": "Öffentliche Verkehrsmittel in Pindover",
+    "areas": {
+      "vienna": "U-Bahn, Straßenbahnen und Busse der Wiener Linien. S-Bahn und Regionalzüge noch nicht.",
+      "austria": "Züge, S-Bahn, U-Bahn, Straßenbahnen und Busse in ganz Österreich."
+    },
+    "footer": "Überall sonst zeigt „In externen Karten öffnen“ öffentliche Verkehrsmittel."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Jährlich",
+      "note": "{perMonth} im Monat",
+      "billing": "{price} heute, dann jedes Jahr. Jederzeit in deinen Store-Einstellungen kündbar, mindestens einen Tag vor der Verlängerung."
+    },
+    "monthly": {
+      "name": "Monatlich",
+      "note": "Jeden Monat",
+      "billing": "{price} heute, dann jeden Monat. Jederzeit in deinen Store-Einstellungen kündbar, mindestens einen Tag vor der Verlängerung."
+    },
+    "lifetime": {
+      "name": "Für immer",
+      "note": "Einmal, verlängert sich nie",
+      "billing": "{price} einmal. Es verlängert sich nie."
+    }
+  },
+  "button": "Weiter",
+  "restore": "Käufe wiederherstellen",
+  "terms": "AGB",
+  "privacy": "Datenschutz",
+  "active": {
+    "title": "Du hast Pindover Pro",
+    "body": "Alles ist freigeschaltet. Viel Spaß!",
+    "manage": "Abo verwalten"
+  }
+}
