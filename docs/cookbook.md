@@ -57,7 +57,7 @@ emails go out, and account deletions and exports wait until it is back (nothing 
 | Hosting                 | Railway project `tripinly`, environment `staging`        | the six services above, their variables and logs                                          |
 | Photo storage           | Cloudflare R2, bucket `tripinly-staging`                 | user photos, place images, brand logos, data exports, transit packages                    |
 | Push                    | Firebase project `tripingly-45cb053e`                    | FCM; the service account JSON (worker), the app config values (`local.properties`)        |
-| Purchases               | RevenueCat project "Pindover"                            | products `monthly`, `yearly`, `lifetime`, entitlement `tripinly_pro`, the webhook         |
+| Purchases               | RevenueCat project "Pindover"                            | products `monthly`, `yearly`, `lifetime`, entitlement `pindover_pro`, the webhook         |
 | Maps and Google sign-in | Google Cloud Console                                     | Maps SDK keys (Android, iOS), OAuth clients (web, Android, iOS)                           |
 | Street routes           | HeiGIT openrouteservice dashboard                        | `ORS_API_KEY`                                                                             |
 | Email                   | Resend (not set up yet: needs our domain)                | `RESEND_API_KEY`, the sending domain                                                      |
@@ -561,7 +561,7 @@ app (RevenueCat SDK) ──buys──▶ App Store / Google Play ──▶ Reven
      └──"sync my purchase" (POST /me/pro/sync) right after buying ───────────────────┘──▶ pro.changed to every phone
 ```
 
-- **Products:** `monthly`, `yearly`, `lifetime`, all attached to the entitlement **`tripinly_pro`** (the backend
+- **Products:** `monthly`, `yearly`, `lifetime`, all attached to the entitlement **`pindover_pro`** (the backend
   looks for that exact name) and to the current offering. Today they live in RevenueCat's **Test Store**; real store
   products come with the store accounts.
 - **What Pro unlocks** (decided on the server, never by the app): street routes with places along the way (day and
