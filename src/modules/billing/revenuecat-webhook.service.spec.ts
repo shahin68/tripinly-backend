@@ -62,7 +62,7 @@ describe('RevenueCatWebhookService', () => {
 
   const yearly = {
     entitlements: {
-      tripinly_pro: {
+      pindover_pro: {
         expires_date: '2027-10-20T08:00:00Z',
         grace_period_expires_date: null,
         product_identifier: 'yearly',
@@ -90,7 +90,7 @@ describe('RevenueCatWebhookService', () => {
   it('writes a lifetime purchase without an end', async () => {
     const { service, tx } = setup({
       entitlements: {
-        tripinly_pro: { expires_date: null, product_identifier: 'lifetime' },
+        pindover_pro: { expires_date: null, product_identifier: 'lifetime' },
       },
       non_subscriptions: { lifetime: [{ is_sandbox: false }] },
     });
@@ -106,8 +106,8 @@ describe('RevenueCatWebhookService', () => {
     const { service, tx } = setup({
       ...yearly,
       entitlements: {
-        tripinly_pro: {
-          ...yearly.entitlements.tripinly_pro,
+        pindover_pro: {
+          ...yearly.entitlements.pindover_pro,
           grace_period_expires_date: '2027-11-03T08:00:00Z',
         },
       },

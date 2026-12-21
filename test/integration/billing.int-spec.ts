@@ -66,7 +66,7 @@ describe('Billing (integration)', () => {
     grace: Date | null = null,
   ): RevenueCatSubscriber => ({
     entitlements: {
-      tripinly_pro: {
+      pindover_pro: {
         expires_date: ends?.toISOString() ?? null,
         grace_period_expires_date: grace?.toISOString() ?? null,
         product_identifier: ends ? 'monthly' : 'lifetime',
@@ -113,7 +113,7 @@ describe('Billing (integration)', () => {
   it('turns a purchase into Pro and an expiry back into free', async () => {
     subscribers.set(buyer.userId, {
       entitlements: {
-        tripinly_pro: {
+        pindover_pro: {
           expires_date: new Date(Date.now() + 86_400_000).toISOString(),
           product_identifier: 'monthly',
         },
@@ -149,7 +149,7 @@ describe('Billing (integration)', () => {
   it('keeps a lifetime purchase forever', async () => {
     subscribers.set(buyer.userId, {
       entitlements: {
-        tripinly_pro: { expires_date: null, product_identifier: 'lifetime' },
+        pindover_pro: { expires_date: null, product_identifier: 'lifetime' },
       },
       subscriptions: {},
       non_subscriptions: { lifetime: [{ is_sandbox: true }] },

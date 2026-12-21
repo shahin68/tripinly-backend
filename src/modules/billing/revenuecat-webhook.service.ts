@@ -16,7 +16,7 @@ import {
 } from './revenuecat.client';
 
 /** The RevenueCat entitlement that unlocks every premium feature. */
-export const PRO_ENTITLEMENT = 'tripinly_pro';
+export const PRO_ENTITLEMENT = 'pindover_pro';
 
 /** The webhook event fields the backend reads; RevenueCat sends many more. */
 export interface RevenueCatEvent {

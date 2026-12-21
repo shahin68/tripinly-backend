@@ -30,7 +30,7 @@ export class EntitlementService {
     return count > 0;
   }
 
-  /** Any Pro (RevenueCat's `tripinly_pro` unlocks every feature): weighs votes (Two worlds, 2026-12-13). */
+  /** Any Pro (RevenueCat's `pindover_pro` unlocks every feature): weighs votes (Two worlds, 2026-12-13). */
   async isPro(userId: string): Promise<boolean> {
     return (await this.active(userId)).length > 0;
   }
