@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -6,6 +7,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import { describeError } from '../common/logging/describe-error';
 import { extractUrls, fromFirstThatWorks } from '../common/osm/osm-extracts';
 import {
@@ -306,10 +308,40 @@ async function streets(
     ]);
     cut.push(out);
   }
-  if (cut.length === 1) return cut[0];
+  if (cut.length === 1) return dropCutRoads(cut[0], work);
   const merged = join(work, 'streets.osm.pbf');
   await run('osmium', ['merge', '--overwrite', '-o', merged, ...cut]);
-  return merged;
+  return dropCutRoads(merged, work);
+}
+
+/**
+ * Roads that run past the file's edge without their outside points make MOTIS
+ * fail with "invalid location". Geofabrik's extracts have none, the mirror's
+ * have some (305 in Austria, 2026-12-22): they are dropped.
+ */
+async function dropCutRoads(file: string, work: string): Promise<string> {
+  // check-refs lists each missing point ("n1 in w2") and exits with 1 when there are any.
+  const output = await promisify(execFile)(
+    'osmium',
+    ['check-refs', '--show-ids', file],
+    { maxBuffer: 64 * 1024 * 1024 },
+  ).catch((error: { code?: number; stdout?: string }) => {
+    if (error.code === 1 && error.stdout !== undefined) return error;
+    throw error;
+  });
+  const ways = cutRoads(output.stdout ?? '');
+  if (ways.length === 0) return file;
+  log(`Dropping ${ways.length} roads cut at the border`);
+  const ids = join(work, 'cut-roads.txt');
+  await writeFile(ids, ways.join('\n'));
+  const out = join(work, 'streets-whole.osm.pbf');
+  await run('osmium', ['removeid', '--overwrite', '-i', ids, '-o', out, file]);
+  return out;
+}
+
+/** The roads named in `osmium check-refs --show-ids` output, each once. */
+export function cutRoads(checkRefs: string): string[] {
+  return [...new Set(checkRefs.match(/(?<= in )w\d+/g) ?? [])];
 }
 
 /** Street routing and footpaths on; map tiles and geocoding off (we don't use them). */

@@ -159,12 +159,12 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 
 **What the map shows**
 
-| Variable              | Default | Values                                     | What it does                                                             |
-| --------------------- | ------- | ------------------------------------------ | ------------------------------------------------------------------------ |
-| `OSM_PINS_ENABLED`    | `true`  | `true` / `false`                           | OpenStreetMap places at all (section 6). App: `osmPinsEnabled`           |
-| `LOGO_ANIMATIONS_ENABLED` | `true` | `true` / `false`                      | The living logo (sign-in, tabs' bar) moves; `false` keeps it still. App: `logoAnimationsEnabled`, kept from the last answer |
-| `BRAND_LOGOS_ENABLED` | `false` | `true` / `false`                           | Brand logos on square pins, the brand picker, "Brand store" on new spots |
-| `BRAND_LOGOS_SHOWN`   | empty   | names or Wikidata ids, e.g. `Zara,Q178516` | The only brands whose logo shows                                         |
+| Variable                  | Default | Values                                     | What it does                                                                                                                |
+| ------------------------- | ------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `OSM_PINS_ENABLED`        | `true`  | `true` / `false`                           | OpenStreetMap places at all (section 6). App: `osmPinsEnabled`                                                              |
+| `LOGO_ANIMATIONS_ENABLED` | `true`  | `true` / `false`                           | The living logo (sign-in, tabs' bar) moves; `false` keeps it still. App: `logoAnimationsEnabled`, kept from the last answer |
+| `BRAND_LOGOS_ENABLED`     | `false` | `true` / `false`                           | Brand logos on square pins, the brand picker, "Brand store" on new spots                                                    |
+| `BRAND_LOGOS_SHOWN`       | empty   | names or Wikidata ids, e.g. `Zara,Q178516` | The only brands whose logo shows                                                                                            |
 
 **Tuning numbers (`APP_…`)**
 
@@ -421,6 +421,7 @@ nothing changed: set the start command to `node dist/scripts/transit-build.js --
 | `Timetables unchanged; nothing to build`                                             | Normal night; the live package stays                                                                                                        |
 | `Building vienna: timetables changed` (or `cities changed`, `streets due`, `forced`) | A build started                                                                                                                             |
 | `<url>: <reason>; trying again in 1 min`                                             | A download failed (network or 5xx); it tries three times, 1 and 5 minutes apart                                                             |
+| `Dropping N roads cut at the border`                                                 | The streets came from the mirror; roads crossing the border without their outside points are left out so MOTIS can build. Normal            |
 | `MOTIS import took N s`                                                              | The data is built                                                                                                                           |
 | `Uploaded transit/packages/<time>.tar.gz`                                            | The new package is in R2                                                                                                                    |
 | `Transit service redeploy started`                                                   | `transit` restarts with it (healthy again once MOTIS loaded it)                                                                             |

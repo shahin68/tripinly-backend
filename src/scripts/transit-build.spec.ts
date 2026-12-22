@@ -1,4 +1,4 @@
-import { withRetry } from './transit-build';
+import { cutRoads, withRetry } from './transit-build';
 
 describe('transit builder downloads', () => {
   const url = 'https://download.example/austria-latest.osm.pbf';
@@ -31,5 +31,22 @@ describe('transit builder downloads', () => {
       `Download of ${url} failed: fetch failed: read ECONNRESET`,
     );
     expect(download).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('roads cut at the border', () => {
+  it('names each road with missing points once', () => {
+    const output = [
+      'n195823321 in w18927540',
+      'n247756562 in w23308335',
+      'n247756563 in w23308335',
+      '',
+    ].join('\n');
+
+    expect(cutRoads(output)).toEqual(['w18927540', 'w23308335']);
+  });
+
+  it('names none when every point is there', () => {
+    expect(cutRoads('')).toEqual([]);
   });
 });
