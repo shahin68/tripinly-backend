@@ -236,17 +236,9 @@
         "operationId": "Auth_dev",
         "parameters": [
           {
-            "name": "x-dev-auth-secret",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "X-Dev-Auth-Secret",
-            "in": "header",
             "required": false,
+            "in": "header",
             "schema": {
               "type": "string"
             }
@@ -5678,17 +5670,9 @@
             }
           },
           {
-            "name": "x-dev-auth-secret",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "X-Dev-Auth-Secret",
-            "in": "header",
             "required": false,
+            "in": "header",
             "schema": {
               "type": "string"
             }
