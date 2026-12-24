@@ -206,6 +206,32 @@ export class StorageService implements OnModuleDestroy {
     );
   }
 
+  /** Every object under the prefix, with when it was written. */
+  async list(prefix: string): Promise<{ key: string; modifiedAt: Date }[]> {
+    const { client, config } = this.require();
+    const objects: { key: string; modifiedAt: Date }[] = [];
+    let token: string | undefined;
+    do {
+      const page = await client.send(
+        new ListObjectsV2Command({
+          Bucket: config.bucket,
+          Prefix: prefix,
+          ContinuationToken: token,
+        }),
+      );
+      for (const object of page.Contents ?? []) {
+        if (object.Key) {
+          objects.push({
+            key: object.Key,
+            modifiedAt: object.LastModified ?? new Date(0),
+          });
+        }
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return objects;
+  }
+
   /** Deletes every object under the prefix. Idempotent. */
   async deletePrefix(prefix: string): Promise<number> {
     const { client, config } = this.require();

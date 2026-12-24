@@ -5732,6 +5732,182 @@
         ]
       }
     },
+    "/v1/admin/deleted-accounts": {
+      "get": {
+        "description": "Accounts deleted in the last APP_DELETED_ACCOUNTS_KEEP_DAYS, newest first: only the id and the time, kept outside the database. After restoring the whole database from a backup, state \"back\" shows the ones it brought back.",
+        "operationId": "AdminBackups_deletedAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedAccountsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deleted accounts (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/admin/deleted-accounts/delete-again": {
+      "post": {
+        "description": "Every account in the deleted list whose state is \"back\" is signed out and deleted again, as on the first deletion, but with no email and nothing sent to Apple or RevenueCat. Each is written to the audit log. Safe to repeat.",
+        "operationId": "AdminBackups_deleteAgain",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAgainDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete again the deleted accounts a backup brought back (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/admin/restore/trips/{id}": {
+      "post": {
+        "description": "Reads the trip from RESTORE_DATABASE_URL and copies it back with its days, stops, the places they use, members, comments, likes and saves. Photos stay gone (their files are removed at once on deletion). Nothing else changes. A trip that is still here is left as it is. People who deleted their account are always left out. dryRun defaults to true: send {\"dryRun\": false} to copy. Written to the audit log.",
+        "operationId": "AdminBackups_restoreTrip",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripRestoresDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          },
+          "404": {
+            "description": "The copy has no such trip"
+          },
+          "503": {
+            "description": "RESTORE_DATABASE_URL is not set, the restored copy cannot be reached, or its tables are older than this version (SERVICE_UNAVAILABLE, details.service restore_copy, details.reason)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Copy one trip back from a restored copy (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/v1/admin/restore/users/{id}/trips": {
+      "post": {
+        "description": "Every trip the person owned in the copy, as POST /admin/restore/trips/{id} does for one; trips still here are left as they are. dryRun defaults to true.",
+        "operationId": "AdminBackups_restoreUserTrips",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripRestoresDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin (FORBIDDEN)"
+          },
+          "404": {
+            "description": "The person is not here, is being deleted, or deleted their account"
+          },
+          "503": {
+            "description": "RESTORE_DATABASE_URL is not set, the restored copy cannot be reached, or its tables are older than this version (SERVICE_UNAVAILABLE, details.service restore_copy, details.reason)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Copy a person's trips back from a restored copy (admins)",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
     "/v1/reports": {
       "post": {
         "description": "You must be able to see the target (404 otherwise). One open report per target: repeating it answers 200 with the existing report. Up to 20 reports a day.",
@@ -11907,6 +12083,173 @@
         },
         "required": [
           "appealToken"
+        ]
+      },
+      "DeletedAccountDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "gone",
+              "back",
+              "deleting"
+            ],
+            "description": "gone: not in the database (as it should be). back: a restored backup brought it back; POST /admin/deleted-accounts/delete-again deletes it again. deleting: being deleted now."
+          }
+        },
+        "required": [
+          "userId",
+          "deletedAt",
+          "state"
+        ]
+      },
+      "DeletedAccountsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeletedAccountDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "DeleteAgainDto": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "number",
+            "description": "Accounts that were back and are now being deleted again."
+          }
+        },
+        "required": [
+          "accounts"
+        ]
+      },
+      "RestoreBodyDto": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean",
+            "default": true,
+            "description": "true (the default): only says what would be copied back, changes nothing. Send false to copy."
+          }
+        }
+      },
+      "RestoreCountsDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "number"
+          },
+          "stops": {
+            "type": "number"
+          },
+          "places": {
+            "type": "number",
+            "description": "Places the stops use that were gone too."
+          },
+          "members": {
+            "type": "number"
+          },
+          "photos": {
+            "type": "number"
+          },
+          "comments": {
+            "type": "number"
+          },
+          "likes": {
+            "type": "number"
+          },
+          "saves": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "days",
+          "stops",
+          "places",
+          "members",
+          "photos",
+          "comments",
+          "likes",
+          "saves"
+        ]
+      },
+      "TripRestoreDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "restored",
+              "would_restore",
+              "already_here",
+              "owner_gone"
+            ],
+            "description": "restored, would_restore (dry run), already_here (nothing copied), owner_gone (the owner deleted their account or is not here: never copied back)."
+          },
+          "copied": {
+            "$ref": "#/components/schemas/RestoreCountsDto"
+          },
+          "skippedPhotos": {
+            "type": "number",
+            "description": "Photos left out: their files are removed at once on deletion, or the uploader is gone."
+          },
+          "skippedComments": {
+            "type": "number",
+            "description": "Comments left out: author gone (with their replies)."
+          },
+          "skippedMembers": {
+            "type": "number",
+            "description": "Members left out: gone."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "outcome",
+          "copied",
+          "skippedPhotos",
+          "skippedComments",
+          "skippedMembers"
+        ]
+      },
+      "TripRestoresDto": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TripRestoreDto"
+            }
+          }
+        },
+        "required": [
+          "dryRun",
+          "trips"
         ]
       },
       "CreateReportDto": {

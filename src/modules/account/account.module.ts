@@ -2,6 +2,10 @@ import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { AccountController } from './account.controller';
+import { AdminBackupsController } from './admin-backups.controller';
+import { AdminBackupsService } from './admin-backups.service';
+import { DeletionNotesService } from './deletion-notes.service';
+import { TripRestoreService } from './trip-restore.service';
 import { DevAccountController } from './dev-account.controller';
 import { ACCOUNT_QUEUE, AccountJobsService } from './account.queue';
 import { AccountService } from './account.service';
@@ -14,7 +18,14 @@ import { SuspendedAccountController } from './suspended-account.controller';
     AccountController,
     DevAccountController,
     SuspendedAccountController,
+    AdminBackupsController,
   ],
-  providers: [AccountService, AccountJobsService],
+  providers: [
+    AccountService,
+    AccountJobsService,
+    AdminBackupsService,
+    DeletionNotesService,
+    TripRestoreService,
+  ],
 })
 export class AccountModule {}
