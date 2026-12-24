@@ -109,23 +109,30 @@ variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also s
 
 ### Shared (api and worker; Project → Settings → Shared Variables)
 
-| Variable                                                                       | Default             | Values                           | What it does                                                                                                         |
-| ------------------------------------------------------------------------------ | ------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                                     | `development`       | `production` on Railway          | Node's mode                                                                                                          |
-| `DEPLOY_ENV`                                                                   | `local`             | `local`, `staging`, `production` | Which environment this is. `production` refuses dev sign-in and hides Swagger                                        |
-| `LOG_LEVEL`                                                                    | `info`              | `fatal` … `trace`, `silent`      | How much is logged                                                                                                   |
-| `DATABASE_URL`, `REDIS_URL`                                                    | (required)          | Railway references               | The database and Redis                                                                                               |
-| `JWT_ACCESS_SECRET` 🔑                                                         | (required)          | ≥ 32 characters                  | Signs access tokens. Changing it signs everyone's open sessions out of their current token (the app refreshes)       |
-| `JWT_ACCESS_TTL_SECONDS`                                                       | 900                 | ≥ 60                             | Access token life                                                                                                    |
-| `JWT_REFRESH_TTL_DAYS`                                                         | 60                  | ≥ 1                              | How long a phone stays signed in without opening the app                                                             |
-| `ENCRYPTION_KEY` 🔑                                                            | (required)          | 32 bytes, base64                 | Encrypts stored Apple tokens. **Never change casually**: stored Apple tokens can't be read after                     |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` 🔑, `R2_SECRET_ACCESS_KEY` 🔑, `R2_BUCKET` | unset               | all together or none             | Photo storage. Unset: photo endpoints answer 503, the worker doesn't process or sync images                          |
-| `R2_ENDPOINT`                                                                  | from the account id | URL                              | Only for a local S3 stand-in                                                                                         |
-| `CONSENT_PROOF_RETENTION_YEARS`                                                | 5                   | ≥ 1                              | How long the minimal consent proof is kept after an account is deleted                                               |
-| `SUSPENDED_SIGN_IN_HOLD_DAYS`                                                  | 365                 | 1–3650                           | Days a Google or Apple sign-in of an account deleted while suspended is refused at sign-up (keyed hash only)         |
-| `RAILWAY_DEPLOYMENT_ID`                                                        | set by Railway      | never set by hand                | Each deploy's id. The worker uses it to run its once-per-deploy backfills (place areas, thumb crops) once per deploy |
+| Variable                                                                       | Default             | Values                           | What it does                                                                                                                                             |
+| ------------------------------------------------------------------------------ | ------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                                     | `development`       | `production` on Railway          | Node's mode                                                                                                                                              |
+| `DEPLOY_ENV`                                                                   | `local`             | `local`, `staging`, `production` | Which environment this is. `production` refuses dev sign-in and hides Swagger                                                                            |
+| `LOG_LEVEL`                                                                    | `info`              | `fatal` … `trace`, `silent`      | How much is logged                                                                                                                                       |
+| `DATABASE_URL`, `REDIS_URL`                                                    | (required)          | Railway references               | The database and Redis                                                                                                                                   |
+| `JWT_ACCESS_SECRET` 🔑                                                         | (required)          | ≥ 32 characters                  | Signs access tokens. Changing it signs everyone's open sessions out of their current token (the app refreshes)                                           |
+| `JWT_ACCESS_TTL_SECONDS`                                                       | 900                 | ≥ 60                             | Access token life                                                                                                                                        |
+| `JWT_REFRESH_TTL_DAYS`                                                         | 60                  | ≥ 1                              | How long a phone stays signed in without opening the app                                                                                                 |
+| `ENCRYPTION_KEY` 🔑                                                            | (required)          | 32 bytes, base64                 | Encrypts stored Apple tokens. **Never change casually**: stored Apple tokens can't be read after                                                         |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` 🔑, `R2_SECRET_ACCESS_KEY` 🔑, `R2_BUCKET` | unset               | all together or none             | Photo storage. Unset: photo endpoints answer 503, the worker doesn't process or sync images                                                              |
+| `R2_ENDPOINT`                                                                  | from the account id | URL                              | Only for a local S3 stand-in                                                                                                                             |
+| `CONSENT_PROOF_RETENTION_YEARS`                                                | 5                   | ≥ 1                              | How long the minimal consent proof is kept after an account is deleted                                                                                   |
+| `SUSPENDED_SIGN_IN_HOLD_DAYS`                                                  | 365                 | 1–3650                           | Days a Google or Apple sign-in of an account deleted while suspended is refused at sign-up (keyed hash only)                                             |
+| `APP_DELETED_ACCOUNTS_KEEP_DAYS`                                               | 30                  | 1–30                             | How long the note of a deleted account (id and time, in R2) is kept, so a restored backup can't bring it back. Keep it above the oldest backup (27 days) |
+| `RAILWAY_DEPLOYMENT_ID`                                                        | set by Railway      | never set by hand                | Each deploy's id. The worker uses it to run its once-per-deploy backfills (place areas, thumb crops) once per deploy                                     |
 
 ### api only
+
+**Backups**
+
+| Variable               | Default | Values                                       | What it does                                                                                                               |
+| ---------------------- | ------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `RESTORE_DATABASE_URL` | unset   | the restored copy's `DATABASE_URL` reference | Set only while a restored copy exists, for the admin restore endpoints (section 12, Backups and restores). Remove it after |
 
 **Sign-in and accounts**
 
@@ -717,14 +724,16 @@ Notifications → Billing usage alert for R2.
 1. Railway → production → **PostGIS** → **Backups** → pick the backup by date → **Restore**.
 2. Railway stages the change. Click **Details** at the top of the canvas, check it, then **Deploy**. The old volume stays in the project, unmounted, until you delete it.
 3. Everything written after that backup is lost: new accounts, trips, photos rows, likes.
-4. **Accounts deleted after the backup come back.** Their deletion has to run again before anyone uses the app. Today nothing outside the database remembers which accounts those were (the log line "Account deleted" carries no id, on purpose), so ask Claude first: this is an open point.
+4. **Accounts deleted after the backup come back.** Delete them again before anyone uses the app: Swagger (staging) or any HTTP tool with an admin token, `GET /v1/admin/deleted-accounts` shows each deleted account with `state` (`gone`, `back`, `deleting`), and `POST /v1/admin/deleted-accounts/delete-again` deletes every `back` one again (no email, nothing sent to Apple or RevenueCat, written to the audit log). This works because each deletion leaves a note in R2 under `deleted-accounts/` (only the account id and the time), kept `APP_DELETED_ACCOUNTS_KEEP_DAYS` (30), longer than the oldest backup (27 days).
 5. Run the smoke test (above) and check `GET /v1/health/ready`.
 
-**Restore one part** (one person's trips, one trip, one spot), production stays live:
+**Restore one part** (one trip, or one person's trips), production stays live:
 
 1. PostGIS → **Backups** → the backup's **⋮** → **Restore into new service**. Railway stages a copy named like `PostGIS-restored-20261224-0930`, with no public address. **Deploy** it. Production is not touched.
-2. Ask Claude to copy just the rows you need from the copy into production. Today this is a hand-written SQL job (one transaction, a dry run first, existing rows skipped). Photos only come back if their R2 files still exist.
-3. Delete the copy service and its volume when done: it costs money and holds personal data.
+2. On the production **api**: add `RESTORE_DATABASE_URL` = `${{PostGIS-restored-20261224-0930.DATABASE_URL}}` (the copy's exact service name, case-sensitive), deploy.
+3. With an admin token: `POST /v1/admin/restore/trips/{tripId}` for one trip, or `POST /v1/admin/restore/users/{userId}/trips` for every trip a person owned. The first call is a **dry run** (it only says what it would copy). Send `{"dryRun": false}` to copy. It copies only trips that are gone, with their days, stops, the places they use, members, comments, likes and saves. People who deleted their account are always left out, and so are their trips. **Photos don't come back**: their files are removed from R2 at once on deletion (Shahin, 2026-12-24). Each restore is written to the audit log.
+4. Answers 503 `SERVICE_UNAVAILABLE` with `details.reason`: `not_set` (step 2 missing), `unreachable` (wrong name, or the copy isn't deployed), `older_tables` (the backup is older than the last migration: run `npx prisma migrate deploy` against the copy, or ask Claude).
+5. Remove `RESTORE_DATABASE_URL` from the api, then delete the copy service and its volume: it costs money and holds personal data.
 
 ---
 

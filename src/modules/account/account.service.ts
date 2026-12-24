@@ -197,10 +197,19 @@ export class AccountService {
     return { status: 'deleting' };
   }
 
+  /**
+   * An account deleted before, back because the database was restored from a
+   * backup: deleted again, with no email and nothing sent to Apple or
+   * RevenueCat (that was done the first time).
+   */
+  async deleteAgain(userId: string): Promise<void> {
+    await this.closeAndDelete(userId, { releaseUsername: false, again: true });
+  }
+
   /** Locks the account, signs it out everywhere and queues the deletion. */
   private async closeAndDelete(
     userId: string,
-    options: { releaseUsername: boolean },
+    options: { releaseUsername: boolean; again?: boolean },
   ): Promise<void> {
     await this.prisma.$transaction([
       this.prisma.user.updateMany({

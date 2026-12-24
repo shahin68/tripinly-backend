@@ -26,6 +26,8 @@ export interface DeleteAccountJob {
   releaseUsername?: boolean;
   email?: string | null;
   locale?: string;
+  /** The deletion note (DeletionNotesService) is written. */
+  noted?: boolean;
   /** Every photo to delete from storage, collected before any row goes. */
   photoIds?: string[];
   appleRevoked?: boolean;
@@ -58,16 +60,23 @@ const WEEK_SECONDS = 7 * 24 * 60 * 60;
 export class AccountJobsService {
   constructor(@InjectQueue(ACCOUNT_QUEUE) private readonly queue: Queue) {}
 
-  /** One job per user: asking twice doesn't delete twice. */
+  /** One job per user: asking twice doesn't delete twice. `again`: an account a restored backup brought back. */
   async delete(
     userId: string,
-    options: { releaseUsername?: boolean } = {},
+    options: { releaseUsername?: boolean; again?: boolean } = {},
   ): Promise<void> {
     await this.queue.add(
       AccountJobs.DELETE,
       {
         userId,
         ...(options.releaseUsername && { releaseUsername: true }),
+        // Back from a restored backup: Apple, RevenueCat and the email were done the first time.
+        ...(options.again && {
+          appleRevoked: true,
+          revenueCatDeleted: true,
+          emailed: true,
+          email: null,
+        }),
       } satisfies DeleteAccountJob,
       {
         ...DELETE_RETRY,

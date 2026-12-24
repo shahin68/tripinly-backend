@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { CreateBucketCommand, S3Client } from '@aws-sdk/client-s3';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { Client } from 'pg';
 import { GenericContainer } from 'testcontainers';
 import { MOTIS_STUB_URL } from '../utils/motis-stub';
 import { ORS_STUB_KEY, ORS_STUB_URL } from '../utils/ors-stub';
@@ -26,6 +27,22 @@ async function createBucket(endpoint: string): Promise<void> {
   } finally {
     client.destroy();
   }
+}
+
+/** An empty database next to the test database; its URL. */
+async function createRestoreDatabase(databaseUrl: string): Promise<string> {
+  const url = new URL(databaseUrl);
+  const name = `${url.pathname.slice(1)}_restore`;
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await client.query(`CREATE DATABASE "${name}"`);
+  } finally {
+    await client.end();
+  }
+  url.pathname = `/${name}`;
+  return url.toString();
 }
 
 /**
@@ -110,10 +127,16 @@ export default async function globalSetup(): Promise<void> {
     R2_ACCESS_KEY_ID: S3_KEY,
     R2_SECRET_ACCESS_KEY: S3_SECRET,
     R2_BUCKET: TEST_BUCKET,
+    // A second database on the same server stands in for a restored copy (backups.int-spec.ts).
+    RESTORE_DATABASE_URL: await createRestoreDatabase(databaseUrl),
   });
 
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
     env: process.env,
+    stdio: 'pipe',
+  });
+  execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+    env: { ...process.env, DATABASE_URL: process.env.RESTORE_DATABASE_URL },
     stdio: 'pipe',
   });
 

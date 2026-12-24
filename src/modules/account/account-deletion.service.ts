@@ -23,6 +23,7 @@ import { recountLikes } from '../social/counters.service';
 import { TripsService } from '../trips/trips.service';
 import { USERNAME_HOLD_DAYS } from '../users/username';
 import type { DeleteAccountJob } from './account.queue';
+import { DeletionNotesService } from './deletion-notes.service';
 import { exportPrefix } from './export-keys';
 
 const BATCH = 100;
@@ -59,6 +60,7 @@ export class AccountDeletionService {
     private readonly idempotency: IdempotencyStore,
     private readonly spots: SpotStateService,
     private readonly popularity: PopularityService,
+    private readonly notes: DeletionNotesService,
     config: ConfigService<Env, true>,
   ) {
     this.encryptionKey = Buffer.from(
@@ -74,6 +76,11 @@ export class AccountDeletionService {
     const { userId } = job.data;
     const save = (patch: Partial<DeleteAccountJob>) =>
       job.updateData({ ...job.data, ...patch });
+
+    if (!job.data.noted) {
+      await this.notes.write(userId);
+      await save({ noted: true });
+    }
 
     if (!job.data.userDeleted) {
       const user = await this.prisma.user.findUnique({
