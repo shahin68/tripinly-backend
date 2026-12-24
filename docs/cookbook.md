@@ -706,6 +706,26 @@ Notifications → Billing usage alert for R2.
 | Roll back the transit package         | `docs/deploy/transit.md`, Rollback                                                                                                                                                                                       |
 | A user's data or deletion             | The app does both (Settings). Export: ZIP in R2 for 7 days, emailed once Resend is live. Deletion removes everything, the RevenueCat customer included                                                                   |
 
+### Backups and restores
+
+**What is backed up.** Production `PostGIS` volume only: daily copies kept 6 days, weekly copies kept 27 days (PostGIS → **Backups** tab; set by hand on 2026-12-21, no monthly). The Terms and Privacy Policy say "up to 1 month". **Not backed up:** Redis (queues, rate limits, nothing to keep) and **R2**: a photo deleted from R2 is gone for good, even if a database restore brings its row back.
+
+**Never restore** the data of someone who deleted their account themselves (GDPR). Restores are for our own mistakes: a bad release, a bug that deleted things, a wrong admin action.
+
+**Restore everything** (only when the whole database is broken):
+
+1. Railway → production → **PostGIS** → **Backups** → pick the backup by date → **Restore**.
+2. Railway stages the change. Click **Details** at the top of the canvas, check it, then **Deploy**. The old volume stays in the project, unmounted, until you delete it.
+3. Everything written after that backup is lost: new accounts, trips, photos rows, likes.
+4. **Accounts deleted after the backup come back.** Their deletion has to run again before anyone uses the app. Today nothing outside the database remembers which accounts those were (the log line "Account deleted" carries no id, on purpose), so ask Claude first: this is an open point.
+5. Run the smoke test (above) and check `GET /v1/health/ready`.
+
+**Restore one part** (one person's trips, one trip, one spot), production stays live:
+
+1. PostGIS → **Backups** → the backup's **⋮** → **Restore into new service**. Railway stages a copy named like `PostGIS-restored-20261224-0930`, with no public address. **Deploy** it. Production is not touched.
+2. Ask Claude to copy just the rows you need from the copy into production. Today this is a hand-written SQL job (one transaction, a dry run first, existing rows skipped). Photos only come back if their R2 files still exist.
+3. Delete the copy service and its volume when done: it costs money and holds personal data.
+
 ---
 
 ## 13. Troubleshooting
