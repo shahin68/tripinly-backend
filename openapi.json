@@ -7275,7 +7275,9 @@
             "enum": [
               "public",
               "private"
-            ]
+            ],
+            "deprecated": true,
+            "description": "No longer used: new trips start private (Shahin, 2026-12-25). Kept for older app builds"
           },
           "role": {
             "type": "string",
@@ -7428,7 +7430,9 @@
             "enum": [
               "public",
               "private"
-            ]
+            ],
+            "deprecated": true,
+            "description": "No longer used: new trips start private (Shahin, 2026-12-25). Still accepted from older app builds"
           }
         }
       },
@@ -8006,7 +8010,7 @@
               "public",
               "private"
             ],
-            "description": "Defaults to the user's defaultTripVisibility"
+            "description": "Defaults to private: new trips start private, going public is a choice per trip (Shahin, 2026-12-25)"
           },
           "destination": {
             "description": "Where the trip goes, e.g. a city from GET /places/search. The map opens there while the trip has no markers",

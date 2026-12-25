@@ -128,10 +128,6 @@ export class TripsService {
       input,
       await this.maxDays(userId),
     );
-    const owner = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { defaultTripVisibility: true },
-    });
     const editorIds = await this.resolveUsernames(
       userId,
       input.memberUsernames ?? [],
@@ -159,7 +155,8 @@ export class TripsService {
           startDate,
           endDate,
           ...destinationColumns(input.destination ?? null),
-          visibility: input.visibility ?? owner.defaultTripVisibility,
+          // New trips start private; going public is a choice per trip (Shahin, 2026-12-25).
+          visibility: input.visibility ?? 'private',
           members: {
             create: [
               { userId, role: 'owner', addedById: userId },
