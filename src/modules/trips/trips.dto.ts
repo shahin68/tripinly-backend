@@ -72,7 +72,8 @@ export class CreateTripDto {
 
   @ApiPropertyOptional({
     enum: VISIBILITIES,
-    description: "Defaults to the user's defaultTripVisibility",
+    description:
+      'Defaults to private: new trips start private, going public is a choice per trip (Shahin, 2026-12-25)',
   })
   @IsOptional()
   @IsIn(VISIBILITIES)

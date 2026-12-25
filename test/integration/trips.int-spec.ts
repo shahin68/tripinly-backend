@@ -43,7 +43,23 @@ describe('Trips, days and members (integration)', () => {
   ): Promise<TripBody> {
     const response = await as(session)
       .post('/v1/trips')
-      .send({ title: 'Vienna weekend', startDate: '2026-10-09', ...body })
+      .send({
+        title: 'Vienna weekend',
+        startDate: '2026-10-09',
+        visibility: 'public',
+        ...body,
+      })
+      .expect(201);
+    return response.body as TripBody;
+  }
+
+  /** As the apps send it: no visibility, so the server picks. */
+  async function createTripWithoutVisibility(
+    session = owner,
+  ): Promise<TripBody> {
+    const response = await as(session)
+      .post('/v1/trips')
+      .send({ title: 'Vienna weekend', startDate: '2026-10-09' })
       .expect(201);
     return response.body as TripBody;
   }
@@ -84,25 +100,22 @@ describe('Trips, days and members (integration)', () => {
       ]);
     });
 
-    it('uses my default visibility', async () => {
-      await as(owner)
-        .patch('/v1/me')
-        .send({ defaultTripVisibility: 'private' })
-        .expect(200);
-      const trip = await createTrip();
-      expect(trip.visibility).toBe('private');
+    it('starts new trips private whatever the old default says (Shahin, 2026-12-25)', async () => {
       await as(owner)
         .patch('/v1/me')
         .send({ defaultTripVisibility: 'public' })
         .expect(200);
-      expect((await createTrip()).visibility).toBe('public');
+      expect((await createTripWithoutVisibility()).visibility).toBe('private');
+      expect((await createTrip({ visibility: 'public' })).visibility).toBe(
+        'public',
+      );
     });
 
     it('starts a new account with private trips, one day without an end date', async () => {
       const newcomer = await onboardedUser(app, 'newcomer', 'private');
       const me = await as(newcomer).get('/v1/me').expect(200);
       expect(me.body.defaultTripVisibility).toBe('private');
-      const trip = await createTrip({}, newcomer);
+      const trip = await createTripWithoutVisibility(newcomer);
       expect(trip).toMatchObject({
         startDate: '2026-10-09',
         endDate: '2026-10-09',
