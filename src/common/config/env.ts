@@ -383,7 +383,7 @@ export const envSchema = z
       .min(1)
       .max(20)
       .default(3),
-    /** Days a strike counts. */
+    /** Days a strike counts. pindover.com's Terms and Privacy Policy say "12 months": change them with it. */
     APP_MAP_STRIKE_EXPIRY_DAYS: z.coerce
       .number()
       .int()
