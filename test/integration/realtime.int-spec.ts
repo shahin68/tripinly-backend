@@ -72,7 +72,7 @@ describe('Realtime (integration)', () => {
       await as(owner)
         .post('/v1/trips')
         .send({
-          startDate: '2026-10-09',
+          startDate: '2036-10-09',
           title,
           visibility,
           memberUsernames: ['editor'],

@@ -38,6 +38,7 @@
   "SPOT_MAP_COOLDOWN": "Mach eine kurze Pause vom Teilen. Dein Spot ist in deiner Reise gespeichert.",
   "SPOT_NOT_EDITABLE": "Das kann nicht mehr geändert werden.",
   "SPOT_CANT_RETURN": "Dieser Spot hat Spotlight verlassen und kann nicht zurück.",
+  "TRIP_DAYS_LOCKED": "Diese Reise ist vorbei, ihre Tage können sich nicht mehr ändern.",
   "SPOT_VOTE_CLOSED": "Hier kannst du nicht antworten.",
   "VOTE_ACCOUNT_TOO_NEW": "Dein Konto ist noch zu neu dafür. Versuch es in ein paar Tagen wieder.",
   "SPOT_HAS_CONTRIBUTIONS": "Andere haben zu diesem Spot beigetragen, also bleibt er für sie. Du kannst ihn stattdessen verlassen.",

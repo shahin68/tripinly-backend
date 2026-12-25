@@ -360,27 +360,27 @@ describe('Trips, days and members (integration)', () => {
 
     it('resizes the days when the dates change', async () => {
       const trip = await createTrip({
-        startDate: '2026-10-09',
-        endDate: '2026-10-10',
+        startDate: '2036-10-09',
+        endDate: '2036-10-10',
       });
       const longer = await as(owner)
         .patch(`/v1/trips/${trip.id}`)
-        .send({ endDate: '2026-10-12' })
+        .send({ endDate: '2036-10-12' })
         .expect(200);
       expect(longer.body.days.map((d: { date: string }) => d.date)).toEqual([
-        '2026-10-09',
-        '2026-10-10',
-        '2026-10-11',
-        '2026-10-12',
+        '2036-10-09',
+        '2036-10-10',
+        '2036-10-11',
+        '2036-10-12',
       ]);
 
       const moved = await as(owner)
         .patch(`/v1/trips/${trip.id}`)
-        .send({ startDate: '2026-11-01' })
+        .send({ startDate: '2036-11-01' })
         .expect(200);
       expect(moved.body).toMatchObject({
-        startDate: '2026-11-01',
-        endDate: '2026-11-04',
+        startDate: '2036-11-01',
+        endDate: '2036-11-04',
       });
 
       await as(owner)
@@ -389,7 +389,7 @@ describe('Trips, days and members (integration)', () => {
         .expect(201);
       const blocked = await as(owner)
         .patch(`/v1/trips/${trip.id}`)
-        .send({ endDate: '2026-11-02' })
+        .send({ endDate: '2036-11-02' })
         .expect(400);
       expect(blocked.body.error.details.fields).toEqual({
         endDate: ['daysNotEmpty'],
@@ -397,7 +397,7 @@ describe('Trips, days and members (integration)', () => {
 
       const shorter = await as(owner)
         .patch(`/v1/trips/${trip.id}`)
-        .send({ startDate: '2026-11-01', endDate: '2026-11-04' })
+        .send({ startDate: '2036-11-01', endDate: '2036-11-04' })
         .expect(200);
       expect(shorter.body.days).toHaveLength(4);
 
@@ -442,8 +442,8 @@ describe('Trips, days and members (integration)', () => {
   describe('days', () => {
     it('appends and deletes days, keeping positions and dates in step', async () => {
       const trip = await createTrip({
-        startDate: '2026-10-09',
-        endDate: '2026-10-10',
+        startDate: '2036-10-09',
+        endDate: '2036-10-10',
         memberUsernames: ['editor'],
       });
       const added = await as(editor)
@@ -451,13 +451,13 @@ describe('Trips, days and members (integration)', () => {
         .expect(201);
       expect(added.body).toMatchObject({
         position: 2,
-        date: '2026-10-11',
+        date: '2036-10-11',
         markers: [],
       });
 
       await as(editor).delete(`/v1/days/${trip.days[0].id}`).expect(204);
       const after = await as(owner).get(`/v1/trips/${trip.id}`).expect(200);
-      expect(after.body.endDate).toBe('2026-10-10');
+      expect(after.body.endDate).toBe('2036-10-10');
       expect(
         after.body.days.map((d: { id: string; position: number }) => [
           d.id,
@@ -476,10 +476,55 @@ describe('Trips, days and members (integration)', () => {
       await as(stranger).post(`/v1/trips/${trip.id}/days`).expect(403);
     });
 
+    it('locks the dates and days of an ended trip (Shahin, 2026-12-25)', async () => {
+      const trip = await createTrip({
+        startDate: '2026-10-09',
+        endDate: '2026-10-10',
+        memberUsernames: ['editor'],
+      });
+      expect(trip.daysLocked).toBe(true);
+      const moved = await as(owner)
+        .patch(`/v1/trips/${trip.id}`)
+        .send({ startDate: '2036-10-09' })
+        .expect(409);
+      expect(moved.body.error.code).toBe('TRIP_DAYS_LOCKED');
+      await as(owner)
+        .patch(`/v1/trips/${trip.id}`)
+        .send({ endDate: '2026-10-11' })
+        .expect(409);
+      await as(editor).post(`/v1/trips/${trip.id}/days`).expect(409);
+      await as(owner).delete(`/v1/days/${trip.days[1].id}`).expect(409);
+      // The same dates again, the title and privacy still pass.
+      const renamed = await as(owner)
+        .patch(`/v1/trips/${trip.id}`)
+        .send({
+          title: 'Old weekend',
+          startDate: '2026-10-09',
+          visibility: 'private',
+        })
+        .expect(200);
+      expect(renamed.body).toMatchObject({
+        title: 'Old weekend',
+        daysLocked: true,
+      });
+      expect(renamed.body.days).toHaveLength(2);
+      const mine = await as(owner).get('/v1/me/trips').expect(200);
+      expect(mine.body.items[0].daysLocked).toBe(true);
+
+      const upcoming = await createTrip({ startDate: '2036-10-09' });
+      expect(upcoming.daysLocked).toBe(false);
+      const undated = await prisma.trip.update({
+        where: { id: upcoming.id },
+        data: { startDate: null, endDate: null },
+      });
+      const got = await as(owner).get(`/v1/trips/${undated.id}`).expect(200);
+      expect(got.body.daysLocked).toBe(false);
+    });
+
     it('limits days per trip', async () => {
       const trip = await createTrip({
-        startDate: '2026-10-01',
-        endDate: '2026-10-20',
+        startDate: '2036-10-01',
+        endDate: '2036-10-20',
       });
       const response = await as(owner)
         .post(`/v1/trips/${trip.id}/days`)
@@ -503,8 +548,8 @@ describe('Trips, days and members (integration)', () => {
           .post('/v1/trips')
           .send({
             title: 'Vienna',
-            startDate: '2026-12-01',
-            endDate: '2026-12-04',
+            startDate: '2036-12-01',
+            endDate: '2036-12-04',
           })
           .expect(422);
         expect(tooLong.body.error).toMatchObject({
@@ -512,12 +557,12 @@ describe('Trips, days and members (integration)', () => {
           details: { resource: 'days', max: 3 },
         });
         const trip = await createTrip({
-          startDate: '2026-12-01',
-          endDate: '2026-12-03',
+          startDate: '2036-12-01',
+          endDate: '2036-12-03',
         });
         await as(owner)
           .patch(`/v1/trips/${trip.id}`)
-          .send({ endDate: '2026-12-04' })
+          .send({ endDate: '2036-12-04' })
           .expect(422);
         await as(owner).post(`/v1/trips/${trip.id}/days`).expect(422);
       } finally {
@@ -707,8 +752,8 @@ describe('Trips, days and members (integration)', () => {
             .post('/v1/trips')
             .send({
               title: 'T',
-              startDate: '2026-10-09',
-              endDate: '2026-10-12',
+              startDate: '2036-10-09',
+              endDate: '2036-10-12',
               memberUsernames: ['editor', 'stranger'],
             })
             .expect(201)

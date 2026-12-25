@@ -28,3 +28,17 @@ export function addDays(date: Date, days: number): Date {
 export function daysBetween(from: Date, to: Date): number {
   return Math.round((to.getTime() - from.getTime()) / DAY_MS);
 }
+
+/**
+ * A trip's days are locked once it has ended, the same day Explore counts it
+ * as finished: from two days after its last day (UTC), so no time zone still
+ * has it running. Then its dates can't change and days can't be added or
+ * deleted (Shahin, 2026-12-25). A trip without dates never locks.
+ */
+export function tripDaysLocked(
+  trip: { startDate: Date | null; endDate: Date | null },
+  now: Date = new Date(),
+): boolean {
+  const end = trip.endDate ?? trip.startDate;
+  return end !== null && toCalendarDate(addDays(end, 1)) < toCalendarDate(now);
+}

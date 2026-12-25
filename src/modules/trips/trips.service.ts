@@ -6,6 +6,7 @@ import {
   daysBetween,
   parseCalendarDate,
   toCalendarDate,
+  tripDaysLocked,
 } from '../../common/dates/calendar-date';
 import { domainEvent, DomainEvents } from '../../common/events/domain-events';
 import type { Env } from '../../common/config/env';
@@ -285,6 +286,9 @@ export class TripsService {
       }
 
       if (input.startDate !== undefined || input.endDate !== undefined) {
+        if (tripDaysLocked(trip) && datesChange(trip, input)) {
+          throw daysLocked();
+        }
         const next = await this.resizeForDates(tx, trip, dayCount, input);
         if (
           !sameDate(next.startDate, trip.startDate) ||
@@ -438,6 +442,7 @@ export class TripsService {
     const { day, trip } = await this.prisma.$transaction(async (tx) => {
       await lockTrip(tx, tripId);
       const trip = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
+      if (tripDaysLocked(trip)) throw daysLocked();
       const count = await tx.tripDay.count({ where: { tripId } });
       const maxDays = await this.maxDays(trip.ownerId);
       if (count >= maxDays) {
@@ -485,6 +490,7 @@ export class TripsService {
       await lockTrip(tx, trip.id);
       const day = await tx.tripDay.findUnique({ where: { id: dayId } });
       if (!day) throw AppException.notFound();
+      if (tripDaysLocked(trip)) throw daysLocked();
       const count = await tx.tripDay.count({ where: { tripId: trip.id } });
       if (count <= 1) throw AppException.validation({ id: ['lastDay'] });
       // Its stops go too, so the same rule as deleting each of them (B4, B5).
@@ -698,6 +704,24 @@ export async function userPlaceIds(
     distinct: ['placeId'],
   });
   return markers.map((marker) => marker.placeId);
+}
+
+/** 409: the trip has ended, its days are locked (Shahin, 2026-12-25). */
+function daysLocked(): AppException {
+  return new AppException(ErrorCode.TRIP_DAYS_LOCKED, HttpStatus.CONFLICT);
+}
+
+/** The update asks for other dates than the trip has (the same dates again pass). */
+function datesChange(
+  trip: { startDate: Date | null; endDate: Date | null },
+  input: { startDate?: string; endDate?: string },
+): boolean {
+  return (
+    (input.startDate !== undefined &&
+      !sameDate(parseCalendarDate(input.startDate), trip.startDate)) ||
+    (input.endDate !== undefined &&
+      !sameDate(parseCalendarDate(input.endDate), trip.endDate))
+  );
 }
 
 function sameDate(a: Date | null, b: Date | null): boolean {

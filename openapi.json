@@ -6502,6 +6502,7 @@
               "NOTIFICATION_KEPT",
               "APPEAL_TOKEN_INVALID",
               "APP_UPDATE_REQUIRED",
+              "TRIP_DAYS_LOCKED",
               "SERVICE_UNAVAILABLE",
               "INTERNAL_ERROR"
             ],
@@ -7735,6 +7736,10 @@
             "type": "string",
             "nullable": true
           },
+          "daysLocked": {
+            "type": "boolean",
+            "description": "The trip has ended (from two days after its last day, as Explore counts finished trips): its dates can't change and days can't be added or deleted (409 TRIP_DAYS_LOCKED). Stops, photos, comments, title and privacy stay open. Never true for a trip without dates (Shahin, 2026-12-25)"
+          },
           "visibility": {
             "type": "string",
             "enum": [
@@ -7815,6 +7820,7 @@
           "title",
           "startDate",
           "endDate",
+          "daysLocked",
           "visibility",
           "owner",
           "role",
@@ -8247,6 +8253,10 @@
             "nullable": true,
             "example": "2026-10-11"
           },
+          "daysLocked": {
+            "type": "boolean",
+            "description": "The trip has ended (from two days after its last day, as Explore counts finished trips): its dates can't change and days can't be added or deleted (409 TRIP_DAYS_LOCKED). Stops, photos, comments, title and privacy stay open. Never true for a trip without dates (Shahin, 2026-12-25)"
+          },
           "destination": {
             "nullable": true,
             "type": "object",
@@ -8345,6 +8355,7 @@
           "title",
           "startDate",
           "endDate",
+          "daysLocked",
           "destination",
           "visibility",
           "owner",

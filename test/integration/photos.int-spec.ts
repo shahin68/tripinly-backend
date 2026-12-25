@@ -73,8 +73,8 @@ describe('Photos (integration)', () => {
         .post('/v1/trips')
         .send({
           title: 'Vienna',
-          startDate: '2026-10-09',
-          endDate: '2026-10-09',
+          startDate: '2036-10-09',
+          endDate: '2036-10-09',
           visibility: 'private',
           memberUsernames: ['editor'],
         })

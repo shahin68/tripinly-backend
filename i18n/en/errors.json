@@ -38,6 +38,7 @@
   "SPOT_MAP_COOLDOWN": "Take a short break from sharing spots. Yours is saved in your trip.",
   "SPOT_NOT_EDITABLE": "This can't be changed any more.",
   "SPOT_CANT_RETURN": "This spot left Spotlight and can't go back.",
+  "TRIP_DAYS_LOCKED": "This trip has ended, so its days can't change.",
   "SPOT_VOTE_CLOSED": "You can't answer this one.",
   "VOTE_ACCOUNT_TOO_NEW": "Your account is too new to answer this. Try again in a few days.",
   "SPOT_HAS_CONTRIBUTIONS": "Others added to this spot, so it stays for them. You can leave it instead.",
