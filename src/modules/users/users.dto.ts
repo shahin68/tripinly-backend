@@ -88,7 +88,12 @@ export class MeDto {
   @ApiProperty({ example: 'de-AT' })
   locale: string;
 
-  @ApiProperty({ enum: VISIBILITIES })
+  @ApiProperty({
+    enum: VISIBILITIES,
+    deprecated: true,
+    description:
+      'No longer used: new trips start private (Shahin, 2026-12-25). Kept for older app builds',
+  })
   defaultTripVisibility: VisibilityValue;
 
   @ApiProperty({ enum: ['user', 'admin'] })
@@ -172,7 +177,12 @@ export class UpdateMeDto {
   @Matches(LOCALE_PATTERN)
   locale?: string;
 
-  @ApiPropertyOptional({ enum: VISIBILITIES })
+  @ApiPropertyOptional({
+    enum: VISIBILITIES,
+    deprecated: true,
+    description:
+      'No longer used: new trips start private (Shahin, 2026-12-25). Still accepted from older app builds',
+  })
   @IsOptional()
   @IsIn(VISIBILITIES)
   defaultTripVisibility?: VisibilityValue;

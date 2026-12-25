@@ -57,6 +57,7 @@ describe('Markers and place matching (integration)', () => {
         startDate: '2026-10-09',
         endDate: '2026-10-10',
         memberUsernames: ['editor'],
+        visibility: 'public',
       })
       .expect(201);
     trip = created.body as TripBody;
