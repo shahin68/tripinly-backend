@@ -73,6 +73,8 @@ export const ErrorCode = {
   APPEAL_TOKEN_INVALID: 'APPEAL_TOKEN_INVALID',
   /** This app version is too old for the endpoint (the old Explore and Search tabs); the app asks to update (410). */
   APP_UPDATE_REQUIRED: 'APP_UPDATE_REQUIRED',
+  /** The trip has ended (`daysLocked`): its dates can't change and days can't be added or deleted (409). */
+  TRIP_DAYS_LOCKED: 'TRIP_DAYS_LOCKED',
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;

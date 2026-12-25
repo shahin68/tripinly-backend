@@ -41,6 +41,21 @@ export const envSchema = z
     REDIS_URL: z
       .string()
       .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
+    // Backups and restores (docs/cookbook.md, "Backups and restores").
+    /** A restored copy of the database (Railway "Restore into new service"); set only while one exists. Admins copy trips back from it. */
+    RESTORE_DATABASE_URL: optionalString.pipe(
+      z
+        .string()
+        .regex(/^postgres(ql)?:\/\//, 'must be a postgres:// connection URL')
+        .optional(),
+    ),
+    /** How long the note of a deleted account (its id and time, outside the database) is kept, so a restored backup can't bring it back. At least as long as the oldest backup. */
+    APP_DELETED_ACCOUNTS_KEEP_DAYS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(30)
+      .default(30),
     CONSENT_PROOF_RETENTION_YEARS: z.coerce.number().int().min(1).default(5),
     // An account deleted while suspended: its Google or Apple sign-in can't sign up again for this long (keyed hash only).
     SUSPENDED_SIGN_IN_HOLD_DAYS: z.coerce

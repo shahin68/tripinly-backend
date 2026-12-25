@@ -16,9 +16,22 @@ export class PhotoCleanupService {
     private readonly storage: StorageService,
   ) {}
 
-  /** Deletes the files of photos whose rows are gone. Idempotent. */
+  /**
+   * Deletes the files of photos whose rows are gone. Idempotent. A photo
+   * whose row exists again keeps its files (a stale upload that completed
+   * just before its cleanup).
+   */
   async deleteFiles(photoIds: string[]): Promise<void> {
+    const back = new Set(
+      (
+        await this.prisma.photo.findMany({
+          where: { id: { in: photoIds } },
+          select: { id: true },
+        })
+      ).map((photo) => photo.id),
+    );
     for (const id of photoIds) {
+      if (back.has(id)) continue;
       await this.storage.deletePrefix(photoPrefix(id));
     }
   }

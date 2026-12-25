@@ -1157,6 +1157,10 @@ enum ModerationAction {
   appeal_upheld
   /// A strike an admin gave by hand (POST /admin/users/{id}/strike).
   strike_user
+  /// A trip copied back from a restored copy of the database (POST /admin/restore/...).
+  restore_trip
+  /// A deleted account a restored backup brought back, deleted again.
+  redelete_account
 }
 
 model Report {

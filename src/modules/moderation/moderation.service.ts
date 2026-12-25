@@ -579,7 +579,8 @@ export class ModerationService {
         reason: row.reason,
         details: row.details,
         status: row.status,
-        action: row.action,
+        // restore_trip and redelete_account are audit-log only, never on a report.
+        action: row.action as AdminReportDto['action'],
         createdAt: row.createdAt.toISOString(),
         reviewedAt: row.reviewedAt?.toISOString() ?? null,
         reporter: row.reporter,

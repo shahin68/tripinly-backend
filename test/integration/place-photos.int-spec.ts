@@ -63,8 +63,8 @@ describe('Place photos and stop deletion (integration)', () => {
         .post('/v1/trips')
         .send({
           title: 'Vienna',
-          startDate: '2026-10-09',
-          endDate: '2026-10-10',
+          startDate: '2036-10-09',
+          endDate: '2036-10-10',
           visibility: 'public',
           memberUsernames: ['editor'],
         })
@@ -131,7 +131,7 @@ describe('Place photos and stop deletion (integration)', () => {
         await as(owner)
           .post('/v1/trips')
           .send({
-            startDate: '2026-10-09',
+            startDate: '2036-10-09',
             title: 'Secret',
             visibility: 'private',
           })
@@ -303,7 +303,7 @@ describe('Place photos and stop deletion (integration)', () => {
         await as(owner)
           .post('/v1/trips')
           .send({
-            startDate: '2026-10-09',
+            startDate: '2036-10-09',
             title: 'Secret',
             visibility: 'private',
           })
@@ -422,7 +422,7 @@ describe('Place photos and stop deletion (integration)', () => {
         await as(owner)
           .post('/v1/trips')
           .send({
-            startDate: '2026-10-09',
+            startDate: '2036-10-09',
             title: 'Secret',
             visibility: 'private',
           })
@@ -454,7 +454,7 @@ describe('Place photos and stop deletion (integration)', () => {
         await as(stranger)
           .post('/v1/trips')
           .send({
-            startDate: '2026-10-09',
+            startDate: '2036-10-09',
             title: 'Mine',
             visibility: 'public',
           })

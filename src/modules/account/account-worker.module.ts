@@ -14,6 +14,7 @@ import { ACCOUNT_QUEUE, AccountJobsService } from './account.queue';
 import { AccountScheduler } from './account.scheduler';
 import { AccountSweeper } from './account.sweeper';
 import { DataExportService } from './data-export.service';
+import { DeletionNotesService } from './deletion-notes.service';
 
 /**
  * Worker side: account deletion, data export and their housekeeping. Uses
@@ -36,6 +37,7 @@ import { DataExportService } from './data-export.service';
     AccountSweeper,
     AccountJobsService,
     AccountDeletionService,
+    DeletionNotesService,
     DataExportService,
     AppleIdentityVerifier,
     RevenueCatClient,

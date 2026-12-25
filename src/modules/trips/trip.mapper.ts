@@ -1,4 +1,8 @@
-import { addDays, toCalendarDate } from '../../common/dates/calendar-date';
+import {
+  addDays,
+  toCalendarDate,
+  tripDaysLocked,
+} from '../../common/dates/calendar-date';
 import type {
   JoinRequestStatus,
   Prisma,
@@ -182,6 +186,7 @@ export function toTripDto(
     title: trip.title,
     startDate: trip.startDate ? toCalendarDate(trip.startDate) : null,
     endDate: trip.endDate ? toCalendarDate(trip.endDate) : null,
+    daysLocked: tripDaysLocked(trip),
     destination: toDestination(trip),
     visibility: trip.visibility,
     owner: toUserSummary(trip.owner, signer),
@@ -333,6 +338,7 @@ export function toTripSummaryDto(
     title: trip.title,
     startDate: trip.startDate ? toCalendarDate(trip.startDate) : null,
     endDate: trip.endDate ? toCalendarDate(trip.endDate) : null,
+    daysLocked: tripDaysLocked(trip),
     visibility: trip.visibility,
     owner: toUserSummary(trip.owner, signer),
     role: role ?? 'viewer',
