@@ -38,6 +38,7 @@
   "SPOT_MAP_COOLDOWN": "Tarts egy kis szünetet a helyek megosztásában. A helyed el van mentve az utadban.",
   "SPOT_NOT_EDITABLE": "Ez már nem módosítható.",
   "SPOT_CANT_RETURN": "Ez a hely lekerült a Spotlightról, és nem kerülhet vissza.",
+  "TRIP_DAYS_LOCKED": "Ez az utazás véget ért, a napjai már nem változhatnak.",
   "SPOT_VOTE_CLOSED": "Erre nem válaszolhatsz.",
   "VOTE_ACCOUNT_TOO_NEW": "A fiókod még túl új ehhez. Próbáld újra pár nap múlva.",
   "SPOT_HAS_CONTRIBUTIONS": "Mások is hozzátettek ehhez a helyhez, ezért nekik megmarad. Helyette elhagyhatod.",

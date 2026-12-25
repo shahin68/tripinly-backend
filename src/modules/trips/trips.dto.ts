@@ -191,6 +191,12 @@ export class TripDto {
   @ApiProperty({ type: String, nullable: true, example: '2026-10-11' })
   endDate: string | null;
 
+  @ApiProperty({
+    description:
+      "The trip has ended (from two days after its last day, as Explore counts finished trips): its dates can't change and days can't be added or deleted (409 TRIP_DAYS_LOCKED). Stops, photos, comments, title and privacy stay open. Never true for a trip without dates (Shahin, 2026-12-25)",
+  })
+  daysLocked: boolean;
+
   @ApiProperty({ type: DestinationDto, nullable: true })
   destination: DestinationDto | null;
 
@@ -273,6 +279,12 @@ export class TripSummaryDto {
 
   @ApiProperty({ type: String, nullable: true })
   endDate: string | null;
+
+  @ApiProperty({
+    description:
+      "The trip has ended (from two days after its last day, as Explore counts finished trips): its dates can't change and days can't be added or deleted (409 TRIP_DAYS_LOCKED). Stops, photos, comments, title and privacy stay open. Never true for a trip without dates (Shahin, 2026-12-25)",
+  })
+  daysLocked: boolean;
 
   @ApiProperty({ enum: VISIBILITIES })
   visibility: VisibilityValue;
