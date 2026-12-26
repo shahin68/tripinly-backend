@@ -1,5 +1,6 @@
 import type { Client } from 'pg';
 import { normalizePlaceName } from '../places/normalize-name';
+import { DESTINATION_LANGUAGES } from './borders';
 
 /**
  * Cities, regions and countries that destination search finds without Photon (Shahin, 2026-12-15). Austria and
@@ -323,13 +324,13 @@ async function insertDestinations(
   }
 }
 
-/** en/de/hu names from Natural Earth's NAME_EN / name_en columns. */
+/** Names in the app's languages from Natural Earth's NAME_EN / name_en columns (it has 11 of the 24). */
 function namesOf(
   props: Record<string, unknown>,
   prefix: 'NAME_' | 'name_',
 ): Record<string, string> {
   const names: Record<string, string> = {};
-  for (const lang of ['en', 'de', 'hu']) {
+  for (const lang of DESTINATION_LANGUAGES) {
     const key =
       prefix === 'NAME_' ? `NAME_${lang.toUpperCase()}` : `name_${lang}`;
     const value = text(props[key]);

@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import type { Client } from 'pg';
 import type { OsmType } from '../../generated/prisma/client';
+import { SUPPORTED_LANGUAGES } from '../../common/i18n/i18n.config';
 import { linesOf } from '../../common/text/lines';
 import { type OsmFeature, parseFeatureId } from './osm-transform';
 
@@ -19,8 +20,8 @@ export const BORDER_SIMPLIFY_DEGREES = 0.0001;
 /** Most vertices a stored piece may have (ST_Subdivide), so "is this point inside" reads small polygons. */
 export const BORDER_PART_VERTICES = 255;
 
-/** The app's languages, kept as a border's other names. */
-export const DESTINATION_LANGUAGES = ['en', 'de', 'hu'] as const;
+/** The app's languages, kept as a border's other names (all 24 since 2026-12-26). */
+export const DESTINATION_LANGUAGES = SUPPORTED_LANGUAGES;
 
 /** Borders staged per insert: a country's outline alone can be megabytes. */
 const BORDER_BATCH = 100;
