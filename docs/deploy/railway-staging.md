@@ -97,6 +97,20 @@ railway link            # pick tripinly → staging → api
 railway ssh -- npm run db:seed
 ```
 
+**Production** gets the real pages instead (2026-12-26), one row per document and language, `url` = the page on pindover.com
+(`https://pindover.com/terms/` for English, `https://pindover.com/<language>/terms/` for the others). In `railway ssh --service api`:
+
+```sh
+npx prisma db execute --stdin <<'SQL'
+INSERT INTO "legal_documents" ("id","documentType","version","locale","url","publishedAt","requiresReconsent") VALUES
+(gen_random_uuid(),'terms','1.0','en','https://pindover.com/terms/',now(),true),
+(gen_random_uuid(),'privacy','1.0','en','https://pindover.com/privacy/',now(),true)
+ON CONFLICT ("documentType","version","locale") DO NOTHING;
+SQL
+```
+
+No `marketing` row in production. `GET /v1/legal/documents` shows what the apps get.
+
 `railway ssh` needs an SSH key: if it says none was found, run `ssh-keygen -t ed25519`, accept the defaults, run the command again and let it register the key. If the seed reports that `legal_documents` does not exist, the migrations haven't run: run `railway ssh -- npx prisma migrate deploy` first and check the api's pre-deploy command.
 
 ## 8. Smoke test
