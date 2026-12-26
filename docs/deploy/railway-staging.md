@@ -109,6 +109,22 @@ ON CONFLICT ("documentType","version","locale") DO NOTHING;
 SQL
 ```
 
+The other 23 languages (added 2026-12-26) copy the English rows' date with `requiresReconsent` false, so nobody is asked again:
+
+```sh
+npx prisma db execute --stdin <<'SQL'
+INSERT INTO "legal_documents" ("id","documentType","version","locale","url","publishedAt","requiresReconsent")
+SELECT gen_random_uuid(), d."documentType", d."version", l.code,
+       'https://pindover.com/' || l.code || '/' || d."documentType"::text || '/', d."publishedAt", false
+FROM "legal_documents" d
+CROSS JOIN unnest(ARRAY['bg','cs','da','de','el','es','et','fi','fr','ga','hr','hu','it','lt','lv','mt','nl','pl','pt','ro','sk','sl','sv']) AS l(code)
+WHERE d."locale" = 'en' AND d."version" = '1.0' AND d."documentType" IN ('terms','privacy')
+ON CONFLICT ("documentType","version","locale") DO NOTHING;
+SQL
+```
+
+Check with `GET /v1/legal/documents?locale=fr`.
+
 No `marketing` row in production. `GET /v1/legal/documents` shows what the apps get.
 
 `railway ssh` needs an SSH key: if it says none was found, run `ssh-keygen -t ed25519`, accept the defaults, run the command again and let it register the key. If the seed reports that `legal_documents` does not exist, the migrations haven't run: run `railway ssh -- npx prisma migrate deploy` first and check the api's pre-deploy command.
