@@ -761,7 +761,8 @@ The code never holds user-facing text, only keys (`errors.TRIP_DAYS_LOCKED`, `Re
 2. Run the checks: in the app repo `python3 scripts/check_strings.py`; here `npm test -- translations`. CI runs both and fails
    on a language missing a text, a placeholder that differs from English (`%1$s`, `{count}`), a missing plural form the language
    needs, or a typo: spaces at either end, a double space, a stray slash (`Trip /`), a space before `,` `.` `!` `?` `:`
-   (French uses a narrow no-break space there), a semicolon, a word written twice, `..`, an empty text.
+   (French uses a narrow no-break space there), a semicolon (Greek is exempt, it's their question mark), a word written twice (where a language really doubles a word, like Irish
+   "do do", reword it), `..`, an empty text.
 3. Regenerate the catalog (below).
 
 Brand names and anything marked `translatable="false"` (the app name) stay as they are.
