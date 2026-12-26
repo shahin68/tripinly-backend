@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Tu žvaigždė!",
+    "body": "Žmonės pasitiki tavo spotais ir nuotraukomis.",
+    "footer": "Ir toliau dalykis tikromis vietomis.",
+    "button": "Valio!"
+  },
+  "paused": {
+    "title": "Tavo žvaigždė pristabdyta",
+    "body": "Kažkas, kuo pasidalijai, paslėpta po skundų. Tavo žvaigždė laikui bėgant sugrįš.",
+    "footer": "Apskųsk tai, kas paslėpta, kad ją atgautum anksčiau.",
+    "button": "Supratau"
+  },
+  "none": {
+    "title": "Užsidirbk pasitikėjimo žvaigždę",
+    "body": "Dalykis tikromis vietomis ir geromis nuotraukomis. Žmonės tai pastebės.",
+    "footer": "Ji ateina, kai žmonėms patinka tavo spotai ar nuotraukos.",
+    "button": "Supratau"
+  },
+  "perks": {
+    "star": "Visi mato tavo žvaigždę",
+    "vote": "Tavo balsas dėl naujų spotų sveria daugiau",
+    "brand_photos": "Pridėk nuotraukų prie tinklų vietų"
+  }
+}

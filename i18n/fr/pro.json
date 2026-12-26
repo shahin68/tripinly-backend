@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Itinéraires à pied, à vélo et en voiture",
+    "transit": "Itinéraires en tram, train et bus",
+    "times": "Le temps de trajet pour chaque partie de votre journée",
+    "along": "Des lieux qui valent un arrêt en chemin",
+    "around": "Cafés, attractions et plus encore autour de n’importe quel lieu",
+    "unlimitedTrips": "Voyages illimités",
+    "invites": "Liens d’invitation illimités",
+    "trips": "Des voyages plus longs avec plus de monde",
+    "photos": "Plus de photos pour chaque étape",
+    "spots": "Partagez plus de spots sur Spotlight"
+  },
+  "regions": {
+    "vienna": "Vienne",
+    "austria": "Autriche"
+  },
+  "transit": {
+    "link": "Où ça marche",
+    "title": "Les transports en commun dans Pindover",
+    "areas": {
+      "vienna": "Métro, trams et bus des Wiener Linien. Pas encore la S-Bahn ni les trains régionaux.",
+      "austria": "Trains, S-Bahn, métro, trams et bus dans toute l’Autriche."
+    },
+    "footer": "Partout ailleurs, Ouvrir dans Plans affiche les transports en commun."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Annuel",
+      "note": "{perMonth} par mois",
+      "billing": "{price} aujourd’hui, puis chaque année. Résiliez à tout moment dans les réglages de votre store, au moins un jour avant le renouvellement."
+    },
+    "monthly": {
+      "name": "Mensuel",
+      "note": "Chaque mois",
+      "billing": "{price} aujourd’hui, puis chaque mois. Résiliez à tout moment dans les réglages de votre store, au moins un jour avant le renouvellement."
+    },
+    "lifetime": {
+      "name": "À vie",
+      "note": "Une fois, sans renouvellement",
+      "billing": "{price} une fois. Jamais renouvelé."
+    }
+  },
+  "button": "Continuer",
+  "restore": "Restaurer les achats",
+  "terms": "Conditions",
+  "privacy": "Confidentialité",
+  "active": {
+    "title": "Vous avez Pindover Pro",
+    "body": "Tout est débloqué. Profitez-en !",
+    "manage": "Gérer l’abonnement"
+  }
+}

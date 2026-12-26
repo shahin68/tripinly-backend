@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Si hviezda!",
+    "body": "Ľudia dôverujú tvojim spotom a fotkám.",
+    "footer": "Zdieľaj ďalej skutočné miesta.",
+    "button": "Hurá!"
+  },
+  "paused": {
+    "title": "Tvoja hviezda je pozastavená",
+    "body": "Niečo, čo si zdieľal(a), bolo po nahláseniach skryté. Tvoja hviezda sa časom vráti.",
+    "footer": "Odvolaj sa proti skrytiu a získaš ju skôr.",
+    "button": "Rozumiem"
+  },
+  "none": {
+    "title": "Získaj hviezdu dôvery",
+    "body": "Zdieľaj skutočné miesta a dobré fotky. Ľudia si to všimnú.",
+    "footer": "Príde, keď si ľudia zamilujú tvoje spoty alebo fotky.",
+    "button": "Rozumiem"
+  },
+  "perks": {
+    "star": "Každý vidí tvoju hviezdu",
+    "vote": "Tvoj hlas pri nových spotoch má väčšiu váhu",
+    "brand_photos": "Pridávaj fotky k miestam reťazcov"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "É uma estrela!",
+    "body": "As pessoas confiam nos seus spots e nas suas fotos.",
+    "footer": "Continue a partilhar locais reais.",
+    "button": "Boa!"
+  },
+  "paused": {
+    "title": "A sua estrela está em pausa",
+    "body": "Algo que partilhou foi ocultado após denúncias. A sua estrela volta com o tempo.",
+    "footer": "Recorra do que foi ocultado para a recuperar mais cedo.",
+    "button": "Percebi"
+  },
+  "none": {
+    "title": "Ganhe a estrela de confiança",
+    "body": "Partilhe locais reais e boas fotos. As pessoas vão reparar.",
+    "footer": "Chega quando as pessoas adoram os seus spots ou as suas fotos.",
+    "button": "Percebi"
+  },
+  "perks": {
+    "star": "Todos veem a sua estrela",
+    "vote": "O seu voto nos novos spots conta mais",
+    "brand_photos": "Adicione fotos a locais de cadeias"
+  }
+}

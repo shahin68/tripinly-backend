@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Ruter til fods, på cykel og i bil",
+    "transit": "Ruter med sporvogn, tog og bus",
+    "times": "Rejsetider for hver del af dagen",
+    "along": "Steder på vejen, der er et stop værd",
+    "around": "Caféer, seværdigheder og mere omkring ethvert sted",
+    "unlimitedTrips": "Ubegrænset antal rejser",
+    "invites": "Ubegrænset antal invitationslinks",
+    "trips": "Længere rejser med flere personer",
+    "photos": "Flere billeder til hvert stop",
+    "spots": "Del flere spots på Spotlight"
+  },
+  "regions": {
+    "vienna": "Wien",
+    "austria": "Østrig"
+  },
+  "transit": {
+    "link": "Hvor det virker",
+    "title": "Offentlig transport i Pindover",
+    "areas": {
+      "vienna": "Wiener Liniens metro, sporvogne og busser. Endnu uden S-Bahn og regionaltog.",
+      "austria": "Tog, S-Bahn, metro, sporvogne og busser i hele Østrig."
+    },
+    "footer": "Alle andre steder vises offentlig transport via Åbn i Kort."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Årligt",
+      "note": "{perMonth} om måneden",
+      "billing": "{price} i dag, derefter hvert år. Opsig når som helst i butikkens indstillinger, senest en dag før fornyelsen."
+    },
+    "monthly": {
+      "name": "Månedligt",
+      "note": "Hver måned",
+      "billing": "{price} i dag, derefter hver måned. Opsig når som helst i butikkens indstillinger, senest en dag før fornyelsen."
+    },
+    "lifetime": {
+      "name": "Livstid",
+      "note": "Én gang, ingen fornyelse",
+      "billing": "{price} én gang. Fornyes aldrig."
+    }
+  },
+  "button": "Fortsæt",
+  "restore": "Gendan køb",
+  "terms": "Vilkår",
+  "privacy": "Privatliv",
+  "active": {
+    "title": "Du har Pindover Pro",
+    "body": "Alt er låst op. God fornøjelse!",
+    "manage": "Administrer abonnement"
+  }
+}

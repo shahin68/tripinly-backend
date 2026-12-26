@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Olet tähti!",
+    "body": "Ihmiset luottavat spotteihisi ja kuviisi.",
+    "footer": "Jaa jatkossakin oikeita paikkoja.",
+    "button": "Jee!"
+  },
+  "paused": {
+    "title": "Tähtesi on tauolla",
+    "body": "Jotain jakamaasi piilotettiin ilmiantojen jälkeen. Tähtesi palaa ajan myötä.",
+    "footer": "Valita piilotetusta saadaksesi sen aiemmin.",
+    "button": "Selvä"
+  },
+  "none": {
+    "title": "Ansaitse luottotähti",
+    "body": "Jaa oikeita paikkoja ja hyviä kuvia. Ihmiset huomaavat sen.",
+    "footer": "Se tulee, kun ihmiset ihastuvat spotteihisi tai kuviisi.",
+    "button": "Selvä"
+  },
+  "perks": {
+    "star": "Kaikki näkevät tähtesi",
+    "vote": "Äänesi uusista spoteista painaa enemmän",
+    "brand_photos": "Lisää kuvia ketjujen paikkoihin"
+  }
+}

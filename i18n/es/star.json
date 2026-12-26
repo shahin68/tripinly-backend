@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "¡Eres una estrella!",
+    "body": "La gente confía en tus spots y tus fotos.",
+    "footer": "Sigue compartiendo lugares reales.",
+    "button": "¡Bien!"
+  },
+  "paused": {
+    "title": "Tu estrella está en pausa",
+    "body": "Algo que compartiste se ocultó tras denuncias. Tu estrella volverá con el tiempo.",
+    "footer": "Apela lo que se ocultó para recuperarla antes.",
+    "button": "Entendido"
+  },
+  "none": {
+    "title": "Gana la estrella de confianza",
+    "body": "Comparte lugares reales y buenas fotos. La gente se dará cuenta.",
+    "footer": "Llega cuando a la gente le encantan tus spots o tus fotos.",
+    "button": "Entendido"
+  },
+  "perks": {
+    "star": "Todo el mundo ve tu estrella",
+    "vote": "Tu voto sobre los spots nuevos cuenta más",
+    "brand_photos": "Añade fotos a lugares de cadenas"
+  }
+}

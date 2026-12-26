@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Trasy piesze, rowerowe i samochodowe",
+    "transit": "Trasy tramwajem, pociągiem i autobusem",
+    "times": "Czas dojazdu dla każdej części dnia",
+    "along": "Miejsca po drodze warte przystanku",
+    "around": "Kawiarnie, atrakcje i więcej wokół dowolnego miejsca",
+    "unlimitedTrips": "Bez limitu podróży",
+    "invites": "Bez limitu linków z zaproszeniem",
+    "trips": "Dłuższe podróże z większą liczbą osób",
+    "photos": "Więcej zdjęć na każdym przystanku",
+    "spots": "Udostępniaj więcej spotów na Spotlight"
+  },
+  "regions": {
+    "vienna": "Wiedeń",
+    "austria": "Austria"
+  },
+  "transit": {
+    "link": "Gdzie to działa",
+    "title": "Komunikacja miejska w Pindover",
+    "areas": {
+      "vienna": "Metro, tramwaje i autobusy Wiener Linien. Jeszcze bez S-Bahn i pociągów regionalnych.",
+      "austria": "Pociągi, S-Bahn, metro, tramwaje i autobusy w całej Austrii."
+    },
+    "footer": "W pozostałych miejscach komunikację miejską pokazuje Otwórz w Mapach."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Roczny",
+      "note": "{perMonth} miesięcznie",
+      "billing": "{price} dziś, potem co roku. Anuluj w dowolnej chwili w ustawieniach sklepu, co najmniej dzień przed odnowieniem."
+    },
+    "monthly": {
+      "name": "Miesięczny",
+      "note": "Co miesiąc",
+      "billing": "{price} dziś, potem co miesiąc. Anuluj w dowolnej chwili w ustawieniach sklepu, co najmniej dzień przed odnowieniem."
+    },
+    "lifetime": {
+      "name": "Dożywotni",
+      "note": "Jednorazowo, bez odnawiania",
+      "billing": "{price} jednorazowo. Nigdy się nie odnawia."
+    }
+  },
+  "button": "Dalej",
+  "restore": "Przywróć zakupy",
+  "terms": "Warunki",
+  "privacy": "Prywatność",
+  "active": {
+    "title": "Masz Pindover Pro",
+    "body": "Wszystko jest odblokowane. Miłego korzystania!",
+    "manage": "Zarządzaj subskrypcją"
+  }
+}

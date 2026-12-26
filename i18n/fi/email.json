@@ -1,0 +1,28 @@
+{
+  "footer": "Saat tämän sähköpostin Pindover-tilisi vuoksi. Se lähetettiin automaattisesti, joten emme lue vastauksia.",
+  "data_export_ready": {
+    "subject": "Pindover-tietosi ovat valmiina",
+    "heading": "Tietojesi vienti on valmis",
+    "body": "Pyysit kopiota Pindover-tiedoistasi. Lataa se alla olevalla painikkeella. Linkki toimii 7 päivää.",
+    "button": "Lataa tietoni",
+    "ignore": "Jos et itse pyytänyt tätä, voit jättää tämän viestin huomiotta. Harkitse silti Pindoverista kirjautumista ulos muilla laitteillasi."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Pindover-tilisi on poistettu",
+    "heading": "Tilisi on poistettu",
+    "body": "Pyyntösi mukaisesti poistimme Pindover-tilisi ja siihen liittyvät tiedot. Emme lähetä sinulle enää viestejä.",
+    "ignore": "Kiitos, että matkustit kanssamme."
+  },
+  "appeal_restored": {
+    "subject": "Pindover-tilisi on taas käytössä",
+    "heading": "Tervetuloa takaisin",
+    "body": "Kävimme valituksesi läpi, ja tilisi on taas käytössä. Voit kirjautua Pindoveriin kuten ennenkin.",
+    "ignore": "Kiitos kärsivällisyydestäsi."
+  },
+  "appeal_upheld": {
+    "subject": "Vastaus Pindover-valitukseesi",
+    "heading": "Tilisi pysyy jäädytettynä",
+    "body": "Kävimme valituksesi huolellisesti läpi. Tilisi pysyy jäädytettynä. Voit edelleen poistaa sen kirjautumisnäkymässä.",
+    "ignore": "Kiitos, että käytit aikaa kirjoittaaksesi meille."
+  }
+}

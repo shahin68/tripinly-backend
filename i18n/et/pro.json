@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Marsruudid jalgsi, rattaga ja autoga",
+    "transit": "Marsruudid trammi, rongi ja bussiga",
+    "times": "Sõiduajad päeva igale osale",
+    "along": "Kohad teel, kus tasub peatuda",
+    "around": "Kohvikud, vaatamisväärsused ja muu iga koha ümber",
+    "unlimitedTrips": "Piiramatult reise",
+    "invites": "Piiramatult kutselinke",
+    "trips": "Pikemad reisid rohkematele inimestele",
+    "photos": "Rohkem fotosid igasse peatusesse",
+    "spots": "Jaga Spotlightis rohkem spote"
+  },
+  "regions": {
+    "vienna": "Viin",
+    "austria": "Austria"
+  },
+  "transit": {
+    "link": "Kus see töötab",
+    "title": "Ühistransport Pindoveris",
+    "areas": {
+      "vienna": "Wiener Linieni metroo, trammid ja bussid. Veel ilma S-Bahni ja regionaalrongideta.",
+      "austria": "Rongid, S-Bahn, metroo, trammid ja bussid kogu Austrias."
+    },
+    "footer": "Mujal näitab ühistransporti valik Ava kaardirakenduses."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Aastane",
+      "note": "{perMonth} kuus",
+      "billing": "{price} täna, seejärel igal aastal. Tühista igal ajal poe seadetes, vähemalt päev enne uuendamist."
+    },
+    "monthly": {
+      "name": "Kuine",
+      "note": "Iga kuu",
+      "billing": "{price} täna, seejärel igal kuul. Tühista igal ajal poe seadetes, vähemalt päev enne uuendamist."
+    },
+    "lifetime": {
+      "name": "Eluaegne",
+      "note": "Üks kord, ei uuene",
+      "billing": "{price} üks kord. Ei uuene kunagi."
+    }
+  },
+  "button": "Jätka",
+  "restore": "Taasta ostud",
+  "terms": "Tingimused",
+  "privacy": "Privaatsus",
+  "active": {
+    "title": "Sul on Pindover Pro",
+    "body": "Kõik on avatud. Head lõbu!",
+    "manage": "Halda tellimust"
+  }
+}

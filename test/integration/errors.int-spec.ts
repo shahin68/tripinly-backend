@@ -78,7 +78,7 @@ describe('Error format and i18n (integration)', () => {
     expect(response.body).toEqual({
       error: {
         code: 'NOT_FOUND',
-        message: "We couldn't find what you were looking for.",
+        message: 'We couldn’t find what you were looking for.',
         details: {},
       },
     });
@@ -87,7 +87,8 @@ describe('Error format and i18n (integration)', () => {
   it.each([
     ['de-AT,de;q=0.9', 'Wir konnten nicht finden, wonach du suchst.'],
     ['hu', 'Nem találtuk, amit keresel.'],
-    ['fr-FR', "We couldn't find what you were looking for."],
+    ['fr-FR', 'Nous n’avons pas trouvé ce que vous cherchez.'],
+    ['ja-JP', 'We couldn’t find what you were looking for.'],
   ])('localizes messages for Accept-Language %s', async (language, message) => {
     const response = await http()
       .get('/v1/does-not-exist')

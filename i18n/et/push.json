@@ -1,0 +1,200 @@
+{
+  "someone": "Keegi",
+  "comment_on_marker": {
+    "title": "Uus kommentaar: {actor}, {marker}",
+    "body": "{excerpt}",
+    "title_times": "Uued kommentaarid: {actor}, {marker} ({count})",
+    "title_two": "Uued kommentaarid: {actor} ja {actor2}, {marker}",
+    "title_many": {
+      "one": "Uued kommentaarid: {actor} ja veel {count} inimene, {marker}",
+      "other": "Uued kommentaarid: {actor} ja veel {count} inimest, {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Uus vastus: {actor}, {marker}",
+    "body": "{excerpt}",
+    "title_times": "Uued vastused: {actor}, {marker} ({count})",
+    "title_two": "Uued vastused: {actor} ja {actor2}, {marker}",
+    "title_many": {
+      "one": "Uued vastused: {actor} ja veel {count} inimene, {marker}",
+      "other": "Uued vastused: {actor} ja veel {count} inimest, {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} mainis sind: {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Kommentaar kustutatud",
+  "added_to_trip": {
+    "title": "{actor} lisas sind reisile {trip}",
+    "body": "Ava see ja planeerige koos.",
+    "body_public": "See on avalik reis, seega teised näevad sinu tegevust."
+  },
+  "join_requested": {
+    "title": "{actor} soovib liituda reisiga {trip}",
+    "body": "Puuduta, et nõustuda või keelduda."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Muudatused: {trip}",
+    "places_added": {
+      "one": "{actor} lisas {count} koha",
+      "other": "{actor} lisas {count} kohta"
+    },
+    "one_actor": {
+      "one": "{actor} tegi {count} muudatuse",
+      "other": "{actor} tegi {count} muudatust"
+    },
+    "many_actors": {
+      "one": "{actor} ja teised tegid {count} muudatuse",
+      "other": "{actor} ja teised tegid {count} muudatust"
+    }
+  },
+  "likes_grouped": {
+    "title": "Uued meeldimised",
+    "in_trip": {
+      "one": "{actor}: meeldib sinu postitus reisil {trip}",
+      "other": "{count} inimesele meeldivad sinu postitused reisil {trip}"
+    },
+    "anywhere": {
+      "one": "{actor}: meeldib sinu postitus",
+      "other": "{count} inimesele meeldivad sinu postitused"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} nõustus sinu sooviga",
+    "body": "Oled nüüd reisil {trip}.",
+    "body_public": "Oled nüüd reisil {trip}. See on avalik reis, seega teised näevad sinu tegevust."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor}: meeldib sinu reis",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} ja veel {count} inimene: meeldib sinu reis",
+        "other": "{actor} ja veel {count} inimest: meeldib sinu reis"
+      }
+    },
+    "photo": {
+      "title": "{actor}: meeldib sinu foto",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} ja veel {count} inimene: meeldib sinu foto",
+        "other": "{actor} ja veel {count} inimest: meeldib sinu foto"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor}: meeldib sinu kommentaar",
+      "body": "„{excerpt}“, {marker}",
+      "title_others": {
+        "one": "{actor} ja veel {count} inimene: meeldib sinu kommentaar",
+        "other": "{actor} ja veel {count} inimest: meeldib sinu kommentaar"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} jälgib sind",
+    "body": "Jälgi vastu ja saage sõpradeks.",
+    "title_times": "{actor} jälgib sind",
+    "title_two": "{actor} ja {actor2} jälgivad sind",
+    "title_many": {
+      "one": "{actor} ja veel {count} inimene jälgivad sind",
+      "other": "{actor} ja veel {count} inimest jälgivad sind"
+    }
+  },
+  "became_friends": {
+    "title": "Sina ja {actor} olete nüüd sõbrad",
+    "body": "Saate teineteist reisidele lisada."
+  },
+  "trip_saved": {
+    "title": "{actor} salvestas sinu reisi",
+    "body": "{trip}",
+    "title_times": "{actor} salvestas sinu reisi",
+    "title_two": "{actor} ja {actor2} salvestasid sinu reisi",
+    "title_many": {
+      "one": "{actor} ja veel {count} inimene salvestasid sinu reisi",
+      "other": "{actor} ja veel {count} inimest salvestasid sinu reisi"
+    }
+  },
+  "place_hot": {
+    "title": "{place} läheb kuumaks",
+    "body": {
+      "one": "{count} inimene märkis sinu spoti kuumaks. Tore leid!",
+      "other": "{count} inimest märkisid sinu spoti kuumaks. Tore leid!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} keeldus sinu soovist",
+    "body": "Sa ei saa liituda reisiga {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} eemaldas sind reisilt {trip}",
+    "body": "Sa ei näe seda reisi enam."
+  },
+  "spot_on_map": {
+    "title": "Sinu spot on Spotlightis",
+    "body": "{place} on Spotlightis {days} päeva."
+  },
+  "spot_noticed": {
+    "title": "Sinu spot äratab tähelepanu",
+    "body": "{place} sai oma esimese leegi."
+  },
+  "spot_almost_hot": {
+    "title": "Sinu spot läheb soojaks",
+    "body": "{place} vajab kuumaks spotiks veel vaid ühte leeki."
+  },
+  "spot_hot": {
+    "title": "Sinu spot on kuum",
+    "body": "{place} on nüüd kuum spot. See on näha ka reiside kaartidel. Tore leid!"
+  },
+  "spot_days_over": {
+    "title": "{place} lahkus Spotlightist",
+    "body": "Selle päevad Spotlightis said läbi. See jääb sinu reisidesse."
+  },
+  "spot_hidden": {
+    "title": "Sinu spot peideti pärast teateid",
+    "body": "{place}. Ava see vaidlustamiseks."
+  },
+  "appeal_decided": {
+    "title_restored": "Sinu vaidlustus rahuldati",
+    "title_upheld": "Sinu vaidlustus lükati tagasi",
+    "place_restored": "{place} on jälle kaardil.",
+    "place_upheld": "{place} jääb peidetuks.",
+    "photo_restored": "Sinu foto on taastatud.",
+    "photo_upheld": "Sinu foto jääb peidetuks.",
+    "trip_restored": "{trip} on taastatud.",
+    "trip_upheld": "{trip} jääb peidetuks.",
+    "user_restored": "Sinu konto on jälle aktiivne.",
+    "user_upheld": "Sinu konto jääb peatatuks.",
+    "stop_restored": "{stop} on taastatud.",
+    "stop_upheld": "{stop} jääb peidetuks.",
+    "comment_restored": "Sinu kommentaar on taastatud.",
+    "comment_upheld": "Sinu kommentaar jääb peidetuks."
+  },
+  "trip_made_public": {
+    "title": "{trip} on nüüd avalik",
+    "body": "{actor} muutis selle avalikuks. Nüüd näevad kõik Pindoveris seda ja selle plaane."
+  },
+  "trust_star": {
+    "title_earned": "Said usaldustähe ⭐",
+    "body_earned": "Palju õnne! 🎉 Inimesed usaldavad sinu spote ja fotosid. Kõik näevad tähte sinu nime kõrval.",
+    "title_paused": "Sinu usaldustäht on pausil",
+    "body_paused": "Sinu täht tuleb aja jooksul tagasi.",
+    "body_paused_place": "{place}: teatatud ja peidetud. Sinu täht tuleb aja jooksul tagasi. Vaidlusta, et see varem tagasi saada.",
+    "body_paused_photo": "Ühest sinu fotost teatati ja see peideti. Sinu täht tuleb aja jooksul tagasi. Vaidlusta, et see varem tagasi saada.",
+    "body_paused_trip": "{trip}: teatatud ja peidetud. Sinu täht tuleb aja jooksul tagasi. Vaidlusta, et see varem tagasi saada.",
+    "title_back": "Sinu usaldustäht on tagasi ⭐",
+    "body_back": "Tere tulemast tagasi! 🎉 Kõik näevad seda jälle sinu nime kõrval.",
+    "body_paused_stop": "{stop}: teatatud ja peidetud. Sinu täht tuleb aja jooksul tagasi. Vaidlusta, et see varem tagasi saada."
+  },
+  "content_hidden": {
+    "title_photo": "Sinu foto peideti pärast teateid",
+    "body_photo": "Ava see vaidlustamiseks.",
+    "title_trip": "Sinu reis peideti pärast teateid",
+    "body_trip": "{name}. Ava see vaidlustamiseks.",
+    "title_stop": "Sinu peatus peideti pärast teateid",
+    "body_stop": "{name}. Ava see vaidlustamiseks.",
+    "title_comment": "Sinu kommentaar peideti pärast teateid",
+    "body_comment": "{name}. Ava see vaidlustamiseks."
+  }
+}

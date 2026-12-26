@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Si zvezda!",
+    "body": "Ljudje zaupajo tvojim spotom in fotografijam.",
+    "footer": "Še naprej deli resnične kraje.",
+    "button": "Juhu!"
+  },
+  "paused": {
+    "title": "Tvoja zvezdica je začasno ustavljena",
+    "body": "Nekaj, kar si delil(a), je bilo po prijavah skrito. Tvoja zvezdica se bo sčasoma vrnila.",
+    "footer": "Pritoži se zaradi skritega, da jo dobiš prej.",
+    "button": "Razumem"
+  },
+  "none": {
+    "title": "Pridobi zvezdico zaupanja",
+    "body": "Deli resnične kraje in dobre fotografije. Ljudje bodo to opazili.",
+    "footer": "Pride, ko ljudje vzljubijo tvoje spote ali fotografije.",
+    "button": "Razumem"
+  },
+  "perks": {
+    "star": "Vsak vidi tvojo zvezdico",
+    "vote": "Tvoj glas o novih spotih šteje več",
+    "brand_photos": "Dodajaj fotografije krajem verig"
+  }
+}

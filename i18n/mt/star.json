@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Int stilla!",
+    "body": "In-nies jafdaw l-ispots u r-ritratti tiegħek.",
+    "footer": "Kompli aqsam postijiet reali.",
+    "button": "Hura!"
+  },
+  "paused": {
+    "title": "L-istilla tiegħek waqfet",
+    "body": "Xi ħaġa li qsamt ġiet moħbija wara rapporti. L-istilla tiegħek terġa’ lura maż-żmien.",
+    "footer": "Agħmel appell fuq dak li ġie moħbi biex terġa’ tieħuha aktar kmieni.",
+    "button": "Ifhimt"
+  },
+  "none": {
+    "title": "Aqla’ stilla tal-fiduċja",
+    "body": "Aqsam postijiet reali u ritratti tajbin. In-nies jinnutaw.",
+    "footer": "Tasal meta n-nies iħobbu l-ispots jew ir-ritratti tiegħek.",
+    "button": "Ifhimt"
+  },
+  "perks": {
+    "star": "Kulħadd jara l-istilla tiegħek",
+    "vote": "Il-vot tiegħek fuq spots ġodda jiswa aktar",
+    "brand_photos": "Żid ritratti mal-postijiet tal-ktajjen"
+  }
+}

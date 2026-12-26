@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Poti peš, s kolesom in z avtom",
+    "transit": "Poti s tramvajem, vlakom in avtobusom",
+    "times": "Čas potovanja za vsak del dneva",
+    "along": "Kraji ob poti, vredni postanka",
+    "around": "Kavarne, znamenitosti in več okoli katerega koli kraja",
+    "unlimitedTrips": "Neomejeno število potovanj",
+    "invites": "Neomejeno število povezav za povabilo",
+    "trips": "Daljša potovanja z več ljudmi",
+    "photos": "Več fotografij za vsak postanek",
+    "spots": "Deli več spotov na Spotlight"
+  },
+  "regions": {
+    "vienna": "Dunaj",
+    "austria": "Avstrija"
+  },
+  "transit": {
+    "link": "Kje deluje",
+    "title": "Javni prevoz v Pindover",
+    "areas": {
+      "vienna": "Podzemna železnica, tramvaji in avtobusi Wiener Linien. Še brez S-Bahn in regionalnih vlakov.",
+      "austria": "Vlaki, S-Bahn, podzemna železnica, tramvaji in avtobusi po vsej Avstriji."
+    },
+    "footer": "Povsod drugje javni prevoz prikaže možnost Odpri v Zemljevidih."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Letno",
+      "note": "{perMonth} na mesec",
+      "billing": "{price} danes, nato vsako leto. Prekliči kadar koli v nastavitvah trgovine, vsaj dan pred podaljšanjem."
+    },
+    "monthly": {
+      "name": "Mesečno",
+      "note": "Vsak mesec",
+      "billing": "{price} danes, nato vsak mesec. Prekliči kadar koli v nastavitvah trgovine, vsaj dan pred podaljšanjem."
+    },
+    "lifetime": {
+      "name": "Doživljenjsko",
+      "note": "Enkrat, brez podaljšanja",
+      "billing": "{price} enkrat. Nikoli se ne podaljša."
+    }
+  },
+  "button": "Nadaljuj",
+  "restore": "Obnovi nakupe",
+  "terms": "Pogoji",
+  "privacy": "Zasebnost",
+  "active": {
+    "title": "Imaš Pindover Pro",
+    "body": "Vse je odklenjeno. Uživaj!",
+    "manage": "Upravljaj naročnino"
+  }
+}

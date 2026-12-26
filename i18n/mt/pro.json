@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Rotot bil-mixi, bir-rota u bil-karozza",
+    "transit": "Rotot bit-tram, bil-ferrovija u bix-xarabank",
+    "times": "Ħinijiet tal-ivvjaġġar għal kull parti tal-jum",
+    "along": "Postijiet fit-triq li jixirqilhom waqfa",
+    "around": "Kafejiet, attrazzjonijiet u aktar madwar kwalunkwe post",
+    "unlimitedTrips": "Vjaġġi bla limitu",
+    "invites": "Links tal-istedina bla limitu",
+    "trips": "Vjaġġi itwal b’aktar nies",
+    "photos": "Aktar ritratti għal kull waqfa",
+    "spots": "Aqsam aktar spots fuq Spotlight"
+  },
+  "regions": {
+    "vienna": "Vjenna",
+    "austria": "Awstrija"
+  },
+  "transit": {
+    "link": "Fejn jaħdem",
+    "title": "Trasport pubbliku f’Pindover",
+    "areas": {
+      "vienna": "Il-metro, it-trams u x-xarabankijiet ta’ Wiener Linien. Għadu mingħajr S-Bahn u ferroviji reġjonali.",
+      "austria": "Ferroviji, S-Bahn, metro, trams u xarabankijiet fl-Awstrija kollha."
+    },
+    "footer": "F’kull post ieħor, it-trasport pubbliku jidher permezz ta’ Iftaħ f’Maps."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Kull sena",
+      "note": "{perMonth} fix-xahar",
+      "billing": "{price} illum, imbagħad kull sena. Ikkanċella meta trid fl-issettjar tal-istore, mill-inqas jum qabel it-tiġdid."
+    },
+    "monthly": {
+      "name": "Kull xahar",
+      "note": "Kull xahar",
+      "billing": "{price} illum, imbagħad kull xahar. Ikkanċella meta trid fl-issettjar tal-istore, mill-inqas jum qabel it-tiġdid."
+    },
+    "lifetime": {
+      "name": "Għal dejjem",
+      "note": "Darba, mingħajr tiġdid",
+      "billing": "{price} darba. Qatt ma jiġġedded."
+    }
+  },
+  "button": "Kompli",
+  "restore": "Irkupra x-xiri",
+  "terms": "Termini",
+  "privacy": "Privatezza",
+  "active": {
+    "title": "Għandek Pindover Pro",
+    "body": "Kollox miftuħ. Ħu gost!",
+    "manage": "Immaniġġja l-abbonament"
+  }
+}

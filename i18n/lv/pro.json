@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Maršruti kājām, ar velosipēdu un ar auto",
+    "transit": "Maršruti ar tramvaju, vilcienu un autobusu",
+    "times": "Ceļa laiks katrai dienas daļai",
+    "along": "Vietas pa ceļam, kur vērts apstāties",
+    "around": "Kafejnīcas, apskates objekti un vairāk ap jebkuru vietu",
+    "unlimitedTrips": "Neierobežoti ceļojumi",
+    "invites": "Neierobežotas uzaicinājuma saites",
+    "trips": "Garāki ceļojumi ar vairāk cilvēkiem",
+    "photos": "Vairāk fotoattēlu katrai pieturai",
+    "spots": "Dalies ar vairāk spotiem Spotlight"
+  },
+  "regions": {
+    "vienna": "Vīne",
+    "austria": "Austrija"
+  },
+  "transit": {
+    "link": "Kur tas darbojas",
+    "title": "Sabiedriskais transports Pindover",
+    "areas": {
+      "vienna": "Wiener Linien metro, tramvaji un autobusi. Pagaidām bez S-Bahn un reģionālajiem vilcieniem.",
+      "austria": "Vilcieni, S-Bahn, metro, tramvaji un autobusi visā Austrijā."
+    },
+    "footer": "Citur sabiedrisko transportu rāda iespēja Atvērt Kartēs."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Gada",
+      "note": "{perMonth} mēnesī",
+      "billing": "{price} šodien, pēc tam katru gadu. Atcel jebkurā laikā veikala iestatījumos, vismaz dienu pirms atjaunošanas."
+    },
+    "monthly": {
+      "name": "Mēneša",
+      "note": "Katru mēnesi",
+      "billing": "{price} šodien, pēc tam katru mēnesi. Atcel jebkurā laikā veikala iestatījumos, vismaz dienu pirms atjaunošanas."
+    },
+    "lifetime": {
+      "name": "Mūža",
+      "note": "Vienreiz, bez atjaunošanas",
+      "billing": "{price} vienreiz. Nekad netiek atjaunots."
+    }
+  },
+  "button": "Turpināt",
+  "restore": "Atjaunot pirkumus",
+  "terms": "Noteikumi",
+  "privacy": "Privātums",
+  "active": {
+    "title": "Tev ir Pindover Pro",
+    "body": "Viss ir atbloķēts. Lai jautri!",
+    "manage": "Pārvaldīt abonementu"
+  }
+}

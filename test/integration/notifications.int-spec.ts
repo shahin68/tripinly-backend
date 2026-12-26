@@ -223,7 +223,7 @@ describe('Notifications (integration)', () => {
     ).then(() => push.to('stranger-phone-token-0000004'));
     expect(accepted).toMatchObject({
       title: 'owner accepted your request',
-      body: "You're in Vienna now. It's a public trip, so others can see your activity.",
+      body: 'You’re in Vienna now. It’s a public trip, so others can see your activity.',
       data: { type: 'join_accepted', deepLink: `pindover://trips/${trip.id}` },
     });
   });
@@ -243,7 +243,7 @@ describe('Notifications (integration)', () => {
     ).then(() => push.to('stranger-phone-token-0000004'));
     expect(declined).toMatchObject({
       title: 'owner declined your request',
-      body: "You can't join Vienna.",
+      body: 'You can’t join Vienna.',
       data: { type: 'join_declined', deepLink: `pindover://trips/${trip.id}` },
     });
 

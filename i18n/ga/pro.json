@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Bealaí de shiúl na gcos, ar rothar agus i gcarr",
+    "transit": "Bealaí ar tram, traein agus bus",
+    "times": "Amanna taistil do gach cuid den lá",
+    "along": "Áiteanna ar an mbealach ar fiú stopadh iontu",
+    "around": "Caiféanna, díolacháin spéise agus tuilleadh timpeall aon áite",
+    "unlimitedTrips": "Turais gan teorainn",
+    "invites": "Naisc chuiridh gan teorainn",
+    "trips": "Turais níos faide le níos mó daoine",
+    "photos": "Níos mó grianghraf do gach stad",
+    "spots": "Roinn níos mó spotaí ar Spotlight"
+  },
+  "regions": {
+    "vienna": "Vín",
+    "austria": "An Ostair"
+  },
+  "transit": {
+    "link": "Cá n-oibríonn sé",
+    "title": "Iompar poiblí in Pindover",
+    "areas": {
+      "vienna": "Meitreo, tramanna agus busanna Wiener Linien. Gan S-Bahn ná traenacha réigiúnacha fós.",
+      "austria": "Traenacha, S-Bahn, meitreo, tramanna agus busanna ar fud na hOstaire."
+    },
+    "footer": "I ngach áit eile, taispeántar iompar poiblí trí Oscail in Maps."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Bliantúil",
+      "note": "{perMonth} sa mhí",
+      "billing": "{price} inniu, ansin gach bliain. Cealaigh am ar bith i socruithe an stóir, lá amháin ar a laghad roimh an athnuachan."
+    },
+    "monthly": {
+      "name": "Míosúil",
+      "note": "Gach mí",
+      "billing": "{price} inniu, ansin gach mí. Cealaigh am ar bith i socruithe an stóir, lá amháin ar a laghad roimh an athnuachan."
+    },
+    "lifetime": {
+      "name": "Saolré",
+      "note": "Uair amháin, gan athnuachan",
+      "billing": "{price} uair amháin. Ní athnuaitear riamh é."
+    }
+  },
+  "button": "Lean ar aghaidh",
+  "restore": "Athchóirigh ceannacháin",
+  "terms": "Téarmaí",
+  "privacy": "Príobháideachas",
+  "active": {
+    "title": "Tá Pindover Pro agat",
+    "body": "Tá gach rud díghlasáilte. Bain sult as!",
+    "manage": "Bainistigh an síntiús"
+  }
+}

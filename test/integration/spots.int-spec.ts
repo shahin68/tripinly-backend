@@ -1820,7 +1820,7 @@ describe('Custom spots on the map (integration)', () => {
       });
       expect(await screen()).toMatchObject({
         state: 'shown',
-        title: "You're a star!",
+        title: 'You’re a star!',
         button: 'Yay!',
       });
       expect((await screen('de')).title).toBe('Du bist ein Star!');

@@ -1,0 +1,28 @@
+{
+  "footer": "Tu saņem šo e-pastu sava Pindover konta dēļ. Tas nosūtīts automātiski, tāpēc atbildes mēs nelasām.",
+  "data_export_ready": {
+    "subject": "Tavi Pindover dati ir gatavi",
+    "heading": "Tavu datu eksports ir gatavs",
+    "body": "Tu pieprasīji savu Pindover datu kopiju. Lejupielādē to ar pogu zemāk. Saite darbojas 7 dienas.",
+    "button": "Lejupielādēt manus datus",
+    "ignore": "Ja to nepieprasīji tu, vari šo e-pastu neņemt vērā. Tomēr apsver iespēju izrakstīties no Pindover savās citās ierīcēs."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Tavs Pindover konts ir dzēsts",
+    "heading": "Tavs konts ir dzēsts",
+    "body": "Kā tu lūdzi, mēs dzēsām tavu Pindover kontu un ar to saistītos datus. Mēs tev vairs nerakstīsim.",
+    "ignore": "Paldies, ka ceļoji kopā ar mums."
+  },
+  "appeal_restored": {
+    "subject": "Tavs Pindover konts atkal ir aktīvs",
+    "heading": "Laipni lūdzam atpakaļ",
+    "body": "Mēs izskatījām tavu pārsūdzību, un tavs konts atkal ir aktīvs. Vari pierakstīties Pindover kā agrāk.",
+    "ignore": "Paldies par pacietību."
+  },
+  "appeal_upheld": {
+    "subject": "Atbilde uz tavu Pindover pārsūdzību",
+    "heading": "Tavs konts paliek apturēts",
+    "body": "Mēs rūpīgi izskatījām tavu pārsūdzību. Tavs konts paliek apturēts. Tu joprojām vari to dzēst pierakstīšanās ekrānā.",
+    "ignore": "Paldies, ka atradi laiku mums uzrakstīt."
+  }
+}

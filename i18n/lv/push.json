@@ -1,0 +1,213 @@
+{
+  "someone": "Kāds",
+  "comment_on_marker": {
+    "title": "Jauns komentārs: {actor}, {marker}",
+    "body": "{excerpt}",
+    "title_times": "Jauni komentāri: {actor}, {marker} ({count})",
+    "title_two": "Jauni komentāri: {actor} un {actor2}, {marker}",
+    "title_many": {
+      "zero": "Jauni komentāri: {actor} un vēl {count} cilvēku, {marker}",
+      "one": "Jauni komentāri: {actor} un vēl {count} cilvēks, {marker}",
+      "other": "Jauni komentāri: {actor} un vēl {count} cilvēki, {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Jauna atbilde: {actor}, {marker}",
+    "body": "{excerpt}",
+    "title_times": "Jaunas atbildes: {actor}, {marker} ({count})",
+    "title_two": "Jaunas atbildes: {actor} un {actor2}, {marker}",
+    "title_many": {
+      "zero": "Jaunas atbildes: {actor} un vēl {count} cilvēku, {marker}",
+      "one": "Jaunas atbildes: {actor} un vēl {count} cilvēks, {marker}",
+      "other": "Jaunas atbildes: {actor} un vēl {count} cilvēki, {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} pieminēja tevi: {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Komentārs dzēsts",
+  "added_to_trip": {
+    "title": "{actor} pievienoja tevi ceļojumam {trip}",
+    "body": "Atver to un plānojiet kopā.",
+    "body_public": "Tas ir publisks ceļojums, tāpēc citi var redzēt tavas darbības."
+  },
+  "join_requested": {
+    "title": "{actor} vēlas pievienoties ceļojumam {trip}",
+    "body": "Pieskaries, lai pieņemtu vai noraidītu."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Izmaiņas: {trip}",
+    "places_added": {
+      "zero": "{actor}: pievienotas {count} vietas",
+      "one": "{actor}: pievienota {count} vieta",
+      "other": "{actor}: pievienotas {count} vietas"
+    },
+    "one_actor": {
+      "zero": "{actor}: {count} izmaiņu",
+      "one": "{actor}: {count} izmaiņa",
+      "other": "{actor}: {count} izmaiņas"
+    },
+    "many_actors": {
+      "zero": "{actor} un citi: {count} izmaiņu",
+      "one": "{actor} un citi: {count} izmaiņa",
+      "other": "{actor} un citi: {count} izmaiņas"
+    }
+  },
+  "likes_grouped": {
+    "title": "Jaunas patīk atzīmes",
+    "in_trip": {
+      "zero": "{count} cilvēkiem patīk tavas ziņas ceļojumā {trip}",
+      "one": "{actor}: patīk tava ziņa ceļojumā {trip}",
+      "other": "{count} cilvēkiem patīk tavas ziņas ceļojumā {trip}"
+    },
+    "anywhere": {
+      "zero": "{count} cilvēkiem patīk tavas ziņas",
+      "one": "{actor}: patīk tava ziņa",
+      "other": "{count} cilvēkiem patīk tavas ziņas"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} pieņēma tavu pieprasījumu",
+    "body": "Tagad tu esi ceļojumā {trip}.",
+    "body_public": "Tagad tu esi ceļojumā {trip}. Tas ir publisks ceļojums, tāpēc citi var redzēt tavas darbības."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor}: patīk tavs ceļojums",
+      "body": "{trip}",
+      "title_others": {
+        "zero": "{actor} un vēl {count} cilvēkiem patīk tavs ceļojums",
+        "one": "{actor} un vēl {count} cilvēkam patīk tavs ceļojums",
+        "other": "{actor} un vēl {count} cilvēkiem patīk tavs ceļojums"
+      }
+    },
+    "photo": {
+      "title": "{actor}: patīk tavs fotoattēls",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "zero": "{actor} un vēl {count} cilvēkiem patīk tavs fotoattēls",
+        "one": "{actor} un vēl {count} cilvēkam patīk tavs fotoattēls",
+        "other": "{actor} un vēl {count} cilvēkiem patīk tavs fotoattēls"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor}: patīk tavs komentārs",
+      "body": "“{excerpt}”, {marker}",
+      "title_others": {
+        "zero": "{actor} un vēl {count} cilvēkiem patīk tavs komentārs",
+        "one": "{actor} un vēl {count} cilvēkam patīk tavs komentārs",
+        "other": "{actor} un vēl {count} cilvēkiem patīk tavs komentārs"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} seko tev",
+    "body": "Seko atpakaļ, un kļūstiet par draugiem.",
+    "title_times": "{actor} seko tev",
+    "title_two": "{actor} un {actor2} seko tev",
+    "title_many": {
+      "zero": "{actor} un vēl {count} cilvēku seko tev",
+      "one": "{actor} un vēl {count} cilvēks seko tev",
+      "other": "{actor} un vēl {count} cilvēki seko tev"
+    }
+  },
+  "became_friends": {
+    "title": "Tu un {actor} tagad esat draugi",
+    "body": "Jūs varat viens otru pievienot ceļojumiem."
+  },
+  "trip_saved": {
+    "title": "{actor} saglabāja tavu ceļojumu",
+    "body": "{trip}",
+    "title_times": "{actor} saglabāja tavu ceļojumu",
+    "title_two": "{actor} un {actor2} saglabāja tavu ceļojumu",
+    "title_many": {
+      "zero": "{actor} un vēl {count} cilvēku saglabāja tavu ceļojumu",
+      "one": "{actor} un vēl {count} cilvēks saglabāja tavu ceļojumu",
+      "other": "{actor} un vēl {count} cilvēki saglabāja tavu ceļojumu"
+    }
+  },
+  "place_hot": {
+    "title": "{place} kļūst karsts",
+    "body": {
+      "zero": "{count} cilvēku atzīmēja tavu spotu kā karstu. Lielisks atradums!",
+      "one": "{count} cilvēks atzīmēja tavu spotu kā karstu. Lielisks atradums!",
+      "other": "{count} cilvēki atzīmēja tavu spotu kā karstu. Lielisks atradums!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} noraidīja tavu pieprasījumu",
+    "body": "Tu nevari pievienoties ceļojumam {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} noņēma tevi no ceļojuma {trip}",
+    "body": "Tu vairs neredzi šo ceļojumu."
+  },
+  "spot_on_map": {
+    "title": "Tavs spots ir Spotlight",
+    "body": "{place} ir Spotlight {days} dienas."
+  },
+  "spot_noticed": {
+    "title": "Tavs spots piesaista uzmanību",
+    "body": "{place} saņēma pirmo liesmu."
+  },
+  "spot_almost_hot": {
+    "title": "Tavs spots kļūst silts",
+    "body": "{place} trūkst tikai vienas liesmas, lai kļūtu par karsto spotu."
+  },
+  "spot_hot": {
+    "title": "Tavs spots ir karsts",
+    "body": "{place} tagad ir karstais spots. Tas redzams arī ceļojumu kartēs. Lielisks atradums!"
+  },
+  "spot_days_over": {
+    "title": "{place} pameta Spotlight",
+    "body": "Tā dienas Spotlight ir beigušās. Tas paliek tavos ceļojumos."
+  },
+  "spot_hidden": {
+    "title": "Tavs spots paslēpts pēc ziņojumiem",
+    "body": "{place}. Atver to, lai iesniegtu pārsūdzību."
+  },
+  "appeal_decided": {
+    "title_restored": "Tava pārsūdzība apmierināta",
+    "title_upheld": "Tava pārsūdzība noraidīta",
+    "place_restored": "{place} atkal ir kartē.",
+    "place_upheld": "{place} paliek paslēpts.",
+    "photo_restored": "Tavs fotoattēls ir atjaunots.",
+    "photo_upheld": "Tavs fotoattēls paliek paslēpts.",
+    "trip_restored": "{trip} ir atjaunots.",
+    "trip_upheld": "{trip} paliek paslēpts.",
+    "user_restored": "Tavs konts atkal ir aktīvs.",
+    "user_upheld": "Tavs konts paliek apturēts.",
+    "stop_restored": "{stop} ir atjaunota.",
+    "stop_upheld": "{stop} paliek paslēpta.",
+    "comment_restored": "Tavs komentārs ir atjaunots.",
+    "comment_upheld": "Tavs komentārs paliek paslēpts."
+  },
+  "trip_made_public": {
+    "title": "{trip} tagad ir publisks",
+    "body": "{actor} padarīja to publisku. Tagad ikviens Pindover var redzēt to un tā plānus."
+  },
+  "trust_star": {
+    "title_earned": "Tu saņēmi uzticības zvaigzni ⭐",
+    "body_earned": "Apsveicam! 🎉 Cilvēki uzticas taviem spotiem un fotoattēliem. Visi redz zvaigzni pie tava vārda.",
+    "title_paused": "Tava uzticības zvaigzne ir apturēta",
+    "body_paused": "Tava zvaigzne laika gaitā atgriezīsies.",
+    "body_paused_place": "{place}: ziņots un paslēpts. Tava zvaigzne laika gaitā atgriezīsies. Iesniedz pārsūdzību, lai to atgūtu ātrāk.",
+    "body_paused_photo": "Par vienu no taviem fotoattēliem ziņots, un tas paslēpts. Tava zvaigzne laika gaitā atgriezīsies. Iesniedz pārsūdzību, lai to atgūtu ātrāk.",
+    "body_paused_trip": "{trip}: ziņots un paslēpts. Tava zvaigzne laika gaitā atgriezīsies. Iesniedz pārsūdzību, lai to atgūtu ātrāk.",
+    "title_back": "Tava uzticības zvaigzne ir atpakaļ ⭐",
+    "body_back": "Laipni lūdzam atpakaļ! 🎉 Visi atkal to redz pie tava vārda.",
+    "body_paused_stop": "{stop}: ziņots un paslēpts. Tava zvaigzne laika gaitā atgriezīsies. Iesniedz pārsūdzību, lai to atgūtu ātrāk."
+  },
+  "content_hidden": {
+    "title_photo": "Tavs fotoattēls paslēpts pēc ziņojumiem",
+    "body_photo": "Atver to, lai iesniegtu pārsūdzību.",
+    "title_trip": "Tavs ceļojums paslēpts pēc ziņojumiem",
+    "body_trip": "{name}. Atver to, lai iesniegtu pārsūdzību.",
+    "title_stop": "Tava pietura paslēpta pēc ziņojumiem",
+    "body_stop": "{name}. Atver to, lai iesniegtu pārsūdzību.",
+    "title_comment": "Tavs komentārs paslēpts pēc ziņojumiem",
+    "body_comment": "{name}. Atver to, lai iesniegtu pārsūdzību."
+  }
+}
