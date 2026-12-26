@@ -1,0 +1,28 @@
+{
+  "footer": "Tá an ríomhphost seo á fháil agat mar gheall ar do chuntas Pindover. Seoladh go huathoibríoch é, mar sin ní léimid freagraí.",
+  "data_export_ready": {
+    "subject": "Tá do shonraí Pindover réidh",
+    "heading": "Tá easpórtáil do shonraí réidh",
+    "body": "D’iarr tú cóip de do shonraí Pindover. Íoslódáil í leis an gcnaipe thíos. Oibríonn an nasc ar feadh 7 lá.",
+    "button": "Íoslódáil mo shonraí",
+    "ignore": "Mura tusa a d’iarr é seo, is féidir leat neamhaird a dhéanamh den ríomhphost seo. Smaoinigh mar sin féin ar logáil amach as Pindover ar do ghléasanna eile."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Scriosadh do chuntas Pindover",
+    "heading": "Scriosadh do chuntas",
+    "body": "Mar a d’iarr tú, scriosamar do chuntas Pindover agus na sonraí a bhaineann leis. Ní scríobhfaimid chugat arís.",
+    "ignore": "Go raibh maith agat as taisteal linn."
+  },
+  "appeal_restored": {
+    "subject": "Tá do chuntas Pindover gníomhach arís",
+    "heading": "Fáilte ar ais",
+    "body": "Rinneamar athbhreithniú ar d’achomharc agus tá do chuntas gníomhach arís. Is féidir leat logáil isteach in Pindover mar a rinne tú roimhe.",
+    "ignore": "Go raibh maith agat as d’fhoighne."
+  },
+  "appeal_upheld": {
+    "subject": "Freagra ar d’achomharc Pindover",
+    "heading": "Fanann do chuntas ar fionraí",
+    "body": "Rinneamar athbhreithniú cúramach ar d’achomharc. Fanann do chuntas ar fionraí. Is féidir leat é a scriosadh fós ón scáileán logála isteach.",
+    "ignore": "Go raibh maith agat as an am a ghlacadh le scríobh chugainn."
+  }
+}

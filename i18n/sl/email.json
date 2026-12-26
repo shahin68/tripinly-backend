@@ -1,0 +1,28 @@
+{
+  "footer": "To e-pošto prejemaš zaradi svojega računa Pindover. Poslana je bila samodejno, zato odgovorov ne beremo.",
+  "data_export_ready": {
+    "subject": "Tvoji podatki iz Pindover so pripravljeni",
+    "heading": "Izvoz tvojih podatkov je pripravljen",
+    "body": "Prejeli smo zahtevo za kopijo tvojih podatkov iz Pindover. Prenesi jo z gumbom spodaj. Povezava deluje 7 dni.",
+    "button": "Prenesi moje podatke",
+    "ignore": "Če to ni bila tvoja zahteva, lahko to e-pošto prezreš. Razmisli pa o odjavi iz Pindover na drugih napravah."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Tvoj račun Pindover je izbrisan",
+    "heading": "Tvoj račun je izbrisan",
+    "body": "Kot si želel(a), smo izbrisali tvoj račun Pindover in podatke, povezane z njim. Ne bomo ti več pisali.",
+    "ignore": "Hvala, ker si potoval(a) z nami."
+  },
+  "appeal_restored": {
+    "subject": "Tvoj račun Pindover je spet aktiven",
+    "heading": "Dobrodošel(a) nazaj",
+    "body": "Pregledali smo tvojo pritožbo in tvoj račun je spet aktiven. V Pindover se lahko prijaviš kot prej.",
+    "ignore": "Hvala za potrpežljivost."
+  },
+  "appeal_upheld": {
+    "subject": "Odgovor na tvojo pritožbo v Pindover",
+    "heading": "Tvoj račun ostaja začasno onemogočen",
+    "body": "Tvojo pritožbo smo skrbno pregledali. Tvoj račun ostaja začasno onemogočen. Račun lahko še vedno izbrišeš na zaslonu za prijavo.",
+    "ignore": "Hvala za čas, ki si nam ga namenil(a)."
+  }
+}

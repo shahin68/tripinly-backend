@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Percursos a pé, de bicicleta e de carro",
+    "transit": "Percursos de elétrico, comboio e autocarro",
+    "times": "O tempo de viagem de cada parte do seu dia",
+    "along": "Locais que merecem uma paragem pelo caminho",
+    "around": "Cafés, atrações e muito mais à volta de qualquer local",
+    "unlimitedTrips": "Viagens ilimitadas",
+    "invites": "Ligações de convite ilimitadas",
+    "trips": "Viagens mais longas com mais pessoas",
+    "photos": "Mais fotos em cada paragem",
+    "spots": "Partilhe mais spots no Spotlight"
+  },
+  "regions": {
+    "vienna": "Viena",
+    "austria": "Áustria"
+  },
+  "transit": {
+    "link": "Onde funciona",
+    "title": "Transportes públicos no Pindover",
+    "areas": {
+      "vienna": "Metro, elétricos e autocarros da Wiener Linien. Ainda sem S-Bahn nem comboios regionais.",
+      "austria": "Comboios, S-Bahn, metro, elétricos e autocarros em toda a Áustria."
+    },
+    "footer": "Em todos os outros locais, Abrir em Mapas mostra os transportes públicos."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Anual",
+      "note": "{perMonth} por mês",
+      "billing": "{price} hoje e depois todos os anos. Cancele quando quiser nas definições da loja, pelo menos um dia antes da renovação."
+    },
+    "monthly": {
+      "name": "Mensal",
+      "note": "Todos os meses",
+      "billing": "{price} hoje e depois todos os meses. Cancele quando quiser nas definições da loja, pelo menos um dia antes da renovação."
+    },
+    "lifetime": {
+      "name": "Vitalício",
+      "note": "Uma vez, nunca renova",
+      "billing": "{price} uma vez. Nunca renova."
+    }
+  },
+  "button": "Continuar",
+  "restore": "Restaurar compras",
+  "terms": "Termos",
+  "privacy": "Privacidade",
+  "active": {
+    "title": "Tem o Pindover Pro",
+    "body": "Está tudo desbloqueado. Aproveite!",
+    "manage": "Gerir subscrição"
+  }
+}

@@ -28,7 +28,7 @@
   "added_to_trip": {
     "title": "{actor} added you to {trip}",
     "body": "Open it to plan together.",
-    "body_public": "It's a public trip, so others can see your activity."
+    "body_public": "It’s a public trip, so others can see your activity."
   },
   "join_requested": {
     "title": "{actor} wants to join {trip}",
@@ -62,8 +62,8 @@
   },
   "join_accepted": {
     "title": "{actor} accepted your request",
-    "body": "You're in {trip} now.",
-    "body_public": "You're in {trip} now. It's a public trip, so others can see your activity."
+    "body": "You’re in {trip} now.",
+    "body_public": "You’re in {trip} now. It’s a public trip, so others can see your activity."
   },
   "liked": {
     "trip": {
@@ -125,11 +125,11 @@
   },
   "join_declined": {
     "title": "{actor} declined your request",
-    "body": "You can't join {trip}."
+    "body": "You can’t join {trip}."
   },
   "removed_from_trip": {
     "title": "{actor} removed you from {trip}",
-    "body": "You can't see the trip any more."
+    "body": "You can’t see the trip any more."
   },
   "spot_on_map": {
     "title": "Your spot is on Spotlight",

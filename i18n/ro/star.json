@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Ești o vedetă!",
+    "body": "Oamenii au încredere în spoturile și fotografiile tale.",
+    "footer": "Continuă să distribui locuri reale.",
+    "button": "Ura!"
+  },
+  "paused": {
+    "title": "Steaua ta este în pauză",
+    "body": "Ceva ce ai distribuit a fost ascuns după raportări. Steaua ta va reveni cu timpul.",
+    "footer": "Fă contestație pentru ce a fost ascuns ca s-o primești mai devreme.",
+    "button": "Am înțeles"
+  },
+  "none": {
+    "title": "Câștigă o stea de încredere",
+    "body": "Distribuie locuri reale și fotografii bune. Oamenii vor observa.",
+    "footer": "Vine când oamenii îndrăgesc spoturile sau fotografiile tale.",
+    "button": "Am înțeles"
+  },
+  "perks": {
+    "star": "Toată lumea îți vede steaua",
+    "vote": "Votul tău despre spoturile noi contează mai mult",
+    "brand_photos": "Adaugă fotografii la locurile lanțurilor"
+  }
+}

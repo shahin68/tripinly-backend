@@ -122,12 +122,12 @@ describe('NotificationRenderer', () => {
       'Open it to plan together.',
     );
     expect(renderer.text(added, publicTrip, 'en').body).toBe(
-      "It's a public trip, so others can see your activity.",
+      'It’s a public trip, so others can see your activity.',
     );
     // Accepted into a public trip: the accept says it (Shahin, 2026-12-06).
     const accepted = row({ type: 'join_accepted' });
     expect(renderer.text(accepted, publicTrip, 'en').body).toBe(
-      "You're in Vienna now. It's a public trip, so others can see your activity.",
+      'You’re in Vienna now. It’s a public trip, so others can see your activity.',
     );
     const madePublic = row({ type: 'trip_made_public' });
     expect(renderer.text(madePublic, publicTrip, 'en')).toEqual({
@@ -340,7 +340,7 @@ describe('NotificationRenderer', () => {
     const accepted = row({ type: 'join_accepted' });
     expect(renderer.text(accepted, context, 'en')).toEqual({
       title: 'Jonas accepted your request',
-      body: "You're in Vienna now.",
+      body: 'You’re in Vienna now.',
     });
   });
 
@@ -551,8 +551,8 @@ describe('NotificationRenderer', () => {
 describe('resolveLanguage', () => {
   it('takes the first supported base language, else English', () => {
     expect(resolveLanguage('de-AT', 'hu')).toBe('de');
-    expect(resolveLanguage('fr-FR', 'hu_HU')).toBe('hu');
-    expect(resolveLanguage(undefined, null, 'es')).toBe('en');
+    expect(resolveLanguage('ja-JP', 'hu_HU')).toBe('hu');
+    expect(resolveLanguage(undefined, null, 'ja')).toBe('en');
   });
 });
 

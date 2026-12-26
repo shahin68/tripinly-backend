@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Jesteś gwiazdą!",
+    "body": "Ludzie ufają Twoim spotom i zdjęciom.",
+    "footer": "Dalej udostępniaj prawdziwe miejsca.",
+    "button": "Hura!"
+  },
+  "paused": {
+    "title": "Twoja gwiazdka jest wstrzymana",
+    "body": "Coś, co udostępniono, zostało ukryte po zgłoszeniach. Twoja gwiazdka wróci z czasem.",
+    "footer": "Odwołaj się od ukrycia, aby odzyskać ją szybciej.",
+    "button": "Rozumiem"
+  },
+  "none": {
+    "title": "Zdobądź gwiazdkę zaufania",
+    "body": "Udostępniaj prawdziwe miejsca i dobre zdjęcia. Ludzie to zauważą.",
+    "footer": "Pojawia się, gdy ludzie pokochają Twoje spoty lub zdjęcia.",
+    "button": "Rozumiem"
+  },
+  "perks": {
+    "star": "Wszyscy widzą Twoją gwiazdkę",
+    "vote": "Twój głos na nowe spoty liczy się bardziej",
+    "brand_photos": "Dodawaj zdjęcia do miejsc sieciowych"
+  }
+}

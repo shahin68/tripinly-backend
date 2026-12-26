@@ -37,7 +37,7 @@ export class StarScreenDto {
   })
   state: 'shown' | 'paused' | 'none';
 
-  @ApiProperty({ example: "You're a star!" })
+  @ApiProperty({ example: 'You’re a star!' })
   title: string;
 
   @ApiProperty({ example: 'People trust your spots and photos.' })

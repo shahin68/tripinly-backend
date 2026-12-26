@@ -1,0 +1,226 @@
+{
+  "someone": "Někdo",
+  "comment_on_marker": {
+    "title": "Nový komentář od {actor} u {marker}",
+    "body": "{excerpt}",
+    "title_times": "Nové komentáře od {actor} u {marker} ({count})",
+    "title_two": "Nové komentáře od {actor} a {actor2} u {marker}",
+    "title_many": {
+      "one": "Nové komentáře od {actor} a 1 dalšího člověka u {marker}",
+      "few": "Nové komentáře od {actor} a {count} dalších lidí u {marker}",
+      "many": "Nové komentáře od {actor} a {count} dalšího člověka u {marker}",
+      "other": "Nové komentáře od {actor} a {count} dalších lidí u {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Nová odpověď od {actor} u {marker}",
+    "body": "{excerpt}",
+    "title_times": "Nové odpovědi od {actor} u {marker} ({count})",
+    "title_two": "Nové odpovědi od {actor} a {actor2} u {marker}",
+    "title_many": {
+      "one": "Nové odpovědi od {actor} a 1 dalšího člověka u {marker}",
+      "few": "Nové odpovědi od {actor} a {count} dalších lidí u {marker}",
+      "many": "Nové odpovědi od {actor} a {count} dalšího člověka u {marker}",
+      "other": "Nové odpovědi od {actor} a {count} dalších lidí u {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} tě zmiňuje u {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Komentář smazán",
+  "added_to_trip": {
+    "title": "{actor} tě přidává do {trip}",
+    "body": "Otevři ji a plánujte spolu.",
+    "body_public": "Je to veřejná cesta, takže ostatní můžou vidět tvoji aktivitu."
+  },
+  "join_requested": {
+    "title": "{actor} se chce připojit k {trip}",
+    "body": "Klepni pro přijetí nebo odmítnutí."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Změny v {trip}",
+    "places_added": {
+      "one": "{actor}: přidáno 1 místo",
+      "few": "{actor}: přidána {count} místa",
+      "many": "{actor}: přidáno {count} místa",
+      "other": "{actor}: přidáno {count} míst"
+    },
+    "one_actor": {
+      "one": "{actor}: 1 změna",
+      "few": "{actor}: {count} změny",
+      "many": "{actor}: {count} změny",
+      "other": "{actor}: {count} změn"
+    },
+    "many_actors": {
+      "one": "{actor} a další: 1 změna",
+      "few": "{actor} a další: {count} změny",
+      "many": "{actor} a další: {count} změny",
+      "other": "{actor} a další: {count} změn"
+    }
+  },
+  "likes_grouped": {
+    "title": "Nové lajky",
+    "in_trip": {
+      "one": "{actor} dává lajk tvému příspěvku v {trip}",
+      "few": "{count} lidé dávají lajk tvým příspěvkům v {trip}",
+      "many": "{count} člověka dává lajk tvým příspěvkům v {trip}",
+      "other": "{count} lidí dává lajk tvým příspěvkům v {trip}"
+    },
+    "anywhere": {
+      "one": "{actor} dává lajk tvému příspěvku",
+      "few": "{count} lidé dávají lajk tvým příspěvkům",
+      "many": "{count} člověka dává lajk tvým příspěvkům",
+      "other": "{count} lidí dává lajk tvým příspěvkům"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} přijímá tvou žádost",
+    "body": "Teď jsi v {trip}.",
+    "body_public": "Teď jsi v {trip}. Je to veřejná cesta, takže ostatní můžou vidět tvoji aktivitu."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} dává lajk tvé cestě",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} a 1 další dávají lajk tvé cestě",
+        "few": "{actor} a {count} další dávají lajk tvé cestě",
+        "many": "{actor} a {count} dalšího dávají lajk tvé cestě",
+        "other": "{actor} a {count} dalších dávají lajk tvé cestě"
+      }
+    },
+    "photo": {
+      "title": "{actor} dává lajk tvé fotce",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} a 1 další dávají lajk tvé fotce",
+        "few": "{actor} a {count} další dávají lajk tvé fotce",
+        "many": "{actor} a {count} dalšího dávají lajk tvé fotce",
+        "other": "{actor} a {count} dalších dávají lajk tvé fotce"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} dává lajk tvému komentáři",
+      "body": "„{excerpt}“ u {marker}",
+      "title_others": {
+        "one": "{actor} a 1 další dávají lajk tvému komentáři",
+        "few": "{actor} a {count} další dávají lajk tvému komentáři",
+        "many": "{actor} a {count} dalšího dávají lajk tvému komentáři",
+        "other": "{actor} a {count} dalších dávají lajk tvému komentáři"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} tě sleduje",
+    "body": "Sleduj zpátky a budete přátelé.",
+    "title_times": "{actor} tě sleduje",
+    "title_two": "{actor} a {actor2} tě sledují",
+    "title_many": {
+      "one": "{actor} a 1 další tě sledují",
+      "few": "{actor} a {count} další tě sledují",
+      "many": "{actor} a {count} dalšího tě sledují",
+      "other": "{actor} a {count} dalších tě sledují"
+    }
+  },
+  "became_friends": {
+    "title": "Ty a {actor} jste teď přátelé",
+    "body": "Můžete se navzájem přidávat do cest."
+  },
+  "trip_saved": {
+    "title": "{actor} si ukládá tvou cestu",
+    "body": "{trip}",
+    "title_times": "{actor} si ukládá tvou cestu",
+    "title_two": "{actor} a {actor2} si ukládají tvou cestu",
+    "title_many": {
+      "one": "{actor} a 1 další si ukládají tvou cestu",
+      "few": "{actor} a {count} další si ukládají tvou cestu",
+      "many": "{actor} a {count} dalšího si ukládají tvou cestu",
+      "other": "{actor} a {count} dalších si ukládají tvou cestu"
+    }
+  },
+  "place_hot": {
+    "title": "{place} se rozpaluje",
+    "body": {
+      "one": "{count} člověk označil tvůj spot jako žhavý. Skvělý objev!",
+      "few": "{count} lidé označili tvůj spot jako žhavý. Skvělý objev!",
+      "many": "{count} člověka označilo tvůj spot jako žhavý. Skvělý objev!",
+      "other": "{count} lidí označilo tvůj spot jako žhavý. Skvělý objev!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} odmítá tvou žádost",
+    "body": "K {trip} se nemůžeš připojit."
+  },
+  "removed_from_trip": {
+    "title": "{actor} tě odebírá z {trip}",
+    "body": "Cestu už nevidíš."
+  },
+  "spot_on_map": {
+    "title": "Tvůj spot je na Spotlight",
+    "body": "{place} je na Spotlight po dobu {days} dní."
+  },
+  "spot_noticed": {
+    "title": "Lidé si všímají tvého spotu",
+    "body": "{place} dostal první plamen."
+  },
+  "spot_almost_hot": {
+    "title": "Tvůj spot se rozpaluje",
+    "body": "{place} dělí od žhavého spotu už jen jeden plamen."
+  },
+  "spot_hot": {
+    "title": "Tvůj spot je žhavý",
+    "body": "{place} je teď žhavý spot. Ukazuje se i na mapách cest. Skvělý objev!"
+  },
+  "spot_days_over": {
+    "title": "{place} opustil Spotlight",
+    "body": "Jeho dny na Spotlight skončily. Zůstává v tvých cestách."
+  },
+  "spot_hidden": {
+    "title": "Tvůj spot byl po hlášeních skrytý",
+    "body": "{place}. Otevři ho a odvolej se."
+  },
+  "appeal_decided": {
+    "title_restored": "Tvé odvolání bylo přijato",
+    "title_upheld": "Tvé odvolání bylo zamítnuto",
+    "place_restored": "{place} je zpátky na mapě.",
+    "place_upheld": "{place} zůstává skrytý.",
+    "photo_restored": "Tvoje fotka je zpátky.",
+    "photo_upheld": "Tvoje fotka zůstává skrytá.",
+    "trip_restored": "{trip} je zpátky.",
+    "trip_upheld": "{trip} zůstává skrytá.",
+    "user_restored": "Tvůj účet je znovu aktivní.",
+    "user_upheld": "Tvůj účet zůstává pozastavený.",
+    "stop_restored": "{stop} je zpátky.",
+    "stop_upheld": "{stop} zůstává skrytá.",
+    "comment_restored": "Tvůj komentář je zpátky.",
+    "comment_upheld": "Tvůj komentář zůstává skrytý."
+  },
+  "trip_made_public": {
+    "title": "{trip} je teď veřejná",
+    "body": "{actor} ji zveřejňuje. Teď ji i s plány vidí každý v Pindover."
+  },
+  "trust_star": {
+    "title_earned": "Získáváš hvězdu důvěry ⭐",
+    "body_earned": "Gratulujeme! 🎉 Lidé věří tvým spotům a fotkám. Hvězdu vidí každý vedle tvého jména.",
+    "title_paused": "Tvoje hvězda důvěry je pozastavená",
+    "body_paused": "Tvoje hvězda se časem vrátí.",
+    "body_paused_place": "{place}: nahlášeno a skryto. Tvoje hvězda se časem vrátí. Odvolej se a získáš ji dřív.",
+    "body_paused_photo": "Jedna z tvých fotek byla nahlášena a skryta. Tvoje hvězda se časem vrátí. Odvolej se a získáš ji dřív.",
+    "body_paused_trip": "{trip}: nahlášeno a skryto. Tvoje hvězda se časem vrátí. Odvolej se a získáš ji dřív.",
+    "title_back": "Tvoje hvězda důvěry je zpátky ⭐",
+    "body_back": "Vítej zpátky! 🎉 Každý ji zase vidí vedle tvého jména.",
+    "body_paused_stop": "{stop}: nahlášeno a skryto. Tvoje hvězda se časem vrátí. Odvolej se a získáš ji dřív."
+  },
+  "content_hidden": {
+    "title_photo": "Tvoje fotka byla po hlášeních skrytá",
+    "body_photo": "Otevři ji a odvolej se.",
+    "title_trip": "Tvoje cesta byla po hlášeních skrytá",
+    "body_trip": "{name}. Otevři ji a odvolej se.",
+    "title_stop": "Tvoje zastávka byla po hlášeních skrytá",
+    "body_stop": "{name}. Otevři ji a odvolej se.",
+    "title_comment": "Tvůj komentář byl po hlášeních skrytý",
+    "body_comment": "{name}. Otevři ho a odvolej se."
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Trasy pěšky, na kole i autem",
+    "transit": "Trasy tramvají, vlakem a autobusem",
+    "times": "Doba cesty pro každou část dne",
+    "along": "Místa po cestě, která stojí za zastávku",
+    "around": "Kavárny, atrakce a další kolem libovolného místa",
+    "unlimitedTrips": "Neomezený počet cest",
+    "invites": "Neomezený počet odkazů s pozvánkou",
+    "trips": "Delší cesty s více lidmi",
+    "photos": "Víc fotek u každé zastávky",
+    "spots": "Sdílej víc spotů na Spotlight"
+  },
+  "regions": {
+    "vienna": "Vídeň",
+    "austria": "Rakousko"
+  },
+  "transit": {
+    "link": "Kde to funguje",
+    "title": "Veřejná doprava v Pindover",
+    "areas": {
+      "vienna": "Metro, tramvaje a autobusy Wiener Linien. Zatím bez S-Bahn a regionálních vlaků.",
+      "austria": "Vlaky, S-Bahn, metro, tramvaje a autobusy po celém Rakousku."
+    },
+    "footer": "Všude jinde ukáže veřejnou dopravu volba Otevřít v Mapách."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Ročně",
+      "note": "{perMonth} měsíčně",
+      "billing": "{price} dnes, pak každý rok. Zrušit můžeš kdykoli v nastavení obchodu, nejpozději den před obnovením."
+    },
+    "monthly": {
+      "name": "Měsíčně",
+      "note": "Každý měsíc",
+      "billing": "{price} dnes, pak každý měsíc. Zrušit můžeš kdykoli v nastavení obchodu, nejpozději den před obnovením."
+    },
+    "lifetime": {
+      "name": "Doživotně",
+      "note": "Jednou, bez obnovování",
+      "billing": "{price} jednorázově. Nikdy se neobnovuje."
+    }
+  },
+  "button": "Pokračovat",
+  "restore": "Obnovit nákupy",
+  "terms": "Podmínky",
+  "privacy": "Soukromí",
+  "active": {
+    "title": "Máš Pindover Pro",
+    "body": "Všechno je odemčené. Užívej si to!",
+    "manage": "Spravovat předplatné"
+  }
+}

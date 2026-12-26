@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Rute pješice, biciklom i automobilom",
+    "transit": "Rute tramvajem, vlakom i autobusom",
+    "times": "Vrijeme putovanja za svaki dio dana",
+    "along": "Mjesta usput koja vrijede zaustavljanja",
+    "around": "Kafići, atrakcije i više oko bilo kojeg mjesta",
+    "unlimitedTrips": "Neograničen broj putovanja",
+    "invites": "Neograničen broj poveznica za pozivnicu",
+    "trips": "Dulja putovanja s više ljudi",
+    "photos": "Više fotografija za svaku stanicu",
+    "spots": "Dijeli više spotova na Spotlightu"
+  },
+  "regions": {
+    "vienna": "Beč",
+    "austria": "Austrija"
+  },
+  "transit": {
+    "link": "Gdje radi",
+    "title": "Javni prijevoz u Pindoveru",
+    "areas": {
+      "vienna": "Podzemna željeznica, tramvaji i autobusi Wiener Linien. Još bez S-Bahna i regionalnih vlakova.",
+      "austria": "Vlakovi, S-Bahn, podzemna željeznica, tramvaji i autobusi u cijeloj Austriji."
+    },
+    "footer": "Svugdje drugdje javni prijevoz prikazuje opcija Otvori u Kartama."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Godišnje",
+      "note": "{perMonth} mjesečno",
+      "billing": "{price} danas, zatim svake godine. Otkaži bilo kada u postavkama trgovine, najmanje dan prije obnove."
+    },
+    "monthly": {
+      "name": "Mjesečno",
+      "note": "Svaki mjesec",
+      "billing": "{price} danas, zatim svaki mjesec. Otkaži bilo kada u postavkama trgovine, najmanje dan prije obnove."
+    },
+    "lifetime": {
+      "name": "Doživotno",
+      "note": "Jednom, bez obnove",
+      "billing": "{price} jednom. Nikad se ne obnavlja."
+    }
+  },
+  "button": "Nastavi",
+  "restore": "Vrati kupnje",
+  "terms": "Uvjeti",
+  "privacy": "Privatnost",
+  "active": {
+    "title": "Imaš Pindover Pro",
+    "body": "Sve je otključano. Uživaj!",
+    "manage": "Upravljaj pretplatom"
+  }
+}

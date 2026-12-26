@@ -1,0 +1,28 @@
+{
+  "footer": "Ricevi questa email per il tuo account Pindover. È stata inviata automaticamente, quindi le risposte non vengono lette.",
+  "data_export_ready": {
+    "subject": "I tuoi dati Pindover sono pronti",
+    "heading": "La tua esportazione dei dati è pronta",
+    "body": "Hai chiesto una copia dei tuoi dati Pindover. Puoi scaricarla con il pulsante qui sotto. Il link funziona per 7 giorni.",
+    "button": "Scarica i miei dati",
+    "ignore": "Se non l’hai chiesto tu, puoi ignorare questa email e valutare di uscire da Pindover sugli altri tuoi dispositivi."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Il tuo account Pindover è stato eliminato",
+    "heading": "Il tuo account è stato eliminato",
+    "body": "Come richiesto, il tuo account Pindover e i dati collegati sono stati eliminati. Non ti scriveremo più.",
+    "ignore": "Grazie per aver viaggiato con noi."
+  },
+  "appeal_restored": {
+    "subject": "Il tuo account Pindover è di nuovo attivo",
+    "heading": "Bentornato",
+    "body": "Abbiamo esaminato il tuo ricorso e il tuo account è di nuovo attivo. Puoi accedere a Pindover come prima.",
+    "ignore": "Grazie per la pazienza."
+  },
+  "appeal_upheld": {
+    "subject": "Il tuo ricorso su Pindover ha una risposta",
+    "heading": "Il tuo account resta sospeso",
+    "body": "Abbiamo esaminato con attenzione il tuo ricorso. Il tuo account resta sospeso. Puoi comunque eliminare il tuo account dalla schermata di accesso.",
+    "ignore": "Grazie per aver trovato il tempo di scriverci."
+  }
+}

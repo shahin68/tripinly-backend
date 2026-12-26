@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Is réalta thú!",
+    "body": "Tá muinín ag daoine as do spotaí agus do ghrianghraif.",
+    "footer": "Lean ort ag roinnt áiteanna fíora.",
+    "button": "Hurá!"
+  },
+  "paused": {
+    "title": "Tá do réalta ar sos",
+    "body": "Folaíodh rud éigin a roinn tú tar éis tuairiscí. Tiocfaidh do réalta ar ais le himeacht ama.",
+    "footer": "Déan achomharc ar an ábhar folaithe chun í a fháil níos luaithe.",
+    "button": "Tuigim"
+  },
+  "none": {
+    "title": "Tuill réalta iontaoibhe",
+    "body": "Roinn áiteanna fíora agus grianghraif mhaithe. Tabharfaidh daoine faoi deara é.",
+    "footer": "Tagann sí nuair a thaitníonn do spotaí nó do ghrianghraif le daoine.",
+    "button": "Tuigim"
+  },
+  "perks": {
+    "star": "Feiceann gach duine do réalta",
+    "vote": "Tá níos mó meáchain le do vóta ar spotaí nua",
+    "brand_photos": "Cuir grianghraif le háiteanna slabhraí"
+  }
+}

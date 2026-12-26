@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Je bent een ster!",
+    "body": "Mensen vertrouwen je spots en foto’s.",
+    "footer": "Blijf echte plekken delen.",
+    "button": "Joepie!"
+  },
+  "paused": {
+    "title": "Je ster is gepauzeerd",
+    "body": "Iets wat je hebt gedeeld is verborgen na meldingen. Je ster komt na verloop van tijd terug.",
+    "footer": "Maak bezwaar tegen wat verborgen is om hem eerder terug te krijgen.",
+    "button": "Begrepen"
+  },
+  "none": {
+    "title": "Verdien de vertrouwensster",
+    "body": "Deel echte plekken en goede foto’s. Mensen zullen het merken.",
+    "footer": "Hij komt zodra mensen je spots of foto’s geweldig vinden.",
+    "button": "Begrepen"
+  },
+  "perks": {
+    "star": "Iedereen ziet je ster",
+    "vote": "Je stem over nieuwe spots telt zwaarder",
+    "brand_photos": "Voeg foto’s toe aan plekken van ketens"
+  }
+}

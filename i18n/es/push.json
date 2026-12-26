@@ -1,0 +1,213 @@
+{
+  "someone": "Alguien",
+  "comment_on_marker": {
+    "title": "{actor} comentó en {marker}",
+    "body": "{excerpt}",
+    "title_times": "{actor} comentó {count} veces en {marker}",
+    "title_two": "{actor} y {actor2} comentaron en {marker}",
+    "title_many": {
+      "one": "{actor} y 1 persona más comentaron en {marker}",
+      "many": "{actor} y {count} personas más comentaron en {marker}",
+      "other": "{actor} y {count} personas más comentaron en {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "{actor} respondió en {marker}",
+    "body": "{excerpt}",
+    "title_times": "{actor} respondió {count} veces en {marker}",
+    "title_two": "{actor} y {actor2} respondieron en {marker}",
+    "title_many": {
+      "one": "{actor} y 1 persona más respondieron en {marker}",
+      "many": "{actor} y {count} personas más respondieron en {marker}",
+      "other": "{actor} y {count} personas más respondieron en {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} te mencionó en {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Comentario eliminado",
+  "added_to_trip": {
+    "title": "{actor} te añadió a {trip}",
+    "body": "Ábrelo para planificar juntos.",
+    "body_public": "Es un viaje público, así que otras personas pueden ver tu actividad."
+  },
+  "join_requested": {
+    "title": "{actor} quiere unirse a {trip}",
+    "body": "Toca para aceptar o rechazar."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Cambios en {trip}",
+    "places_added": {
+      "one": "{actor} añadió un lugar",
+      "many": "{actor} añadió {count} lugares",
+      "other": "{actor} añadió {count} lugares"
+    },
+    "one_actor": {
+      "one": "{actor} hizo un cambio",
+      "many": "{actor} hizo {count} cambios",
+      "other": "{actor} hizo {count} cambios"
+    },
+    "many_actors": {
+      "one": "{actor} y otras personas hicieron un cambio",
+      "many": "{actor} y otras personas hicieron {count} cambios",
+      "other": "{actor} y otras personas hicieron {count} cambios"
+    }
+  },
+  "likes_grouped": {
+    "title": "Nuevos me gusta",
+    "in_trip": {
+      "one": "A {actor} le gustó tu publicación en {trip}",
+      "many": "A {count} personas les gustaron tus publicaciones en {trip}",
+      "other": "A {count} personas les gustaron tus publicaciones en {trip}"
+    },
+    "anywhere": {
+      "one": "A {actor} le gustó tu publicación",
+      "many": "A {count} personas les gustaron tus publicaciones",
+      "other": "A {count} personas les gustaron tus publicaciones"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} aceptó tu solicitud",
+    "body": "Ya estás en {trip}.",
+    "body_public": "Ya estás en {trip}. Es un viaje público, así que otras personas pueden ver tu actividad."
+  },
+  "liked": {
+    "trip": {
+      "title": "A {actor} le gustó tu viaje",
+      "body": "{trip}",
+      "title_others": {
+        "one": "A {actor} y 1 persona más les gustó tu viaje",
+        "many": "A {actor} y {count} personas más les gustó tu viaje",
+        "other": "A {actor} y {count} personas más les gustó tu viaje"
+      }
+    },
+    "photo": {
+      "title": "A {actor} le gustó tu foto",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "A {actor} y 1 persona más les gustó tu foto",
+        "many": "A {actor} y {count} personas más les gustó tu foto",
+        "other": "A {actor} y {count} personas más les gustó tu foto"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "A {actor} le gustó tu comentario",
+      "body": "«{excerpt}» en {marker}",
+      "title_others": {
+        "one": "A {actor} y 1 persona más les gustó tu comentario",
+        "many": "A {actor} y {count} personas más les gustó tu comentario",
+        "other": "A {actor} y {count} personas más les gustó tu comentario"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} te sigue",
+    "body": "Síguele también para ser amigos.",
+    "title_times": "{actor} te sigue",
+    "title_two": "{actor} y {actor2} te siguen",
+    "title_many": {
+      "one": "{actor} y 1 persona más te siguen",
+      "many": "{actor} y {count} personas más te siguen",
+      "other": "{actor} y {count} personas más te siguen"
+    }
+  },
+  "became_friends": {
+    "title": "{actor} y tú ya sois amigos",
+    "body": "Podéis añadiros a viajes."
+  },
+  "trip_saved": {
+    "title": "{actor} guardó tu viaje",
+    "body": "{trip}",
+    "title_times": "{actor} guardó tu viaje",
+    "title_two": "{actor} y {actor2} guardaron tu viaje",
+    "title_many": {
+      "one": "{actor} y 1 persona más guardaron tu viaje",
+      "many": "{actor} y {count} personas más guardaron tu viaje",
+      "other": "{actor} y {count} personas más guardaron tu viaje"
+    }
+  },
+  "place_hot": {
+    "title": "{place} está en tendencia",
+    "body": {
+      "one": "{count} persona marcó tu spot como tendencia. ¡Buen hallazgo!",
+      "many": "{count} personas marcaron tu spot como tendencia. ¡Buen hallazgo!",
+      "other": "{count} personas marcaron tu spot como tendencia. ¡Buen hallazgo!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} rechazó tu solicitud",
+    "body": "No puedes unirte a {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} te quitó de {trip}",
+    "body": "Ya no puedes ver el viaje."
+  },
+  "spot_on_map": {
+    "title": "Tu spot está en Spotlight",
+    "body": "{place} está en Spotlight durante {days} días."
+  },
+  "spot_noticed": {
+    "title": "Tu spot llama la atención",
+    "body": "{place} recibió su primera llama."
+  },
+  "spot_almost_hot": {
+    "title": "Tu spot está ganando fuerza",
+    "body": "A {place} solo le falta una llama para ser un spot en tendencia."
+  },
+  "spot_hot": {
+    "title": "Tu spot está en tendencia",
+    "body": "{place} ya es un spot en tendencia. También aparece en los mapas de los viajes. ¡Buen hallazgo!"
+  },
+  "spot_days_over": {
+    "title": "{place} salió de Spotlight",
+    "body": "Sus días en Spotlight han terminado. Sigue en tus viajes."
+  },
+  "spot_hidden": {
+    "title": "Tu spot se ocultó tras denuncias",
+    "body": "{place}. Ábrelo para apelar."
+  },
+  "appeal_decided": {
+    "title_restored": "Tu apelación fue aceptada",
+    "title_upheld": "Tu apelación fue rechazada",
+    "place_restored": "{place} vuelve a estar en el mapa.",
+    "place_upheld": "{place} sigue oculto.",
+    "photo_restored": "Tu foto ha vuelto.",
+    "photo_upheld": "Tu foto sigue oculta.",
+    "trip_restored": "{trip} ha vuelto.",
+    "trip_upheld": "{trip} sigue oculto.",
+    "user_restored": "Tu cuenta vuelve a estar activa.",
+    "user_upheld": "Tu cuenta sigue suspendida.",
+    "stop_restored": "{stop} ha vuelto.",
+    "stop_upheld": "{stop} sigue oculta.",
+    "comment_restored": "Tu comentario ha vuelto.",
+    "comment_upheld": "Tu comentario sigue oculto."
+  },
+  "trip_made_public": {
+    "title": "{trip} ya es público",
+    "body": "{actor} lo hizo público. Cualquiera en Pindover puede verlo ahora, con sus planes."
+  },
+  "trust_star": {
+    "title_earned": "Has ganado la estrella de confianza ⭐",
+    "body_earned": "¡Enhorabuena! 🎉 La gente confía en tus spots y tus fotos. Todo el mundo ve la estrella junto a tu nombre.",
+    "title_paused": "Tu estrella de confianza está en pausa",
+    "body_paused": "Tu estrella volverá con el tiempo.",
+    "body_paused_place": "{place} fue denunciado y ocultado. Tu estrella volverá con el tiempo. Apela para recuperarla antes.",
+    "body_paused_photo": "Una de tus fotos fue denunciada y ocultada. Tu estrella volverá con el tiempo. Apela para recuperarla antes.",
+    "body_paused_trip": "{trip} fue denunciado y ocultado. Tu estrella volverá con el tiempo. Apela para recuperarla antes.",
+    "title_back": "Tu estrella de confianza ha vuelto ⭐",
+    "body_back": "¡Qué bien tenerte de vuelta! 🎉 Todo el mundo vuelve a verla junto a tu nombre.",
+    "body_paused_stop": "{stop} fue denunciada y ocultada. Tu estrella volverá con el tiempo. Apela para recuperarla antes."
+  },
+  "content_hidden": {
+    "title_photo": "Tu foto se ocultó tras denuncias",
+    "body_photo": "Ábrela para apelar.",
+    "title_trip": "Tu viaje se ocultó tras denuncias",
+    "body_trip": "{name}. Ábrelo para apelar.",
+    "title_stop": "Tu parada se ocultó tras denuncias",
+    "body_stop": "{name}. Ábrela para apelar.",
+    "title_comment": "Tu comentario se ocultó tras denuncias",
+    "body_comment": "{name}. Ábrelo para apelar."
+  }
+}

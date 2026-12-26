@@ -1,0 +1,28 @@
+{
+  "footer": "Du får denne mail på grund af din Pindover-konto. Den blev sendt automatisk, så vi læser ikke svar.",
+  "data_export_ready": {
+    "subject": "Dine Pindover-data er klar",
+    "heading": "Din dataeksport er klar",
+    "body": "Du bad om en kopi af dine Pindover-data. Download den med knappen nedenfor. Linket virker i 7 dage.",
+    "button": "Download mine data",
+    "ignore": "Hvis det ikke var dig, der bad om dette, kan du se bort fra denne mail. Overvej alligevel at logge ud af Pindover på dine andre enheder."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Din Pindover-konto er slettet",
+    "heading": "Din konto er slettet",
+    "body": "Som du bad om, har vi slettet din Pindover-konto og de data, der hører til den. Vi skriver ikke til dig igen.",
+    "ignore": "Tak, fordi du rejste med os."
+  },
+  "appeal_restored": {
+    "subject": "Din Pindover-konto er aktiv igen",
+    "heading": "Velkommen tilbage",
+    "body": "Vi har gennemgået din klage, og din konto er aktiv igen. Du kan logge ind på Pindover som før.",
+    "ignore": "Tak for din tålmodighed."
+  },
+  "appeal_upheld": {
+    "subject": "Svar på din klage på Pindover",
+    "heading": "Din konto forbliver suspenderet",
+    "body": "Vi har gennemgået din klage grundigt. Din konto forbliver suspenderet. Du kan stadig slette den fra login-skærmen.",
+    "ignore": "Tak, fordi du tog dig tid til at skrive til os."
+  }
+}

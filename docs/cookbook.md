@@ -262,7 +262,7 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 | `OSM_IMPORT_ENABLED`                   | `false`                                      | `true` / `false`                      | OpenStreetMap imports (section 7)                                                                                                                                                                                                                                                           |
 | `OSM_IMPORT_CRON`                      | `0 3 2 * *`                                  | cron, UTC                             | When the monthly import runs                                                                                                                                                                                                                                                                |
 | `OSM_IMPORT_REGIONS`                   | `europe/austria,europe/hungary`              | Geofabrik paths                       | Which regions are imported                                                                                                                                                                                                                                                                  |
-| `OSM_IMPORT_TMP_DIR`                   | system temp                                  | folder                                | Scratch space (a few GB per import)                                                                                                                                                                                                                                                         |
+| `OSM_IMPORT_TMP_DIR`                   | system temp                                  | folder                                | Scratch space (a few GB per import). Production: `/data`, a 20 GB volume on the worker; the folder must already exist (the volume root does), and the worker needs `RAILWAY_RUN_UID=0` to write to it (the image runs as `node`, Railway mounts volumes as root; 2026-12-26)                |
 | `GEOFABRIK_BASE_URL`, `QRANK_URL`      | Geofabrik, QRank                             | URL                                   | Only for a mirror                                                                                                                                                                                                                                                                           |
 | `OSM_EXTRACT_FALLBACK_URL`             | `https://download.openstreetmap.fr/extracts` | URL or empty                          | Used when Geofabrik fails; empty turns it off                                                                                                                                                                                                                                               |
 | `PLACE_IMAGES_SYNC_ENABLED`            | `false`                                      | `true` / `false`                      | Copies Wikimedia images of places and brand logos into R2 (needs R2)                                                                                                                                                                                                                        |
@@ -736,6 +736,56 @@ Notifications → Billing usage alert for R2.
 5. Remove `RESTORE_DATABASE_URL` from the api, then delete the copy service and its volume: it costs money and holds personal data.
 
 ---
+
+## 12a. Texts and languages
+
+**English is the source of every wording** (Shahin, 2026-12-26). Every other language is a translation of the English text, changed
+in the same PR as the English one. Launch languages: all 24 official EU languages (Shahin, 2026-12-26). The app follows the
+phone's language by default, and Settings has a language picker that overrides it; the server answers in the app's language.
+
+### Where the texts live
+
+| What                                                                     | Where                                                                                                                                                                                                | Picked by                                                                                        |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| App screens                                                              | app repo, `*/src/commonMain/composeResources/values*/strings.xml` (one file per module and language; `values/` is English) and `androidApp/src/main/res/values*/strings.xml` (notification channels) | the app's language                                                                               |
+| Server texts (errors, push, email, Pro and star screens, limits, export) | this repo, `i18n/<language>/<topic>.json`                                                                                                                                                            | `Accept-Language` on requests; for push and email the phone's, then the account's saved language |
+| Website and legal pages                                                  | `pindover-site`, `public/<page>/` (English) and `public/<language>/<page>/`                                                                                                                          | the footer's language switcher                                                                   |
+| Which legal page the app opens                                           | `legal_documents` rows, one per document, version and language                                                                                                                                       | the app's language, else English                                                                 |
+| Store listings                                                           | Play Console and App Store Connect, per language                                                                                                                                                     | the store                                                                                        |
+
+The code never holds user-facing text, only keys (`errors.TRIP_DAYS_LOCKED`, `Res.string.settings_title`).
+
+### Changing a text
+
+1. Change the English text, then every language in the same PR (never English alone).
+2. Run the checks: in the app repo `python3 scripts/check_strings.py`; here `npm test -- translations`. CI runs both and fails
+   on a language missing a text, a placeholder that differs from English (`%1$s`, `{count}`), a missing plural form the language
+   needs, or a typo: spaces at either end, a double space, a stray slash (`Trip /`), a space before `,` `.` `!` `?` `:`
+   (French uses a narrow no-break space there), a semicolon (Greek is exempt, it's their question mark), a word written twice (where a language really doubles a word, like Irish
+   "do do", reword it), `..`, an empty text.
+3. Regenerate the catalog (below).
+
+Brand names and anything marked `translatable="false"` (the app name) stay as they are.
+
+### The texts catalog
+
+One page with every app and server text: where it shows (module or server topic), its key, the English text and one language
+beside it (pick it at the top), with search, a filter by place and "Only missing or outdated". **Red** = missing in that
+language, **yellow** = the translation's line is older in git than its English line (English changed since: check it).
+
+```sh
+node scripts/texts-catalog.mjs ../tripingly /mnt/project-files/texts/catalog.html
+```
+
+Run it from this repo with the app repo next to it. The copy in the project files is `texts/catalog.html`.
+
+### Adding a language later
+
+App: a `values-<code>/strings.xml` in every module that has a `values/strings.xml`, and the language in the Settings picker
+list and the platform language lists (Android `locales_config.xml`, iOS `CFBundleLocalizations`). Server: the code in
+`SUPPORTED_LANGUAGES` and its fallback in `src/common/i18n/i18n.config.ts`, and `i18n/<code>/` with every topic file. Site: the
+pages under `public/<code>/` and the switcher entry, then a `legal_documents` row per document for that language (section 7 of
+`docs/deploy/railway-staging.md` shows the insert). Store listings by hand.
 
 ## 13. Troubleshooting
 

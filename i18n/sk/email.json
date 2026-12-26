@@ -1,0 +1,28 @@
+{
+  "footer": "Tento e-mail dostávaš kvôli svojmu účtu Pindover. Bol odoslaný automaticky, takže odpovede nečítame.",
+  "data_export_ready": {
+    "subject": "Tvoje údaje z Pindover sú pripravené",
+    "heading": "Export tvojich údajov je pripravený",
+    "body": "Prišla žiadosť o kópiu tvojich údajov z Pindover. Stiahneš ju tlačidlom nižšie. Odkaz funguje 7 dní.",
+    "button": "Stiahnuť moje údaje",
+    "ignore": "Ak to nebola tvoja žiadosť, môžeš tento e-mail ignorovať. Zváž však odhlásenie z Pindover na ostatných zariadeniach."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Tvoj účet Pindover bol odstránený",
+    "heading": "Tvoj účet bol odstránený",
+    "body": "Podľa tvojej žiadosti sme odstránili tvoj účet Pindover a údaje, ktoré s ním súvisia. Už ti nebudeme písať.",
+    "ignore": "Ďakujeme, že si cestoval(a) s nami."
+  },
+  "appeal_restored": {
+    "subject": "Tvoj účet Pindover je znova aktívny",
+    "heading": "Vitaj späť",
+    "body": "Pozreli sme si tvoje odvolanie a tvoj účet je znova aktívny. Do Pindover sa môžeš prihlásiť ako predtým.",
+    "ignore": "Ďakujeme za trpezlivosť."
+  },
+  "appeal_upheld": {
+    "subject": "Odpoveď na tvoje odvolanie v Pindover",
+    "heading": "Tvoj účet zostáva pozastavený",
+    "body": "Tvoje odvolanie sme si dôkladne pozreli. Tvoj účet zostáva pozastavený. Účet môžeš aj naďalej odstrániť na prihlasovacej obrazovke.",
+    "ignore": "Ďakujeme za čas, ktorý si nám venoval (venovala)."
+  }
+}

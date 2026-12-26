@@ -1,0 +1,226 @@
+{
+  "someone": "Nekdo",
+  "comment_on_marker": {
+    "title": "Nov komentar od {actor} pri {marker}",
+    "body": "{excerpt}",
+    "title_times": "Novi komentarji od {actor} pri {marker} ({count})",
+    "title_two": "Novi komentarji od {actor} in {actor2} pri {marker}",
+    "title_many": {
+      "one": "Novi komentarji od {actor} in še {count} osebe pri {marker}",
+      "two": "Novi komentarji od {actor} in še {count} oseb pri {marker}",
+      "few": "Novi komentarji od {actor} in še {count} oseb pri {marker}",
+      "other": "Novi komentarji od {actor} in še {count} oseb pri {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Nov odgovor od {actor} pri {marker}",
+    "body": "{excerpt}",
+    "title_times": "Novi odgovori od {actor} pri {marker} ({count})",
+    "title_two": "Novi odgovori od {actor} in {actor2} pri {marker}",
+    "title_many": {
+      "one": "Novi odgovori od {actor} in še {count} osebe pri {marker}",
+      "two": "Novi odgovori od {actor} in še {count} oseb pri {marker}",
+      "few": "Novi odgovori od {actor} in še {count} oseb pri {marker}",
+      "other": "Novi odgovori od {actor} in še {count} oseb pri {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} te omenja pri {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Komentar izbrisan",
+  "added_to_trip": {
+    "title": "{actor} te dodaja v {trip}",
+    "body": "Odpri ga in načrtujta skupaj.",
+    "body_public": "To je javno potovanje, zato lahko drugi vidijo tvojo dejavnost."
+  },
+  "join_requested": {
+    "title": "{actor} se želi pridružiti {trip}",
+    "body": "Tapni, da sprejmeš ali zavrneš."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Spremembe v {trip}",
+    "places_added": {
+      "one": "{actor}: dodan {count} kraj",
+      "two": "{actor}: dodana {count} kraja",
+      "few": "{actor}: dodani {count} kraji",
+      "other": "{actor}: dodanih {count} krajev"
+    },
+    "one_actor": {
+      "one": "{actor}: {count} sprememba",
+      "two": "{actor}: {count} spremembi",
+      "few": "{actor}: {count} spremembe",
+      "other": "{actor}: {count} sprememb"
+    },
+    "many_actors": {
+      "one": "{actor} in drugi: {count} sprememba",
+      "two": "{actor} in drugi: {count} spremembi",
+      "few": "{actor} in drugi: {count} spremembe",
+      "other": "{actor} in drugi: {count} sprememb"
+    }
+  },
+  "likes_grouped": {
+    "title": "Novi všečki",
+    "in_trip": {
+      "one": "{actor} všečka tvojo objavo v {trip}",
+      "two": "Tvoje objave v {trip} všečkata {count} osebi",
+      "few": "Tvoje objave v {trip} všečkajo {count} osebe",
+      "other": "Tvoje objave v {trip} všečka {count} oseb"
+    },
+    "anywhere": {
+      "one": "{actor} všečka tvojo objavo",
+      "two": "Tvoje objave všečkata {count} osebi",
+      "few": "Tvoje objave všečkajo {count} osebe",
+      "other": "Tvoje objave všečka {count} oseb"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} sprejema tvojo prošnjo",
+    "body": "Zdaj si v {trip}.",
+    "body_public": "Zdaj si v {trip}. To je javno potovanje, zato lahko drugi vidijo tvojo dejavnost."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} všečka tvoje potovanje",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} in še {count} oseba všečkata tvoje potovanje",
+        "two": "{actor} in še {count} osebi všečkajo tvoje potovanje",
+        "few": "{actor} in še {count} osebe všečkajo tvoje potovanje",
+        "other": "{actor} in še {count} oseb všečka tvoje potovanje"
+      }
+    },
+    "photo": {
+      "title": "{actor} všečka tvojo fotografijo",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} in še {count} oseba všečkata tvojo fotografijo",
+        "two": "{actor} in še {count} osebi všečkajo tvojo fotografijo",
+        "few": "{actor} in še {count} osebe všečkajo tvojo fotografijo",
+        "other": "{actor} in še {count} oseb všečka tvojo fotografijo"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} všečka tvoj komentar",
+      "body": "»{excerpt}« pri {marker}",
+      "title_others": {
+        "one": "{actor} in še {count} oseba všečkata tvoj komentar",
+        "two": "{actor} in še {count} osebi všečkajo tvoj komentar",
+        "few": "{actor} in še {count} osebe všečkajo tvoj komentar",
+        "other": "{actor} in še {count} oseb všečka tvoj komentar"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} ti sledi",
+    "body": "Sledi nazaj in postanita prijatelja.",
+    "title_times": "{actor} ti sledi",
+    "title_two": "{actor} in {actor2} ti sledita",
+    "title_many": {
+      "one": "{actor} in še {count} oseba ti sledita",
+      "two": "{actor} in še {count} osebi ti sledijo",
+      "few": "{actor} in še {count} osebe ti sledijo",
+      "other": "{actor} in še {count} oseb ti sledi"
+    }
+  },
+  "became_friends": {
+    "title": "Ti in {actor} sta zdaj prijatelja",
+    "body": "Drug drugega lahko dodajata v potovanja."
+  },
+  "trip_saved": {
+    "title": "{actor} shranjuje tvoje potovanje",
+    "body": "{trip}",
+    "title_times": "{actor} shranjuje tvoje potovanje",
+    "title_two": "{actor} in {actor2} shranjujeta tvoje potovanje",
+    "title_many": {
+      "one": "{actor} in še {count} oseba shranjujeta tvoje potovanje",
+      "two": "{actor} in še {count} osebi shranjujejo tvoje potovanje",
+      "few": "{actor} in še {count} osebe shranjujejo tvoje potovanje",
+      "other": "{actor} in še {count} oseb shranjuje tvoje potovanje"
+    }
+  },
+  "place_hot": {
+    "title": "{place} postaja vroč",
+    "body": {
+      "one": "Tvoj spot je kot vroč označila {count} oseba. Odlična najdba!",
+      "two": "Tvoj spot sta kot vroč označili {count} osebi. Odlična najdba!",
+      "few": "Tvoj spot so kot vroč označile {count} osebe. Odlična najdba!",
+      "other": "Tvoj spot je kot vroč označilo {count} oseb. Odlična najdba!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} zavrača tvojo prošnjo",
+    "body": "Ne moreš se pridružiti {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} te odstranjuje iz {trip}",
+    "body": "Potovanja ne vidiš več."
+  },
+  "spot_on_map": {
+    "title": "Tvoj spot je na Spotlight",
+    "body": "{place} je na Spotlight {days} dni."
+  },
+  "spot_noticed": {
+    "title": "Tvoj spot opažajo",
+    "body": "{place} je dobil prvi plamen."
+  },
+  "spot_almost_hot": {
+    "title": "Tvoj spot se segreva",
+    "body": "{place} loči od vročega spota le še en plamen."
+  },
+  "spot_hot": {
+    "title": "Tvoj spot je vroč",
+    "body": "{place} je zdaj vroč spot. Prikazuje se tudi na zemljevidih potovanj. Odlična najdba!"
+  },
+  "spot_days_over": {
+    "title": "{place} je zapustil Spotlight",
+    "body": "Njegovi dnevi na Spotlight so končani. Ostaja v tvojih potovanjih."
+  },
+  "spot_hidden": {
+    "title": "Tvoj spot je bil po prijavah skrit",
+    "body": "{place}. Odpri ga in se pritoži."
+  },
+  "appeal_decided": {
+    "title_restored": "Tvoja pritožba je bila sprejeta",
+    "title_upheld": "Tvoja pritožba je bila zavrnjena",
+    "place_restored": "{place} je spet na zemljevidu.",
+    "place_upheld": "{place} ostaja skrit.",
+    "photo_restored": "Tvoja fotografija je spet vidna.",
+    "photo_upheld": "Tvoja fotografija ostaja skrita.",
+    "trip_restored": "{trip} je spet vidno.",
+    "trip_upheld": "{trip} ostaja skrito.",
+    "user_restored": "Tvoj račun je spet aktiven.",
+    "user_upheld": "Tvoj račun ostaja začasno onemogočen.",
+    "stop_restored": "{stop} je spet viden.",
+    "stop_upheld": "{stop} ostaja skrit.",
+    "comment_restored": "Tvoj komentar je spet viden.",
+    "comment_upheld": "Tvoj komentar ostaja skrit."
+  },
+  "trip_made_public": {
+    "title": "{trip} je zdaj javno",
+    "body": "{actor} ga objavlja javno. Zdaj ga lahko z vsemi načrti vidi vsak v Pindover."
+  },
+  "trust_star": {
+    "title_earned": "Dobil(a) si zvezdico zaupanja ⭐",
+    "body_earned": "Čestitamo! 🎉 Ljudje zaupajo tvojim spotom in fotografijam. Vsak vidi zvezdico ob tvojem imenu.",
+    "title_paused": "Tvoja zvezdica zaupanja je začasno ustavljena",
+    "body_paused": "Tvoja zvezdica se bo sčasoma vrnila.",
+    "body_paused_place": "{place}: prijavljeno in skrito. Tvoja zvezdica se bo sčasoma vrnila. Pritoži se, da jo dobiš prej.",
+    "body_paused_photo": "Ena od tvojih fotografij je bila prijavljena in skrita. Tvoja zvezdica se bo sčasoma vrnila. Pritoži se, da jo dobiš prej.",
+    "body_paused_trip": "{trip}: prijavljeno in skrito. Tvoja zvezdica se bo sčasoma vrnila. Pritoži se, da jo dobiš prej.",
+    "title_back": "Tvoja zvezdica zaupanja je spet tu ⭐",
+    "body_back": "Dobrodošel(a) nazaj! 🎉 Vsak jo spet vidi ob tvojem imenu.",
+    "body_paused_stop": "{stop}: prijavljeno in skrito. Tvoja zvezdica se bo sčasoma vrnila. Pritoži se, da jo dobiš prej."
+  },
+  "content_hidden": {
+    "title_photo": "Tvoja fotografija je bila po prijavah skrita",
+    "body_photo": "Odpri jo in se pritoži.",
+    "title_trip": "Tvoje potovanje je bilo po prijavah skrito",
+    "body_trip": "{name}. Odpri ga in se pritoži.",
+    "title_stop": "Tvoj postanek je bil po prijavah skrit",
+    "body_stop": "{name}. Odpri ga in se pritoži.",
+    "title_comment": "Tvoj komentar je bil po prijavah skrit",
+    "body_comment": "{name}. Odpri ga in se pritoži."
+  }
+}

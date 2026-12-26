@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Du är en stjärna!",
+    "body": "Folk litar på dina spots och foton.",
+    "footer": "Fortsätt dela riktiga platser.",
+    "button": "Hurra!"
+  },
+  "paused": {
+    "title": "Din stjärna är pausad",
+    "body": "Något du delade doldes efter anmälningar. Din stjärna kommer tillbaka med tiden.",
+    "footer": "Överklaga det dolda för att få den tidigare.",
+    "button": "Uppfattat"
+  },
+  "none": {
+    "title": "Förtjäna en förtroendestjärna",
+    "body": "Dela riktiga platser och bra foton. Folk kommer att märka det.",
+    "footer": "Den kommer när folk gillar dina spots eller foton.",
+    "button": "Uppfattat"
+  },
+  "perks": {
+    "star": "Alla ser din stjärna",
+    "vote": "Din röst om nya spots väger tyngre",
+    "brand_photos": "Lägg till foton på kedjors platser"
+  }
+}
