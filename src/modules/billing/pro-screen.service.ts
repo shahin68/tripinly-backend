@@ -31,6 +31,7 @@ export class ProScreenService {
       { key: 'transit', shown: regions.length > 0 },
       { key: 'times', shown: true },
       { key: 'along', shown: true },
+      { key: 'around', shown: true },
       { key: 'unlimitedTrips', shown: true },
       { key: 'invites', shown: true },
       { key: 'trips', shown: true },
