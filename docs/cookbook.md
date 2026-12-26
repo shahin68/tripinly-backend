@@ -356,7 +356,7 @@ written again on every worker start; the transit builder's is a Railway cron.
 | Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day   |
 | Photo cleanup                    | hourly at :17 (only with R2 set)                                                           | worker                              | Removes uploads never finished and failed photos, rows first, then files                              |
 | Thumb crop backfill              | once per deploy, when the worker starts (only with R2 set)                                 | worker                              | Saves where older photos' and Commons images' square thumbs were cut (`thumbCrop`), see below         |
-| Public transport timetables      | daily 04:17 (`17 4 * * *`)                                                                 | `transit-builder` cron              | See below                                                                                             |
+| Public transport timetables      | daily 04:17 production, 05:17 staging (`17 4 * * *` / `17 5 * * *`)                        | `transit-builder` cron              | See below                                                                                             |
 
 ### Thumb crop backfill (where each square thumb was cut)
 
@@ -407,11 +407,16 @@ new run, which only touches pictures still without a cut.
 |           |                                                                                   |
 | --------- | --------------------------------------------------------------------------------- |
 | Service   | transit-builder (Railway cron)                                                    |
-| Schedule  | `17 4 * * *`: daily 04:17 UTC (05:17 Vienna in winter, 06:17 in summer)           |
+| Schedule  | production `17 4 * * *`, staging `17 5 * * *` (UTC, an hour apart)                |
 | Where     | transit-builder → Settings → Deploy → Cron schedule (set on Railway, not in code) |
 | Runs      | `node dist/scripts/transit-build.js`; restart policy never                        |
 | Variables | `TRANSIT_REGIONS`, R2 keys, `TRANSIT_SERVICE_ID`, `RAILWAY_API_TOKEN`             |
 | Setup     | `docs/deploy/transit.md`                                                          |
+
+**Why an hour apart** (Shahin, 2026-12-26): an Austria build takes about 40 minutes, so the two builders never sign in
+to the same MVO account at once. Past failed nights were network or Geofabrik download errors, not the time of day.
+Production's services are `pindover-transit` and `pindover-transit-builder`, so its api has
+`TRANSIT_BASE_URL=http://pindover-transit.railway.internal:8080`.
 
 **What a run does:** downloads each city's timetables (Vienna: Wiener Linien GTFS; Austria: the 9 Mobilitätsverbünde
 Österreich data sets after signing in with `MVO_USERNAME`/`MVO_PASSWORD`; skipped when nothing changed). It builds only when a timetable changed, the cities in `TRANSIT_REGIONS` changed or the streets
@@ -778,6 +783,21 @@ node scripts/texts-catalog.mjs ../tripingly /mnt/project-files/texts/catalog.htm
 ```
 
 Run it from this repo with the app repo next to it. The copy in the project files is `texts/catalog.html`.
+
+### The website's languages
+
+The site (`pindover-site`) has every page in the 24 languages: English at the root (`/terms/`), the others under
+`/<code>/` (`/fr/terms/`). The footer has one language button that opens a list. Terms and Privacy translations start with a
+note that the English version applies. Translations use the app's address form (du, vous...), quote marks and words
+(for example "Spot by").
+
+```sh
+python3 tools/languages.py          # writes hreflang links and the language button into every page
+python3 tools/languages.py --check  # each translation must have the same headings, lists, links and tables as English
+```
+
+To change a site text: change the English page, then the same place in all 23 translations, run both commands (the check must
+print "All translations match English") and push to `main`, which goes live. A new legal date goes on every language.
 
 ### Adding a language later
 
