@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Rute pe jos, cu bicicleta și cu mașina",
+    "transit": "Rute cu tramvaiul, trenul și autobuzul",
+    "times": "Timpul de călătorie pentru fiecare parte a zilei",
+    "along": "Locuri pe drum care merită o oprire",
+    "around": "Cafenele, atracții și altele în jurul oricărui loc",
+    "unlimitedTrips": "Călătorii nelimitate",
+    "invites": "Linkuri de invitație nelimitate",
+    "trips": "Călătorii mai lungi, cu mai mulți oameni",
+    "photos": "Mai multe fotografii pentru fiecare oprire",
+    "spots": "Distribuie mai multe spoturi pe Spotlight"
+  },
+  "regions": {
+    "vienna": "Viena",
+    "austria": "Austria"
+  },
+  "transit": {
+    "link": "Unde funcționează",
+    "title": "Transportul public în Pindover",
+    "areas": {
+      "vienna": "Metroul, tramvaiele și autobuzele Wiener Linien. Încă fără S-Bahn și trenuri regionale.",
+      "austria": "Trenuri, S-Bahn, metrou, tramvaie și autobuze în toată Austria."
+    },
+    "footer": "În rest, transportul public este afișat de opțiunea Deschide în Hărți."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Anual",
+      "note": "{perMonth} pe lună",
+      "billing": "{price} azi, apoi în fiecare an. Anulează oricând din setările magazinului, cu cel puțin o zi înainte de reînnoire."
+    },
+    "monthly": {
+      "name": "Lunar",
+      "note": "În fiecare lună",
+      "billing": "{price} azi, apoi în fiecare lună. Anulează oricând din setările magazinului, cu cel puțin o zi înainte de reînnoire."
+    },
+    "lifetime": {
+      "name": "Pe viață",
+      "note": "O singură dată, fără reînnoire",
+      "billing": "{price} o singură dată. Nu se reînnoiește niciodată."
+    }
+  },
+  "button": "Continuă",
+  "restore": "Restabilește achizițiile",
+  "terms": "Termeni",
+  "privacy": "Confidențialitate",
+  "active": {
+    "title": "Ai Pindover Pro",
+    "body": "Totul este deblocat. Distracție plăcută!",
+    "manage": "Gestionează abonamentul"
+  }
+}

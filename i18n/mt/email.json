@@ -1,0 +1,28 @@
+{
+  "footer": "Qed tirċievi din l-email minħabba l-kont tiegħek ta’ Pindover. Intbagħtet awtomatikament, għalhekk ma naqrawx it-tweġibiet.",
+  "data_export_ready": {
+    "subject": "Id-data tiegħek ta’ Pindover lesta",
+    "heading": "L-esportazzjoni tad-data tiegħek lesta",
+    "body": "Talabt kopja tad-data tiegħek ta’ Pindover. Niżżilha bil-buttuna t’hawn taħt. Il-link jaħdem għal 7 ijiem.",
+    "button": "Niżżel id-data tiegħi",
+    "ignore": "Jekk ma kontx int li tlabt dan, tista’ tinjora din l-email. Xorta waħda, aħseb biex toħroġ minn Pindover fuq l-apparati l-oħra tiegħek."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Il-kont tiegħek ta’ Pindover tħassar",
+    "heading": "Il-kont tiegħek tħassar",
+    "body": "Kif tlabt, ħassarna l-kont tiegħek ta’ Pindover u d-data marbuta miegħu. Mhux se nerġgħu niktbulek.",
+    "ignore": "Grazzi talli vvjaġġajt magħna."
+  },
+  "appeal_restored": {
+    "subject": "Il-kont tiegħek ta’ Pindover attiv mill-ġdid",
+    "heading": "Merħba lura",
+    "body": "Irrevedejna l-appell tiegħek u l-kont tiegħek attiv mill-ġdid. Tista’ tidħol f’Pindover bħal qabel.",
+    "ignore": "Grazzi tal-paċenzja tiegħek."
+  },
+  "appeal_upheld": {
+    "subject": "Tweġiba għall-appell tiegħek f’Pindover",
+    "heading": "Il-kont tiegħek jibqa’ sospiż",
+    "body": "Irrevedejna l-appell tiegħek b’attenzjoni. Il-kont tiegħek jibqa’ sospiż. Xorta tista’ tħassru mill-iskrin tad-dħul.",
+    "ignore": "Grazzi talli ħadt il-ħin biex tiktbilna."
+  }
+}

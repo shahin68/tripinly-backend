@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Vous êtes une star !",
+    "body": "Les gens font confiance à vos spots et à vos photos.",
+    "footer": "Continuez à partager de vrais lieux.",
+    "button": "Youpi !"
+  },
+  "paused": {
+    "title": "Votre étoile est en pause",
+    "body": "Un contenu que vous avez partagé a été masqué après des signalements. Votre étoile reviendra avec le temps.",
+    "footer": "Contestez ce qui a été masqué pour la récupérer plus tôt.",
+    "button": "Compris"
+  },
+  "none": {
+    "title": "Gagnez l’étoile de confiance",
+    "body": "Partagez de vrais lieux et de belles photos. Les gens le remarqueront.",
+    "footer": "Elle arrive quand les gens adorent vos spots ou vos photos.",
+    "button": "Compris"
+  },
+  "perks": {
+    "star": "Tout le monde voit votre étoile",
+    "vote": "Votre vote sur les nouveaux spots compte davantage",
+    "brand_photos": "Ajoutez des photos aux lieux de chaînes"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Sa oled staar!",
+    "body": "Inimesed usaldavad sinu spote ja fotosid.",
+    "footer": "Jaga ka edaspidi päris kohti.",
+    "button": "Hurraa!"
+  },
+  "paused": {
+    "title": "Sinu täht on pausil",
+    "body": "Midagi, mida jagasid, peideti pärast teateid. Sinu täht tuleb aja jooksul tagasi.",
+    "footer": "Vaidlusta peidetud sisu, et see varem tagasi saada.",
+    "button": "Selge"
+  },
+  "none": {
+    "title": "Teeni usaldustäht",
+    "body": "Jaga päris kohti ja häid fotosid. Inimesed märkavad seda.",
+    "footer": "See tuleb, kui inimestele meeldivad sinu spotid või fotod.",
+    "button": "Selge"
+  },
+  "perks": {
+    "star": "Kõik näevad sinu tähte",
+    "vote": "Sinu hääl uute spotide kohta kaalub rohkem",
+    "brand_photos": "Lisa fotosid kettide kohtadele"
+  }
+}

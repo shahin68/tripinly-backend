@@ -1,0 +1,226 @@
+{
+  "someone": "Ktoś",
+  "comment_on_marker": {
+    "title": "Nowy komentarz od {actor} przy {marker}",
+    "body": "{excerpt}",
+    "title_times": "Nowe komentarze od {actor} przy {marker} ({count})",
+    "title_two": "Nowe komentarze od {actor} i {actor2} przy {marker}",
+    "title_many": {
+      "one": "Nowe komentarze od {actor} i 1 innej osoby przy {marker}",
+      "few": "Nowe komentarze od {actor} i {count} innych osób przy {marker}",
+      "many": "Nowe komentarze od {actor} i {count} innych osób przy {marker}",
+      "other": "Nowe komentarze od {actor} i {count} innej osoby przy {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Nowa odpowiedź od {actor} przy {marker}",
+    "body": "{excerpt}",
+    "title_times": "Nowe odpowiedzi od {actor} przy {marker} ({count})",
+    "title_two": "Nowe odpowiedzi od {actor} i {actor2} przy {marker}",
+    "title_many": {
+      "one": "Nowe odpowiedzi od {actor} i 1 innej osoby przy {marker}",
+      "few": "Nowe odpowiedzi od {actor} i {count} innych osób przy {marker}",
+      "many": "Nowe odpowiedzi od {actor} i {count} innych osób przy {marker}",
+      "other": "Nowe odpowiedzi od {actor} i {count} innej osoby przy {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} wspomina o Tobie przy {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Komentarz usunięty",
+  "added_to_trip": {
+    "title": "{actor} dodaje Cię do {trip}",
+    "body": "Otwórz, aby planować razem.",
+    "body_public": "To publiczna podróż, więc inni mogą widzieć Twoją aktywność."
+  },
+  "join_requested": {
+    "title": "{actor} chce dołączyć do {trip}",
+    "body": "Dotknij, aby zaakceptować lub odrzucić."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Zmiany w {trip}",
+    "places_added": {
+      "one": "{actor}: dodano 1 miejsce",
+      "few": "{actor}: dodano {count} miejsca",
+      "many": "{actor}: dodano {count} miejsc",
+      "other": "{actor}: dodano {count} miejsca"
+    },
+    "one_actor": {
+      "one": "{actor}: 1 zmiana",
+      "few": "{actor}: {count} zmiany",
+      "many": "{actor}: {count} zmian",
+      "other": "{actor}: {count} zmiany"
+    },
+    "many_actors": {
+      "one": "{actor} i inni: 1 zmiana",
+      "few": "{actor} i inni: {count} zmiany",
+      "many": "{actor} i inni: {count} zmian",
+      "other": "{actor} i inni: {count} zmiany"
+    }
+  },
+  "likes_grouped": {
+    "title": "Nowe polubienia",
+    "in_trip": {
+      "one": "{actor} lubi Twój wpis w {trip}",
+      "few": "{count} osoby lubią Twoje wpisy w {trip}",
+      "many": "{count} osób lubi Twoje wpisy w {trip}",
+      "other": "{count} osoby lubi Twoje wpisy w {trip}"
+    },
+    "anywhere": {
+      "one": "{actor} lubi Twój wpis",
+      "few": "{count} osoby lubią Twoje wpisy",
+      "many": "{count} osób lubi Twoje wpisy",
+      "other": "{count} osoby lubi Twoje wpisy"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} akceptuje Twoją prośbę",
+    "body": "Należysz teraz do {trip}.",
+    "body_public": "Należysz teraz do {trip}. To publiczna podróż, więc inni mogą widzieć Twoją aktywność."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} lubi Twoją podróż",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} i 1 inna osoba lubią Twoją podróż",
+        "few": "{actor} i {count} inne osoby lubią Twoją podróż",
+        "many": "{actor} i {count} innych osób lubi Twoją podróż",
+        "other": "{actor} i {count} innej osoby lubi Twoją podróż"
+      }
+    },
+    "photo": {
+      "title": "{actor} lubi Twoje zdjęcie",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} i 1 inna osoba lubią Twoje zdjęcie",
+        "few": "{actor} i {count} inne osoby lubią Twoje zdjęcie",
+        "many": "{actor} i {count} innych osób lubi Twoje zdjęcie",
+        "other": "{actor} i {count} innej osoby lubi Twoje zdjęcie"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} lubi Twój komentarz",
+      "body": "„{excerpt}” przy {marker}",
+      "title_others": {
+        "one": "{actor} i 1 inna osoba lubią Twój komentarz",
+        "few": "{actor} i {count} inne osoby lubią Twój komentarz",
+        "many": "{actor} i {count} innych osób lubi Twój komentarz",
+        "other": "{actor} i {count} innej osoby lubi Twój komentarz"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} obserwuje Cię",
+    "body": "Obserwuj nawzajem, aby zostać znajomymi.",
+    "title_times": "{actor} obserwuje Cię",
+    "title_two": "{actor} i {actor2} obserwują Cię",
+    "title_many": {
+      "one": "{actor} i 1 inna osoba obserwują Cię",
+      "few": "{actor} i {count} inne osoby obserwują Cię",
+      "many": "{actor} i {count} innych osób obserwuje Cię",
+      "other": "{actor} i {count} innej osoby obserwuje Cię"
+    }
+  },
+  "became_friends": {
+    "title": "Ty i {actor} jesteście teraz znajomymi",
+    "body": "Możecie dodawać się nawzajem do podróży."
+  },
+  "trip_saved": {
+    "title": "{actor} zapisuje Twoją podróż",
+    "body": "{trip}",
+    "title_times": "{actor} zapisuje Twoją podróż",
+    "title_two": "{actor} i {actor2} zapisują Twoją podróż",
+    "title_many": {
+      "one": "{actor} i 1 inna osoba zapisują Twoją podróż",
+      "few": "{actor} i {count} inne osoby zapisują Twoją podróż",
+      "many": "{actor} i {count} innych osób zapisuje Twoją podróż",
+      "other": "{actor} i {count} innej osoby zapisuje Twoją podróż"
+    }
+  },
+  "place_hot": {
+    "title": "{place} robi się gorące",
+    "body": {
+      "one": "{count} osoba oznaczyła Twój spot jako gorący. Świetne znalezisko!",
+      "few": "{count} osoby oznaczyły Twój spot jako gorący. Świetne znalezisko!",
+      "many": "{count} osób oznaczyło Twój spot jako gorący. Świetne znalezisko!",
+      "other": "{count} osoby oznaczyło Twój spot jako gorący. Świetne znalezisko!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} odrzuca Twoją prośbę",
+    "body": "Nie możesz dołączyć do {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} usuwa Cię z {trip}",
+    "body": "Nie widzisz już tej podróży."
+  },
+  "spot_on_map": {
+    "title": "Twój spot jest na Spotlight",
+    "body": "{place} jest na Spotlight przez {days} dni."
+  },
+  "spot_noticed": {
+    "title": "Twój spot zwraca uwagę",
+    "body": "{place} ma pierwszy płomień."
+  },
+  "spot_almost_hot": {
+    "title": "Twój spot się rozgrzewa",
+    "body": "{place} od gorącego spotu dzieli już tylko jeden płomień."
+  },
+  "spot_hot": {
+    "title": "Twój spot jest gorący",
+    "body": "{place} to teraz gorący spot. Pojawia się też na mapach podróży. Świetne znalezisko!"
+  },
+  "spot_days_over": {
+    "title": "{place} opuszcza Spotlight",
+    "body": "Jego dni na Spotlight dobiegły końca. Zostaje w Twoich podróżach."
+  },
+  "spot_hidden": {
+    "title": "Twój spot został ukryty po zgłoszeniach",
+    "body": "{place}. Otwórz, aby złożyć odwołanie."
+  },
+  "appeal_decided": {
+    "title_restored": "Odwołanie zostało przyjęte",
+    "title_upheld": "Odwołanie zostało odrzucone",
+    "place_restored": "{place} wraca na mapę.",
+    "place_upheld": "{place} pozostaje ukryte.",
+    "photo_restored": "Twoje zdjęcie wróciło.",
+    "photo_upheld": "Twoje zdjęcie pozostaje ukryte.",
+    "trip_restored": "{trip} wraca.",
+    "trip_upheld": "{trip} pozostaje ukryta.",
+    "user_restored": "Twoje konto znów jest aktywne.",
+    "user_upheld": "Twoje konto pozostaje zawieszone.",
+    "stop_restored": "{stop} wraca.",
+    "stop_upheld": "{stop} pozostaje ukryty.",
+    "comment_restored": "Twój komentarz wrócił.",
+    "comment_upheld": "Twój komentarz pozostaje ukryty."
+  },
+  "trip_made_public": {
+    "title": "{trip} jest teraz publiczna",
+    "body": "{actor} udostępnia ją publicznie. Każdy w Pindover może teraz zobaczyć ją i jej plany."
+  },
+  "trust_star": {
+    "title_earned": "Masz gwiazdkę zaufania ⭐",
+    "body_earned": "Gratulacje! 🎉 Ludzie ufają Twoim spotom i zdjęciom. Wszyscy widzą gwiazdkę obok Twojego imienia.",
+    "title_paused": "Twoja gwiazdka zaufania jest wstrzymana",
+    "body_paused": "Twoja gwiazdka wróci z czasem.",
+    "body_paused_place": "{place}: zgłoszone i ukryte. Twoja gwiazdka wróci z czasem. Złóż odwołanie, aby odzyskać ją szybciej.",
+    "body_paused_photo": "Jedno z Twoich zdjęć zostało zgłoszone i ukryte. Twoja gwiazdka wróci z czasem. Złóż odwołanie, aby odzyskać ją szybciej.",
+    "body_paused_trip": "{trip}: zgłoszona i ukryta. Twoja gwiazdka wróci z czasem. Złóż odwołanie, aby odzyskać ją szybciej.",
+    "title_back": "Twoja gwiazdka zaufania wróciła ⭐",
+    "body_back": "Witaj ponownie! 🎉 Wszyscy znów widzą ją obok Twojego imienia.",
+    "body_paused_stop": "{stop}: zgłoszony i ukryty. Twoja gwiazdka wróci z czasem. Złóż odwołanie, aby odzyskać ją szybciej."
+  },
+  "content_hidden": {
+    "title_photo": "Twoje zdjęcie zostało ukryte po zgłoszeniach",
+    "body_photo": "Otwórz, aby złożyć odwołanie.",
+    "title_trip": "Twoja podróż została ukryta po zgłoszeniach",
+    "body_trip": "{name}. Otwórz, aby złożyć odwołanie.",
+    "title_stop": "Twój przystanek został ukryty po zgłoszeniach",
+    "body_stop": "{name}. Otwórz, aby złożyć odwołanie.",
+    "title_comment": "Twój komentarz został ukryty po zgłoszeniach",
+    "body_comment": "{name}. Otwórz, aby złożyć odwołanie."
+  }
+}

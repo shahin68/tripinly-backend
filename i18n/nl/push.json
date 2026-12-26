@@ -1,0 +1,200 @@
+{
+  "someone": "Iemand",
+  "comment_on_marker": {
+    "title": "{actor} reageerde op {marker}",
+    "body": "{excerpt}",
+    "title_times": "{actor} reageerde {count} keer op {marker}",
+    "title_two": "{actor} en {actor2} reageerden op {marker}",
+    "title_many": {
+      "one": "{actor} en 1 ander reageerden op {marker}",
+      "other": "{actor} en {count} anderen reageerden op {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "{actor} antwoordde bij {marker}",
+    "body": "{excerpt}",
+    "title_times": "{actor} antwoordde {count} keer bij {marker}",
+    "title_two": "{actor} en {actor2} antwoordden bij {marker}",
+    "title_many": {
+      "one": "{actor} en 1 ander antwoordden bij {marker}",
+      "other": "{actor} en {count} anderen antwoordden bij {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} noemde je bij {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Reactie verwijderd",
+  "added_to_trip": {
+    "title": "{actor} heeft je toegevoegd aan {trip}",
+    "body": "Open hem om samen te plannen.",
+    "body_public": "Het is een openbare reis, dus anderen kunnen je activiteit zien."
+  },
+  "join_requested": {
+    "title": "{actor} wil meedoen met {trip}",
+    "body": "Tik om te accepteren of af te wijzen."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Wijzigingen in {trip}",
+    "places_added": {
+      "one": "{actor} heeft een plek toegevoegd",
+      "other": "{actor} heeft {count} plekken toegevoegd"
+    },
+    "one_actor": {
+      "one": "{actor} heeft een wijziging gemaakt",
+      "other": "{actor} heeft {count} wijzigingen gemaakt"
+    },
+    "many_actors": {
+      "one": "{actor} en anderen hebben een wijziging gemaakt",
+      "other": "{actor} en anderen hebben {count} wijzigingen gemaakt"
+    }
+  },
+  "likes_grouped": {
+    "title": "Nieuwe likes",
+    "in_trip": {
+      "one": "{actor} vindt je bericht in {trip} leuk",
+      "other": "{count} mensen vinden je berichten in {trip} leuk"
+    },
+    "anywhere": {
+      "one": "{actor} vindt je bericht leuk",
+      "other": "{count} mensen vinden je berichten leuk"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} heeft je verzoek geaccepteerd",
+    "body": "Je doet nu mee met {trip}.",
+    "body_public": "Je doet nu mee met {trip}. Het is een openbare reis, dus anderen kunnen je activiteit zien."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} vindt je reis leuk",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} en 1 ander vinden je reis leuk",
+        "other": "{actor} en {count} anderen vinden je reis leuk"
+      }
+    },
+    "photo": {
+      "title": "{actor} vindt je foto leuk",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} en 1 ander vinden je foto leuk",
+        "other": "{actor} en {count} anderen vinden je foto leuk"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} vindt je reactie leuk",
+      "body": "“{excerpt}” bij {marker}",
+      "title_others": {
+        "one": "{actor} en 1 ander vinden je reactie leuk",
+        "other": "{actor} en {count} anderen vinden je reactie leuk"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} volgt je nu",
+    "body": "Volg terug om vrienden te worden.",
+    "title_times": "{actor} volgt je nu",
+    "title_two": "{actor} en {actor2} volgen je nu",
+    "title_many": {
+      "one": "{actor} en 1 ander volgen je nu",
+      "other": "{actor} en {count} anderen volgen je nu"
+    }
+  },
+  "became_friends": {
+    "title": "Jij en {actor} zijn nu vrienden",
+    "body": "Jullie kunnen elkaar aan reizen toevoegen."
+  },
+  "trip_saved": {
+    "title": "{actor} heeft je reis opgeslagen",
+    "body": "{trip}",
+    "title_times": "{actor} heeft je reis opgeslagen",
+    "title_two": "{actor} en {actor2} hebben je reis opgeslagen",
+    "title_many": {
+      "one": "{actor} en 1 ander hebben je reis opgeslagen",
+      "other": "{actor} en {count} anderen hebben je reis opgeslagen"
+    }
+  },
+  "place_hot": {
+    "title": "{place} wordt populair",
+    "body": {
+      "one": "{count} persoon heeft je spot als hot gemarkeerd. Mooie vondst!",
+      "other": "{count} mensen hebben je spot als hot gemarkeerd. Mooie vondst!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} heeft je verzoek afgewezen",
+    "body": "Je kunt niet meedoen met {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} heeft je verwijderd uit {trip}",
+    "body": "Je kunt de reis niet meer zien."
+  },
+  "spot_on_map": {
+    "title": "Je spot staat op Spotlight",
+    "body": "{place} staat {days} dagen op Spotlight."
+  },
+  "spot_noticed": {
+    "title": "Je spot valt op",
+    "body": "{place} heeft zijn eerste vlam gekregen."
+  },
+  "spot_almost_hot": {
+    "title": "Je spot wordt populair",
+    "body": "{place} is nog maar één vlam verwijderd van een hotspot."
+  },
+  "spot_hot": {
+    "title": "Je spot is een hotspot",
+    "body": "{place} is nu een hotspot. Hij verschijnt ook op reiskaarten. Mooie vondst!"
+  },
+  "spot_days_over": {
+    "title": "{place} heeft Spotlight verlaten",
+    "body": "Zijn dagen op Spotlight zijn voorbij. Hij blijft in je reizen."
+  },
+  "spot_hidden": {
+    "title": "Je spot is verborgen na meldingen",
+    "body": "{place}. Open hem om bezwaar te maken."
+  },
+  "appeal_decided": {
+    "title_restored": "Je bezwaar is aanvaard",
+    "title_upheld": "Je bezwaar is afgewezen",
+    "place_restored": "{place} staat weer op de kaart.",
+    "place_upheld": "{place} blijft verborgen.",
+    "photo_restored": "Je foto is terug.",
+    "photo_upheld": "Je foto blijft verborgen.",
+    "trip_restored": "{trip} is terug.",
+    "trip_upheld": "{trip} blijft verborgen.",
+    "user_restored": "Je account is weer actief.",
+    "user_upheld": "Je account blijft geschorst.",
+    "stop_restored": "{stop} is terug.",
+    "stop_upheld": "{stop} blijft verborgen.",
+    "comment_restored": "Je reactie is terug.",
+    "comment_upheld": "Je reactie blijft verborgen."
+  },
+  "trip_made_public": {
+    "title": "{trip} is nu openbaar",
+    "body": "{actor} heeft hem openbaar gemaakt. Iedereen op Pindover kan hem en zijn plannen nu zien."
+  },
+  "trust_star": {
+    "title_earned": "Je hebt de vertrouwensster verdiend ⭐",
+    "body_earned": "Gefeliciteerd! 🎉 Mensen vertrouwen je spots en foto’s. Iedereen ziet de ster naast je naam.",
+    "title_paused": "Je vertrouwensster is gepauzeerd",
+    "body_paused": "Je ster komt na verloop van tijd terug.",
+    "body_paused_place": "{place} is gemeld en verborgen. Je ster komt na verloop van tijd terug. Maak bezwaar om hem eerder terug te krijgen.",
+    "body_paused_photo": "Een van je foto’s is gemeld en verborgen. Je ster komt na verloop van tijd terug. Maak bezwaar om hem eerder terug te krijgen.",
+    "body_paused_trip": "{trip} is gemeld en verborgen. Je ster komt na verloop van tijd terug. Maak bezwaar om hem eerder terug te krijgen.",
+    "title_back": "Je vertrouwensster is terug ⭐",
+    "body_back": "Welkom terug! 🎉 Iedereen ziet hem weer naast je naam.",
+    "body_paused_stop": "{stop} is gemeld en verborgen. Je ster komt na verloop van tijd terug. Maak bezwaar om hem eerder terug te krijgen."
+  },
+  "content_hidden": {
+    "title_photo": "Je foto is verborgen na meldingen",
+    "body_photo": "Open hem om bezwaar te maken.",
+    "title_trip": "Je reis is verborgen na meldingen",
+    "body_trip": "{name}. Open hem om bezwaar te maken.",
+    "title_stop": "Je stop is verborgen na meldingen",
+    "body_stop": "{name}. Open hem om bezwaar te maken.",
+    "title_comment": "Je reactie is verborgen na meldingen",
+    "body_comment": "{name}. Open hem om bezwaar te maken."
+  }
+}

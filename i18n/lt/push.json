@@ -1,0 +1,226 @@
+{
+  "someone": "Kažkas",
+  "comment_on_marker": {
+    "title": "Naujas komentaras: {actor}, {marker}",
+    "body": "{excerpt}",
+    "title_times": "Nauji komentarai: {actor}, {marker} ({count})",
+    "title_two": "Nauji komentarai: {actor} ir {actor2}, {marker}",
+    "title_many": {
+      "one": "Nauji komentarai: {actor} ir dar {count} žmogus, {marker}",
+      "few": "Nauji komentarai: {actor} ir dar {count} žmonės, {marker}",
+      "many": "Nauji komentarai: {actor} ir dar {count} žmonės, {marker}",
+      "other": "Nauji komentarai: {actor} ir dar {count} žmonių, {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Naujas atsakymas: {actor}, {marker}",
+    "body": "{excerpt}",
+    "title_times": "Nauji atsakymai: {actor}, {marker} ({count})",
+    "title_two": "Nauji atsakymai: {actor} ir {actor2}, {marker}",
+    "title_many": {
+      "one": "Nauji atsakymai: {actor} ir dar {count} žmogus, {marker}",
+      "few": "Nauji atsakymai: {actor} ir dar {count} žmonės, {marker}",
+      "many": "Nauji atsakymai: {actor} ir dar {count} žmonės, {marker}",
+      "other": "Nauji atsakymai: {actor} ir dar {count} žmonių, {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} paminėjo tave: {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Komentaras ištrintas",
+  "added_to_trip": {
+    "title": "{actor} pridėjo tave prie kelionės {trip}",
+    "body": "Atidaryk ją ir planuokite kartu.",
+    "body_public": "Tai vieša kelionė, todėl kiti gali matyti tavo veiklą."
+  },
+  "join_requested": {
+    "title": "{actor} nori prisijungti prie kelionės {trip}",
+    "body": "Bakstelėk, kad priimtum arba atmestum."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Pakeitimai: {trip}",
+    "places_added": {
+      "one": "{actor}: pridėta {count} vieta",
+      "few": "{actor}: pridėtos {count} vietos",
+      "many": "{actor}: pridėtos {count} vietos",
+      "other": "{actor}: pridėta {count} vietų"
+    },
+    "one_actor": {
+      "one": "{actor}: {count} pakeitimas",
+      "few": "{actor}: {count} pakeitimai",
+      "many": "{actor}: {count} pakeitimai",
+      "other": "{actor}: {count} pakeitimų"
+    },
+    "many_actors": {
+      "one": "{actor} ir kiti: {count} pakeitimas",
+      "few": "{actor} ir kiti: {count} pakeitimai",
+      "many": "{actor} ir kiti: {count} pakeitimai",
+      "other": "{actor} ir kiti: {count} pakeitimų"
+    }
+  },
+  "likes_grouped": {
+    "title": "Nauji patiktukai",
+    "in_trip": {
+      "one": "{actor}: patinka tavo įrašas kelionėje {trip}",
+      "few": "{count} žmonėms patinka tavo įrašai kelionėje {trip}",
+      "many": "{count} žmonėms patinka tavo įrašai kelionėje {trip}",
+      "other": "{count} žmonių patinka tavo įrašai kelionėje {trip}"
+    },
+    "anywhere": {
+      "one": "{actor}: patinka tavo įrašas",
+      "few": "{count} žmonėms patinka tavo įrašai",
+      "many": "{count} žmonėms patinka tavo įrašai",
+      "other": "{count} žmonių patinka tavo įrašai"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} priėmė tavo prašymą",
+    "body": "Dabar dalyvauji kelionėje {trip}.",
+    "body_public": "Dabar dalyvauji kelionėje {trip}. Tai vieša kelionė, todėl kiti gali matyti tavo veiklą."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor}: patinka tavo kelionė",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} ir dar {count} žmogui patinka tavo kelionė",
+        "few": "{actor} ir dar {count} žmonėms patinka tavo kelionė",
+        "many": "{actor} ir dar {count} žmonėms patinka tavo kelionė",
+        "other": "{actor} ir dar {count} žmonių patinka tavo kelionė"
+      }
+    },
+    "photo": {
+      "title": "{actor}: patinka tavo nuotrauka",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} ir dar {count} žmogui patinka tavo nuotrauka",
+        "few": "{actor} ir dar {count} žmonėms patinka tavo nuotrauka",
+        "many": "{actor} ir dar {count} žmonėms patinka tavo nuotrauka",
+        "other": "{actor} ir dar {count} žmonių patinka tavo nuotrauka"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor}: patinka tavo komentaras",
+      "body": "„{excerpt}“, {marker}",
+      "title_others": {
+        "one": "{actor} ir dar {count} žmogui patinka tavo komentaras",
+        "few": "{actor} ir dar {count} žmonėms patinka tavo komentaras",
+        "many": "{actor} ir dar {count} žmonėms patinka tavo komentaras",
+        "other": "{actor} ir dar {count} žmonių patinka tavo komentaras"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} seka tave",
+    "body": "Sek atgal ir tapkite draugais.",
+    "title_times": "{actor} seka tave",
+    "title_two": "{actor} ir {actor2} seka tave",
+    "title_many": {
+      "one": "{actor} ir dar {count} žmogus seka tave",
+      "few": "{actor} ir dar {count} žmonės seka tave",
+      "many": "{actor} ir dar {count} žmonės seka tave",
+      "other": "{actor} ir dar {count} žmonių seka tave"
+    }
+  },
+  "became_friends": {
+    "title": "Tu ir {actor} dabar draugai",
+    "body": "Galite vienas kitą pridėti prie kelionių."
+  },
+  "trip_saved": {
+    "title": "{actor} išsaugojo tavo kelionę",
+    "body": "{trip}",
+    "title_times": "{actor} išsaugojo tavo kelionę",
+    "title_two": "{actor} ir {actor2} išsaugojo tavo kelionę",
+    "title_many": {
+      "one": "{actor} ir dar {count} žmogus išsaugojo tavo kelionę",
+      "few": "{actor} ir dar {count} žmonės išsaugojo tavo kelionę",
+      "many": "{actor} ir dar {count} žmonės išsaugojo tavo kelionę",
+      "other": "{actor} ir dar {count} žmonių išsaugojo tavo kelionę"
+    }
+  },
+  "place_hot": {
+    "title": "{place} įkaista",
+    "body": {
+      "one": "{count} žmogus pažymėjo tavo spotą kaip karštą. Puikus radinys!",
+      "few": "{count} žmonės pažymėjo tavo spotą kaip karštą. Puikus radinys!",
+      "many": "{count} žmonės pažymėjo tavo spotą kaip karštą. Puikus radinys!",
+      "other": "{count} žmonių pažymėjo tavo spotą kaip karštą. Puikus radinys!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} atmetė tavo prašymą",
+    "body": "Negali prisijungti prie kelionės {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} pašalino tave iš kelionės {trip}",
+    "body": "Kelionės nebematai."
+  },
+  "spot_on_map": {
+    "title": "Tavo spotas yra Spotlight",
+    "body": "{place} yra Spotlight {days} d."
+  },
+  "spot_noticed": {
+    "title": "Tavo spotas sulaukia dėmesio",
+    "body": "{place} gavo pirmą liepsną."
+  },
+  "spot_almost_hot": {
+    "title": "Tavo spotas įšyla",
+    "body": "{place} trūksta tik vienos liepsnos, kad taptų karštu spotu."
+  },
+  "spot_hot": {
+    "title": "Tavo spotas karštas",
+    "body": "{place} dabar yra karštas spotas. Jis rodomas ir kelionių žemėlapiuose. Puikus radinys!"
+  },
+  "spot_days_over": {
+    "title": "{place} paliko Spotlight",
+    "body": "Jo dienos Spotlight baigėsi. Jis lieka tavo kelionėse."
+  },
+  "spot_hidden": {
+    "title": "Tavo spotas paslėptas po skundų",
+    "body": "{place}. Atidaryk jį, kad apskųstum."
+  },
+  "appeal_decided": {
+    "title_restored": "Tavo apskundimas patenkintas",
+    "title_upheld": "Tavo apskundimas atmestas",
+    "place_restored": "{place} vėl žemėlapyje.",
+    "place_upheld": "{place} lieka paslėptas.",
+    "photo_restored": "Tavo nuotrauka atkurta.",
+    "photo_upheld": "Tavo nuotrauka lieka paslėpta.",
+    "trip_restored": "{trip} atkurta.",
+    "trip_upheld": "{trip} lieka paslėpta.",
+    "user_restored": "Tavo paskyra vėl aktyvi.",
+    "user_upheld": "Tavo paskyra lieka sustabdyta.",
+    "stop_restored": "{stop} atkurta.",
+    "stop_upheld": "{stop} lieka paslėpta.",
+    "comment_restored": "Tavo komentaras atkurtas.",
+    "comment_upheld": "Tavo komentaras lieka paslėptas."
+  },
+  "trip_made_public": {
+    "title": "{trip} dabar vieša",
+    "body": "{actor} padarė ją viešą. Dabar visi Pindover gali matyti ją ir jos planus."
+  },
+  "trust_star": {
+    "title_earned": "Gavai pasitikėjimo žvaigždę ⭐",
+    "body_earned": "Sveikiname! 🎉 Žmonės pasitiki tavo spotais ir nuotraukomis. Visi mato žvaigždę prie tavo vardo.",
+    "title_paused": "Tavo pasitikėjimo žvaigždė pristabdyta",
+    "body_paused": "Tavo žvaigždė laikui bėgant sugrįš.",
+    "body_paused_place": "{place}: pranešta ir paslėpta. Tavo žvaigždė laikui bėgant sugrįš. Apskųsk, kad ją atgautum anksčiau.",
+    "body_paused_photo": "Apie vieną tavo nuotrauką pranešta ir ji paslėpta. Tavo žvaigždė laikui bėgant sugrįš. Apskųsk, kad ją atgautum anksčiau.",
+    "body_paused_trip": "{trip}: pranešta ir paslėpta. Tavo žvaigždė laikui bėgant sugrįš. Apskųsk, kad ją atgautum anksčiau.",
+    "title_back": "Tavo pasitikėjimo žvaigždė sugrįžo ⭐",
+    "body_back": "Sveiki sugrįžę! 🎉 Visi vėl ją mato prie tavo vardo.",
+    "body_paused_stop": "{stop}: pranešta ir paslėpta. Tavo žvaigždė laikui bėgant sugrįš. Apskųsk, kad ją atgautum anksčiau."
+  },
+  "content_hidden": {
+    "title_photo": "Tavo nuotrauka paslėpta po skundų",
+    "body_photo": "Atidaryk ją, kad apskųstum.",
+    "title_trip": "Tavo kelionė paslėpta po skundų",
+    "body_trip": "{name}. Atidaryk ją, kad apskųstum.",
+    "title_stop": "Tavo stotelė paslėpta po skundų",
+    "body_stop": "{name}. Atidaryk ją, kad apskųstum.",
+    "title_comment": "Tavo komentaras paslėptas po skundų",
+    "body_comment": "{name}. Atidaryk jį, kad apskųstum."
+  }
+}

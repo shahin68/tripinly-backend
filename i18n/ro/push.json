@@ -1,0 +1,213 @@
+{
+  "someone": "Cineva",
+  "comment_on_marker": {
+    "title": "Comentariu nou de la {actor} la {marker}",
+    "body": "{excerpt}",
+    "title_times": "Comentarii noi de la {actor} la {marker} ({count})",
+    "title_two": "Comentarii noi de la {actor} și {actor2} la {marker}",
+    "title_many": {
+      "one": "Comentarii noi de la {actor} și încă {count} persoană la {marker}",
+      "few": "Comentarii noi de la {actor} și încă {count} persoane la {marker}",
+      "other": "Comentarii noi de la {actor} și încă {count} de persoane la {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Răspuns nou de la {actor} la {marker}",
+    "body": "{excerpt}",
+    "title_times": "Răspunsuri noi de la {actor} la {marker} ({count})",
+    "title_two": "Răspunsuri noi de la {actor} și {actor2} la {marker}",
+    "title_many": {
+      "one": "Răspunsuri noi de la {actor} și încă {count} persoană la {marker}",
+      "few": "Răspunsuri noi de la {actor} și încă {count} persoane la {marker}",
+      "other": "Răspunsuri noi de la {actor} și încă {count} de persoane la {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} te menționează la {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Comentariu șters",
+  "added_to_trip": {
+    "title": "{actor} te adaugă în {trip}",
+    "body": "Deschide-o și planificați împreună.",
+    "body_public": "Este o călătorie publică, așa că alții îți pot vedea activitatea."
+  },
+  "join_requested": {
+    "title": "{actor} vrea să se alăture călătoriei {trip}",
+    "body": "Atinge pentru a accepta sau a refuza."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Schimbări în {trip}",
+    "places_added": {
+      "one": "{actor}: {count} loc adăugat",
+      "few": "{actor}: {count} locuri adăugate",
+      "other": "{actor}: {count} de locuri adăugate"
+    },
+    "one_actor": {
+      "one": "{actor}: {count} schimbare",
+      "few": "{actor}: {count} schimbări",
+      "other": "{actor}: {count} de schimbări"
+    },
+    "many_actors": {
+      "one": "{actor} și alții: {count} schimbare",
+      "few": "{actor} și alții: {count} schimbări",
+      "other": "{actor} și alții: {count} de schimbări"
+    }
+  },
+  "likes_grouped": {
+    "title": "Aprecieri noi",
+    "in_trip": {
+      "one": "{actor} apreciază postarea ta din {trip}",
+      "few": "{count} persoane apreciază postările tale din {trip}",
+      "other": "{count} de persoane apreciază postările tale din {trip}"
+    },
+    "anywhere": {
+      "one": "{actor} apreciază postarea ta",
+      "few": "{count} persoane apreciază postările tale",
+      "other": "{count} de persoane apreciază postările tale"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} acceptă cererea ta",
+    "body": "Acum faci parte din {trip}.",
+    "body_public": "Acum faci parte din {trip}. Este o călătorie publică, așa că alții îți pot vedea activitatea."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} apreciază călătoria ta",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} și încă {count} persoană apreciază călătoria ta",
+        "few": "{actor} și încă {count} persoane apreciază călătoria ta",
+        "other": "{actor} și încă {count} de persoane apreciază călătoria ta"
+      }
+    },
+    "photo": {
+      "title": "{actor} apreciază fotografia ta",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} și încă {count} persoană apreciază fotografia ta",
+        "few": "{actor} și încă {count} persoane apreciază fotografia ta",
+        "other": "{actor} și încă {count} de persoane apreciază fotografia ta"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} apreciază comentariul tău",
+      "body": "„{excerpt}” la {marker}",
+      "title_others": {
+        "one": "{actor} și încă {count} persoană apreciază comentariul tău",
+        "few": "{actor} și încă {count} persoane apreciază comentariul tău",
+        "other": "{actor} și încă {count} de persoane apreciază comentariul tău"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} te urmărește",
+    "body": "Urmărește-l și tu și deveniți prieteni.",
+    "title_times": "{actor} te urmărește",
+    "title_two": "{actor} și {actor2} te urmăresc",
+    "title_many": {
+      "one": "{actor} și încă {count} persoană te urmăresc",
+      "few": "{actor} și încă {count} persoane te urmăresc",
+      "other": "{actor} și încă {count} de persoane te urmăresc"
+    }
+  },
+  "became_friends": {
+    "title": "Tu și {actor} sunteți acum prieteni",
+    "body": "Vă puteți adăuga unul pe altul în călătorii."
+  },
+  "trip_saved": {
+    "title": "{actor} salvează călătoria ta",
+    "body": "{trip}",
+    "title_times": "{actor} salvează călătoria ta",
+    "title_two": "{actor} și {actor2} salvează călătoria ta",
+    "title_many": {
+      "one": "{actor} și încă {count} persoană salvează călătoria ta",
+      "few": "{actor} și încă {count} persoane salvează călătoria ta",
+      "other": "{actor} și încă {count} de persoane salvează călătoria ta"
+    }
+  },
+  "place_hot": {
+    "title": "{place} se încinge",
+    "body": {
+      "one": "{count} persoană a marcat spotul tău ca fierbinte. Ce descoperire!",
+      "few": "{count} persoane au marcat spotul tău ca fierbinte. Ce descoperire!",
+      "other": "{count} de persoane au marcat spotul tău ca fierbinte. Ce descoperire!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} refuză cererea ta",
+    "body": "Nu te poți alătura călătoriei {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} te elimină din {trip}",
+    "body": "Nu mai poți vedea călătoria."
+  },
+  "spot_on_map": {
+    "title": "Spotul tău este pe Spotlight",
+    "body": "{place} este pe Spotlight timp de {days} zile."
+  },
+  "spot_noticed": {
+    "title": "Spotul tău atrage atenția",
+    "body": "{place} a primit prima flacără."
+  },
+  "spot_almost_hot": {
+    "title": "Spotul tău se încinge",
+    "body": "{place} mai are nevoie de o singură flacără ca să devină spot fierbinte."
+  },
+  "spot_hot": {
+    "title": "Spotul tău este fierbinte",
+    "body": "{place} este acum un spot fierbinte. Apare și pe hărțile călătoriilor. Ce descoperire!"
+  },
+  "spot_days_over": {
+    "title": "{place} a părăsit Spotlight",
+    "body": "Zilele lui pe Spotlight s-au încheiat. Rămâne în călătoriile tale."
+  },
+  "spot_hidden": {
+    "title": "Spotul tău a fost ascuns după raportări",
+    "body": "{place}. Deschide-l pentru a face contestație."
+  },
+  "appeal_decided": {
+    "title_restored": "Contestația ta a fost acceptată",
+    "title_upheld": "Contestația ta a fost respinsă",
+    "place_restored": "{place} este din nou pe hartă.",
+    "place_upheld": "{place} rămâne ascuns.",
+    "photo_restored": "Fotografia ta a fost restabilită.",
+    "photo_upheld": "Fotografia ta rămâne ascunsă.",
+    "trip_restored": "{trip} a fost restabilită.",
+    "trip_upheld": "{trip} rămâne ascunsă.",
+    "user_restored": "Contul tău este din nou activ.",
+    "user_upheld": "Contul tău rămâne suspendat.",
+    "stop_restored": "{stop} a fost restabilită.",
+    "stop_upheld": "{stop} rămâne ascunsă.",
+    "comment_restored": "Comentariul tău a fost restabilit.",
+    "comment_upheld": "Comentariul tău rămâne ascuns."
+  },
+  "trip_made_public": {
+    "title": "{trip} este acum publică",
+    "body": "{actor} a făcut-o publică. Acum oricine de pe Pindover o poate vedea, cu toate planurile."
+  },
+  "trust_star": {
+    "title_earned": "Primești o stea de încredere ⭐",
+    "body_earned": "Felicitări! 🎉 Oamenii au încredere în spoturile și fotografiile tale. Toată lumea vede steaua lângă numele tău.",
+    "title_paused": "Steaua ta de încredere este în pauză",
+    "body_paused": "Steaua ta va reveni cu timpul.",
+    "body_paused_place": "{place}: raportat și ascuns. Steaua ta va reveni cu timpul. Fă contestație ca s-o primești mai devreme.",
+    "body_paused_photo": "Una dintre fotografiile tale a fost raportată și ascunsă. Steaua ta va reveni cu timpul. Fă contestație ca s-o primești mai devreme.",
+    "body_paused_trip": "{trip}: raportată și ascunsă. Steaua ta va reveni cu timpul. Fă contestație ca s-o primești mai devreme.",
+    "title_back": "Steaua ta de încredere a revenit ⭐",
+    "body_back": "Bine ai revenit! 🎉 Toată lumea o vede din nou lângă numele tău.",
+    "body_paused_stop": "{stop}: raportată și ascunsă. Steaua ta va reveni cu timpul. Fă contestație ca s-o primești mai devreme."
+  },
+  "content_hidden": {
+    "title_photo": "Fotografia ta a fost ascunsă după raportări",
+    "body_photo": "Deschide-o pentru a face contestație.",
+    "title_trip": "Călătoria ta a fost ascunsă după raportări",
+    "body_trip": "{name}. Deschide-o pentru a face contestație.",
+    "title_stop": "Oprirea ta a fost ascunsă după raportări",
+    "body_stop": "{name}. Deschide-o pentru a face contestație.",
+    "title_comment": "Comentariul tău a fost ascuns după raportări",
+    "body_comment": "{name}. Deschide-l pentru a face contestație."
+  }
+}

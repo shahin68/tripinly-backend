@@ -1,0 +1,239 @@
+{
+  "someone": "Duine éigin",
+  "comment_on_marker": {
+    "title": "Trácht nua ó {actor} ar {marker}",
+    "body": "{excerpt}",
+    "title_times": "Tráchtanna nua ó {actor} ar {marker} ({count})",
+    "title_two": "Tráchtanna nua ó {actor} agus {actor2} ar {marker}",
+    "title_many": {
+      "one": "Tráchtanna nua ó {actor} agus {count} duine eile ar {marker}",
+      "two": "Tráchtanna nua ó {actor} agus {count} duine eile ar {marker}",
+      "few": "Tráchtanna nua ó {actor} agus {count} duine eile ar {marker}",
+      "many": "Tráchtanna nua ó {actor} agus {count} duine eile ar {marker}",
+      "other": "Tráchtanna nua ó {actor} agus {count} duine eile ar {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Freagra nua ó {actor} ar {marker}",
+    "body": "{excerpt}",
+    "title_times": "Freagraí nua ó {actor} ar {marker} ({count})",
+    "title_two": "Freagraí nua ó {actor} agus {actor2} ar {marker}",
+    "title_many": {
+      "one": "Freagraí nua ó {actor} agus {count} duine eile ar {marker}",
+      "two": "Freagraí nua ó {actor} agus {count} duine eile ar {marker}",
+      "few": "Freagraí nua ó {actor} agus {count} duine eile ar {marker}",
+      "many": "Freagraí nua ó {actor} agus {count} duine eile ar {marker}",
+      "other": "Freagraí nua ó {actor} agus {count} duine eile ar {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "Luaigh {actor} thú ar {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Scriosadh an trácht",
+  "added_to_trip": {
+    "title": "Chuir {actor} le {trip} thú",
+    "body": "Oscail é agus pleanáil le chéile.",
+    "body_public": "Is turas poiblí é, mar sin is féidir le daoine eile do ghníomhaíocht a fheiceáil."
+  },
+  "join_requested": {
+    "title": "Ba mhaith le {actor} páirt a ghlacadh in {trip}",
+    "body": "Tapáil le glacadh leis nó le diúltú dó."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Athruithe in {trip}",
+    "places_added": {
+      "one": "{actor}: áiteanna curtha leis: {count}",
+      "two": "{actor}: áiteanna curtha leis: {count}",
+      "few": "{actor}: áiteanna curtha leis: {count}",
+      "many": "{actor}: áiteanna curtha leis: {count}",
+      "other": "{actor}: áiteanna curtha leis: {count}"
+    },
+    "one_actor": {
+      "one": "{actor}: athruithe: {count}",
+      "two": "{actor}: athruithe: {count}",
+      "few": "{actor}: athruithe: {count}",
+      "many": "{actor}: athruithe: {count}",
+      "other": "{actor}: athruithe: {count}"
+    },
+    "many_actors": {
+      "one": "{actor} agus daoine eile: athruithe: {count}",
+      "two": "{actor} agus daoine eile: athruithe: {count}",
+      "few": "{actor} agus daoine eile: athruithe: {count}",
+      "many": "{actor} agus daoine eile: athruithe: {count}",
+      "other": "{actor} agus daoine eile: athruithe: {count}"
+    }
+  },
+  "likes_grouped": {
+    "title": "Moltaí nua",
+    "in_trip": {
+      "one": "Mhol {actor} do phostáil in {trip}",
+      "two": "Mhol {count} duine do phostálacha in {trip}",
+      "few": "Mhol {count} duine do phostálacha in {trip}",
+      "many": "Mhol {count} duine do phostálacha in {trip}",
+      "other": "Mhol {count} duine do phostálacha in {trip}"
+    },
+    "anywhere": {
+      "one": "Mhol {actor} do phostáil",
+      "two": "Mhol {count} duine do phostálacha",
+      "few": "Mhol {count} duine do phostálacha",
+      "many": "Mhol {count} duine do phostálacha",
+      "other": "Mhol {count} duine do phostálacha"
+    }
+  },
+  "join_accepted": {
+    "title": "Ghlac {actor} le d’iarratas",
+    "body": "Tá tú in {trip} anois.",
+    "body_public": "Tá tú in {trip} anois. Is turas poiblí é, mar sin is féidir le daoine eile do ghníomhaíocht a fheiceáil."
+  },
+  "liked": {
+    "trip": {
+      "title": "Mhol {actor} do thuras",
+      "body": "{trip}",
+      "title_others": {
+        "one": "Mhol {actor} agus {count} duine eile do thuras",
+        "two": "Mhol {actor} agus {count} duine eile do thuras",
+        "few": "Mhol {actor} agus {count} duine eile do thuras",
+        "many": "Mhol {actor} agus {count} duine eile do thuras",
+        "other": "Mhol {actor} agus {count} duine eile do thuras"
+      }
+    },
+    "photo": {
+      "title": "Mhol {actor} do ghrianghraf",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "Mhol {actor} agus {count} duine eile do ghrianghraf",
+        "two": "Mhol {actor} agus {count} duine eile do ghrianghraf",
+        "few": "Mhol {actor} agus {count} duine eile do ghrianghraf",
+        "many": "Mhol {actor} agus {count} duine eile do ghrianghraf",
+        "other": "Mhol {actor} agus {count} duine eile do ghrianghraf"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "Mhol {actor} do thrácht",
+      "body": "“{excerpt}” ar {marker}",
+      "title_others": {
+        "one": "Mhol {actor} agus {count} duine eile do thrácht",
+        "two": "Mhol {actor} agus {count} duine eile do thrácht",
+        "few": "Mhol {actor} agus {count} duine eile do thrácht",
+        "many": "Mhol {actor} agus {count} duine eile do thrácht",
+        "other": "Mhol {actor} agus {count} duine eile do thrácht"
+      }
+    }
+  },
+  "followed": {
+    "title": "Tá {actor} ag leanúint ort",
+    "body": "Lean ar ais é agus beidh sibh in bhur gcairde.",
+    "title_times": "Tá {actor} ag leanúint ort",
+    "title_two": "Tá {actor} agus {actor2} ag leanúint ort",
+    "title_many": {
+      "one": "Tá {actor} agus {count} duine eile ag leanúint ort",
+      "two": "Tá {actor} agus {count} duine eile ag leanúint ort",
+      "few": "Tá {actor} agus {count} duine eile ag leanúint ort",
+      "many": "Tá {actor} agus {count} duine eile ag leanúint ort",
+      "other": "Tá {actor} agus {count} duine eile ag leanúint ort"
+    }
+  },
+  "became_friends": {
+    "title": "Is cairde anois thú féin agus {actor}",
+    "body": "Is féidir libh a chéile a chur le turais."
+  },
+  "trip_saved": {
+    "title": "Shábháil {actor} do thuras",
+    "body": "{trip}",
+    "title_times": "Shábháil {actor} do thuras",
+    "title_two": "Shábháil {actor} agus {actor2} do thuras",
+    "title_many": {
+      "one": "Shábháil {actor} agus {count} duine eile do thuras",
+      "two": "Shábháil {actor} agus {count} duine eile do thuras",
+      "few": "Shábháil {actor} agus {count} duine eile do thuras",
+      "many": "Shábháil {actor} agus {count} duine eile do thuras",
+      "other": "Shábháil {actor} agus {count} duine eile do thuras"
+    }
+  },
+  "place_hot": {
+    "title": "Tá {place} ag éirí te",
+    "body": {
+      "one": "Mharcáil {count} duine do spota mar spota te. Aimsiú maith!",
+      "two": "Mharcáil {count} duine do spota mar spota te. Aimsiú maith!",
+      "few": "Mharcáil {count} duine do spota mar spota te. Aimsiú maith!",
+      "many": "Mharcáil {count} duine do spota mar spota te. Aimsiú maith!",
+      "other": "Mharcáil {count} duine do spota mar spota te. Aimsiú maith!"
+    }
+  },
+  "join_declined": {
+    "title": "Dhiúltaigh {actor} d’iarratas",
+    "body": "Ní féidir leat páirt a ghlacadh in {trip}."
+  },
+  "removed_from_trip": {
+    "title": "Bhain {actor} as {trip} thú",
+    "body": "Ní fheiceann tú an turas a thuilleadh."
+  },
+  "spot_on_map": {
+    "title": "Tá do spota ar Spotlight",
+    "body": "Tá {place} ar Spotlight ar feadh {days} lá."
+  },
+  "spot_noticed": {
+    "title": "Tá aird á tarraingt ar do spota",
+    "body": "Fuair {place} a chéad lasair."
+  },
+  "spot_almost_hot": {
+    "title": "Tá do spota ag téamh",
+    "body": "Níl ach lasair amháin eile de dhíth ar {place} le bheith ina spota te."
+  },
+  "spot_hot": {
+    "title": "Tá do spota te",
+    "body": "Is spota te é {place} anois. Taispeántar é ar léarscáileanna na dturas freisin. Aimsiú maith!"
+  },
+  "spot_days_over": {
+    "title": "D’fhág {place} Spotlight",
+    "body": "Tá a laethanta ar Spotlight thart. Fanann sé i do thurais."
+  },
+  "spot_hidden": {
+    "title": "Folaíodh do spota tar éis tuairiscí",
+    "body": "{place}. Oscail é chun achomharc a dhéanamh."
+  },
+  "appeal_decided": {
+    "title_restored": "Glacadh le d’achomharc",
+    "title_upheld": "Diúltaíodh d’achomharc",
+    "place_restored": "Tá {place} ar ais ar an léarscáil.",
+    "place_upheld": "Fanann {place} i bhfolach.",
+    "photo_restored": "Athchóiríodh do ghrianghraf.",
+    "photo_upheld": "Fanann do ghrianghraf i bhfolach.",
+    "trip_restored": "Athchóiríodh {trip}.",
+    "trip_upheld": "Fanann {trip} i bhfolach.",
+    "user_restored": "Tá do chuntas gníomhach arís.",
+    "user_upheld": "Fanann do chuntas ar fionraí.",
+    "stop_restored": "Athchóiríodh {stop}.",
+    "stop_upheld": "Fanann {stop} i bhfolach.",
+    "comment_restored": "Athchóiríodh do thrácht.",
+    "comment_upheld": "Fanann do thrácht i bhfolach."
+  },
+  "trip_made_public": {
+    "title": "Tá {trip} poiblí anois",
+    "body": "Rinne {actor} poiblí é. Is féidir le gach duine ar Pindover é agus a phleananna a fheiceáil anois."
+  },
+  "trust_star": {
+    "title_earned": "Fuair tú réalta iontaoibhe ⭐",
+    "body_earned": "Comhghairdeas! 🎉 Tá muinín ag daoine as do spotaí agus do ghrianghraif. Feiceann gach duine an réalta in aice le d’ainm.",
+    "title_paused": "Tá do réalta iontaoibhe curtha ar sos",
+    "body_paused": "Tiocfaidh do réalta ar ais le himeacht ama.",
+    "body_paused_place": "{place}: tuairiscithe agus i bhfolach. Tiocfaidh do réalta ar ais le himeacht ama. Déan achomharc chun í a fháil níos luaithe.",
+    "body_paused_photo": "Tuairiscíodh agus folaíodh ceann de do ghrianghraif. Tiocfaidh do réalta ar ais le himeacht ama. Déan achomharc chun í a fháil níos luaithe.",
+    "body_paused_trip": "{trip}: tuairiscithe agus i bhfolach. Tiocfaidh do réalta ar ais le himeacht ama. Déan achomharc chun í a fháil níos luaithe.",
+    "title_back": "Tá do réalta iontaoibhe ar ais ⭐",
+    "body_back": "Fáilte ar ais! 🎉 Feiceann gach duine arís í in aice le d’ainm.",
+    "body_paused_stop": "{stop}: tuairiscithe agus i bhfolach. Tiocfaidh do réalta ar ais le himeacht ama. Déan achomharc chun í a fháil níos luaithe."
+  },
+  "content_hidden": {
+    "title_photo": "Folaíodh do ghrianghraf tar éis tuairiscí",
+    "body_photo": "Oscail é chun achomharc a dhéanamh.",
+    "title_trip": "Folaíodh do thuras tar éis tuairiscí",
+    "body_trip": "{name}. Oscail é chun achomharc a dhéanamh.",
+    "title_stop": "Folaíodh do stad tar éis tuairiscí",
+    "body_stop": "{name}. Oscail é chun achomharc a dhéanamh.",
+    "title_comment": "Folaíodh do thrácht tar éis tuairiscí",
+    "body_comment": "{name}. Oscail é chun achomharc a dhéanamh."
+  }
+}

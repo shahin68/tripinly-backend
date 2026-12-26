@@ -1,0 +1,28 @@
+{
+  "footer": "Ovu e-poruku primaš zbog svog računa na Pindoveru. Poslana je automatski, pa odgovore ne čitamo.",
+  "data_export_ready": {
+    "subject": "Tvoji podaci s Pindovera su spremni",
+    "heading": "Izvoz tvojih podataka je spreman",
+    "body": "Stigao je zahtjev za kopiju tvojih podataka s Pindovera. Preuzmi je gumbom ispod. Poveznica radi 7 dana.",
+    "button": "Preuzmi moje podatke",
+    "ignore": "Ako to nije bio tvoj zahtjev, možeš zanemariti ovu e-poruku. Razmisli ipak o odjavi s Pindovera na ostalim uređajima."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Tvoj račun na Pindoveru je izbrisan",
+    "heading": "Tvoj račun je izbrisan",
+    "body": "Kao što si zatražio (zatražila), izbrisali smo tvoj račun na Pindoveru i podatke povezane s njim. Više ti nećemo pisati.",
+    "ignore": "Hvala što si putovao (putovala) s nama."
+  },
+  "appeal_restored": {
+    "subject": "Tvoj račun na Pindoveru ponovno je aktivan",
+    "heading": "Dobro došao (došla) natrag",
+    "body": "Pregledali smo tvoju žalbu i tvoj račun ponovno je aktivan. Na Pindover se možeš prijaviti kao i prije.",
+    "ignore": "Hvala na strpljenju."
+  },
+  "appeal_upheld": {
+    "subject": "Odgovor na tvoju žalbu na Pindoveru",
+    "heading": "Tvoj račun ostaje suspendiran",
+    "body": "Pažljivo smo pregledali tvoju žalbu. Tvoj račun ostaje suspendiran. Račun i dalje možeš izbrisati na zaslonu za prijavu.",
+    "ignore": "Hvala što si odvojio (odvojila) vrijeme da nam pišeš."
+  }
+}

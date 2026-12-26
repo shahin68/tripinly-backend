@@ -1,0 +1,239 @@
+{
+  "someone": "Xi ħadd",
+  "comment_on_marker": {
+    "title": "Kumment ġdid minn {actor} fuq {marker}",
+    "body": "{excerpt}",
+    "title_times": "Kummenti ġodda minn {actor} fuq {marker} ({count})",
+    "title_two": "Kummenti ġodda minn {actor} u {actor2} fuq {marker}",
+    "title_many": {
+      "one": "Kummenti ġodda minn {actor} u {count} persuna oħra fuq {marker}",
+      "two": "Kummenti ġodda minn {actor} u {count} persuni oħra fuq {marker}",
+      "few": "Kummenti ġodda minn {actor} u {count} persuni oħra fuq {marker}",
+      "many": "Kummenti ġodda minn {actor} u {count}-il persuna oħra fuq {marker}",
+      "other": "Kummenti ġodda minn {actor} u {count} persuna oħra fuq {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Tweġiba ġdida minn {actor} fuq {marker}",
+    "body": "{excerpt}",
+    "title_times": "Tweġibiet ġodda minn {actor} fuq {marker} ({count})",
+    "title_two": "Tweġibiet ġodda minn {actor} u {actor2} fuq {marker}",
+    "title_many": {
+      "one": "Tweġibiet ġodda minn {actor} u {count} persuna oħra fuq {marker}",
+      "two": "Tweġibiet ġodda minn {actor} u {count} persuni oħra fuq {marker}",
+      "few": "Tweġibiet ġodda minn {actor} u {count} persuni oħra fuq {marker}",
+      "many": "Tweġibiet ġodda minn {actor} u {count}-il persuna oħra fuq {marker}",
+      "other": "Tweġibiet ġodda minn {actor} u {count} persuna oħra fuq {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} semmiek fuq {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Kumment imħassar",
+  "added_to_trip": {
+    "title": "{actor} żiedek ma’ {trip}",
+    "body": "Iftħu u ppjanaw flimkien.",
+    "body_public": "Huwa vjaġġ pubbliku, għalhekk oħrajn jistgħu jaraw l-attività tiegħek."
+  },
+  "join_requested": {
+    "title": "{actor} irid jingħaqad ma’ {trip}",
+    "body": "Agħfas biex taċċetta jew tirrifjuta."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Bidliet f’{trip}",
+    "places_added": {
+      "one": "{actor}: {count} post miżjud",
+      "two": "{actor}: {count} postijiet miżjuda",
+      "few": "{actor}: {count} postijiet miżjuda",
+      "many": "{actor}: {count}-il post miżjud",
+      "other": "{actor}: {count} post miżjud"
+    },
+    "one_actor": {
+      "one": "{actor}: {count} bidla",
+      "two": "{actor}: {count} bidliet",
+      "few": "{actor}: {count} bidliet",
+      "many": "{actor}: {count}-il bidla",
+      "other": "{actor}: {count} bidla"
+    },
+    "many_actors": {
+      "one": "{actor} u oħrajn: {count} bidla",
+      "two": "{actor} u oħrajn: {count} bidliet",
+      "few": "{actor} u oħrajn: {count} bidliet",
+      "many": "{actor} u oħrajn: {count}-il bidla",
+      "other": "{actor} u oħrajn: {count} bidla"
+    }
+  },
+  "likes_grouped": {
+    "title": "Likes ġodda",
+    "in_trip": {
+      "one": "{actor} għamel like lill-post tiegħek f’{trip}",
+      "two": "{count} persuni għamlu like lill-posts tiegħek f’{trip}",
+      "few": "{count} persuni għamlu like lill-posts tiegħek f’{trip}",
+      "many": "{count}-il persuna għamlu like lill-posts tiegħek f’{trip}",
+      "other": "{count} persuna għamlu like lill-posts tiegħek f’{trip}"
+    },
+    "anywhere": {
+      "one": "{actor} għamel like lill-post tiegħek",
+      "two": "{count} persuni għamlu like lill-posts tiegħek",
+      "few": "{count} persuni għamlu like lill-posts tiegħek",
+      "many": "{count}-il persuna għamlu like lill-posts tiegħek",
+      "other": "{count} persuna għamlu like lill-posts tiegħek"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} aċċetta t-talba tiegħek",
+    "body": "Issa int parti minn {trip}.",
+    "body_public": "Issa int parti minn {trip}. Huwa vjaġġ pubbliku, għalhekk oħrajn jistgħu jaraw l-attività tiegħek."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} għamel like lill-vjaġġ tiegħek",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} u {count} persuna oħra għamlu like lill-vjaġġ tiegħek",
+        "two": "{actor} u {count} persuni oħra għamlu like lill-vjaġġ tiegħek",
+        "few": "{actor} u {count} persuni oħra għamlu like lill-vjaġġ tiegħek",
+        "many": "{actor} u {count}-il persuna oħra għamlu like lill-vjaġġ tiegħek",
+        "other": "{actor} u {count} persuna oħra għamlu like lill-vjaġġ tiegħek"
+      }
+    },
+    "photo": {
+      "title": "{actor} għamel like lir-ritratt tiegħek",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} u {count} persuna oħra għamlu like lir-ritratt tiegħek",
+        "two": "{actor} u {count} persuni oħra għamlu like lir-ritratt tiegħek",
+        "few": "{actor} u {count} persuni oħra għamlu like lir-ritratt tiegħek",
+        "many": "{actor} u {count}-il persuna oħra għamlu like lir-ritratt tiegħek",
+        "other": "{actor} u {count} persuna oħra għamlu like lir-ritratt tiegħek"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} għamel like lill-kumment tiegħek",
+      "body": "“{excerpt}” fuq {marker}",
+      "title_others": {
+        "one": "{actor} u {count} persuna oħra għamlu like lill-kumment tiegħek",
+        "two": "{actor} u {count} persuni oħra għamlu like lill-kumment tiegħek",
+        "few": "{actor} u {count} persuni oħra għamlu like lill-kumment tiegħek",
+        "many": "{actor} u {count}-il persuna oħra għamlu like lill-kumment tiegħek",
+        "other": "{actor} u {count} persuna oħra għamlu like lill-kumment tiegħek"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} qed isegwik",
+    "body": "Segwih lura u saru ħbieb.",
+    "title_times": "{actor} qed isegwik",
+    "title_two": "{actor} u {actor2} qed isegwuk",
+    "title_many": {
+      "one": "{actor} u {count} persuna oħra qed isegwuk",
+      "two": "{actor} u {count} persuni oħra qed isegwuk",
+      "few": "{actor} u {count} persuni oħra qed isegwuk",
+      "many": "{actor} u {count}-il persuna oħra qed isegwuk",
+      "other": "{actor} u {count} persuna oħra qed isegwuk"
+    }
+  },
+  "became_friends": {
+    "title": "Int u {actor} issa ħbieb",
+    "body": "Tistgħu żżidu lil xulxin ma’ vjaġġi."
+  },
+  "trip_saved": {
+    "title": "{actor} issejvja l-vjaġġ tiegħek",
+    "body": "{trip}",
+    "title_times": "{actor} issejvja l-vjaġġ tiegħek",
+    "title_two": "{actor} u {actor2} issejvjaw il-vjaġġ tiegħek",
+    "title_many": {
+      "one": "{actor} u {count} persuna oħra ssejvjaw il-vjaġġ tiegħek",
+      "two": "{actor} u {count} persuni oħra ssejvjaw il-vjaġġ tiegħek",
+      "few": "{actor} u {count} persuni oħra ssejvjaw il-vjaġġ tiegħek",
+      "many": "{actor} u {count}-il persuna oħra ssejvjaw il-vjaġġ tiegħek",
+      "other": "{actor} u {count} persuna oħra ssejvjaw il-vjaġġ tiegħek"
+    }
+  },
+  "place_hot": {
+    "title": "{place} qed jisħon",
+    "body": {
+      "one": "{count} persuna mmarkat l-ispot tiegħek bħala sħun. Sejba sabiħa!",
+      "two": "{count} persuni mmarkaw l-ispot tiegħek bħala sħun. Sejba sabiħa!",
+      "few": "{count} persuni mmarkaw l-ispot tiegħek bħala sħun. Sejba sabiħa!",
+      "many": "{count}-il persuna mmarkaw l-ispot tiegħek bħala sħun. Sejba sabiħa!",
+      "other": "{count} persuna mmarkaw l-ispot tiegħek bħala sħun. Sejba sabiħa!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} irrifjuta t-talba tiegħek",
+    "body": "Ma tistax tingħaqad ma’ {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} neħħiek minn {trip}",
+    "body": "Ma tistax tara l-vjaġġ aktar."
+  },
+  "spot_on_map": {
+    "title": "L-ispot tiegħek qiegħed fuq Spotlight",
+    "body": "{place} qiegħed fuq Spotlight għal {days} jum."
+  },
+  "spot_noticed": {
+    "title": "L-ispot tiegħek qed jiġbed l-attenzjoni",
+    "body": "{place} kiseb l-ewwel fjamma tiegħu."
+  },
+  "spot_almost_hot": {
+    "title": "L-ispot tiegħek qed jisħon",
+    "body": "{place} għadu jeħtieġ fjamma waħda biss biex isir spot sħun."
+  },
+  "spot_hot": {
+    "title": "L-ispot tiegħek sħun",
+    "body": "{place} issa huwa spot sħun. Jidher ukoll fuq il-mapep tal-vjaġġi. Sejba sabiħa!"
+  },
+  "spot_days_over": {
+    "title": "{place} ħareġ minn Spotlight",
+    "body": "Il-jiem tiegħu fuq Spotlight spiċċaw. Jibqa’ fil-vjaġġi tiegħek."
+  },
+  "spot_hidden": {
+    "title": "L-ispot tiegħek ġie moħbi wara rapporti",
+    "body": "{place}. Iftħu biex tagħmel appell."
+  },
+  "appeal_decided": {
+    "title_restored": "L-appell tiegħek ġie aċċettat",
+    "title_upheld": "L-appell tiegħek ġie miċħud",
+    "place_restored": "{place} lura fuq il-mappa.",
+    "place_upheld": "{place} jibqa’ moħbi.",
+    "photo_restored": "Ir-ritratt tiegħek ġie rkuprat.",
+    "photo_upheld": "Ir-ritratt tiegħek jibqa’ moħbi.",
+    "trip_restored": "{trip} ġie rkuprat.",
+    "trip_upheld": "{trip} jibqa’ moħbi.",
+    "user_restored": "Il-kont tiegħek attiv mill-ġdid.",
+    "user_upheld": "Il-kont tiegħek jibqa’ sospiż.",
+    "stop_restored": "{stop} ġiet irkuprata.",
+    "stop_upheld": "{stop} tibqa’ moħbija.",
+    "comment_restored": "Il-kumment tiegħek ġie rkuprat.",
+    "comment_upheld": "Il-kumment tiegħek jibqa’ moħbi."
+  },
+  "trip_made_public": {
+    "title": "{trip} issa pubbliku",
+    "body": "{actor} għamlu pubbliku. Issa kulħadd fuq Pindover jista’ jarah flimkien mal-pjanijiet tiegħu."
+  },
+  "trust_star": {
+    "title_earned": "Qlajt stilla tal-fiduċja ⭐",
+    "body_earned": "Prosit! 🎉 In-nies jafdaw l-ispots u r-ritratti tiegħek. Kulħadd jara l-istilla ħdejn ismek.",
+    "title_paused": "L-istilla tal-fiduċja tiegħek waqfet",
+    "body_paused": "L-istilla tiegħek terġa’ lura maż-żmien.",
+    "body_paused_place": "{place}: irrappurtat u moħbi. L-istilla tiegħek terġa’ lura maż-żmien. Agħmel appell biex terġa’ tieħuha aktar kmieni.",
+    "body_paused_photo": "Wieħed mir-ritratti tiegħek ġie rrappurtat u moħbi. L-istilla tiegħek terġa’ lura maż-żmien. Agħmel appell biex terġa’ tieħuha aktar kmieni.",
+    "body_paused_trip": "{trip}: irrappurtat u moħbi. L-istilla tiegħek terġa’ lura maż-żmien. Agħmel appell biex terġa’ tieħuha aktar kmieni.",
+    "title_back": "L-istilla tal-fiduċja tiegħek reġgħet lura ⭐",
+    "body_back": "Merħba lura! 🎉 Kulħadd jaraha mill-ġdid ħdejn ismek.",
+    "body_paused_stop": "{stop}: irrappurtata u moħbija. L-istilla tiegħek terġa’ lura maż-żmien. Agħmel appell biex terġa’ tieħuha aktar kmieni."
+  },
+  "content_hidden": {
+    "title_photo": "Ir-ritratt tiegħek ġie moħbi wara rapporti",
+    "body_photo": "Iftħu biex tagħmel appell.",
+    "title_trip": "Il-vjaġġ tiegħek ġie moħbi wara rapporti",
+    "body_trip": "{name}. Iftħu biex tagħmel appell.",
+    "title_stop": "Il-waqfa tiegħek ġiet moħbija wara rapporti",
+    "body_stop": "{name}. Iftaħha biex tagħmel appell.",
+    "title_comment": "Il-kumment tiegħek ġie moħbi wara rapporti",
+    "body_comment": "{name}. Iftħu biex tagħmel appell."
+  }
+}

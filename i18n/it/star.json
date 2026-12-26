@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Sei una star!",
+    "body": "Le persone si fidano dei tuoi spot e delle tue foto.",
+    "footer": "Continua a condividere luoghi reali.",
+    "button": "Evviva!"
+  },
+  "paused": {
+    "title": "La tua stella è in pausa",
+    "body": "Qualcosa che hai condiviso è stato nascosto dopo delle segnalazioni. La tua stella tornerà con il tempo.",
+    "footer": "Fai ricorso contro ciò che è stato nascosto per riaverla prima.",
+    "button": "Ho capito"
+  },
+  "none": {
+    "title": "Ottieni la stella di fiducia",
+    "body": "Condividi luoghi reali e belle foto. Le persone se ne accorgeranno.",
+    "footer": "Arriva quando le persone adorano i tuoi spot o le tue foto.",
+    "button": "Ho capito"
+  },
+  "perks": {
+    "star": "Tutti vedono la tua stella",
+    "vote": "Il tuo voto sui nuovi spot conta di più",
+    "brand_photos": "Aggiungi foto ai luoghi delle catene"
+  }
+}

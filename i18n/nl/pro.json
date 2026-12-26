@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Wandel-, fiets- en autoroutes",
+    "transit": "Routes met tram, trein en bus",
+    "times": "Reistijd voor elk deel van je dag",
+    "along": "Plekken onderweg die een stop waard zijn",
+    "around": "Cafés, attracties en meer rond elke locatie",
+    "unlimitedTrips": "Onbeperkt aantal reizen",
+    "invites": "Onbeperkt aantal uitnodigingslinks",
+    "trips": "Langere reizen met meer mensen",
+    "photos": "Meer foto’s voor elke stop",
+    "spots": "Deel meer spots op Spotlight"
+  },
+  "regions": {
+    "vienna": "Wenen",
+    "austria": "Oostenrijk"
+  },
+  "transit": {
+    "link": "Waar het werkt",
+    "title": "Openbaar vervoer in Pindover",
+    "areas": {
+      "vienna": "Metro, trams en bussen van Wiener Linien. Nog geen S-Bahn of regionale treinen.",
+      "austria": "Treinen, S-Bahn, metro, trams en bussen in heel Oostenrijk."
+    },
+    "footer": "Overal elders toont Openen in Kaarten het openbaar vervoer."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Jaarlijks",
+      "note": "{perMonth} per maand",
+      "billing": "{price} vandaag, daarna elk jaar. Zeg op wanneer je wilt in de instellingen van je store, minstens een dag voor de verlenging."
+    },
+    "monthly": {
+      "name": "Maandelijks",
+      "note": "Elke maand",
+      "billing": "{price} vandaag, daarna elke maand. Zeg op wanneer je wilt in de instellingen van je store, minstens een dag voor de verlenging."
+    },
+    "lifetime": {
+      "name": "Levenslang",
+      "note": "Eenmalig, wordt nooit verlengd",
+      "billing": "{price} eenmalig. Wordt nooit verlengd."
+    }
+  },
+  "button": "Doorgaan",
+  "restore": "Aankopen herstellen",
+  "terms": "Voorwaarden",
+  "privacy": "Privacy",
+  "active": {
+    "title": "Je hebt Pindover Pro",
+    "body": "Alles is ontgrendeld. Veel plezier!",
+    "manage": "Abonnement beheren"
+  }
+}

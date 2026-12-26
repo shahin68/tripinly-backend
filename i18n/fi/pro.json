@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Reitit kävellen, pyörällä ja autolla",
+    "transit": "Reitit raitiovaunulla, junalla ja bussilla",
+    "times": "Matka-ajat päivän jokaiselle osuudelle",
+    "along": "Matkan varren paikat, joissa kannattaa pysähtyä",
+    "around": "Kahvilat, nähtävyydet ja muuta minkä tahansa paikan ympäriltä",
+    "unlimitedTrips": "Rajattomasti matkoja",
+    "invites": "Rajattomasti kutsulinkkejä",
+    "trips": "Pidempiä matkoja useammalle ihmiselle",
+    "photos": "Enemmän kuvia jokaiseen kohteeseen",
+    "spots": "Jaa enemmän spotteja Spotlightissa"
+  },
+  "regions": {
+    "vienna": "Wien",
+    "austria": "Itävalta"
+  },
+  "transit": {
+    "link": "Missä se toimii",
+    "title": "Joukkoliikenne Pindoverissa",
+    "areas": {
+      "vienna": "Wiener Linienin metro, raitiovaunut ja bussit. Ei vielä S-Bahnia eikä taajamajunia.",
+      "austria": "Junat, S-Bahn, metro, raitiovaunut ja bussit koko Itävallassa."
+    },
+    "footer": "Muualla joukkoliikenne näkyy Avaa Kartoissa -toiminnolla."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Vuosittain",
+      "note": "{perMonth} kuukaudessa",
+      "billing": "{price} tänään, sitten joka vuosi. Peru milloin tahansa kaupan asetuksista viimeistään päivää ennen uusiutumista."
+    },
+    "monthly": {
+      "name": "Kuukausittain",
+      "note": "Joka kuukausi",
+      "billing": "{price} tänään, sitten joka kuukausi. Peru milloin tahansa kaupan asetuksista viimeistään päivää ennen uusiutumista."
+    },
+    "lifetime": {
+      "name": "Elinikäinen",
+      "note": "Kerran, ei uusiudu",
+      "billing": "{price} kerran. Ei uusiudu koskaan."
+    }
+  },
+  "button": "Jatka",
+  "restore": "Palauta ostokset",
+  "terms": "Ehdot",
+  "privacy": "Tietosuoja",
+  "active": {
+    "title": "Sinulla on Pindover Pro",
+    "body": "Kaikki on avattu. Pidä hauskaa!",
+    "manage": "Hallitse tilausta"
+  }
+}

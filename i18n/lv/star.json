@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Tu esi zvaigzne!",
+    "body": "Cilvēki uzticas taviem spotiem un fotoattēliem.",
+    "footer": "Turpini dalīties ar īstām vietām.",
+    "button": "Urā!"
+  },
+  "paused": {
+    "title": "Tava zvaigzne ir apturēta",
+    "body": "Kaut kas, ar ko dalījies, paslēpts pēc ziņojumiem. Tava zvaigzne laika gaitā atgriezīsies.",
+    "footer": "Iesniedz pārsūdzību par paslēpto, lai to atgūtu ātrāk.",
+    "button": "Skaidrs"
+  },
+  "none": {
+    "title": "Nopelni uzticības zvaigzni",
+    "body": "Dalies ar īstām vietām un labiem fotoattēliem. Cilvēki to pamanīs.",
+    "footer": "Tā nāk, kad cilvēkiem iepatīkas tavi spoti vai fotoattēli.",
+    "button": "Skaidrs"
+  },
+  "perks": {
+    "star": "Visi redz tavu zvaigzni",
+    "vote": "Tava balss par jauniem spotiem sver vairāk",
+    "brand_photos": "Pievieno fotoattēlus tīklu vietām"
+  }
+}

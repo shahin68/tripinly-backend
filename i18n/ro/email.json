@@ -1,0 +1,28 @@
+{
+  "footer": "Primești acest e-mail pentru contul tău Pindover. A fost trimis automat, așa că nu citim răspunsurile.",
+  "data_export_ready": {
+    "subject": "Datele tale Pindover sunt gata",
+    "heading": "Exportul datelor tale este gata",
+    "body": "Ai cerut o copie a datelor tale Pindover. Descarc-o cu butonul de mai jos. Linkul funcționează 7 zile.",
+    "button": "Descarcă datele mele",
+    "ignore": "Dacă nu tu ai făcut cererea, poți ignora acest e-mail. Ia totuși în calcul să te deconectezi de la Pindover pe celelalte dispozitive."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Contul tău Pindover a fost șters",
+    "heading": "Contul tău a fost șters",
+    "body": "Așa cum ai cerut, am șters contul tău Pindover și datele legate de el. Nu îți vom mai scrie.",
+    "ignore": "Îți mulțumim că ai călătorit cu noi."
+  },
+  "appeal_restored": {
+    "subject": "Contul tău Pindover este din nou activ",
+    "heading": "Bine ai revenit",
+    "body": "Am analizat contestația ta și contul tău este din nou activ. Te poți conecta la Pindover ca înainte.",
+    "ignore": "Îți mulțumim pentru răbdare."
+  },
+  "appeal_upheld": {
+    "subject": "Răspuns la contestația ta Pindover",
+    "heading": "Contul tău rămâne suspendat",
+    "body": "Am analizat cu atenție contestația ta. Contul tău rămâne suspendat. Îl poți șterge în continuare din ecranul de conectare.",
+    "ignore": "Îți mulțumim că ți-ai făcut timp să ne scrii."
+  }
+}

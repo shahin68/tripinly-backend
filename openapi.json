@@ -7371,7 +7371,7 @@
           },
           "title": {
             "type": "string",
-            "example": "You're a star!"
+            "example": "You’re a star!"
           },
           "body": {
             "type": "string",

@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Ti si zvijezda!",
+    "body": "Ljudi vjeruju tvojim spotovima i fotografijama.",
+    "footer": "Nastavi dijeliti stvarna mjesta.",
+    "button": "Jupi!"
+  },
+  "paused": {
+    "title": "Tvoja zvjezdica je pauzirana",
+    "body": "Nešto što si podijelio (podijelila) skriveno je nakon prijava. Tvoja zvjezdica vratit će se s vremenom.",
+    "footer": "Podnesi žalbu na skriveno da je dobiješ ranije.",
+    "button": "Razumijem"
+  },
+  "none": {
+    "title": "Osvoji zvjezdicu povjerenja",
+    "body": "Dijeli stvarna mjesta i dobre fotografije. Ljudi će to primijetiti.",
+    "footer": "Stiže kad ljudi zavole tvoje spotove ili fotografije.",
+    "button": "Razumijem"
+  },
+  "perks": {
+    "star": "Svi vide tvoju zvjezdicu",
+    "vote": "Tvoj glas o novim spotovima vrijedi više",
+    "brand_photos": "Dodaj fotografije mjestima lanaca"
+  }
+}

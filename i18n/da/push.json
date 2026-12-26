@@ -1,0 +1,200 @@
+{
+  "someone": "Nogen",
+  "comment_on_marker": {
+    "title": "Ny kommentar fra {actor} på {marker}",
+    "body": "{excerpt}",
+    "title_times": "Nye kommentarer fra {actor} på {marker} ({count})",
+    "title_two": "Nye kommentarer fra {actor} og {actor2} på {marker}",
+    "title_many": {
+      "one": "Nye kommentarer fra {actor} og {count} anden person på {marker}",
+      "other": "Nye kommentarer fra {actor} og {count} andre på {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Nyt svar fra {actor} på {marker}",
+    "body": "{excerpt}",
+    "title_times": "Nye svar fra {actor} på {marker} ({count})",
+    "title_two": "Nye svar fra {actor} og {actor2} på {marker}",
+    "title_many": {
+      "one": "Nye svar fra {actor} og {count} anden person på {marker}",
+      "other": "Nye svar fra {actor} og {count} andre på {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} nævnte dig på {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Kommentar slettet",
+  "added_to_trip": {
+    "title": "{actor} tilføjede dig til {trip}",
+    "body": "Åbn den, og planlæg sammen.",
+    "body_public": "Det er en offentlig rejse, så andre kan se din aktivitet."
+  },
+  "join_requested": {
+    "title": "{actor} vil gerne deltage i {trip}",
+    "body": "Tryk for at acceptere eller afvise."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Ændringer i {trip}",
+    "places_added": {
+      "one": "{actor} tilføjede {count} sted",
+      "other": "{actor} tilføjede {count} steder"
+    },
+    "one_actor": {
+      "one": "{actor} lavede {count} ændring",
+      "other": "{actor} lavede {count} ændringer"
+    },
+    "many_actors": {
+      "one": "{actor} og andre lavede {count} ændring",
+      "other": "{actor} og andre lavede {count} ændringer"
+    }
+  },
+  "likes_grouped": {
+    "title": "Nye likes",
+    "in_trip": {
+      "one": "{actor} likede dit opslag i {trip}",
+      "other": "{count} personer likede dine opslag i {trip}"
+    },
+    "anywhere": {
+      "one": "{actor} likede dit opslag",
+      "other": "{count} personer likede dine opslag"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} accepterede din anmodning",
+    "body": "Nu er du med i {trip}.",
+    "body_public": "Nu er du med i {trip}. Det er en offentlig rejse, så andre kan se din aktivitet."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} likede din rejse",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} og {count} anden person likede din rejse",
+        "other": "{actor} og {count} andre likede din rejse"
+      }
+    },
+    "photo": {
+      "title": "{actor} likede dit billede",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} og {count} anden person likede dit billede",
+        "other": "{actor} og {count} andre likede dit billede"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} likede din kommentar",
+      "body": "“{excerpt}” på {marker}",
+      "title_others": {
+        "one": "{actor} og {count} anden person likede din kommentar",
+        "other": "{actor} og {count} andre likede din kommentar"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} følger dig",
+    "body": "Følg tilbage for at blive venner.",
+    "title_times": "{actor} følger dig",
+    "title_two": "{actor} og {actor2} følger dig",
+    "title_many": {
+      "one": "{actor} og {count} anden person følger dig",
+      "other": "{actor} og {count} andre følger dig"
+    }
+  },
+  "became_friends": {
+    "title": "Du og {actor} er nu venner",
+    "body": "I kan tilføje hinanden til rejser."
+  },
+  "trip_saved": {
+    "title": "{actor} gemte din rejse",
+    "body": "{trip}",
+    "title_times": "{actor} gemte din rejse",
+    "title_two": "{actor} og {actor2} gemte din rejse",
+    "title_many": {
+      "one": "{actor} og {count} anden person gemte din rejse",
+      "other": "{actor} og {count} andre gemte din rejse"
+    }
+  },
+  "place_hot": {
+    "title": "{place} bliver hot",
+    "body": {
+      "one": "{count} person markerede dit spot som hot. Godt fundet!",
+      "other": "{count} personer markerede dit spot som hot. Godt fundet!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} afviste din anmodning",
+    "body": "Du kan ikke deltage i {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} fjernede dig fra {trip}",
+    "body": "Du kan ikke længere se rejsen."
+  },
+  "spot_on_map": {
+    "title": "Dit spot er på Spotlight",
+    "body": "{place} er på Spotlight i {days} dage."
+  },
+  "spot_noticed": {
+    "title": "Dit spot bliver bemærket",
+    "body": "{place} fik sin første flamme."
+  },
+  "spot_almost_hot": {
+    "title": "Dit spot bliver varmt",
+    "body": "{place} mangler kun én flamme for at blive et hot spot."
+  },
+  "spot_hot": {
+    "title": "Dit spot er hot",
+    "body": "{place} er nu et hot spot. Det vises også på rejsekort. Godt fundet!"
+  },
+  "spot_days_over": {
+    "title": "{place} har forladt Spotlight",
+    "body": "Dets dage på Spotlight er slut. Det bliver i dine rejser."
+  },
+  "spot_hidden": {
+    "title": "Dit spot er skjult efter anmeldelser",
+    "body": "{place}. Åbn det for at klage."
+  },
+  "appeal_decided": {
+    "title_restored": "Din klage blev godkendt",
+    "title_upheld": "Din klage blev afvist",
+    "place_restored": "{place} er tilbage på kortet.",
+    "place_upheld": "{place} forbliver skjult.",
+    "photo_restored": "Dit billede er gendannet.",
+    "photo_upheld": "Dit billede forbliver skjult.",
+    "trip_restored": "{trip} er gendannet.",
+    "trip_upheld": "{trip} forbliver skjult.",
+    "user_restored": "Din konto er aktiv igen.",
+    "user_upheld": "Din konto forbliver suspenderet.",
+    "stop_restored": "{stop} er gendannet.",
+    "stop_upheld": "{stop} forbliver skjult.",
+    "comment_restored": "Din kommentar er gendannet.",
+    "comment_upheld": "Din kommentar forbliver skjult."
+  },
+  "trip_made_public": {
+    "title": "{trip} er offentlig nu",
+    "body": "{actor} gjorde den offentlig. Nu kan alle på Pindover se den og dens planer."
+  },
+  "trust_star": {
+    "title_earned": "Du har fået en tillidsstjerne ⭐",
+    "body_earned": "Tillykke! 🎉 Folk stoler på dine spots og billeder. Alle kan se stjernen ved dit navn.",
+    "title_paused": "Din tillidsstjerne er sat på pause",
+    "body_paused": "Din stjerne kommer tilbage med tiden.",
+    "body_paused_place": "{place}: anmeldt og skjult. Din stjerne kommer tilbage med tiden. Klag for at få den hurtigere.",
+    "body_paused_photo": "Et af dine billeder blev anmeldt og skjult. Din stjerne kommer tilbage med tiden. Klag for at få den hurtigere.",
+    "body_paused_trip": "{trip}: anmeldt og skjult. Din stjerne kommer tilbage med tiden. Klag for at få den hurtigere.",
+    "title_back": "Din tillidsstjerne er tilbage ⭐",
+    "body_back": "Velkommen tilbage! 🎉 Alle kan se den ved dit navn igen.",
+    "body_paused_stop": "{stop}: anmeldt og skjult. Din stjerne kommer tilbage med tiden. Klag for at få den hurtigere."
+  },
+  "content_hidden": {
+    "title_photo": "Dit billede er skjult efter anmeldelser",
+    "body_photo": "Åbn det for at klage.",
+    "title_trip": "Din rejse er skjult efter anmeldelser",
+    "body_trip": "{name}. Åbn den for at klage.",
+    "title_stop": "Dit stop er skjult efter anmeldelser",
+    "body_stop": "{name}. Åbn det for at klage.",
+    "title_comment": "Din kommentar er skjult efter anmeldelser",
+    "body_comment": "{name}. Åbn den for at klage."
+  }
+}

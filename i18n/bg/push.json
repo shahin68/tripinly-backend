@@ -1,0 +1,200 @@
+{
+  "someone": "Някой",
+  "comment_on_marker": {
+    "title": "Нов коментар от {actor} към {marker}",
+    "body": "{excerpt}",
+    "title_times": "Нови коментари от {actor} към {marker} ({count})",
+    "title_two": "Нови коментари от {actor} и {actor2} към {marker}",
+    "title_many": {
+      "one": "Нови коментари от {actor} и още {count} човек към {marker}",
+      "other": "Нови коментари от {actor} и още {count} души към {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Нов отговор от {actor} към {marker}",
+    "body": "{excerpt}",
+    "title_times": "Нови отговори от {actor} към {marker} ({count})",
+    "title_two": "Нови отговори от {actor} и {actor2} към {marker}",
+    "title_many": {
+      "one": "Нови отговори от {actor} и още {count} човек към {marker}",
+      "other": "Нови отговори от {actor} и още {count} души към {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} те споменава към {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Коментарът е изтрит",
+  "added_to_trip": {
+    "title": "{actor} те добавя към {trip}",
+    "body": "Отвори го и планирайте заедно.",
+    "body_public": "Това е публично пътуване, затова другите могат да виждат активността ти."
+  },
+  "join_requested": {
+    "title": "{actor} иска да се присъедини към {trip}",
+    "body": "Докосни, за да приемеш или откажеш."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Промени в {trip}",
+    "places_added": {
+      "one": "{actor}: добавено {count} място",
+      "other": "{actor}: добавени {count} места"
+    },
+    "one_actor": {
+      "one": "{actor}: {count} промяна",
+      "other": "{actor}: {count} промени"
+    },
+    "many_actors": {
+      "one": "{actor} и други: {count} промяна",
+      "other": "{actor} и други: {count} промени"
+    }
+  },
+  "likes_grouped": {
+    "title": "Нови харесвания",
+    "in_trip": {
+      "one": "{actor} харесва публикацията ти в {trip}",
+      "other": "{count} души харесват публикациите ти в {trip}"
+    },
+    "anywhere": {
+      "one": "{actor} харесва публикацията ти",
+      "other": "{count} души харесват публикациите ти"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} приема молбата ти",
+    "body": "Вече си в {trip}.",
+    "body_public": "Вече си в {trip}. Това е публично пътуване, затова другите могат да виждат активността ти."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} харесва пътуването ти",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} и още {count} човек харесват пътуването ти",
+        "other": "{actor} и още {count} души харесват пътуването ти"
+      }
+    },
+    "photo": {
+      "title": "{actor} харесва снимката ти",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} и още {count} човек харесват снимката ти",
+        "other": "{actor} и още {count} души харесват снимката ти"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} харесва коментара ти",
+      "body": "„{excerpt}“ към {marker}",
+      "title_others": {
+        "one": "{actor} и още {count} човек харесват коментара ти",
+        "other": "{actor} и още {count} души харесват коментара ти"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} те следва",
+    "body": "Последвай обратно и станете приятели.",
+    "title_times": "{actor} те следва",
+    "title_two": "{actor} и {actor2} те следват",
+    "title_many": {
+      "one": "{actor} и още {count} човек те следват",
+      "other": "{actor} и още {count} души те следват"
+    }
+  },
+  "became_friends": {
+    "title": "Ти и {actor} вече сте приятели",
+    "body": "Можете да се добавяте един друг в пътувания."
+  },
+  "trip_saved": {
+    "title": "{actor} запазва пътуването ти",
+    "body": "{trip}",
+    "title_times": "{actor} запазва пътуването ти",
+    "title_two": "{actor} и {actor2} запазват пътуването ти",
+    "title_many": {
+      "one": "{actor} и още {count} човек запазват пътуването ти",
+      "other": "{actor} и още {count} души запазват пътуването ти"
+    }
+  },
+  "place_hot": {
+    "title": "{place} се нагорещява",
+    "body": {
+      "one": "{count} човек отбеляза спота ти като горещ. Страхотна находка!",
+      "other": "{count} души отбелязаха спота ти като горещ. Страхотна находка!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} отказва молбата ти",
+    "body": "Не можеш да се присъединиш към {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} те премахва от {trip}",
+    "body": "Вече не виждаш пътуването."
+  },
+  "spot_on_map": {
+    "title": "Спотът ти е в Spotlight",
+    "body": "{place} е в Spotlight за {days} дни."
+  },
+  "spot_noticed": {
+    "title": "Спотът ти привлича внимание",
+    "body": "{place} получи първия си пламък."
+  },
+  "spot_almost_hot": {
+    "title": "Спотът ти се нагорещява",
+    "body": "На {place} му остава само още един пламък, за да стане горещ спот."
+  },
+  "spot_hot": {
+    "title": "Спотът ти е горещ",
+    "body": "{place} вече е горещ спот. Показва се и на картите на пътуванията. Страхотна находка!"
+  },
+  "spot_days_over": {
+    "title": "{place} напусна Spotlight",
+    "body": "Дните му в Spotlight приключиха. Остава в пътуванията ти."
+  },
+  "spot_hidden": {
+    "title": "Спотът ти е скрит след доклади",
+    "body": "{place}. Отвори го, за да обжалваш."
+  },
+  "appeal_decided": {
+    "title_restored": "Обжалването ти е прието",
+    "title_upheld": "Обжалването ти е отхвърлено",
+    "place_restored": "{place} отново е на картата.",
+    "place_upheld": "{place} остава скрит.",
+    "photo_restored": "Снимката ти е възстановена.",
+    "photo_upheld": "Снимката ти остава скрита.",
+    "trip_restored": "{trip} е възстановено.",
+    "trip_upheld": "{trip} остава скрито.",
+    "user_restored": "Профилът ти е активен отново.",
+    "user_upheld": "Профилът ти остава спрян.",
+    "stop_restored": "{stop} е възстановена.",
+    "stop_upheld": "{stop} остава скрита.",
+    "comment_restored": "Коментарът ти е възстановен.",
+    "comment_upheld": "Коментарът ти остава скрит."
+  },
+  "trip_made_public": {
+    "title": "{trip} вече е публично",
+    "body": "{actor} го направи публично. Вече всеки в Pindover може да го вижда с всички планове."
+  },
+  "trust_star": {
+    "title_earned": "Получаваш звезда на доверие ⭐",
+    "body_earned": "Поздравления! 🎉 Хората се доверяват на твоите спотове и снимки. Всички виждат звездата до името ти.",
+    "title_paused": "Звездата ти на доверие е на пауза",
+    "body_paused": "Звездата ти ще се върне с времето.",
+    "body_paused_place": "{place}: докладвано и скрито. Звездата ти ще се върне с времето. Обжалвай, за да я получиш по-рано.",
+    "body_paused_photo": "Една от снимките ти е докладвана и скрита. Звездата ти ще се върне с времето. Обжалвай, за да я получиш по-рано.",
+    "body_paused_trip": "{trip}: докладвано и скрито. Звездата ти ще се върне с времето. Обжалвай, за да я получиш по-рано.",
+    "title_back": "Звездата ти на доверие се върна ⭐",
+    "body_back": "Добре дошъл (дошла) отново! 🎉 Всички отново я виждат до името ти.",
+    "body_paused_stop": "{stop}: докладвано и скрито. Звездата ти ще се върне с времето. Обжалвай, за да я получиш по-рано."
+  },
+  "content_hidden": {
+    "title_photo": "Снимката ти е скрита след доклади",
+    "body_photo": "Отвори я, за да обжалваш.",
+    "title_trip": "Пътуването ти е скрито след доклади",
+    "body_trip": "{name}. Отвори го, за да обжалваш.",
+    "title_stop": "Спирката ти е скрита след доклади",
+    "body_stop": "{name}. Отвори я, за да обжалваш.",
+    "title_comment": "Коментарът ти е скрит след доклади",
+    "body_comment": "{name}. Отвори го, за да обжалваш."
+  }
+}

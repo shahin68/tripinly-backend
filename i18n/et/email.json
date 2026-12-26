@@ -1,0 +1,28 @@
+{
+  "footer": "Saad selle e-kirja oma Pindoveri konto tõttu. See saadeti automaatselt, seega me vastuseid ei loe.",
+  "data_export_ready": {
+    "subject": "Sinu Pindoveri andmed on valmis",
+    "heading": "Sinu andmete eksport on valmis",
+    "body": "Palusid oma Pindoveri andmete koopiat. Laadi see alla alloleva nupuga. Link töötab 7 päeva.",
+    "button": "Laadi minu andmed alla",
+    "ignore": "Kui sina seda ei palunud, võid selle e-kirja tähelepanuta jätta. Mõtle siiski Pindoverist väljalogimisele oma teistes seadmetes."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Sinu Pindoveri konto on kustutatud",
+    "heading": "Sinu konto on kustutatud",
+    "body": "Nagu palusid, kustutasime sinu Pindoveri konto ja sellega seotud andmed. Me ei kirjuta sulle enam.",
+    "ignore": "Aitäh, et reisisid koos meiega."
+  },
+  "appeal_restored": {
+    "subject": "Sinu Pindoveri konto on jälle aktiivne",
+    "heading": "Tere tulemast tagasi",
+    "body": "Vaatasime sinu vaidlustuse läbi ja sinu konto on jälle aktiivne. Saad Pindoverisse sisse logida nagu varem.",
+    "ignore": "Aitäh kannatlikkuse eest."
+  },
+  "appeal_upheld": {
+    "subject": "Vastus sinu Pindoveri vaidlustusele",
+    "heading": "Sinu konto jääb peatatuks",
+    "body": "Vaatasime sinu vaidlustuse hoolikalt läbi. Sinu konto jääb peatatuks. Saad selle endiselt sisselogimiskuval kustutada.",
+    "ignore": "Aitäh, et leidsid aega meile kirjutada."
+  }
+}

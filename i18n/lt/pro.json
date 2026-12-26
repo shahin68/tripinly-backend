@@ -1,0 +1,54 @@
+{
+  "title": "Pindover Pro",
+  "perks": {
+    "routes": "Maršrutai pėsčiomis, dviračiu ir automobiliu",
+    "transit": "Maršrutai tramvajumi, traukiniu ir autobusu",
+    "times": "Kelionės laikas kiekvienai dienos daliai",
+    "along": "Vietos pakeliui, kuriose verta sustoti",
+    "around": "Kavinės, lankytinos vietos ir kita aplink bet kurią vietą",
+    "unlimitedTrips": "Neribotai kelionių",
+    "invites": "Neribotai kvietimo nuorodų",
+    "trips": "Ilgesnės kelionės su daugiau žmonių",
+    "photos": "Daugiau nuotraukų kiekvienai stotelei",
+    "spots": "Dalykis daugiau spotų Spotlight"
+  },
+  "regions": {
+    "vienna": "Viena",
+    "austria": "Austrija"
+  },
+  "transit": {
+    "link": "Kur tai veikia",
+    "title": "Viešasis transportas Pindover",
+    "areas": {
+      "vienna": "Wiener Linien metro, tramvajai ir autobusai. Kol kas be S-Bahn ir regioninių traukinių.",
+      "austria": "Traukiniai, S-Bahn, metro, tramvajai ir autobusai visoje Austrijoje."
+    },
+    "footer": "Kitur viešąjį transportą rodo parinktis Atidaryti Žemėlapiuose."
+  },
+  "plans": {
+    "yearly": {
+      "name": "Metinis",
+      "note": "{perMonth} per mėnesį",
+      "billing": "{price} šiandien, paskui kasmet. Atšauk bet kada parduotuvės nustatymuose, likus bent dienai iki atnaujinimo."
+    },
+    "monthly": {
+      "name": "Mėnesinis",
+      "note": "Kas mėnesį",
+      "billing": "{price} šiandien, paskui kas mėnesį. Atšauk bet kada parduotuvės nustatymuose, likus bent dienai iki atnaujinimo."
+    },
+    "lifetime": {
+      "name": "Visam laikui",
+      "note": "Vieną kartą, be atnaujinimo",
+      "billing": "{price} vieną kartą. Niekada neatnaujinama."
+    }
+  },
+  "button": "Tęsti",
+  "restore": "Atkurti pirkinius",
+  "terms": "Sąlygos",
+  "privacy": "Privatumas",
+  "active": {
+    "title": "Turi Pindover Pro",
+    "body": "Viskas atrakinta. Smagiai praleisk laiką!",
+    "manage": "Tvarkyti prenumeratą"
+  }
+}

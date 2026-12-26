@@ -1,0 +1,25 @@
+{
+  "shown": {
+    "title": "Du er en stjerne!",
+    "body": "Folk stoler på dine spots og billeder.",
+    "footer": "Bliv ved med at dele rigtige steder.",
+    "button": "Hurra!"
+  },
+  "paused": {
+    "title": "Din stjerne er sat på pause",
+    "body": "Noget, du delte, blev skjult efter anmeldelser. Din stjerne kommer tilbage med tiden.",
+    "footer": "Klag over det skjulte for at få den hurtigere.",
+    "button": "Forstået"
+  },
+  "none": {
+    "title": "Optjen en tillidsstjerne",
+    "body": "Del rigtige steder og gode billeder. Folk vil lægge mærke til det.",
+    "footer": "Den kommer, når folk holder af dine spots eller billeder.",
+    "button": "Forstået"
+  },
+  "perks": {
+    "star": "Alle kan se din stjerne",
+    "vote": "Din stemme om nye spots vejer tungere",
+    "brand_photos": "Tilføj billeder til kæders steder"
+  }
+}

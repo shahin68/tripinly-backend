@@ -1,0 +1,28 @@
+{
+  "footer": "Du får det här mejlet för ditt Pindover-konto. Det skickades automatiskt, så vi läser inte svar.",
+  "data_export_ready": {
+    "subject": "Din Pindover-data är klar",
+    "heading": "Din dataexport är klar",
+    "body": "Du bad om en kopia av din Pindover-data. Ladda ner den med knappen nedan. Länken fungerar i 7 dagar.",
+    "button": "Ladda ner min data",
+    "ignore": "Om det inte var du som bad om detta kan du strunta i det här mejlet. Fundera ändå på att logga ut från Pindover på dina andra enheter."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Ditt Pindover-konto är raderat",
+    "heading": "Ditt konto är raderat",
+    "body": "Som du bad om har vi raderat ditt Pindover-konto och den data som hör till det. Vi kommer inte att mejla dig igen.",
+    "ignore": "Tack för att du reste med oss."
+  },
+  "appeal_restored": {
+    "subject": "Ditt Pindover-konto är aktivt igen",
+    "heading": "Välkommen tillbaka",
+    "body": "Vi har granskat din överklagan och ditt konto är aktivt igen. Du kan logga in på Pindover som vanligt.",
+    "ignore": "Tack för ditt tålamod."
+  },
+  "appeal_upheld": {
+    "subject": "Svar på din överklagan på Pindover",
+    "heading": "Ditt konto förblir avstängt",
+    "body": "Vi har noga granskat din överklagan. Ditt konto förblir avstängt. Du kan fortfarande radera det från inloggningsskärmen.",
+    "ignore": "Tack för att du tog dig tid att skriva till oss."
+  }
+}

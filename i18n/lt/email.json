@@ -1,0 +1,28 @@
+{
+  "footer": "Šį el. laišką gauni dėl savo Pindover paskyros. Jis išsiųstas automatiškai, todėl atsakymų neskaitome.",
+  "data_export_ready": {
+    "subject": "Tavo Pindover duomenys paruošti",
+    "heading": "Tavo duomenų eksportas paruoštas",
+    "body": "Paprašei savo Pindover duomenų kopijos. Atsisiųsk ją mygtuku žemiau. Nuoroda veikia 7 dienas.",
+    "button": "Atsisiųsti mano duomenis",
+    "ignore": "Jei to prašei ne tu, gali nekreipti dėmesio į šį laišką. Vis dėlto apsvarstyk galimybę atsijungti nuo Pindover kituose savo įrenginiuose."
+  },
+  "account_deletion_confirmed": {
+    "subject": "Tavo Pindover paskyra ištrinta",
+    "heading": "Tavo paskyra ištrinta",
+    "body": "Kaip prašei, ištrynėme tavo Pindover paskyrą ir su ja susijusius duomenis. Daugiau tau nerašysime.",
+    "ignore": "Ačiū, kad keliavai su mumis."
+  },
+  "appeal_restored": {
+    "subject": "Tavo Pindover paskyra vėl aktyvi",
+    "heading": "Sveiki sugrįžę",
+    "body": "Peržiūrėjome tavo apskundimą ir tavo paskyra vėl aktyvi. Gali prisijungti prie Pindover kaip anksčiau.",
+    "ignore": "Ačiū už kantrybę."
+  },
+  "appeal_upheld": {
+    "subject": "Atsakymas į tavo Pindover apskundimą",
+    "heading": "Tavo paskyra lieka sustabdyta",
+    "body": "Atidžiai peržiūrėjome tavo apskundimą. Tavo paskyra lieka sustabdyta. Ją vis tiek gali ištrinti prisijungimo ekrane.",
+    "ignore": "Ačiū, kad skyrei laiko mums parašyti."
+  }
+}

@@ -1,0 +1,200 @@
+{
+  "someone": "Joku",
+  "comment_on_marker": {
+    "title": "Uusi kommentti: {actor}, {marker}",
+    "body": "{excerpt}",
+    "title_times": "Uusia kommentteja: {actor}, {marker} ({count})",
+    "title_two": "Uusia kommentteja: {actor} ja {actor2}, {marker}",
+    "title_many": {
+      "one": "Uusia kommentteja: {actor} ja {count} muu, {marker}",
+      "other": "Uusia kommentteja: {actor} ja {count} muuta, {marker}"
+    }
+  },
+  "comment_reply": {
+    "title": "Uusi vastaus: {actor}, {marker}",
+    "body": "{excerpt}",
+    "title_times": "Uusia vastauksia: {actor}, {marker} ({count})",
+    "title_two": "Uusia vastauksia: {actor} ja {actor2}, {marker}",
+    "title_many": {
+      "one": "Uusia vastauksia: {actor} ja {count} muu, {marker}",
+      "other": "Uusia vastauksia: {actor} ja {count} muuta, {marker}"
+    }
+  },
+  "comment_mention": {
+    "title": "{actor} mainitsi sinut: {marker}",
+    "body": "{excerpt}"
+  },
+  "comment_deleted": "Kommentti poistettu",
+  "added_to_trip": {
+    "title": "{actor} lisäsi sinut matkaan {trip}",
+    "body": "Avaa se ja suunnitelkaa yhdessä.",
+    "body_public": "Matka on julkinen, joten muut voivat nähdä toimintasi."
+  },
+  "join_requested": {
+    "title": "{actor} haluaa liittyä matkaan {trip}",
+    "body": "Hyväksy tai hylkää napauttamalla."
+  },
+  "trip_changed_by_collaborator": {
+    "title": "Muutoksia: {trip}",
+    "places_added": {
+      "one": "{actor} lisäsi {count} paikan",
+      "other": "{actor} lisäsi {count} paikkaa"
+    },
+    "one_actor": {
+      "one": "{actor} teki {count} muutoksen",
+      "other": "{actor} teki {count} muutosta"
+    },
+    "many_actors": {
+      "one": "{actor} ja muut tekivät {count} muutoksen",
+      "other": "{actor} ja muut tekivät {count} muutosta"
+    }
+  },
+  "likes_grouped": {
+    "title": "Uusia tykkäyksiä",
+    "in_trip": {
+      "one": "{actor} tykkäsi julkaisustasi matkassa {trip}",
+      "other": "{count} ihmistä tykkäsi julkaisuistasi matkassa {trip}"
+    },
+    "anywhere": {
+      "one": "{actor} tykkäsi julkaisustasi",
+      "other": "{count} ihmistä tykkäsi julkaisuistasi"
+    }
+  },
+  "join_accepted": {
+    "title": "{actor} hyväksyi pyyntösi",
+    "body": "Olet nyt mukana matkassa {trip}.",
+    "body_public": "Olet nyt mukana matkassa {trip}. Matka on julkinen, joten muut voivat nähdä toimintasi."
+  },
+  "liked": {
+    "trip": {
+      "title": "{actor} tykkäsi matkastasi",
+      "body": "{trip}",
+      "title_others": {
+        "one": "{actor} ja {count} muu tykkäsivät matkastasi",
+        "other": "{actor} ja {count} muuta tykkäsivät matkastasi"
+      }
+    },
+    "photo": {
+      "title": "{actor} tykkäsi kuvastasi",
+      "body": "{marker} · {trip}",
+      "title_others": {
+        "one": "{actor} ja {count} muu tykkäsivät kuvastasi",
+        "other": "{actor} ja {count} muuta tykkäsivät kuvastasi"
+      },
+      "body_place": "{marker}"
+    },
+    "comment": {
+      "title": "{actor} tykkäsi kommentistasi",
+      "body": "”{excerpt}”, {marker}",
+      "title_others": {
+        "one": "{actor} ja {count} muu tykkäsivät kommentistasi",
+        "other": "{actor} ja {count} muuta tykkäsivät kommentistasi"
+      }
+    }
+  },
+  "followed": {
+    "title": "{actor} seuraa sinua",
+    "body": "Seuraa takaisin, niin teistä tulee kavereita.",
+    "title_times": "{actor} seuraa sinua",
+    "title_two": "{actor} ja {actor2} seuraavat sinua",
+    "title_many": {
+      "one": "{actor} ja {count} muu seuraavat sinua",
+      "other": "{actor} ja {count} muuta seuraavat sinua"
+    }
+  },
+  "became_friends": {
+    "title": "Sinä ja {actor} olette nyt kavereita",
+    "body": "Voitte lisätä toisianne matkoihin."
+  },
+  "trip_saved": {
+    "title": "{actor} tallensi matkasi",
+    "body": "{trip}",
+    "title_times": "{actor} tallensi matkasi",
+    "title_two": "{actor} ja {actor2} tallensivat matkasi",
+    "title_many": {
+      "one": "{actor} ja {count} muu tallensivat matkasi",
+      "other": "{actor} ja {count} muuta tallensivat matkasi"
+    }
+  },
+  "place_hot": {
+    "title": "{place} kuumenee",
+    "body": {
+      "one": "{count} ihminen merkitsi spottisi kuumaksi. Hieno löytö!",
+      "other": "{count} ihmistä merkitsi spottisi kuumaksi. Hieno löytö!"
+    }
+  },
+  "join_declined": {
+    "title": "{actor} hylkäsi pyyntösi",
+    "body": "Et voi liittyä matkaan {trip}."
+  },
+  "removed_from_trip": {
+    "title": "{actor} poisti sinut matkasta {trip}",
+    "body": "Et näe matkaa enää."
+  },
+  "spot_on_map": {
+    "title": "Spottisi on Spotlightissa",
+    "body": "{place} on Spotlightissa {days} päivää."
+  },
+  "spot_noticed": {
+    "title": "Spottisi herättää huomiota",
+    "body": "{place} sai ensimmäisen liekkinsä."
+  },
+  "spot_almost_hot": {
+    "title": "Spottisi lämpenee",
+    "body": "{place} tarvitsee enää yhden liekin ollakseen kuuma spotti."
+  },
+  "spot_hot": {
+    "title": "Spottisi on kuuma",
+    "body": "{place} on nyt kuuma spotti. Se näkyy myös matkojen kartoilla. Hieno löytö!"
+  },
+  "spot_days_over": {
+    "title": "{place} poistui Spotlightista",
+    "body": "Sen päivät Spotlightissa päättyivät. Se pysyy matkoissasi."
+  },
+  "spot_hidden": {
+    "title": "Spottisi piilotettiin ilmiantojen jälkeen",
+    "body": "{place}. Avaa se valittaaksesi."
+  },
+  "appeal_decided": {
+    "title_restored": "Valituksesi hyväksyttiin",
+    "title_upheld": "Valituksesi hylättiin",
+    "place_restored": "{place} on taas kartalla.",
+    "place_upheld": "{place} pysyy piilotettuna.",
+    "photo_restored": "Kuvasi on palautettu.",
+    "photo_upheld": "Kuvasi pysyy piilotettuna.",
+    "trip_restored": "{trip} on palautettu.",
+    "trip_upheld": "{trip} pysyy piilotettuna.",
+    "user_restored": "Tilisi on taas käytössä.",
+    "user_upheld": "Tilisi pysyy jäädytettynä.",
+    "stop_restored": "{stop} on palautettu.",
+    "stop_upheld": "{stop} pysyy piilotettuna.",
+    "comment_restored": "Kommenttisi on palautettu.",
+    "comment_upheld": "Kommenttisi pysyy piilotettuna."
+  },
+  "trip_made_public": {
+    "title": "{trip} on nyt julkinen",
+    "body": "{actor} teki siitä julkisen. Nyt kaikki Pindoverissa näkevät sen ja sen suunnitelmat."
+  },
+  "trust_star": {
+    "title_earned": "Sait luottotähden ⭐",
+    "body_earned": "Onnittelut! 🎉 Ihmiset luottavat spotteihisi ja kuviisi. Kaikki näkevät tähden nimesi vieressä.",
+    "title_paused": "Luottotähtesi on tauolla",
+    "body_paused": "Tähtesi palaa ajan myötä.",
+    "body_paused_place": "{place}: ilmiannettu ja piilotettu. Tähtesi palaa ajan myötä. Valita saadaksesi sen aiemmin.",
+    "body_paused_photo": "Yksi kuvistasi ilmiannettiin ja piilotettiin. Tähtesi palaa ajan myötä. Valita saadaksesi sen aiemmin.",
+    "body_paused_trip": "{trip}: ilmiannettu ja piilotettu. Tähtesi palaa ajan myötä. Valita saadaksesi sen aiemmin.",
+    "title_back": "Luottotähtesi on palannut ⭐",
+    "body_back": "Tervetuloa takaisin! 🎉 Kaikki näkevät sen taas nimesi vieressä.",
+    "body_paused_stop": "{stop}: ilmiannettu ja piilotettu. Tähtesi palaa ajan myötä. Valita saadaksesi sen aiemmin."
+  },
+  "content_hidden": {
+    "title_photo": "Kuvasi piilotettiin ilmiantojen jälkeen",
+    "body_photo": "Avaa se valittaaksesi.",
+    "title_trip": "Matkasi piilotettiin ilmiantojen jälkeen",
+    "body_trip": "{name}. Avaa se valittaaksesi.",
+    "title_stop": "Kohteesi piilotettiin ilmiantojen jälkeen",
+    "body_stop": "{name}. Avaa se valittaaksesi.",
+    "title_comment": "Kommenttisi piilotettiin ilmiantojen jälkeen",
+    "body_comment": "{name}. Avaa se valittaaksesi."
+  }
+}
