@@ -234,6 +234,7 @@ describe('Billing (integration)', () => {
         },
         { text: 'Travel time for each part of your day' },
         { text: 'Places worth a stop along the way' },
+        { text: 'Cafés, attractions and more around any location' },
         { text: 'Unlimited trips' },
         { text: 'Unlimited invite links' },
         { text: 'Longer trips with more people' },
