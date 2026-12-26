@@ -141,11 +141,12 @@ describe('transformBorder', () => {
           'name:en': 'Vienna',
           'name:hu': ' Bécs ',
           'name:fr': 'Vienne',
+          'name:ru': 'Вена',
           population: '1982097',
         }),
       ),
     ).toMatchObject({
-      names: { en: 'Vienna', hu: 'Bécs' },
+      names: { en: 'Vienna', hu: 'Bécs', fr: 'Vienne' },
       population: 1982097,
     });
     expect(
@@ -158,5 +159,15 @@ describe('transformBorder', () => {
         }),
       ),
     ).toMatchObject({ names: {}, population: null });
+    expect(
+      transformBorder(
+        area('a218222', {
+          boundary: 'administrative',
+          admin_level: '4',
+          name: 'Wien',
+          'name:ru': 'Вена',
+        }),
+      )?.names,
+    ).toEqual({});
   });
 });
