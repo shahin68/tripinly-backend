@@ -1394,7 +1394,7 @@ describe('Social (integration)', () => {
       expect(second.nextCursor).toBeNull();
     });
 
-    it('searches titles and names by one score of name match, likes and flames, inside the filters', async () => {
+    it('searches titles and names, the best name match first, inside the filters', async () => {
       await publicTrip('Sperl');
       const liked = await publicTrip('Coffee at Sperl');
       await prisma.trip.update({
@@ -1411,10 +1411,47 @@ describe('Social (integration)', () => {
       const all = await explore(stranger, 'q=sperl');
       expect(
         all.items.map((item) => item.trip?.title ?? item.spot?.name),
-      ).toEqual(['Coffee at Sperl', 'Sperl', 'Café Sperl']);
+      ).toEqual(['Sperl', 'Coffee at Sperl', 'Café Sperl']);
       // Kind narrows a search: trips only.
-      expect(await titles('q=SPERL')).toEqual(['Coffee at Sperl', 'Sperl']);
+      expect(await titles('q=SPERL')).toEqual(['Sperl', 'Coffee at Sperl']);
       expect(await titles('q=nothing')).toEqual([]);
+    });
+
+    // Shahin's own trip on production, 2026-12-27: stuck behind 30 famous places, even with 20 likes.
+    it('takes turns between trips and spots of equal count in a search, and one like goes first', async () => {
+      const mine = await publicTrip('Paris New Year 2026');
+      for (const [i, name] of ['Paris', 'Paris Museum', 'Paris Bar'].entries())
+        await insertPlace(app, {
+          name,
+          lat: 48.8 + i / 100,
+          lng: 2.3,
+          prominence: 100 - i,
+        });
+      const order = async () =>
+        (await explore(stranger, 'q=paris')).items.map(
+          (item) => item.trip?.title ?? item.spot?.name,
+        );
+      expect(await order()).toEqual([
+        'Paris New Year 2026',
+        'Paris',
+        'Paris Museum',
+        'Paris Bar',
+      ]);
+      await prisma.place.updateMany({
+        where: { name: 'Paris Bar' },
+        data: { popularity: 1 },
+      });
+      expect(await order()).toEqual([
+        'Paris Bar',
+        'Paris New Year 2026',
+        'Paris',
+        'Paris Museum',
+      ]);
+      await prisma.trip.update({
+        where: { id: mine.id },
+        data: { likeCount: 2 },
+      });
+      expect((await order())[0]).toBe('Paris New Year 2026');
     });
 
     it('keeps a matching trip on the first page of a search however many better spots match', async () => {

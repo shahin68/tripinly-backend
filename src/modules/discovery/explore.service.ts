@@ -20,7 +20,6 @@ import {
   type PlaceAreaFilter,
   PlacesService,
 } from '../places/places.service';
-import { SEARCH_WEIGHTS } from '../places/search-ranking';
 import { toTripSummaries, tripSummaryInclude } from '../trips/trip.mapper';
 import {
   type ExploreCursor,
@@ -51,7 +50,7 @@ const PERIOD_DAYS: Partial<Record<ExplorePeriod, number>> = {
   year: 365,
 };
 
-/** The search score outranks any like count; Upcoming's days outrank likes within a tier. */
+/** A name tier outranks any like count; Upcoming's days outrank likes within a tier. */
 const TRIP_TIER_STEP = 1e9;
 const UPCOMING_TIER_STEP = 1e12;
 const UPCOMING_DAY_STEP = 1e7;
@@ -429,16 +428,11 @@ export class ExploreService {
           FROM markers sm WHERE sm."tripId" = t.id AND sm."hiddenAt" IS NULL)`
       : Prisma.sql`0::float8`;
 
-    const likes = Prisma.sql`greatest(t."likeCount" - COALESCE(rl.n, 0), 0)::float8`;
-    // The same score as the spots', so both kinds mix by it (search-ranking.ts). Upcoming lists trips only, soonest
-    // first within a name match, so likes stay out of it there.
-    const w = SEARCH_WEIGHTS;
     const q = filter.q?.toLowerCase();
     const like = q?.replace(/[\\%_]/g, '\\$&');
     const tier = q
-      ? Prisma.sql`(CASE WHEN lower(t.title) = ${q} THEN ${w.nameStart + w.exact}::float8
-          WHEN lower(t.title) LIKE ${like + '%'} THEN ${w.nameStart}::float8 ELSE ${w.wordStart}::float8 END
-          ${period === 'upcoming' ? Prisma.empty : Prisma.sql`+ ${w.hot}::float8 * ln(1 + ${likes})`})`
+      ? // The spots' tiers (PlacesService.nameMatch), so both kinds mix by them.
+        Prisma.sql`(CASE WHEN lower(t.title) LIKE ${like + '%'} THEN 2 ELSE 1 END)`
       : Prisma.sql`0`;
     // ILIKE so trips_title_trgm_idx can serve it.
     const named = q
@@ -461,7 +455,7 @@ export class ExploreService {
         SELECT r.id, r.tier, r.value, ${sort} AS sort FROM (
           SELECT t.id, t."startDate", t."createdAt",
                  ${tier} AS tier,
-                 ${likes} AS value,
+                 greatest(t."likeCount" - COALESCE(rl.n, 0), 0)::float8 AS value,
                  ${share} AS share
           FROM trips t LEFT JOIN recent rl ON rl.id = t.id
           WHERE t.visibility = 'public' AND t."hiddenAt" IS NULL

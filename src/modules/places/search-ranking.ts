@@ -19,8 +19,8 @@ import type { SearchResultDto } from './places.dto';
  * A query with a house number ("Graben 12") puts addresses and streets first.
  * Places, streets and addresses come from the city the map is in only; cities,
  * regions and countries from anywhere (`keepPhotonResult`).
- * The SQL in `PlacesService.nameMatch` uses the same numbers, for the map's search
- * and Explore's (without nearness); Explore's trips count their title and likes so too.
+ * The SQL in `PlacesService.nameMatch` uses the same numbers. Only the map's search ranks
+ * so: Explore's goes by name match, then likes or flames, then fame (Shahin, 2026-12-27).
  */
 export const SEARCH_WEIGHTS = {
   nameStart: 1,
