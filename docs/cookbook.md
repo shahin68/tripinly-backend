@@ -113,11 +113,16 @@ staging test switches (`DEV_AUTH_ENABLED`, `DEV_AUTH_SECRET`, `DEV_ACCOUNTS_PRO`
 
 ### Production values (set by Shahin, 2026-12-27)
 
-Shared, attached to api and worker: `NODE_ENV=production`, `DEPLOY_ENV=production`, `LOG_LEVEL=info`,
-`JWT_ACCESS_TTL_SECONDS=900`, `JWT_REFRESH_TTL_DAYS=60`, `CONSENT_PROOF_RETENTION_YEARS=5`, `SUSPENDED_SIGN_IN_HOLD_DAYS=365`,
-`APP_DELETED_ACCOUNTS_KEEP_DAYS=30`, `APP_SPOT_TRIAL_DAYS=14`, `APP_PLACE_RANK_MIN_HOT_COUNT=5`, `APP_SPOT_MAP_COOLDOWN_HOURS=24`,
-`APP_MIN_ACCOUNT_DAYS=7`, `APP_MAP_STRIKE_EXPIRY_DAYS=365`, plus the secrets `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY` and the
-`R2_*` five (bucket `pindover-production`; R2 also on `pindover-transit` and `pindover-transit-builder`).
+Shared, attached to api and worker (30): `NODE_ENV=production`, `DEPLOY_ENV=production`, `LOG_LEVEL=info`,
+`JWT_ACCESS_TTL_SECONDS=900`, `JWT_REFRESH_TTL_DAYS=30`, `CONSENT_PROOF_RETENTION_YEARS=5`, `SUSPENDED_SIGN_IN_HOLD_DAYS=365`,
+`APP_DELETED_ACCOUNTS_KEEP_DAYS=30`, `APP_SPOT_TRIAL_DAYS=14`, `APP_PLACE_RANK_MIN_HOT_COUNT=10`, `APP_SPOT_MAP_COOLDOWN_HOURS=24`,
+`APP_MIN_ACCOUNT_DAYS=7`, `APP_MAP_STRIKE_EXPIRY_DAYS=365`, `APP_TRUST_MIN_ACCOUNT_DAYS=30`, `APP_TRUST_MIN_APPROVED_SPOTS=2`,
+`APP_TRUST_MIN_PHOTO_LIKES=20`, `APP_NOTIFICATION_MILESTONES=5,25,100,500,1000,5000` (only the worker reads it),
+`PHOTON_BASE_URL=https://photon.komoot.io`, `APPLE_*` (four, empty until Apple sign-in is set up), `REVENUECAT_API_KEY`
+(empty until RevenueCat production), plus the secrets `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY` and the `R2_*` five (bucket
+`pindover-production`; R2 also on `pindover-transit` and `pindover-transit-builder`). A variable set on a service wins
+over the shared one, so a shared variable has no copy on the service tabs (a `${{shared.X}}` entry is fine).
+References (`DATABASE_URL`, `REDIS_URL`, `TRANSIT_REGIONS`) stay on each service: Railway leaves them empty when shared.
 
 api (`pindover` production project):
 
@@ -138,7 +143,6 @@ APP_MAP_NEW_SPOT_SHARE=33               APP_SPOT_VOTE_YES_SCORE=6
 APP_MAP_REPORTS_TO_HIDE=10              APP_TRIP_MAX_DAYS=3
 APP_MAP_SEVERE_REPORTS_TO_HIDE=3        APP_TRIP_MAX_INVITES=50
 APP_MAP_STRIKES_TO_SUSPEND=3            APP_TRIP_MAX_MEMBERS=100
-APP_NOTIFICATION_MILESTONES=5,25,100,500,1000,5000 (read by the worker; kept here too)
 APP_PHOTO_JPEG_QUALITY=85               APP_TRIP_MAX_STOPS_PER_DAY=50
 APP_PHOTO_MAX_EDGE_PX=2560              APP_TRIPS_PER_USER=3
 APP_PHOTO_PARALLEL_UPLOADS=2            APP_VOTE_WEIGHT_PRO=2
@@ -155,9 +159,45 @@ TRANSIT_ENABLED=true  TRANSIT_REGIONS=${{pindover-transit-builder.TRANSIT_REGION
 TRANSIT_BASE_URL=http://pindover-transit.railway.internal:8080
 TRANSIT_TIMEOUT_MS=8000  TRANSIT_CACHE_SECONDS=600  TRANSIT_DAILY_QUOTA=20000
 DATABASE_URL=${{PostGIS.DATABASE_URL}}  REDIS_URL=${{Redis.REDIS_URL}}  ORS_API_KEY=(secret)
-Empty until set up: GOOGLE_CLIENT_IDS, APPLE_* (all four together), REVENUECAT_API_KEY, REVENUECAT_WEBHOOK_AUTH,
+Empty until set up: GOOGLE_CLIENT_IDS, REVENUECAT_WEBHOOK_AUTH,
 RESTORE_DATABASE_URL (only during a restore)
 ```
+
+worker (`pindover-worker`): every shared variable as `${{shared.X}}`, plus
+
+```
+DATABASE_URL=${{PostGIS.DATABASE_URL}}  REDIS_URL=${{Redis.REDIS_URL}}  RAILWAY_RUN_UID=0
+NOTIFICATION_REPEAT_COOLDOWN_SECONDS=5  APP_SPOT_PUSH_COOLDOWN_DAYS=1
+OSM_IMPORT_ENABLED=true  OSM_IMPORT_CRON=0 3 2 * *  OSM_IMPORT_TMP_DIR=/data
+OSM_IMPORT_REGIONS=europe/austria,europe/belgium,europe/bulgaria,europe/croatia,europe/cyprus,
+  europe/czech-republic,europe/denmark,europe/estonia,europe/finland,europe/france,europe/germany,
+  europe/greece,europe/hungary,europe/ireland-and-northern-ireland,europe/italy,europe/latvia,
+  europe/lithuania,europe/luxembourg,europe/malta,europe/netherlands,europe/poland,europe/portugal,
+  europe/azores,europe/romania,europe/slovakia,europe/slovenia,europe/spain,europe/sweden,
+  europe/iceland,europe/liechtenstein,europe/norway,europe/faroe-islands,europe/great-britain,
+  europe/isle-of-man,europe/guernsey-jersey,europe/switzerland,europe/andorra,europe/monaco,
+  europe/albania,europe/bosnia-herzegovina,europe/kosovo,europe/macedonia,europe/montenegro,
+  europe/serbia,africa/canary-islands   (one line on Railway, no spaces)
+GEOFABRIK_BASE_URL=https://download.geofabrik.de
+OSM_EXTRACT_FALLBACK_URL=https://download.openstreetmap.fr/extracts
+QRANK_URL=https://qrank.toolforge.org/download/qrank.csv.gz
+PLACE_IMAGES_SYNC_ENABLED=true
+EMAIL_FROM=Pindover <no-reply@pindover.com>  RESEND_API_KEY=(secret)  FIREBASE_SERVICE_ACCOUNT_JSON=(secret)
+```
+
+`RAILWAY_DEPLOYMENT_ID` is set by Railway itself, never by hand.
+
+pindover-transit-builder: `R2_*` five as `${{shared.X}}`, `GEOFABRIK_BASE_URL` and `OSM_EXTRACT_FALLBACK_URL` as
+`${{shared.X}}` (the worker should point there too), `TRANSIT_REGIONS=austria`, `MVO_USERNAME`, `MVO_PASSWORD` (secret),
+`RAILWAY_API_TOKEN` (secret, project token "pindover-production"), `TRANSIT_SERVICE_ID=${{pindover-transit.RAILWAY_SERVICE_ID}}`,
+`TRANSIT_WORK_DIR=/tmp/transit`.
+
+pindover-transit: `R2_*` five as `${{shared.X}}`, `PORT=8080` (matches the api's `TRANSIT_BASE_URL`),
+`TRANSIT_WORK_DIR=/tmp/transit`. Each transit service has its own disk, so each sets its own work folder.
+`NODE_ENV=production` and `TRANSIT_WORK_DIR=/tmp/transit` are also written in the transit image; a Railway value wins.
+`RAILWAY_ENVIRONMENT_ID` comes from Railway. PostGIS and Redis keep their template variables: never change `PGDATA` or
+the Postgres name, user and password after the volume exists, and keep PostGIS's TCP proxy (the private
+`DATABASE_URL` takes its port from it).
 
 The ORS quotas are shared with staging (one HeiGIT key). When you change a value on Railway, change it here too.
 
