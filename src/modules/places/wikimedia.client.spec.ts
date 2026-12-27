@@ -58,6 +58,25 @@ describe('WikimediaClient', () => {
     );
   });
 
+  it('knows which items people live in, by their population', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        entities: {
+          Q10313: { claims: { P1082: [{ rank: 'normal' }] } },
+          Q243: { claims: {} },
+          Q5: { claims: { P1082: [{ rank: 'deprecated' }] } },
+          Q1741: {
+            redirects: { from: 'Q9', to: 'Q1741' },
+            claims: { P1082: [{ rank: 'preferred' }] },
+          },
+        },
+      }),
+    );
+    expect(
+      await client.wikidataPopulated(['Q10313', 'Q243', 'Q5', 'Q9']),
+    ).toEqual(new Set(['Q10313', 'Q9']));
+  });
+
   it('reads main images from Wikidata, preferring a preferred statement', async () => {
     fetchMock.mockResolvedValueOnce(
       json({

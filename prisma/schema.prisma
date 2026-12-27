@@ -527,6 +527,7 @@ model Place {
   mapUses       SpotMapUse[]
   votes         PlaceVote[]
   comments      Comment[]
+  topics        WikidataTopic[]
 
   @@unique([osmType, osmId])
   @@index([location], type: Gist)
@@ -844,7 +845,13 @@ model WikidataTopic {
   lat       Float?
   lng       Float?
   checkedAt DateTime
+  /// People live there (a town, a district): no hotel or shop gets its fame. Null: not looked up.
+  populated Boolean?
+  /// The one place that gets its fame (fame.ts).
+  placeId   String?  @db.Uuid
+  place     Place?   @relation(fields: [placeId], references: [id], onDelete: SetNull)
 
+  @@index([placeId])
   @@map("wikidata_topics")
 }
 
