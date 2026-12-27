@@ -187,6 +187,18 @@ EMAIL_FROM=Pindover <no-reply@pindover.com>  RESEND_API_KEY=(secret)  FIREBASE_S
 
 `RAILWAY_DEPLOYMENT_ID` is set by Railway itself, never by hand.
 
+pindover-transit-builder: `R2_*` five as `${{shared.X}}`, `GEOFABRIK_BASE_URL` and `OSM_EXTRACT_FALLBACK_URL` as
+`${{shared.X}}` (the worker should point there too), `TRANSIT_REGIONS=austria`, `MVO_USERNAME`, `MVO_PASSWORD` (secret),
+`RAILWAY_API_TOKEN` (secret, project token "pindover-production"), `TRANSIT_SERVICE_ID=${{pindover-transit.RAILWAY_SERVICE_ID}}`,
+`TRANSIT_WORK_DIR=/tmp/transit`.
+
+pindover-transit: `R2_*` five as `${{shared.X}}`, `PORT=8080` (matches the api's `TRANSIT_BASE_URL`),
+`TRANSIT_WORK_DIR=/tmp/transit`. Each transit service has its own disk, so each sets its own work folder.
+`NODE_ENV=production` and `TRANSIT_WORK_DIR=/tmp/transit` are also written in the transit image; a Railway value wins.
+`RAILWAY_ENVIRONMENT_ID` comes from Railway. PostGIS and Redis keep their template variables: never change `PGDATA` or
+the Postgres name, user and password after the volume exists, and keep PostGIS's TCP proxy (the private
+`DATABASE_URL` takes its port from it).
+
 The ORS quotas are shared with staging (one HeiGIT key). When you change a value on Railway, change it here too.
 
 ### Shared (api and worker; Project → Settings → Shared Variables)
