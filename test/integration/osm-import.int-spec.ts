@@ -32,6 +32,10 @@ describe('OSM import (integration)', () => {
         new Map(ids.filter((id) => topics[id]).map((id) => [id, topics[id]])),
       ),
     ),
+    // Vienna is the only town here.
+    wikidataPopulated: jest.fn((ids: string[]) =>
+      Promise.resolve(new Set(ids.filter((id) => id === 'Q1741'))),
+    ),
   };
 
   beforeAll(async () => {
@@ -338,6 +342,66 @@ describe('OSM import (integration)', () => {
     expect(await app.get(FameService).correctPlaces()).toEqual({
       checked: 1,
       corrected: 0,
+    });
+  });
+
+  describe('one place per item', () => {
+    const tag = (xml: string, name: string, tags: Record<string, string>) =>
+      xml.replace(
+        `<tag k="name" v="${name}"/>`,
+        (own) =>
+          own +
+          Object.entries(tags)
+            .map(([k, v]) => `<tag k="${k}" v="${v}"/>`)
+            .join(''),
+      );
+    const run = (file: string, edit: (xml: string) => string) =>
+      imports.runRegion(REGION, {
+        sourceFile: variant(file, edit),
+        qrankFile: qrank(file, { Q167679: 250_000, Q1741: 900_000 }),
+      });
+    const famous = async () =>
+      (await ranks()).filter((p) => p.prominence > 50).map((p) => p.name);
+
+    it('gives the fame to the closest place, not to a far one with more languages', async () => {
+      await run('far', (xml) =>
+        tag(xml, 'Stadtmauer', {
+          wikidata: 'Q167679',
+          'name:en': 'City wall',
+          'name:fr': 'Rempart',
+        }),
+      );
+      expect(await famous()).toEqual(['Stephansdom']);
+    });
+
+    it('gives it to the one with the most languages on the same spot, and moves it when that one goes', async () => {
+      await run('near', (xml) =>
+        tag(xml, 'Small Chapel', {
+          wikidata: 'Q167679',
+          'name:en': 'Small Chapel',
+        }),
+      );
+      expect(await famous()).toEqual(['Small Chapel']);
+
+      await prisma.place.updateMany({
+        where: { name: 'Small Chapel' },
+        data: { isActive: false },
+      });
+      expect(await app.get(FameService).correctPlaces()).toEqual({
+        checked: 0,
+        corrected: 2,
+      });
+      expect(await famous()).toEqual(['Stephansdom']);
+    });
+
+    it("never gives a town's fame to a café, but to a sight", async () => {
+      topics.Q1741 = { lat: 48.2083, lng: 16.3725 };
+      await run('town', (xml) =>
+        tag(tag(xml, 'Café Central', { wikidata: 'Q1741' }), 'Small Chapel', {
+          wikidata: 'Q1741',
+        }),
+      );
+      expect(await famous()).toEqual(['Small Chapel', 'Stephansdom']);
     });
   });
 

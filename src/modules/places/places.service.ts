@@ -350,8 +350,9 @@ export class PlacesService {
    * and flamed OSM places first, most flames first, newest on ties; then every other listed place, the best
    * known first (prominence), so a picked area is never empty (Shahin 2026-12-06: "showing nothing is worse
    * than showing something"). New spots only with a phrase. With a phrase any listed place whose name matches, new
-   * spots too, by one score of name match, fame and flames (search-ranking.ts; Shahin, 2026-12-27: "eiff" listed bars
-   * before the Eiffel Tower). Equally known places go by page views. Flames are counted as of `asOf`
+   * spots too: names (in any language) that start with it, then names with a word that does, each by most flames.
+   * Fame orders only places with equal flames (Shahin, 2026-12-27), so "eiff" finds the Eiffel Tower before the bars.
+   * Equally known places go by page views. Flames are counted as of `asOf`
    * (R1): places made and flames given later don't move the list while it is scrolled. `place` keeps the
    * spots near the caller (Near me) or inside a picked place. Coordinates are used for this query only.
    */
@@ -361,7 +362,7 @@ export class PlacesService {
   ): Promise<ExploreSpotRow[]> {
     const { asOf, place, after, limit } = filter;
     const match = filter.q
-      ? this.nameMatch(filter.q, 'spotlight', undefined, EXPLORE_FLAMES)
+      ? this.nameMatch(filter.q, 'spotlight', undefined)
       : null;
     if (filter.q && !match) return [];
     const point =
@@ -391,9 +392,11 @@ export class PlacesService {
     let candidates: Prisma.Sql;
     let restHead = Prisma.empty;
     if (match) {
+      const sort = Prisma.sql`p.tier * ${SEARCH_TIER_STEP}::float8 + p.value
+        + (p.prominence + p.views / ${VIEWS_STEP}::float8) / ${SEARCH_FAME_STEP}::float8`;
       candidates = Prisma.sql`
-        SELECT * FROM (SELECT *, p.tier AS sort FROM (
-          SELECT ${columns(match.score)} FROM places p LEFT JOIN recent r ON r.id = p.id
+        SELECT * FROM (SELECT *, ${sort} AS sort FROM (
+          SELECT ${columns(match.tier)}, ${FAME_VIEWS} AS views FROM places p LEFT JOIN recent r ON r.id = p.id
           WHERE ${match.where} ${common}) p) p
         WHERE ${afterSort(Prisma.sql`p.sort`)}
         ORDER BY p.sort DESC, p.id DESC LIMIT ${limit + 1}`;
@@ -1397,14 +1400,14 @@ export class PlacesService {
   /**
    * The name match and score of our places for a search phrase (see
    * `search-ranking.ts`), or null when the phrase is too short for trigram
-   * matching (two characters). `flames` is what counts as the place's hot count.
+   * matching (two characters). `tier` is Explore's name match alone: 2 when a
+   * name starts with the phrase, 1 when a word in it does.
    */
   private nameMatch(
     query: string,
     map: MapScope,
     near: { lat: number; lng: number } | undefined,
-    flames: Prisma.Sql,
-  ): { where: Prisma.Sql; score: Prisma.Sql } | null {
+  ): { where: Prisma.Sql; score: Prisma.Sql; tier: Prisma.Sql } | null {
     const q = normalizePlaceName(query);
     const words = searchWords(query);
     if (q.length < 2 || !words) return null;
@@ -1413,23 +1416,27 @@ export class PlacesService {
     const proximity = near
       ? Prisma.sql`+ ${w.near}::float8 / (1 + ST_Distance(p.location, ST_SetSRID(ST_MakePoint(${near.lng}, ${near.lat}), 4326)::geography) / ${w.nearMeters}::float8)`
       : Prisma.empty;
-    const text = (name: Prisma.Sql) => Prisma.sql`CASE
-        WHEN ${name} = ${words} THEN ${w.nameStart + w.exact}::float8
-        WHEN ${name} LIKE ${like(words) + '%'} THEN ${w.nameStart}::float8
-        ELSE ${w.wordStart}::float8 END`;
+    // The best of its names in any language; greatest() skips the null of a place without others.
+    const best = (exact: number, start: number, word: number) => {
+      const text = (name: Prisma.Sql) => Prisma.sql`CASE
+        WHEN ${name} = ${words} THEN ${exact}::float8
+        WHEN ${name} LIKE ${like(words) + '%'} THEN ${start}::float8
+        ELSE ${word}::float8 END`;
+      return Prisma.sql`greatest(
+            ${text(sqlWords(Prisma.sql`p."normalizedName"`))},
+            CASE WHEN p.names <> '{}' THEN (SELECT max(${text(Prisma.sql`n.words`)}) FROM (
+              SELECT ${sqlWords(sqlNormalized(Prisma.sql`e.value`))} AS words
+              FROM jsonb_each_text(p.names) e OFFSET 0) n) END)`;
+    };
     return {
       where: Prisma.sql`p."isActive" AND ${listedOn(map)}
           ${osmPinsFilter(this.osmPins())}
           AND (${q} <% p."searchText" OR p."searchText" LIKE ${'%' + like(q) + '%'})
           AND ${searchTextWords()} LIKE ${'% ' + like(words) + '%'}`,
-      // The best of its names in any language; greatest() skips the null of a place without others.
-      score: Prisma.sql`greatest(
-            ${text(sqlWords(Prisma.sql`p."normalizedName"`))},
-            CASE WHEN p.names <> '{}' THEN (SELECT max(${text(Prisma.sql`n.words`)}) FROM (
-              SELECT ${sqlWords(sqlNormalized(Prisma.sql`e.value`))} AS words
-              FROM jsonb_each_text(p.names) e OFFSET 0) n) END)
+      tier: best(2, 2, 1),
+      score: Prisma.sql`${best(w.nameStart + w.exact, w.nameStart, w.wordStart)}
           + ${w.prominence}::float8 * p.prominence / 100.0
-          + ${w.hot}::float8 * ln(1 + ${flames})
+          + ${w.hot}::float8 * ln(1 + p.popularity)
           ${proximity}`,
     };
   }
@@ -1443,7 +1450,7 @@ export class PlacesService {
     map: MapScope,
   ): Promise<Scored[]> {
     // One letter is left to Photon's prefix search.
-    const match = this.nameMatch(query, map, near, Prisma.sql`p.popularity`);
+    const match = this.nameMatch(query, map, near);
     if (!match) return [];
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & {
@@ -1660,6 +1667,9 @@ const FAME_VIEWS = Prisma.sql`(CASE WHEN p.prominence > 50 THEN COALESCE(p.qrank
 /** Powers of two, so an unflamed place's `sort` holds its prominence and views exactly. */
 const VIEWS_STEP = 2 ** 31;
 const REST_STEP = 1024;
+/** In a search a name match outranks any flame count, and a flame any fame (below 1; page views to about a thousand). */
+const SEARCH_TIER_STEP = 1e7;
+const SEARCH_FAME_STEP = 128;
 
 /** The prominence and page views in an unflamed place's `sort`. */
 function restPosition(sort: number): { prominence: number; views: number } {

@@ -590,6 +590,16 @@ export const envSchema = z
       .trim()
       .regex(/^(https?:\/\/\S+)?$/, 'must be an http(s) URL or empty')
       .default(OSM_EXTRACT_FALLBACK_DEFAULT),
+    /**
+     * Places sharing a Wikipedia topic (worker): the one closest to it gets the fame, or of those at most this much
+     * farther away, the one with names in the most languages (Shahin, 2026-12-27).
+     */
+    APP_FAME_SAME_SPOT_METERS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(5_000)
+      .default(200),
     /** QRank (Wikidata items ranked by Wikipedia page views, CC0), read by every OSM import. */
     QRANK_URL: z
       .string()

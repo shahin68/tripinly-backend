@@ -59,7 +59,7 @@ describe('mixPage', () => {
     expect(ids(mixed.page)).toEqual(['t1', 't2', 's11', 's12']);
   });
 
-  it('lets the search score decide alone without a share', () => {
+  it('lets the name match decide alone without a share', () => {
     const trips = [item(1, 0, 3), item(2, 100, 1)];
     const spots = [item(11, 5, 2), item(12, 5, 1)];
     const mixed = mixPage({ ...base, minPerKind: 0, trips, spots });
