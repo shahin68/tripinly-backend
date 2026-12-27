@@ -194,6 +194,10 @@ describe('commonsTitleFromTag', () => {
     ['File:A.jpg;File:B.jpg', 'File:A.jpg'],
     ['File:A.jpg|File:B.jpg', 'File:A.jpg'],
     [
+      'File:Kuringen - Prinsenhof.jpg|',
+      'File:Kuringen - Prinsenhof.jpg',
+    ],
+    [
       'https://commons.wikimedia.org/wiki/File:Wien_-_Stephansdom_(1).jpg',
       'File:Wien - Stephansdom (1).jpg',
     ],
