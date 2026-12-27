@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { attentionThumb, thumbCrop } from './thumb-crop';
+import { attentionThumb, cardCopy, CARD_SIZE, thumbCrop } from './thumb-crop';
 import { cropOf } from './thumb-crop-backfill.service';
 
 /** A grey picture with one red square at (left, top): the attention crop keeps the red square. */
@@ -66,6 +66,37 @@ describe('attentionThumb', () => {
       800,
     );
     expect(thumb.crop).toBe(1);
+  });
+});
+
+describe('cardCopy', () => {
+  it("shows the thumb's cut at the card size", async () => {
+    const wide = await picture(1600, 800, 1400, 340);
+    const card = await cardCopy(sharp(wide), 1, 1600, 800);
+    const meta = await sharp(card).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual([
+      'webp',
+      CARD_SIZE,
+      CARD_SIZE,
+    ]);
+    // The red square's middle, 630 px into the right half's 800, is 504 px into the card.
+    const { data, info } = await sharp(card)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const at = (296 * info.width + 504) * info.channels;
+    expect(data[at]).toBeGreaterThan(200);
+    expect(data[at + 1]).toBeLessThan(80);
+  });
+
+  it('never enlarges a small picture', async () => {
+    const card = await cardCopy(
+      sharp(await picture(200, 400, 70, 170)),
+      0.5,
+      200,
+      400,
+    );
+    const meta = await sharp(card).metadata();
+    expect([meta.width, meta.height]).toEqual([200, 200]);
   });
 });
 

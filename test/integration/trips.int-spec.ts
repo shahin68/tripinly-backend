@@ -85,6 +85,7 @@ describe('Trips, days and members (integration)', () => {
         coverPhotoId: null,
         coverThumbUrl: null,
       });
+      expect(trip).not.toHaveProperty('coverCardUrl');
       expect(trip.days.map((day) => [day.position, day.date])).toEqual([
         [0, '2026-10-09'],
         [1, '2026-10-10'],
@@ -953,6 +954,7 @@ describe('Trips, days and members (integration)', () => {
         editorCount: 0,
         coverPhotoId: null,
         coverThumbUrl: null,
+        coverCardUrl: null,
       });
       // The owner of "Shared" added this user; the owner isn't counted.
       expect(page1.body.items[1]).toMatchObject({ editorCount: 1 });

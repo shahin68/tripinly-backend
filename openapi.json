@@ -7773,6 +7773,11 @@
             "nullable": true,
             "description": "First cover photo in the trip (from stage 5)"
           },
+          "coverCardUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover at up to 640 px square, the thumbnail's cut, for Explore's cards; signed, valid ≥ 1 h. Null without a cover, and while the worker hasn't made this copy yet: show coverThumbUrl then, cached as a thumbnail"
+          },
           "dayCount": {
             "type": "number"
           },
@@ -7830,6 +7835,7 @@
           "role",
           "coverPhotoId",
           "coverThumbUrl",
+          "coverCardUrl",
           "dayCount",
           "markerCount",
           "editorCount",
@@ -11196,6 +11202,11 @@
               }
             ]
           },
+          "coverCardUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover at up to 640 px square, the thumbnail's cut, for Explore's cards; signed, valid ≥ 1 h. Null without a cover, and while the worker hasn't made this copy yet: show coverThumbUrl then, cached as a thumbnail"
+          },
           "distanceMeters": {
             "type": "number",
             "nullable": true,
@@ -11226,6 +11237,7 @@
           "canMarkHot",
           "isMine",
           "brand",
+          "coverCardUrl",
           "distanceMeters",
           "city"
         ]

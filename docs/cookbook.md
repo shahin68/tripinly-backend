@@ -452,6 +452,7 @@ written again on every worker start; the transit builder's is a Railway cron.
 | Consent proof purge              | daily 04:10                                                                                | worker                              | Deletes consent proofs older than `CONSENT_PROOF_RETENTION_YEARS`, and sign-in holds past their day                                                                                                                                                                                                                                                                |
 | Photo cleanup                    | hourly at :17 (only with R2 set)                                                           | worker                              | Removes uploads never finished and failed photos, rows first, then files                                                                                                                                                                                                                                                                                           |
 | Thumb crop backfill              | once per deploy, when the worker starts (only with R2 set)                                 | worker                              | Saves where older photos' and Commons images' square thumbs were cut (`thumbCrop`), see below                                                                                                                                                                                                                                                                      |
+| Card photo backfill              | once per deploy, when the worker starts (only with R2 set)                                 | worker                              | Makes the 640 px copy for Explore's cards for older photos and Commons images, see below                                                                                                                                                                                                                                                                           |
 | Public transport timetables      | daily 04:17 production, 05:17 staging (`17 4 * * *` / `17 5 * * *`)                        | `transit-builder` cron              | See below                                                                                                                                                                                                                                                                                                                                                          |
 
 ### Thumb crop backfill (where each square thumb was cut)
@@ -481,15 +482,15 @@ be read is skipped and tried again on the next deploy.
 | `Thumb crop of <id> not worked out: …` (warning)                               | One picture skipped, usually its file is missing in R2            |
 | `Thumb crop backfill failed: … (tries again, N tries left)` (error)            | This try failed; it runs again by itself                          |
 | `Thumb crop backfill failed: … (no tries left, the next deploy runs it again)` | All tries failed; read the reason, fix it, redeploy the worker    |
-| `Storage is off: no photo cleanup, no thumb crop backfill`                     | R2 variables aren't set on the worker, so the job never runs      |
+| `Storage is off: no photo cleanup, no thumb crop or card photo backfill`       | R2 variables aren't set on the worker, so the job never runs      |
 
 **How much is left** (SQL, section 12 "Look into the database"):
 
 ```sql
-SELECT 'photos' AS what, count(*) FILTER (WHERE thumb_crop IS NULL) AS left, count(*) AS ready
+SELECT 'photos' AS what, count(*) FILTER (WHERE "thumbCrop" IS NULL) AS "left", count(*) AS ready
 FROM photos WHERE status = 'ready'
 UNION ALL
-SELECT 'commons', count(*) FILTER (WHERE thumb_crop IS NULL), count(*)
+SELECT 'commons', count(*) FILTER (WHERE "thumbCrop" IS NULL), count(*)
 FROM place_images WHERE status = 'ready';
 ```
 
@@ -497,6 +498,35 @@ FROM place_images WHERE status = 'ready';
 
 **Run it again by hand:** redeploy the worker (Railway → worker → Deployments → ⋮ → Redeploy). A new deployment queues a
 new run, which only touches pictures still without a cut.
+
+### Card photo backfill (sharp photos in Explore)
+
+Explore's cards show a 640 px copy of the photo (`card.webp`), pins and small covers keep the 256 px one. New photos and
+new Commons images get it when they come in. Older ones get it from this job, one picture at a time, cut from the
+display copy at the same place as the thumb. Until a picture has its copy the app shows the 256 px one, so nothing
+breaks while it runs. It needs hours for tens of thousands of pictures; a deploy in between is fine, it carries on with
+the ones still missing. There is no variable for it. It runs, waits for the database update and tries again exactly like
+the thumb crop backfill above (job id `cards-<deployment id>`).
+
+**Watch it:** worker → logs, search `Card photo`:
+
+| Log line                                                                | Means                                                                                  |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `Card photo backfill queued (job cards-…)`                              | The worker started and queued this deploy's run                                        |
+| `Card photo backfill: N made, M skipped so far`                         | Progress, every 1,000 pictures                                                         |
+| `Card photo backfill: N made, M skipped (next deploy tries them again)` | Done. `0 made, 0 skipped` means nothing was left to do                                 |
+| `Card photo of <id> not made: …` (warning)                              | One picture skipped, usually its file is missing in R2                                 |
+| `Card photo backfill failed: …` (error)                                 | This try failed; the line says whether it runs again by itself or with the next deploy |
+
+**How much is left:**
+
+```sql
+SELECT 'photos' AS what, count(*) FILTER (WHERE NOT "hasCard") AS "left", count(*) AS ready
+FROM photos WHERE status = 'ready'
+UNION ALL
+SELECT 'commons', count(*) FILTER (WHERE NOT "hasCard"), count(*)
+FROM place_images WHERE status = 'ready';
+```
 
 ### New public transport timetables: `transit-builder`
 

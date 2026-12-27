@@ -26,3 +26,32 @@ export async function pendingMigrations(
   const applied = new Set(rows.map((row) => row.migration_name));
   return expected.filter((name) => !applied.has(name));
 }
+
+/** How often a backfill looks whether the deploy's database update is done, and for how long at most. */
+export const MIGRATIONS_POLL_MS = 10_000;
+export const MIGRATIONS_MAX_WAIT_MS = 15 * 60_000;
+
+/**
+ * The worker starts with the api on a deploy, while the api's release step is still updating the database (Shahin,
+ * 2026-12-07: a first run failed on a column that wasn't there yet). A backfill waits for that update instead of
+ * failing. `onWait` gets the names of the pending migrations each time it looks.
+ */
+export async function waitForMigrations(
+  prisma: PrismaService,
+  onWait: (pending: string) => void,
+  pollMs = MIGRATIONS_POLL_MS,
+  maxWaitMs = MIGRATIONS_MAX_WAIT_MS,
+): Promise<void> {
+  const until = Date.now() + maxWaitMs;
+  for (;;) {
+    const pending = (await pendingMigrations(prisma)).join(', ');
+    if (!pending) return;
+    if (Date.now() >= until) {
+      throw new Error(
+        `the database update didn't finish in ${maxWaitMs / 60_000} minutes: ${pending}`,
+      );
+    }
+    onWait(pending);
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}

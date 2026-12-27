@@ -1,6 +1,7 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
+import { CardBackfillService } from './card-backfill.service';
 import { PhotoCleanupService } from './photo-cleanup.service';
 import { PhotoProcessingService } from './photo-processing.service';
 import {
@@ -11,6 +12,12 @@ import {
 } from './photos.queue';
 import { ThumbCropBackfillService } from './thumb-crop-backfill.service';
 
+/** The once-per-deploy jobs, as the logs name them. */
+const BACKFILL_LABELS: Record<string, string | undefined> = {
+  [PhotoJobs.BACKFILL_THUMB_CROP]: 'Thumb crop',
+  [PhotoJobs.BACKFILL_CARDS]: 'Card photo',
+};
+
 @Processor(PHOTOS_QUEUE, { concurrency: 4 })
 export class PhotosProcessor extends WorkerHost {
   private readonly logger = new Logger(PhotosProcessor.name);
@@ -19,6 +26,7 @@ export class PhotosProcessor extends WorkerHost {
     private readonly processing: PhotoProcessingService,
     private readonly cleanup: PhotoCleanupService,
     private readonly thumbCrops: ThumbCropBackfillService,
+    private readonly cards: CardBackfillService,
   ) {
     super();
   }
@@ -41,6 +49,16 @@ export class PhotosProcessor extends WorkerHost {
         );
         return result;
       }
+      case PhotoJobs.BACKFILL_CARDS: {
+        this.logger.log(
+          `Card photo backfill started (try ${job.attemptsMade + 1})`,
+        );
+        const result = await this.cards.run();
+        this.logger.log(
+          `Card photo backfill: ${result.made} made, ${result.skipped} skipped (next deploy tries them again)`,
+        );
+        return result;
+      }
       default:
         throw new Error(`unknown photos job ${job.name}`);
     }
@@ -49,10 +67,11 @@ export class PhotosProcessor extends WorkerHost {
   /** A processing job that won't be retried again leaves the photo failed. */
   @OnWorkerEvent('failed')
   async onFailed(job: Job | undefined, error: Error): Promise<void> {
-    if (job?.name === PhotoJobs.BACKFILL_THUMB_CROP) {
+    const backfill = job && BACKFILL_LABELS[job.name];
+    if (backfill) {
       const left = (job.opts.attempts ?? 1) - job.attemptsMade;
       this.logger.error(
-        `Thumb crop backfill failed: ${error.message} (${left > 0 ? `tries again, ${left} tries left` : 'no tries left, the next deploy runs it again'})`,
+        `${backfill} backfill failed: ${error.message} (${left > 0 ? `tries again, ${left} tries left` : 'no tries left, the next deploy runs it again'})`,
       );
       return;
     }

@@ -21,7 +21,7 @@ import type {
 } from '../places/place-covers.service';
 import { BlocksService } from '../moderation/blocks.service';
 import { type HiddenInfoDto, hiddenInfoOf } from '../moderation/hidden-info';
-import { thumbUrl, type UrlSigner } from '../photos/photo-keys';
+import { cardUrl, thumbUrl, type UrlSigner } from '../photos/photo-keys';
 import { likedAmong } from '../social/liked';
 import {
   toUserSummary,
@@ -37,7 +37,7 @@ export const TRIP_FIRST_PHOTO = {
   where: { status: 'ready', hiddenAt: null, marker: { hiddenAt: null } },
   orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   take: 1,
-  select: { id: true, uploaderId: true },
+  select: { id: true, uploaderId: true, hasCard: true },
 } satisfies Prisma.Trip$photosArgs;
 
 export const TRIP_DETAIL_INCLUDE = {
@@ -181,6 +181,13 @@ export function toTripDto(
   viewer: TripViewerState = NO_VIEWER_STATE,
   placeCovers: ReadonlyMap<string, PlaceCover> = new Map(),
 ): TripDto {
+  const cover = tripCover(
+    trip.days.flatMap((day) => day.markers),
+    trip.photos[0],
+    signer,
+    hiddenUserIds,
+    placeCovers,
+  );
   return {
     id: trip.id,
     title: trip.title,
@@ -204,13 +211,8 @@ export function toTripDto(
     myJoinRequest: viewer.joinRequest,
     pendingJoinRequestCount: myRole === 'owner' ? trip._count.joinRequests : 0,
     hidden: viewer.hidden,
-    ...tripCover(
-      trip.days.flatMap((day) => day.markers),
-      trip.photos[0],
-      signer,
-      hiddenUserIds,
-      placeCovers,
-    ),
+    coverPhotoId: cover?.id ?? null,
+    coverThumbUrl: cover?.thumbUrl ?? null,
     days: trip.days.map((day) => ({
       id: day.id,
       position: day.position,
@@ -244,6 +246,8 @@ export const TRIP_COVER_MARKER = {
     place: { select: { popularity: true, prominence: true } },
   },
 } satisfies Prisma.Trip$markersArgs;
+
+type FirstPhoto = { id: string; uploaderId: string; hasCard: boolean };
 
 type CoverStop = Parameters<typeof stopCover>[0] & {
   placeId: string;
@@ -294,23 +298,24 @@ export function coverCandidatePlaceIds(
  */
 function tripCover(
   stops: readonly CoverStop[],
-  firstPhoto: { id: string; uploaderId: string } | undefined,
+  firstPhoto: FirstPhoto | undefined,
   signer: UrlSigner,
   hiddenUserIds: ReadonlySet<string>,
   placeCovers: ReadonlyMap<string, PlaceCover>,
-): { coverPhotoId: string | null; coverThumbUrl: string | null } {
+): Pick<PlaceCover, 'id' | 'thumbUrl' | 'cardUrl'> | null {
   for (const stop of hottestFirst(stops)) {
     const cover =
       stopCover(stop, signer, hiddenUserIds) ?? placeCovers.get(stop.placeId);
-    if (cover) return { coverPhotoId: cover.id, coverThumbUrl: cover.thumbUrl };
+    if (cover) return cover;
   }
   if (firstPhoto && !hiddenUserIds.has(firstPhoto.uploaderId)) {
     return {
-      coverPhotoId: firstPhoto.id,
-      coverThumbUrl: thumbUrl(signer, firstPhoto.id),
+      id: firstPhoto.id,
+      thumbUrl: thumbUrl(signer, firstPhoto.id),
+      cardUrl: cardUrl(signer, firstPhoto),
     };
   }
-  return { coverPhotoId: null, coverThumbUrl: null };
+  return null;
 }
 
 export type TripWithCounts = Trip & {
@@ -320,7 +325,7 @@ export type TripWithCounts = Trip & {
   markers: Prisma.MarkerGetPayload<{
     select: typeof TRIP_COVER_MARKER.select;
   }>[];
-  photos: { id: string; uploaderId: string }[];
+  photos: FirstPhoto[];
 };
 
 export function toTripSummaryDto(
@@ -333,6 +338,13 @@ export function toTripSummaryDto(
   withMySpots: ReadonlySet<string> = new Set(),
   hiddenInfo: ReadonlyMap<string, HiddenInfoDto> = new Map(),
 ): TripSummaryDto {
+  const cover = tripCover(
+    trip.markers,
+    trip.photos[0],
+    signer,
+    hiddenUserIds,
+    placeCovers,
+  );
   return {
     id: trip.id,
     title: trip.title,
@@ -342,13 +354,9 @@ export function toTripSummaryDto(
     visibility: trip.visibility,
     owner: toUserSummary(trip.owner, signer),
     role: role ?? 'viewer',
-    ...tripCover(
-      trip.markers,
-      trip.photos[0],
-      signer,
-      hiddenUserIds,
-      placeCovers,
-    ),
+    coverPhotoId: cover?.id ?? null,
+    coverThumbUrl: cover?.thumbUrl ?? null,
+    coverCardUrl: cover?.cardUrl ?? null,
     dayCount: trip._count.days,
     markerCount: trip._count.markers,
     editorCount: trip._count.members,
