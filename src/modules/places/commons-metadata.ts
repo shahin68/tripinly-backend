@@ -152,11 +152,12 @@ export function filePageUrl(commonsTitle: string): string {
 /**
  * The Commons title an OSM `wikimedia_commons` or `image` tag points to, or
  * null. `image` often holds other hosts' URLs, which we never use; a
- * `Category:` link names many files and is left out too.
+ * `Category:` link names many files and is left out too. Several files are
+ * parted by ";" or "|" (never part of a title): the first counts.
  */
 export function commonsTitleFromTag(value: string | undefined): string | null {
   if (!value) return null;
-  const tag = value.split(';')[0].trim();
+  const tag = value.split(/[;|]/)[0].trim();
   let name: string | null = null;
   if (/^file:/i.test(tag)) {
     name = tag.slice('File:'.length);

@@ -103,25 +103,28 @@ export class WikimediaClient {
   /**
    * Details of Commons files by title. A title Commons doesn't have maps to
    * null (deleted or never existed); titles come back as given, even when
-   * Commons normalizes them.
+   * Commons normalizes them. "|" parts titles, so one holding it would make
+   * Commons refuse the whole batch: it can't exist and maps to null too.
    */
   async commonsImages(
     titles: string[],
   ): Promise<Map<string, CommonsImage | null>> {
     assertBatch(titles);
-    const result = new Map<string, CommonsImage | null>();
-    if (titles.length === 0) return result;
+    const result = new Map<string, CommonsImage | null>(
+      titles.map((title) => [title, null]),
+    );
+    const asked = titles.filter((title) => !title.includes('|'));
+    if (asked.length === 0) return result;
     const body = await this.get(COMMONS_API, {
       action: 'query',
       prop: 'imageinfo',
       iiprop: 'url|size|mime|sha1|extmetadata',
       iiurlwidth: String(THUMB_WIDTH),
-      titles: titles.join('|'),
+      titles: asked.join('|'),
     });
     const query = (body.query ?? {}) as CommonsQuery;
     const asGiven = new Map<string, string>();
     for (const n of query.normalized ?? []) asGiven.set(n.to, n.from);
-    for (const title of titles) result.set(title, null);
     for (const page of query.pages ?? []) {
       const title = asGiven.get(page.title) ?? page.title;
       if (!result.has(title)) continue;
