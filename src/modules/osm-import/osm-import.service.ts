@@ -515,7 +515,7 @@ export class OsmImportService {
     return Readable.fromWeb(response.body as WebReadableStream<Uint8Array>);
   }
 
-  /** Looks up whether the famous items are places (fame.ts). A failure keeps their fame until the next import. */
+  /** Looks up whether the famous items are places, and which place gets each one's fame (fame.ts). A failure keeps their fame until the next import. */
   private async checkTopics(db: Client, region: string): Promise<void> {
     const { rows } = await db.query<{ id: string }>(
       'SELECT id FROM qrank_staging WHERE qrank >= $1',
@@ -523,6 +523,7 @@ export class OsmImportService {
     );
     try {
       const checked = await this.fame.checkTopics(rows.map(({ id }) => id));
+      await this.fame.choosePlaces();
       this.logger.log(
         `OSM import of ${region}: ${checked} famous Wikidata topics looked up`,
       );
@@ -674,7 +675,7 @@ async function rank(db: Client, hasQrank: boolean): Promise<void> {
   );
   const maxSeq = Number(rows[0].max ?? 0);
   const elsewhere = (id: string) =>
-    topicIsElsewhere(id, 's.lat', 's.lng', 's.category');
+    topicIsElsewhere(id, 's.lat', 's.lng', 's.category', 'pl.id');
   for (let from = 0; from < maxSeq; from += UPSERT_BATCH) {
     await db.query(
       `UPDATE places p SET qrank = n.qrank, prominence = n.prominence,

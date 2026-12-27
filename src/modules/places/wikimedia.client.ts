@@ -80,20 +80,38 @@ export class WikimediaClient {
     return result;
   }
 
-  private async wikidataFiles(
+  /** Which of these items people live in (they have a population, P1082): towns, districts, countries. */
+  async wikidataPopulated(qids: string[]): Promise<Set<string>> {
+    const result = new Set<string>();
+    for (const [id, entity] of await this.wikidataEntities(qids)) {
+      if (entity.claims?.P1082?.some(({ rank }) => rank !== 'deprecated')) {
+        result.add(entity.redirects?.from ?? id);
+      }
+    }
+    return result;
+  }
+
+  private async wikidataEntities(
     qids: string[],
-    property: 'P18' | 'P154',
-  ): Promise<Map<string, string>> {
+  ): Promise<[string, WikidataEntity][]> {
     assertBatch(qids);
-    const result = new Map<string, string>();
-    if (qids.length === 0) return result;
+    if (qids.length === 0) return [];
     const body = await this.get(WIKIDATA_API, {
       action: 'wbgetentities',
       ids: qids.join('|'),
       props: 'claims',
     });
-    const entities = (body.entities ?? {}) as Record<string, WikidataEntity>;
-    for (const [id, entity] of Object.entries(entities)) {
+    return Object.entries(
+      (body.entities ?? {}) as Record<string, WikidataEntity>,
+    );
+  }
+
+  private async wikidataFiles(
+    qids: string[],
+    property: 'P18' | 'P154',
+  ): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    for (const [id, entity] of await this.wikidataEntities(qids)) {
       const file = mainImage(entity.claims?.[property] ?? []);
       if (file) result.set(id, `File:${file}`);
     }
@@ -224,6 +242,8 @@ interface WikidataStatement {
 
 interface WikidataEntity {
   claims?: Record<string, WikidataStatement[]>;
+  /** A merged item, asked by its old id. */
+  redirects?: { from: string; to: string };
 }
 
 interface CommonsQuery {
