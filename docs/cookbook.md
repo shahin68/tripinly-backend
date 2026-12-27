@@ -107,6 +107,60 @@ Each one is checked when the service starts: a missing or out-of-range value sto
 variable (never its value). Empty counts as unset. 🔑 = secret. "App" = also sent to the apps by `GET /v1/app-config`
 (they use it from their next start).
 
+**Every variable is set explicitly on both environments** (Shahin, 2026-12-26), even when it equals the default, so
+everything is controlled from Railway. A new variable in code is added on staging and production with its value. Only the
+staging test switches (`DEV_AUTH_ENABLED`, `DEV_AUTH_SECRET`, `DEV_ACCOUNTS_PRO`) stay off production.
+
+### Production values (set by Shahin, 2026-12-27)
+
+Shared, attached to api and worker: `NODE_ENV=production`, `DEPLOY_ENV=production`, `LOG_LEVEL=info`,
+`JWT_ACCESS_TTL_SECONDS=900`, `JWT_REFRESH_TTL_DAYS=60`, `CONSENT_PROOF_RETENTION_YEARS=5`, `SUSPENDED_SIGN_IN_HOLD_DAYS=365`,
+`APP_DELETED_ACCOUNTS_KEEP_DAYS=30`, `APP_SPOT_TRIAL_DAYS=14`, `APP_PLACE_RANK_MIN_HOT_COUNT=5`, `APP_SPOT_MAP_COOLDOWN_HOURS=24`,
+`APP_MIN_ACCOUNT_DAYS=7`, `APP_MAP_STRIKE_EXPIRY_DAYS=365`, plus the secrets `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY` and the
+`R2_*` five (bucket `pindover-production`; R2 also on `pindover-transit` and `pindover-transit-builder`).
+
+api (`pindover` production project):
+
+```
+APP_ALONG_THE_WAY_MAX_PLACES=300        APP_PRO_PHOTOS_PER_ACCOUNT=2000
+APP_ALONG_THE_WAY_MIN_PLACES=150        APP_PRO_PHOTOS_PER_LOCATION=10
+APP_ALONG_THE_WAY_PLACES_PER_LEG=30     APP_PRO_SPOT_MAP_CAP=100
+APP_APPEAL_MAX_CHARS=1000               APP_PRO_TRIP_MAX_DAYS=365
+APP_AROUND_MAX_PINS=200                 APP_PRO_TRIP_MAX_MEMBERS=1000
+APP_EXPLORE_MIN_PER_KIND=10             APP_REPORT_NOTE_MAX_CHARS=1000
+APP_EXPLORE_NEARBY_RADIUS_KM=50         APP_SPOT_DESCRIPTION_MAX_CHARS=400
+APP_INVITE_TTL_DAYS=7                   APP_SPOT_MAP_CAP=10
+APP_LINK_BASE_URL=pindover://app        APP_SPOT_MAP_FIRST_SPOT_WAIT_DAYS=7
+APP_MAP_FILTER_MIN_PINS=20              APP_SPOT_NEARBY_CHECK_MAX=15
+APP_MAP_MAX_PHOTO_PINS=150              APP_SPOT_NEARBY_CHECK_METERS=30
+APP_MAP_MAX_PINS=220                    APP_SPOT_VOTE_NO_SCORE=6
+APP_MAP_NEW_SPOT_SHARE=33               APP_SPOT_VOTE_YES_SCORE=6
+APP_MAP_REPORTS_TO_HIDE=10              APP_TRIP_MAX_DAYS=3
+APP_MAP_SEVERE_REPORTS_TO_HIDE=3        APP_TRIP_MAX_INVITES=50
+APP_MAP_STRIKES_TO_SUSPEND=3            APP_TRIP_MAX_MEMBERS=100
+APP_NOTIFICATION_MILESTONES=5,25,100,500,1000,5000 (read by the worker; kept here too)
+APP_PHOTO_JPEG_QUALITY=85               APP_TRIP_MAX_STOPS_PER_DAY=50
+APP_PHOTO_MAX_EDGE_PX=2560              APP_TRIPS_PER_USER=3
+APP_PHOTO_PARALLEL_UPLOADS=2            APP_VOTE_WEIGHT_PRO=2
+APP_PHOTO_PIN_MIN_PROMINENCE=80         APP_VOTE_WEIGHT_TRUSTED=3
+APP_PHOTOS_PER_ACCOUNT=20               BRAND_LOGOS_ENABLED=true
+APP_PHOTOS_PER_LOCATION=1               BRAND_LOGOS_SHOWN=(same 30 brands as staging)
+APP_PIN_DOT_BELOW_ZOOM=10               LOGO_ANIMATIONS_ENABLED=true
+APP_PIN_GROW_ALL_FROM_ZOOM=18           OSM_PINS_ENABLED=true
+APP_PIN_LARGE_MIN_PROMINENCE=94         ORS_BASE_URL=https://api.heigit.org/openrouteservice
+APP_PIN_MEDIUM_MIN_PROMINENCE=60        ORS_DIRECTIONS_DAILY_QUOTA=2000
+APP_PLACES_REFRESH_SECONDS=180          ORS_MATRIX_DAILY_QUOTA=500
+PHOTON_BASE_URL=https://photon.komoot.io
+TRANSIT_ENABLED=true  TRANSIT_REGIONS=${{pindover-transit-builder.TRANSIT_REGIONS}}
+TRANSIT_BASE_URL=http://pindover-transit.railway.internal:8080
+TRANSIT_TIMEOUT_MS=8000  TRANSIT_CACHE_SECONDS=600  TRANSIT_DAILY_QUOTA=20000
+DATABASE_URL=${{PostGIS.DATABASE_URL}}  REDIS_URL=${{Redis.REDIS_URL}}  ORS_API_KEY=(secret)
+Empty until set up: GOOGLE_CLIENT_IDS, APPLE_* (all four together), REVENUECAT_API_KEY, REVENUECAT_WEBHOOK_AUTH,
+RESTORE_DATABASE_URL (only during a restore)
+```
+
+The ORS quotas are shared with staging (one HeiGIT key). When you change a value on Railway, change it here too.
+
 ### Shared (api and worker; Project → Settings → Shared Variables)
 
 | Variable                                                                       | Default             | Values                           | What it does                                                                                                                                             |
