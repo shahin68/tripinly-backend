@@ -156,6 +156,19 @@ describe('transformFeature', () => {
   });
 });
 
+it('takes no Wikidata item from a crash site: it is the crash, not the place', () => {
+  const crash = transformFeature({
+    id: 'n3420143318',
+    geometry: { type: 'Point', coordinates: [6.4384, 44.2799] },
+    properties: {
+      name: 'Germanwings 9525 crash site',
+      historic: 'bomb_crater',
+      wikidata: 'Q19671417',
+    },
+  });
+  expect(crash?.wikidataIds).toEqual([]);
+});
+
 describe('practical kinds', () => {
   const geometry = { type: 'Point', coordinates: [16, 48] };
   const place = (properties: Record<string, string>) =>

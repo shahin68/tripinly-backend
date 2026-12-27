@@ -51,6 +51,35 @@ export class WikimediaClient {
     return this.wikidataFiles(qids, 'P154');
   }
 
+  /**
+   * Where each item is on Earth (its coordinates, P625). Items that have none, because they aren't places, are left
+   * out; a merged item answers for the id asked.
+   */
+  async wikidataLocations(
+    qids: string[],
+  ): Promise<Map<string, { lat: number; lng: number }>> {
+    assertBatch(qids);
+    const result = new Map<string, { lat: number; lng: number }>();
+    if (qids.length === 0) return result;
+    const body = await this.get(WIKIDATA_API, {
+      action: 'query',
+      prop: 'coordinates',
+      colimit: 'max',
+      redirects: '1',
+      titles: qids.join('|'),
+    });
+    const query = (body.query ?? {}) as CoordinatesQuery;
+    const merged = new Map(query.redirects?.map((r) => [r.from, r.to]));
+    const pages = new Map(query.pages?.map((page) => [page.title, page]));
+    for (const qid of qids) {
+      const at = pages.get(merged.get(qid) ?? qid)?.coordinates?.[0];
+      if (at && (at.globe ?? 'earth') === 'earth') {
+        result.set(qid, { lat: at.lat, lng: at.lon });
+      }
+    }
+    return result;
+  }
+
   private async wikidataFiles(
     qids: string[],
     property: 'P18' | 'P154',
@@ -200,6 +229,14 @@ interface CommonsQuery {
     title: string;
     missing?: boolean;
     imageinfo?: CommonsImageInfo[];
+  }[];
+}
+
+interface CoordinatesQuery {
+  redirects?: { from: string; to: string }[];
+  pages?: {
+    title: string;
+    coordinates?: { lat: number; lon: number; globe?: string }[];
   }[];
 }
 

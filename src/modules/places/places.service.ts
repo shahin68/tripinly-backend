@@ -349,8 +349,9 @@ export class PlacesService {
    * Explore's spots (Shahin 2026-12-03), ranked for one page plus one. Without a phrase: hot spots, new spots
    * and flamed OSM places first, most flames first, newest on ties; then every other listed place, the best
    * known first (prominence), so a picked area is never empty (Shahin 2026-12-06: "showing nothing is worse
-   * than showing something"). New spots only with a phrase. With a phrase any listed place whose name matches, new spots too, the best name match first
-   * (exact, starts with, contains), then most flames, then the best known. Flames are counted as of `asOf`
+   * than showing something"). New spots only with a phrase. With a phrase any listed place whose name matches, new
+   * spots too, by one score of name match, fame and flames (search-ranking.ts; Shahin, 2026-12-27: "eiff" listed bars
+   * before the Eiffel Tower). Equally known places go by page views. Flames are counted as of `asOf`
    * (R1): places made and flames given later don't move the list while it is scrolled. `place` keeps the
    * spots near the caller (Near me) or inside a picked place. Coordinates are used for this query only.
    */
@@ -360,7 +361,7 @@ export class PlacesService {
   ): Promise<ExploreSpotRow[]> {
     const { asOf, place, after, limit } = filter;
     const match = filter.q
-      ? this.nameMatch(filter.q, undefined, 'spotlight')
+      ? this.nameMatch(filter.q, 'spotlight', undefined, EXPLORE_FLAMES)
       : null;
     if (filter.q && !match) return [];
     const point =
@@ -377,7 +378,7 @@ export class PlacesService {
     ) => Prisma.sql`${PLACE_COLUMNS}, p.tags, p."createdAt",
       ${point ? Prisma.sql`ST_Distance(p.location, ${point})` : Prisma.sql`NULL::float8`} AS distance,
       ${tier} AS tier,
-      greatest(p.popularity - COALESCE(r.n, 0), 0)::float8 AS value`;
+      ${EXPLORE_FLAMES} AS value`;
     // Explore's list shows OSM places, approved and hot spots (Two worlds, 2026-12-13). A search also finds new spots
     // (Shahin 2026-12-13: they need visibility the most, to get flames and votes).
     const notNew = match ? Prisma.empty : Prisma.sql`AND NOT ${NEW_SPOT}`;
@@ -390,25 +391,24 @@ export class PlacesService {
     let candidates: Prisma.Sql;
     let restHead = Prisma.empty;
     if (match) {
-      const sort = Prisma.sql`p.tier * ${EXPLORE_TIER_STEP}::float8 + p.value + p.prominence / 1000.0`;
       candidates = Prisma.sql`
-        SELECT * FROM (SELECT *, ${sort} AS sort FROM (
-          SELECT ${columns(match.nameTier)} FROM places p LEFT JOIN recent r ON r.id = p.id
+        SELECT * FROM (SELECT *, p.tier AS sort FROM (
+          SELECT ${columns(match.score)} FROM places p LEFT JOIN recent r ON r.id = p.id
           WHERE ${match.where} ${common}) p) p
         WHERE ${afterSort(Prisma.sql`p.sort`)}
         ORDER BY p.sort DESC, p.id DESC LIMIT ${limit + 1}`;
     } else {
       // Ranked: flamed places, above 1 (flames are whole numbers, the date adds less than one).
-      // The rest: prominence / 1000, below 0.11, in the order of places_explore_rest_idx.
+      // The rest: prominence with the page views as its fraction, over 1024 (below 0.11, and exact in a float8, so
+      // the cursor reads both back), in the order of places_explore_rest_idx.
       const listed = Prisma.sql`p."isActive" AND ${LISTED} ${osmPinsFilter(this.osmPins())}`;
       const rankedSort = Prisma.sql`1 + p.value + extract(epoch FROM p."createdAt") / 1e11`;
-      const restProminence =
-        after && after.sort < 1 ? Math.round(after.sort * 1000) : null;
-      const restAfter =
-        restProminence === null
-          ? Prisma.sql`true`
-          : Prisma.sql`(p.prominence < ${restProminence} OR (p.prominence = ${restProminence} AND p.id < ${after!.id}::uuid))`;
-      const restColumns = Prisma.sql`${columns(Prisma.sql`0`)}, (p.prominence / 1000.0)::float8 AS sort`;
+      const rest = after && after.sort < 1 ? restPosition(after.sort) : null;
+      const restAfter = rest
+        ? Prisma.sql`(p.prominence, ${FAME_VIEWS}, p.id) < (${rest.prominence}::smallint, ${rest.views}::int, ${after!.id}::uuid)`
+        : Prisma.sql`true`;
+      const restColumns = Prisma.sql`${columns(Prisma.sql`0`)},
+        ((p.prominence + ${FAME_VIEWS} / ${VIEWS_STEP}::float8) / ${REST_STEP}::float8) AS sort`;
       const restWhere = Prisma.sql`${listed} ${common}`;
       const ranked = Prisma.sql`
         (SELECT * FROM (SELECT *, ${rankedSort} AS sort FROM (
@@ -422,7 +422,7 @@ export class PlacesService {
           UNION ALL
           (SELECT ${restColumns} FROM places p LEFT JOIN recent r ON r.id = p.id
            WHERE p.popularity = 0 AND ${restWhere} AND ${restAfter}
-           ORDER BY p.prominence DESC, p.id DESC LIMIT ${limit + 1})`;
+           ORDER BY p.prominence DESC, ${FAME_VIEWS} DESC, p.id DESC LIMIT ${limit + 1})`;
       } else {
         // In a place, two ways, whichever is cheap for it: the next EXPLORE_REST_SCAN rows of the index, which
         // fill a page in a big or busy area (a country, a city, Near me in town); when they don't, the place is
@@ -435,15 +435,15 @@ export class PlacesService {
           (SELECT ${restColumns} FROM places p LEFT JOIN recent r ON r.id = p.id
            WHERE (SELECT count(*) FROM rest_head) <= ${limit}
              AND p.popularity = 0 AND ${restWhere} AND ${restAfter} ${placeReach(place)}
-           ORDER BY p.prominence + 0 DESC, p.id DESC LIMIT ${limit + 1})`;
+           ORDER BY p.prominence + 0 DESC, ${FAME_VIEWS} DESC, p.id DESC LIMIT ${limit + 1})`;
         restHead = Prisma.sql`, rest_head AS MATERIALIZED (
           SELECT ${restColumns} FROM (
             SELECT * FROM places p
             WHERE p."isActive" AND p.popularity = 0 AND ${restAfter}
-            ORDER BY p.prominence DESC, p.id DESC LIMIT ${EXPLORE_REST_SCAN}) p
+            ORDER BY p.prominence DESC, ${FAME_VIEWS} DESC, p.id DESC LIMIT ${EXPLORE_REST_SCAN}) p
           LEFT JOIN recent r ON r.id = p.id
           WHERE ${restWhere}
-          ORDER BY p.prominence DESC, p.id DESC LIMIT ${limit + 1})`;
+          ORDER BY p.prominence DESC, ${FAME_VIEWS} DESC, p.id DESC LIMIT ${limit + 1})`;
       }
     }
     return this.prisma.$queryRaw<ExploreSpotRow[]>`
@@ -1397,13 +1397,14 @@ export class PlacesService {
   /**
    * The name match and score of our places for a search phrase (see
    * `search-ranking.ts`), or null when the phrase is too short for trigram
-   * matching (two characters).
+   * matching (two characters). `flames` is what counts as the place's hot count.
    */
   private nameMatch(
     query: string,
-    near: { lat: number; lng: number } | undefined,
     map: MapScope,
-  ): { where: Prisma.Sql; score: Prisma.Sql; nameTier: Prisma.Sql } | null {
+    near: { lat: number; lng: number } | undefined,
+    flames: Prisma.Sql,
+  ): { where: Prisma.Sql; score: Prisma.Sql } | null {
     const q = normalizePlaceName(query);
     const words = searchWords(query);
     if (q.length < 2 || !words) return null;
@@ -1412,22 +1413,24 @@ export class PlacesService {
     const proximity = near
       ? Prisma.sql`+ ${w.near}::float8 / (1 + ST_Distance(p.location, ST_SetSRID(ST_MakePoint(${near.lng}, ${near.lat}), 4326)::geography) / ${w.nearMeters}::float8)`
       : Prisma.empty;
-    const name = Prisma.sql`regexp_replace(p."normalizedName", ${SQL_WORD_SEPARATORS}, ' ', 'g')`;
+    const text = (name: Prisma.Sql) => Prisma.sql`CASE
+        WHEN ${name} = ${words} THEN ${w.nameStart + w.exact}::float8
+        WHEN ${name} LIKE ${like(words) + '%'} THEN ${w.nameStart}::float8
+        ELSE ${w.wordStart}::float8 END`;
     return {
       where: Prisma.sql`p."isActive" AND ${listedOn(map)}
           ${osmPinsFilter(this.osmPins())}
           AND (${q} <% p."searchText" OR p."searchText" LIKE ${'%' + like(q) + '%'})
           AND ${searchTextWords()} LIKE ${'% ' + like(words) + '%'}`,
-      score: Prisma.sql`CASE
-            WHEN ${name} LIKE ${like(words) + '%'} THEN ${w.nameStart}::float8
-            ELSE ${w.wordStart}::float8
-          END
-          + CASE WHEN ${name} = ${words} THEN ${w.exact}::float8 ELSE 0 END
+      // The best of its names in any language; greatest() skips the null of a place without others.
+      score: Prisma.sql`greatest(
+            ${text(sqlWords(Prisma.sql`p."normalizedName"`))},
+            CASE WHEN p.names <> '{}' THEN (SELECT max(${text(Prisma.sql`n.words`)}) FROM (
+              SELECT ${sqlWords(sqlNormalized(Prisma.sql`e.value`))} AS words
+              FROM jsonb_each_text(p.names) e OFFSET 0) n) END)
           + ${w.prominence}::float8 * p.prominence / 100.0
-          + ${w.hot}::float8 * ln(1 + p.popularity)
+          + ${w.hot}::float8 * ln(1 + ${flames})
           ${proximity}`,
-      nameTier: Prisma.sql`(CASE WHEN ${name} = ${words} THEN 3
-            WHEN ${name} LIKE ${like(words) + '%'} THEN 2 ELSE 1 END)`,
     };
   }
 
@@ -1440,7 +1443,7 @@ export class PlacesService {
     map: MapScope,
   ): Promise<Scored[]> {
     // One letter is left to Photon's prefix search.
-    const match = this.nameMatch(query, near, map);
+    const match = this.nameMatch(query, map, near, Prisma.sql`p.popularity`);
     if (!match) return [];
     const rows = await this.prisma.$queryRaw<
       (PlaceRow & {
@@ -1528,7 +1531,17 @@ export class PlacesService {
 
 /** Every name of the place as plain words after a space, for word-start matching. */
 function searchTextWords(): Prisma.Sql {
-  return Prisma.sql`(' ' || regexp_replace(p."searchText", ${SQL_WORD_SEPARATORS}, ' ', 'g'))`;
+  return Prisma.sql`(' ' || ${sqlWords(Prisma.sql`p."searchText"`)})`;
+}
+
+/** `searchWords` in SQL, for a text already normalized. */
+function sqlWords(text: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`btrim(regexp_replace(${text}, ${SQL_WORD_SEPARATORS}, ' ', 'g'))`;
+}
+
+/** `normalizePlaceName` in SQL: lower case, no accents. */
+function sqlNormalized(text: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`lower(regexp_replace(normalize(${text}, NFKD), '[\\u0300-\\u036f]', '', 'g'))`;
 }
 
 export function inBbox(bbox: Bbox): Prisma.Sql {
@@ -1634,8 +1647,26 @@ export interface ExploreSpotFilter {
   limit: number;
 }
 
-/** A name tier outranks any flame count. */
-const EXPLORE_TIER_STEP = 1e9;
+/** A place's flames as of the first page (`recent` counts those given since). */
+const EXPLORE_FLAMES = Prisma.sql`greatest(p.popularity - COALESCE(r.n, 0), 0)::float8`;
+
+/**
+ * The page views that order equally known places: fame stops at 100, a million views a year, and the Eiffel Tower
+ * has four (Shahin, 2026-12-27). Only where the fame comes from them: OSM tags alone give at most 50, and a place
+ * whose topic isn't a place (fame.ts) keeps its views but not their fame. The same expression as
+ * places_explore_rest_idx.
+ */
+const FAME_VIEWS = Prisma.sql`(CASE WHEN p.prominence > 50 THEN COALESCE(p.qrank, 0) ELSE 0 END)`;
+/** Powers of two, so an unflamed place's `sort` holds its prominence and views exactly. */
+const VIEWS_STEP = 2 ** 31;
+const REST_STEP = 1024;
+
+/** The prominence and page views in an unflamed place's `sort`. */
+function restPosition(sort: number): { prominence: number; views: number } {
+  const known = sort * REST_STEP;
+  const prominence = Math.floor(known);
+  return { prominence, views: Math.round((known - prominence) * VIEWS_STEP) };
+}
 
 /**
  * How many of the next unflamed places (best known first) Explore reads to fill a page inside a picked place

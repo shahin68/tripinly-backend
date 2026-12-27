@@ -5,6 +5,7 @@ import type { Queue } from 'bullmq';
 import type { Env } from '../../common/config/env';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import {
+  FAME_JOB,
   OSM_IMPORT_QUEUE,
   type OsmImportJob,
   regionJobKey,
@@ -18,7 +19,9 @@ const RETRIES = {
 
 /**
  * Keeps one monthly schedule per configured region (and none for regions that
- * were removed), and queues the initial load for regions never imported.
+ * were removed), and queues the initial load for regions never imported. Each
+ * start also corrects borrowed fame (FameService), ahead of any import; with
+ * every topic looked up it does two queries.
  * Does nothing unless OSM_IMPORT_ENABLED is set.
  */
 @Injectable()
@@ -44,6 +47,18 @@ export class OsmImportScheduler implements OnApplicationBootstrap {
       }
     }
     if (!enabled) return;
+
+    await this.queue.add(
+      FAME_JOB,
+      {},
+      {
+        ...RETRIES,
+        jobId: FAME_JOB,
+        lifo: true,
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    );
 
     const pattern = this.config.get('OSM_IMPORT_CRON', { infer: true });
     for (const region of regions) {

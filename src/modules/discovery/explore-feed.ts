@@ -7,9 +7,9 @@ export type ExploreKind = 'trip' | 'spot';
 /**
  * One ranked candidate of a kind. `sort` orders the kind's own list (higher
  * first, then the higher id) and is what its cursor continues after. `tier`
- * is the name match (3 exact, 2 starts with, 1 contains; 0 without a search
- * phrase) and `value` the frozen likes or flames: together they place it in the
- * mixed page. Every list is sorted so that a higher `sort` never has a lower
+ * is the search score (name match, fame, likes or flames: search-ranking.ts; 0
+ * without a search phrase) and `value` the frozen likes or flames: together they
+ * place it in the mixed page. Every list is sorted so that a higher `sort` never has a lower
  * (tier, value).
  */
 export interface Ranked {
@@ -40,7 +40,7 @@ export interface MixInput {
   trips: Ranked[] | null;
   spots: Ranked[] | null;
   limit: number;
-  /** Each kind gets this many places on a page while it has them (O6); 0 with a search phrase. */
+  /** Each kind gets this many places on a page while it has them (O6), with a search phrase too. */
   minPerKind: number;
 }
 
@@ -54,7 +54,7 @@ export interface Mixed {
 /**
  * Builds one page from the two ranked lists (O6, Shahin 2026-12-03): each kind
  * gets `minPerKind` places while it has items, the rest go to the best of
- * either. The page is ordered by name match, then the plain count, likes and
+ * either. The page is ordered by search score, then the plain count, likes and
  * flames alike (Shahin 2026-12-03: "it doesn't matter if it's likes or
  * flames"), so a trip with 30 likes sits next to a spot with 28 flames; equal
  * counts take turns between the kinds, so even zeros come out mixed. Items are
@@ -66,7 +66,7 @@ export function mixPage(input: MixInput): Mixed {
   const trips = input.trips ?? [];
   const spots = input.spots ?? [];
   let lastWasTrip = false;
-  /** The trip goes first: a better name match, a higher count, or its turn on a tie. */
+  /** The trip goes first: a better search score, a higher count, or its turn on a tie. */
   const tripFirst = (trip: Ranked, spot: Ranked) =>
     trip.tier !== spot.tier
       ? trip.tier > spot.tier
@@ -91,7 +91,7 @@ export function mixPage(input: MixInput): Mixed {
     if (takeTrip) t++;
     else s++;
   }
-  // Merged back by (name match, count), each kind keeping its own order
+  // Merged back by (search score, count), each kind keeping its own order
   // (Upcoming lists trips soonest first, not by likes).
   const merged: Mixed['page'] = [];
   let i = 0;

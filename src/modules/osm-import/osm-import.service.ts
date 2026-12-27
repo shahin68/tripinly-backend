@@ -20,7 +20,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { linesOf } from '../../common/text/lines';
 import { REDIS } from '../../common/redis/redis.module';
 import { OsmImportStatus } from '../../generated/prisma/client';
-import { IN_VIEW_CACHE_VERSION_KEY } from '../places/places-cache';
+import { clearInViewCache } from '../places/places-cache';
 import { BORDER_TAG_FILTER, saveBorders } from './borders';
 import {
   type DestinationRow,
@@ -28,6 +28,8 @@ import {
   naturalEarthIsFresh,
   saveDestinations,
 } from './destinations';
+import { FAMOUS_QRANK, topicIsElsewhere } from './fame';
+import { FameService } from './fame.service';
 import {
   OSMIUM_TAG_FILTERS,
   type StagedPlace,
@@ -107,6 +109,7 @@ export class OsmImportService {
     private readonly config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
     @Inject(REDIS) private readonly redis: Redis,
+    private readonly fame: FameService,
   ) {}
 
   async runRegion(
@@ -152,6 +155,7 @@ export class OsmImportService {
 
       const { inserted, updated } = await upsert(db, region);
       const hasQrank = await this.stageQrank(db, region, options);
+      if (hasQrank) await this.checkTopics(db, region);
       await rank(db, hasQrank);
       await linkBrands(db);
       await this.importBorders(db, region, source, workDir);
@@ -179,7 +183,7 @@ export class OsmImportService {
       }
 
       await db.query('ANALYZE places');
-      await this.clearInViewCache();
+      await clearInViewCache(this.redis);
 
       await this.prisma.osmImportRun.update({
         where: { id: importRun.id },
@@ -511,11 +515,21 @@ export class OsmImportService {
     return Readable.fromWeb(response.body as WebReadableStream<Uint8Array>);
   }
 
-  private async clearInViewCache(): Promise<void> {
+  /** Looks up whether the famous items are places (fame.ts). A failure keeps their fame until the next import. */
+  private async checkTopics(db: Client, region: string): Promise<void> {
+    const { rows } = await db.query<{ id: string }>(
+      'SELECT id FROM qrank_staging WHERE qrank >= $1',
+      [FAMOUS_QRANK],
+    );
     try {
-      await this.redis.incr(IN_VIEW_CACHE_VERSION_KEY);
-    } catch {
-      // The 60 s TTL clears the cache anyway.
+      const checked = await this.fame.checkTopics(rows.map(({ id }) => id));
+      this.logger.log(
+        `OSM import of ${region}: ${checked} famous Wikidata topics looked up`,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `OSM import of ${region}: Wikidata unavailable (${describeError(error)}); unchecked topics keep their fame`,
+      );
     }
   }
 }
@@ -648,7 +662,8 @@ async function upsert(
 /**
  * Sets prominence, QRank and the image tags hash of the extract's places:
  * prominence = 100 × max(QRank part, tag part), where QRank q gives
- * min(1, log10(1 + q) / 6), so a million page views a year is 100. Without
+ * min(1, log10(1 + q) / 6), so a million page views a year is 100. Only page
+ * views of an item that is this place count for it (fame.ts). Without
  * [hasQrank] places keep their QRank. User places carrying the same OSM ids
  * get the kept tags too, never a new name, popularity or id. A separate
  * statement from [upsert], so `importedAt` only moves when OSM changed.
@@ -658,6 +673,8 @@ async function rank(db: Client, hasQrank: boolean): Promise<void> {
     'SELECT max(seq) AS max FROM osm_staging',
   );
   const maxSeq = Number(rows[0].max ?? 0);
+  const elsewhere = (id: string) =>
+    topicIsElsewhere(id, 's.lat', 's.lng', 's.category');
   for (let from = 0; from < maxSeq; from += UPSERT_BATCH) {
     await db.query(
       `UPDATE places p SET qrank = n.qrank, prominence = n.prominence,
@@ -665,13 +682,17 @@ async function rank(db: Client, hasQrank: boolean): Promise<void> {
        FROM (
          SELECT r.id, r.qrank, r.image_tags_hash, r.tags,
                 greatest(r.tag_prominence,
-                         CASE WHEN r.qrank IS NULL THEN 0
-                              ELSE round(100 * least(1, log(1 + r.qrank) / 6)) END)::smallint AS prominence
+                         CASE WHEN r.own_qrank IS NULL THEN 0
+                              ELSE round(100 * least(1, log(1 + r.own_qrank) / 6)) END)::smallint AS prominence
          FROM (
            SELECT pl.id, s.tag_prominence, s.image_tags_hash,
                   CASE WHEN pl.source = 'user' THEN s.tags ELSE pl.tags END AS tags,
                   CASE WHEN $3 THEN (SELECT max(q.qrank) FROM qrank_staging q WHERE q.id = ANY(s.wikidata_ids))
-                       ELSE pl.qrank END AS qrank
+                       ELSE pl.qrank END AS qrank,
+                  CASE WHEN $3 THEN (SELECT max(q.qrank) FROM qrank_staging q
+                                     WHERE q.id = ANY(s.wikidata_ids) AND NOT ${elsewhere('q.id')})
+                       WHEN EXISTS (SELECT 1 FROM unnest(s.wikidata_ids) t(id) WHERE NOT ${elsewhere('t.id')})
+                       THEN pl.qrank END AS own_qrank
            FROM osm_staging s
            JOIN places pl ON pl."osmType" = s.osm_type::"OsmType" AND pl."osmId" = s.osm_id
            WHERE s.seq > $1 AND s.seq <= $2
