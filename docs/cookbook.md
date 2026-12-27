@@ -163,6 +163,30 @@ Empty until set up: GOOGLE_CLIENT_IDS, REVENUECAT_WEBHOOK_AUTH,
 RESTORE_DATABASE_URL (only during a restore)
 ```
 
+worker (`pindover-worker`): every shared variable as `${{shared.X}}`, plus
+
+```
+DATABASE_URL=${{PostGIS.DATABASE_URL}}  REDIS_URL=${{Redis.REDIS_URL}}  RAILWAY_RUN_UID=0
+NOTIFICATION_REPEAT_COOLDOWN_SECONDS=5  APP_SPOT_PUSH_COOLDOWN_DAYS=1
+OSM_IMPORT_ENABLED=true  OSM_IMPORT_CRON=0 3 2 * *  OSM_IMPORT_TMP_DIR=/data
+OSM_IMPORT_REGIONS=europe/austria,europe/belgium,europe/bulgaria,europe/croatia,europe/cyprus,
+  europe/czech-republic,europe/denmark,europe/estonia,europe/finland,europe/france,europe/germany,
+  europe/greece,europe/hungary,europe/ireland-and-northern-ireland,europe/italy,europe/latvia,
+  europe/lithuania,europe/luxembourg,europe/malta,europe/netherlands,europe/poland,europe/portugal,
+  europe/azores,europe/romania,europe/slovakia,europe/slovenia,europe/spain,europe/sweden,
+  europe/iceland,europe/liechtenstein,europe/norway,europe/faroe-islands,europe/great-britain,
+  europe/isle-of-man,europe/guernsey-jersey,europe/switzerland,europe/andorra,europe/monaco,
+  europe/albania,europe/bosnia-herzegovina,europe/kosovo,europe/macedonia,europe/montenegro,
+  europe/serbia,africa/canary-islands   (one line on Railway, no spaces)
+GEOFABRIK_BASE_URL=https://download.geofabrik.de
+OSM_EXTRACT_FALLBACK_URL=https://download.openstreetmap.fr/extracts
+QRANK_URL=https://qrank.toolforge.org/download/qrank.csv.gz
+PLACE_IMAGES_SYNC_ENABLED=true
+EMAIL_FROM=Pindover <no-reply@pindover.com>  RESEND_API_KEY=(secret)  FIREBASE_SERVICE_ACCOUNT_JSON=(secret)
+```
+
+`RAILWAY_DEPLOYMENT_ID` is set by Railway itself, never by hand.
+
 The ORS quotas are shared with staging (one HeiGIT key). When you change a value on Railway, change it here too.
 
 ### Shared (api and worker; Project → Settings → Shared Variables)
