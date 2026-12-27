@@ -54,6 +54,18 @@ describe('OsmImportScheduler', () => {
     },
   );
 
+  it('corrects borrowed fame at every start, before the imports', async () => {
+    const { scheduler, queue } = setup('none');
+
+    await scheduler.onApplicationBootstrap();
+
+    expect(queue.add.mock.calls[0]).toEqual([
+      'fame',
+      {},
+      expect.objectContaining({ jobId: 'fame', lifo: true }),
+    ]);
+  });
+
   it('leaves a waiting or running initial import alone', async () => {
     const { scheduler, job } = setup('waiting');
 

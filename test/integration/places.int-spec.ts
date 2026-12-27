@@ -1796,11 +1796,11 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       });
     });
 
-    it('finds only our spots by name, the best name match first, then most flames, with the city and no Photon', async () => {
+    it('finds only our spots by name, by one score of name match, fame and flames, with the city and no Photon', async () => {
       const body = await spots('?q=stephans');
       expect(names(body.items)).toEqual([
-        'Stephans Garden',
         'Stephansdom',
+        'Stephans Garden',
         'Stephansplatz Bar',
       ]);
       expect(body.items.map((item) => item.distanceMeters)).toEqual([
@@ -1808,11 +1808,120 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         null,
         null,
       ]);
-      expect(body.items[1].city).toBe('Wien');
-      expect(body.items[0].city).toBeNull();
+      expect(body.items[0].city).toBe('Wien');
+      expect(body.items[1].city).toBeNull();
       expect(body.nextCursor).toBeNull();
       expect(body.attribution).toBe('© OpenStreetMap contributors');
       expect(photon.requests).toEqual([]);
+    });
+
+    // Shahin's phrases on production, 2026-12-27: the famous place first, whatever unknown ones start with.
+    describe('famous places first', () => {
+      const PLACES: [string, number, Record<string, string>?][] = [
+        ['Tour Eiffel', 100, { 'name:en': 'Eiffel Tower' }],
+        ['Eiffel', 0],
+        ['Eiffel Tower Diner', 0],
+        ['Université Gustave Eiffel', 75],
+        ['Colosseo', 100, { 'name:en': 'Colosseum' }],
+        ['Colosseum', 43],
+        ['Colosseum kino', 63],
+        ['Basílica de la Sagrada Família', 100],
+        [
+          'Escoles de la Sagrada Família',
+          71,
+          { 'name:en': 'Sagrada Família Schools' },
+        ],
+        ['Sagrada Família', 65],
+        ['Fontana di Trevi', 100, { 'name:en': 'Trevi Fountain' }],
+        ['Trevi', 43],
+        [
+          'Cathédrale Notre-Dame de Paris',
+          100,
+          { 'name:en': 'Notre-Dame de Paris' },
+        ],
+        ['Notre-Dame', 22],
+        ['Széchenyi gyógyfürdő', 85, { 'name:fr': 'Bains Széchenyi' }],
+      ];
+
+      beforeEach(async () => {
+        for (const [index, [name, prominence, names]] of PLACES.entries()) {
+          await insertPlace(app, {
+            name,
+            prominence,
+            names,
+            lat: 45 + index / 100,
+            lng: 9,
+          });
+        }
+      });
+
+      it.each([
+        ['eiff', 'Eiffel Tower'],
+        ['eiffel tower', 'Eiffel Tower'],
+        ['colosseum', 'Colosseum'],
+        ['sagrada', 'Basílica de la Sagrada Família'],
+        ['trevi', 'Trevi Fountain'],
+        ['notre dame', 'Notre-Dame de Paris'],
+        ['bains szechenyi', 'Széchenyi gyógyfürdő'],
+      ])('%s: %s', async (phrase, first) => {
+        const explore = await spots(`?q=${encodeURIComponent(phrase)}`);
+        const famous = expect.objectContaining({
+          name: first,
+          prominence: first === 'Széchenyi gyógyfürdő' ? 85 : 100,
+        });
+        expect(explore.items[0]).toEqual(famous);
+        const map = await as(alice)
+          .get(`/v1/places/search?q=${encodeURIComponent(phrase)}`)
+          .expect(200);
+        expect(map.body.items[0]).toEqual(famous);
+      });
+
+      it('pages a search without skipping or doubling', async () => {
+        const all = names((await spots('?q=eiffel')).items);
+        expect(all).toHaveLength(4);
+        const paged: string[] = [];
+        let cursor = '';
+        do {
+          const page = await spots(
+            `?q=eiffel&limit=1${cursor ? `&cursor=${cursor}` : ''}`,
+          );
+          paged.push(...names(page.items));
+          cursor = page.nextCursor ?? '';
+        } while (cursor);
+        expect(paged).toEqual(all);
+      });
+
+      it('orders equally known places by page views, and pages through the ties', async () => {
+        const views: Record<string, number> = {
+          'Tour Eiffel': 4_143_494,
+          Colosseo: 3_143_812,
+          'Basílica de la Sagrada Família': 5_974_115,
+          'Fontana di Trevi': 1_169_185,
+          'Cathédrale Notre-Dame de Paris': 2_219_718,
+          // Views of something else: they don't count without the fame.
+          Eiffel: 34_114_501,
+        };
+        for (const [name, qrank] of Object.entries(views)) {
+          await prisma.place.updateMany({ where: { name }, data: { qrank } });
+        }
+        const paged: string[] = [];
+        let cursor = '';
+        for (let page = 0; page < 3; page++) {
+          const body = await spots(
+            `?bbox=8,44,10,46&limit=2${cursor ? `&cursor=${cursor}` : ''}`,
+          );
+          paged.push(...names(body.items));
+          cursor = body.nextCursor ?? '';
+        }
+        expect(paged).toEqual([
+          'Basílica de la Sagrada Família',
+          'Eiffel Tower',
+          'Colosseum',
+          'Notre-Dame de Paris',
+          'Trevi Fountain',
+          'Széchenyi gyógyfürdő',
+        ]);
+      });
     });
 
     it('keeps Near me to the radius, with distances, and pages by cursor', async () => {

@@ -1394,7 +1394,7 @@ describe('Social (integration)', () => {
       expect(second.nextCursor).toBeNull();
     });
 
-    it('searches titles and names, the best name match first, inside the filters', async () => {
+    it('searches titles and names by one score of name match, likes and flames, inside the filters', async () => {
       await publicTrip('Sperl');
       const liked = await publicTrip('Coffee at Sperl');
       await prisma.trip.update({
@@ -1411,9 +1411,9 @@ describe('Social (integration)', () => {
       const all = await explore(stranger, 'q=sperl');
       expect(
         all.items.map((item) => item.trip?.title ?? item.spot?.name),
-      ).toEqual(['Sperl', 'Coffee at Sperl', 'Café Sperl']);
+      ).toEqual(['Coffee at Sperl', 'Sperl', 'Café Sperl']);
       // Kind narrows a search: trips only.
-      expect(await titles('q=SPERL')).toEqual(['Sperl', 'Coffee at Sperl']);
+      expect(await titles('q=SPERL')).toEqual(['Coffee at Sperl', 'Sperl']);
       expect(await titles('q=nothing')).toEqual([]);
     });
 

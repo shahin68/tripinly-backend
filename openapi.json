@@ -4840,7 +4840,7 @@
     },
     "/v1/explore": {
       "get": {
-        "description": "One list for the Explore tab (Shahin 2026-12-03). kind all mixes trips and spots (each page holds at least APP_EXPLORE_MIN_PER_KIND of each while there are, the rest by scaled likes and flames; with a search phrase the best name match wins), trips or spots alone. Trips: public, dated, with a stop, the caller's own included (role owner or editor: offer no Save), never while running (a day before the start to a day after the end). Where: lat+lng (Near me, within APP_EXPLORE_NEARBY_RADIUS_KM) or bbox (a picked place), never both (400 fields.bbox = [\"notWithLocation\"]). The ranking is frozen at the first page: pass nextCursor with the same filters. 503 SERVICE_UNAVAILABLE only when every kind asked for fails.",
+        "description": "One list for the Explore tab (Shahin 2026-12-03). kind all mixes trips and spots (each page holds at least APP_EXPLORE_MIN_PER_KIND of each while there are, the rest by scaled likes and flames; with a search phrase one score of name match, fame, and likes or flames), trips or spots alone. Trips: public, dated, with a stop, the caller's own included (role owner or editor: offer no Save), never while running (a day before the start to a day after the end). Where: lat+lng (Near me, within APP_EXPLORE_NEARBY_RADIUS_KM) or bbox (a picked place), never both (400 fields.bbox = [\"notWithLocation\"]). The ranking is frozen at the first page: pass nextCursor with the same filters. 503 SERVICE_UNAVAILABLE only when every kind asked for fails.",
         "operationId": "Explore_feed",
         "parameters": [
           {
@@ -4962,7 +4962,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Search phrase, inside the filters as set: trip titles and spot names (new spots too, which the list without a phrase leaves out), the best name match first (exact, starts with, contains), then most liked. Debounce on the client (300 ms). People are searched with GET /users/search",
+            "description": "Search phrase, inside the filters as set: trip titles and spot names (new spots too, which the list without a phrase leaves out), by one score of name match (in any language), fame, and likes or flames. Debounce on the client (300 ms). People are searched with GET /users/search",
             "schema": {
               "minLength": 2,
               "maxLength": 100,

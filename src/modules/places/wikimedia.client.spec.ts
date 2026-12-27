@@ -30,6 +30,34 @@ describe('WikimediaClient', () => {
     jest.useRealTimers();
   });
 
+  it('reads where items are, leaving out the ones that are no place on Earth', async () => {
+    const at = (title: string, lat: number, lon: number, globe = 'earth') => ({
+      title,
+      coordinates: [{ lat, lon, primary: true, globe }],
+    });
+    fetchMock.mockResolvedValueOnce(
+      json({
+        query: {
+          redirects: [{ from: 'Q9', to: 'Q243' }],
+          pages: [
+            at('Q243', 48.858296, 2.294479),
+            { title: 'Q11571' },
+            at('Q405', 0.6, 23.4, 'moon'),
+          ],
+        },
+      }),
+    );
+    const eiffel = { lat: 48.858296, lng: 2.294479 };
+    expect(
+      await client.wikidataLocations(['Q243', 'Q11571', 'Q405', 'Q9']),
+    ).toEqual(
+      new Map([
+        ['Q243', eiffel],
+        ['Q9', eiffel],
+      ]),
+    );
+  });
+
   it('reads main images from Wikidata, preferring a preferred statement', async () => {
     fetchMock.mockResolvedValueOnce(
       json({

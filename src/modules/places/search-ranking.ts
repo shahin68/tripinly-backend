@@ -9,23 +9,26 @@ import type { SearchResultDto } from './places.dto';
  * known the place is, then a gentle nearness to the map centre:
  * - text: the name starts with the query 1.0, a word in it starts with the
  *   query 0.75 (Photon found an area or address some other way: 0.3); exactly
- *   the name adds 0.25. A place matches only so: no look-alike names
+ *   the name adds 0.25. The best of a place's names in any language counts
+ *   ("eiffel tower" is exactly Tour Eiffel; Shahin, 2026-12-27). A place matches only so: no look-alike names
  *   ("Zara" doesn't find Dr Zarza or Café Zartl; Shahin, 2026-11-20).
- * - known: ours `0.6 × prominence / 100 + 0.15 × ln(1 + hot count)`; Photon's
+ * - known: ours `prominence / 100 + 0.15 × ln(1 + hot count)`; Photon's
  *   areas by type (`PHOTON_TYPE_WEIGHT`) times the text score, so an area
  *   only rises when its name matches.
  * - near: `0.3 / (1 + km / 5)`, nothing without a map centre.
  * A query with a house number ("Graben 12") puts addresses and streets first.
  * Places, streets and addresses come from the city the map is in only; cities,
  * regions and countries from anywhere (`keepPhotonResult`).
- * The SQL in `PlacesService.searchOurs` uses the same numbers.
+ * The SQL in `PlacesService.nameMatch` uses the same numbers, for the map's search
+ * and Explore's (without nearness); Explore's trips count their title and likes so too.
  */
 export const SEARCH_WEIGHTS = {
   nameStart: 1,
   wordStart: 0.75,
   photonOther: 0.3,
   exact: 0.25,
-  prominence: 0.6,
+  /** A famous place whose name only holds the phrase beats unknown ones that start with it. */
+  prominence: 1,
   hot: 0.15,
   near: 0.3,
   nearMeters: 5000,

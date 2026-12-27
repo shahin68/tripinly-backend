@@ -537,8 +537,7 @@ model Place {
   @@index([countryCode])
   @@index([id], map: "places_user_no_country_idx", where: raw("((\"countryCode\" IS NULL) AND (source = 'user'::\"PlaceSource\"))"))
   @@index([popularity(sort: Desc)])
-  /// Explore's unflamed places, the best known first (Shahin, 2026-12-06).
-  @@index([prominence(sort: Desc), id(sort: Desc)], map: "places_explore_rest_idx", where: raw("(\"isActive\" AND (popularity = 0))"))
+  /// places_explore_rest_idx (prominence, page views, id) has an expression, so it lives in the migration only (2026-12-27).
   @@index([category])
   @@index([brandId])
   @@index([mapState, sparkUntil])
@@ -836,6 +835,17 @@ model Destination {
   @@index([osmType, osmId])
   @@index([searchText(ops: raw("gin_trgm_ops"))], map: "destinations_searchText_trgm_idx", type: Gin)
   @@map("destinations")
+}
+
+/// Where the Wikidata item of a famous place is: page views count for a place only when its item is that place
+/// (osm-import/fame.ts). lat and lng are null for an item that is no place, like a person, a brand or a model.
+model WikidataTopic {
+  id        String   @id
+  lat       Float?
+  lng       Float?
+  checkedAt DateTime
+
+  @@map("wikidata_topics")
 }
 
 /// One OSM import of one Geofabrik region (osm-import skill).
