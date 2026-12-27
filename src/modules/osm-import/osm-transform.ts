@@ -410,7 +410,9 @@ export function transformFeature(feature: OsmFeature): StagedPlace | null {
     category,
     tags: kept,
     tagProminence: Math.round(100 * tagProminence(tags, names)),
-    wikidataIds: wikidataIds(tags.wikidata),
+    // A crash site links to the crash, whose fame isn't the crater's (Shahin, 2026-12-27).
+    wikidataIds:
+      tags.historic === 'bomb_crater' ? [] : wikidataIds(tags.wikidata),
     imageTagsHash: imageTagsHash(tags),
     lat: point.lat,
     lng: point.lng,

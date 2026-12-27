@@ -1394,7 +1394,7 @@ describe('Social (integration)', () => {
       expect(second.nextCursor).toBeNull();
     });
 
-    it('searches titles and names, the best name match first, inside the filters', async () => {
+    it('searches titles and names by one score of name match, likes and flames, inside the filters', async () => {
       await publicTrip('Sperl');
       const liked = await publicTrip('Coffee at Sperl');
       await prisma.trip.update({
@@ -1411,10 +1411,38 @@ describe('Social (integration)', () => {
       const all = await explore(stranger, 'q=sperl');
       expect(
         all.items.map((item) => item.trip?.title ?? item.spot?.name),
-      ).toEqual(['Sperl', 'Coffee at Sperl', 'Café Sperl']);
+      ).toEqual(['Coffee at Sperl', 'Sperl', 'Café Sperl']);
       // Kind narrows a search: trips only.
-      expect(await titles('q=SPERL')).toEqual(['Sperl', 'Coffee at Sperl']);
+      expect(await titles('q=SPERL')).toEqual(['Coffee at Sperl', 'Sperl']);
       expect(await titles('q=nothing')).toEqual([]);
+    });
+
+    it('keeps a matching trip on the first page of a search however many better spots match', async () => {
+      await publicTrip('Coffee at Sperl');
+      for (let i = 0; i < 6; i++) {
+        await insertPlace(app, {
+          name: `Sperl ${i}`,
+          lat: 48.2 + i / 100,
+          lng: 16.36,
+          popularity: 9,
+        });
+      }
+      const first = await explore(stranger, 'q=sperl&limit=4');
+      expect(first.items.map((item) => item.type)).toEqual([
+        'spot',
+        'spot',
+        'spot',
+        'trip',
+      ]);
+      const second = await explore(
+        stranger,
+        `q=sperl&limit=4&cursor=${first.nextCursor}`,
+      );
+      expect(second.items.map((item) => item.type)).toEqual([
+        'spot',
+        'spot',
+        'spot',
+      ]);
     });
 
     it('asks builds with the old Explore list to update', async () => {

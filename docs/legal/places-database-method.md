@@ -24,7 +24,7 @@ Pindover's map shows places from OpenStreetMap, © OpenStreetMap contributors, a
    - `amenity=place_of_worship` with `tourism`, `historic` or `wikidata` → landmark
 5. **Keep** the name, the `name:<lang>` variants and the tags `website`, `opening_hours`, `cuisine`, `wikidata`, `wikipedia`, `wikimedia_commons` and `image`.
 6. **Rank** each place: prominence = round(100 × max(Pq, Pt)), from 0 to 100.
-   - Pq = min(1, log10(1 + QRank) / 6), using the QRank of the place's `wikidata` item. With several items, the highest rank counts. Without one, Pq is 0.
+   - Pq = min(1, log10(1 + QRank) / 6), using the QRank of the place's `wikidata` item. Only an item that has coordinates in Wikidata (CC0) within 25 km of the place counts (for parks and nature, any distance), and only items with a QRank of 4,000 or more are checked. `historic=bomb_crater` takes no item. With several items, the highest rank counts. Without one, Pq is 0.
    - Pt comes from the OSM tags and is at most 0.5. It adds up:
      - `heritage=1`: 0.4
      - a `wikipedia` tag: 0.2

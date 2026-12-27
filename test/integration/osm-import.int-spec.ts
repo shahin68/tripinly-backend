@@ -9,7 +9,9 @@ import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { REDIS } from '../../src/common/redis/redis.module';
 import { OsmImportModule } from '../../src/modules/osm-import/osm-import.module';
 import { OsmImportService } from '../../src/modules/osm-import/osm-import.service';
+import { FameService } from '../../src/modules/osm-import/fame.service';
 import { IN_VIEW_CACHE_VERSION_KEY } from '../../src/modules/places/places-cache';
+import { WikimediaClient } from '../../src/modules/places/wikimedia.client';
 import { resetState } from '../utils/auth-helpers';
 import { createTestApp } from '../utils/create-test-app';
 
@@ -22,9 +24,22 @@ describe('OSM import (integration)', () => {
   let prisma: PrismaService;
   let imports: OsmImportService;
   let workDir: string;
+  /** Where Wikidata says each item is; one it doesn't list is no place. */
+  let topics: Record<string, { lat: number; lng: number }>;
+  const wikimedia = {
+    wikidataLocations: jest.fn((ids: string[]) =>
+      Promise.resolve(
+        new Map(ids.filter((id) => topics[id]).map((id) => [id, topics[id]])),
+      ),
+    ),
+  };
 
   beforeAll(async () => {
-    app = await createTestApp({ imports: [OsmImportModule] });
+    app = await createTestApp({
+      imports: [OsmImportModule],
+      override: (builder) =>
+        builder.overrideProvider(WikimediaClient).useValue(wikimedia),
+    });
     prisma = app.get(PrismaService);
     imports = app.get(OsmImportService);
     workDir = mkdtempSync(join(tmpdir(), 'osm-fixture-'));
@@ -36,6 +51,8 @@ describe('OSM import (integration)', () => {
 
   beforeEach(async () => {
     await resetState(app);
+    wikimedia.wikidataLocations.mockClear();
+    topics = { Q167679: { lat: 48.2085, lng: 16.3731 } };
   });
 
   /** The sample with edits applied, written to a temp file. */
@@ -263,6 +280,65 @@ describe('OSM import (integration)', () => {
         imageTagsHash: null,
       }),
     );
+  });
+
+  it('takes no fame from an item that is no place, or one in another town', async () => {
+    const dom = async () =>
+      prisma.place.findFirstOrThrow({ where: { name: 'Stephansdom' } });
+    const run = () =>
+      imports.runRegion(REGION, {
+        sourceFile: FIXTURE,
+        qrankFile: qrank('fame', { Q167679: 250_000 }),
+      });
+    // No coordinates: a person, a brand, a model. The views stay, their fame doesn't.
+    topics = {};
+    await run();
+    const borrowed = await dom();
+    expect(borrowed.qrank).toBe(250_000);
+    expect(borrowed.prominence).toBeLessThanOrEqual(50);
+
+    // Looked up once: the next import doesn't ask again.
+    await run();
+    expect(wikimedia.wikidataLocations).toHaveBeenCalledTimes(1);
+
+    await prisma.wikidataTopic.deleteMany();
+    topics = { Q167679: { lat: 47.07, lng: 15.44 } };
+    await run();
+    expect((await dom()).prominence).toBeLessThanOrEqual(50);
+
+    await prisma.wikidataTopic.deleteMany();
+    topics = { Q167679: { lat: 48.2085, lng: 16.3731 } };
+    await run();
+    expect((await dom()).prominence).toBe(90);
+  });
+
+  it('keeps the fame while Wikidata is down, and corrects it without a new import', async () => {
+    wikimedia.wikidataLocations.mockRejectedValueOnce(new Error('HTTP 503'));
+    await imports.runRegion(REGION, {
+      sourceFile: FIXTURE,
+      qrankFile: qrank('down', { Q167679: 250_000 }),
+    });
+    const dom = async () =>
+      prisma.place.findFirstOrThrow({ where: { name: 'Stephansdom' } });
+    expect((await dom()).prominence).toBe(90);
+
+    topics = {};
+    const fame = app.get(FameService);
+    expect(await fame.correctPlaces()).toEqual({ checked: 1, corrected: 1 });
+    expect((await dom()).prominence).toBeLessThanOrEqual(50);
+    expect(await fame.correctPlaces()).toEqual({ checked: 0, corrected: 0 });
+  });
+
+  it('leaves a place that has its own fame alone', async () => {
+    await imports.runRegion(REGION, {
+      sourceFile: FIXTURE,
+      qrankFile: qrank('own', { Q167679: 250_000 }),
+    });
+    await prisma.wikidataTopic.deleteMany();
+    expect(await app.get(FameService).correctPlaces()).toEqual({
+      checked: 1,
+      corrected: 0,
+    });
   });
 
   it('updates ranks without counting the place as changed', async () => {

@@ -1,7 +1,11 @@
 export const OSM_IMPORT_QUEUE = 'osm-import';
 
+/** Corrects the fame of places already imported (FameService.correctPlaces). */
+export const FAME_JOB = 'fame';
+
 export interface OsmImportJob {
-  region: string;
+  /** Not on a FAME_JOB. */
+  region?: string;
 }
 
 /** BullMQ ids can't contain ':'; region paths contain '/'. */
