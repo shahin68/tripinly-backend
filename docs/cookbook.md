@@ -304,7 +304,7 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_PHOTOS_PER_ACCOUNT`           | 200     | 1–100000  |     | Photos one free person has in all (trip and place photos, not the profile photo). After Pro ends all count                          |
 | `APP_PRO_PHOTOS_PER_ACCOUNT`       | 2000    | 1–100000  |     | Same for a Pro person                                                                                                               |
 | `APP_EXPLORE_NEARBY_RADIUS_KM`     | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                                                                        |
-| `APP_EXPLORE_MIN_PER_KIND`         | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are                                                  |
+| `APP_EXPLORE_MIN_PER_KIND`         | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are, in a search too                                 |
 
 "Showing more photos on pins" (which of these to turn, biggest effect first) is in `docs/deploy/railway-staging.md`.
 

@@ -151,12 +151,10 @@ export class ExploreService {
       );
     }
 
-    const minPerKind = query.q
-      ? 0
-      : Math.min(
-          this.config.get('APP_EXPLORE_MIN_PER_KIND', { infer: true }),
-          Math.floor(limit / 2),
-        );
+    const minPerKind = Math.min(
+      this.config.get('APP_EXPLORE_MIN_PER_KIND', { infer: true }),
+      Math.floor(limit / 2),
+    );
     const mixed = mixPage({
       trips,
       spots: spots as Ranked[] | null,

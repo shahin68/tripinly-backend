@@ -21,7 +21,7 @@ export class ExploreController {
   @ApiOperation({
     summary: 'Explore: public trips and spots in one list',
     description:
-      'One list for the Explore tab (Shahin 2026-12-03). kind all mixes trips and spots (each page holds at least APP_EXPLORE_MIN_PER_KIND of each while there are, the rest by scaled likes and flames; with a search phrase one score of name match, fame, and likes or flames), trips or spots alone. Trips: public, dated, with a stop, the caller\'s own included (role owner or editor: offer no Save), never while running (a day before the start to a day after the end). Where: lat+lng (Near me, within APP_EXPLORE_NEARBY_RADIUS_KM) or bbox (a picked place), never both (400 fields.bbox = ["notWithLocation"]). The ranking is frozen at the first page: pass nextCursor with the same filters. 503 SERVICE_UNAVAILABLE only when every kind asked for fails.',
+      'One list for the Explore tab (Shahin 2026-12-03). kind all mixes trips and spots (each page holds at least APP_EXPLORE_MIN_PER_KIND of each while there are, the rest by likes and flames, or with a search phrase by one score of name match, fame, and likes or flames), trips or spots alone. Trips: public, dated, with a stop, the caller\'s own included (role owner or editor: offer no Save), never while running (a day before the start to a day after the end). Where: lat+lng (Near me, within APP_EXPLORE_NEARBY_RADIUS_KM) or bbox (a picked place), never both (400 fields.bbox = ["notWithLocation"]). The ranking is frozen at the first page: pass nextCursor with the same filters. 503 SERVICE_UNAVAILABLE only when every kind asked for fails.',
   })
   @ApiOkResponse({ type: ExplorePageDto })
   feed(

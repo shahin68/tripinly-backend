@@ -1417,6 +1417,34 @@ describe('Social (integration)', () => {
       expect(await titles('q=nothing')).toEqual([]);
     });
 
+    it('keeps a matching trip on the first page of a search however many better spots match', async () => {
+      await publicTrip('Coffee at Sperl');
+      for (let i = 0; i < 6; i++) {
+        await insertPlace(app, {
+          name: `Sperl ${i}`,
+          lat: 48.2 + i / 100,
+          lng: 16.36,
+          popularity: 9,
+        });
+      }
+      const first = await explore(stranger, 'q=sperl&limit=4');
+      expect(first.items.map((item) => item.type)).toEqual([
+        'spot',
+        'spot',
+        'spot',
+        'trip',
+      ]);
+      const second = await explore(
+        stranger,
+        `q=sperl&limit=4&cursor=${first.nextCursor}`,
+      );
+      expect(second.items.map((item) => item.type)).toEqual([
+        'spot',
+        'spot',
+        'spot',
+      ]);
+    });
+
     it('asks builds with the old Explore list to update', async () => {
       const { body } = await as(stranger).get('/v1/explore/trips').expect(410);
       expect(body.error.code).toBe('APP_UPDATE_REQUIRED');

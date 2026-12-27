@@ -40,7 +40,7 @@ export interface MixInput {
   trips: Ranked[] | null;
   spots: Ranked[] | null;
   limit: number;
-  /** Each kind gets this many places on a page while it has them (O6); 0 with a search phrase. */
+  /** Each kind gets this many places on a page while it has them (O6), with a search phrase too. */
   minPerKind: number;
 }
 
