@@ -138,6 +138,15 @@ describe('WikimediaClient', () => {
     expect(url.searchParams.get('iiurlwidth')).toBe('1280');
   });
 
+  it('never sends a title with "|", which would spoil the whole batch', async () => {
+    fetchMock.mockResolvedValueOnce(json({ query: { pages: [] } }));
+    const piped = 'File:A.jpg|File:B.jpg';
+    const images = await client.commonsImages([piped, 'File:C.jpg']);
+    expect(images.get(piped)).toBeNull();
+    const url = new URL(fetchMock.mock.calls[0][0] as URL);
+    expect(url.searchParams.get('titles')).toBe('File:C.jpg');
+  });
+
   it('waits for Retry-After after a 429 and tries again', async () => {
     jest.useFakeTimers();
     fetchMock
