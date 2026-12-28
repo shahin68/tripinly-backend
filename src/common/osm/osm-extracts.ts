@@ -9,15 +9,29 @@
 export const OSM_EXTRACT_FALLBACK_DEFAULT =
   'https://download.openstreetmap.fr/extracts';
 
-/** [region]'s extract at [base], then at [fallback] when one is set. */
+/**
+ * Regions the mirror lists under another name (Shahin, 2026-12-28). Only asked
+ * once the usual name failed there too, as either site can rename its files.
+ * The mirror's UK file also holds Northern Ireland, which Geofabrik puts in the
+ * Ireland one.
+ */
+const MIRROR_NAMES: Readonly<Record<string, string>> = {
+  'europe/great-britain': 'europe/united_kingdom',
+};
+
+/** [region]'s extract at [base], then at [fallback] when one is set, there also under its own name. */
 export function extractUrls(
   region: string,
   base: string,
   fallback?: string,
 ): string[] {
-  return [base, fallback]
-    .filter((root): root is string => Boolean(root))
-    .map((root) => `${root.replace(/\/+$/, '')}/${region}-latest.osm.pbf`);
+  const url = (root: string, name: string) =>
+    `${root.replace(/\/+$/, '')}/${name}-latest.osm.pbf`;
+  const mirrorNames = [region, MIRROR_NAMES[region]].filter(Boolean);
+  return [
+    url(base, region),
+    ...(fallback ? mirrorNames.map((name) => url(fallback, name)) : []),
+  ];
 }
 
 /**

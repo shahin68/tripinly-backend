@@ -613,7 +613,9 @@ async function insertStaging(db: Client, places: StagedPlace[]): Promise<void> {
 /**
  * Inserts new places and updates changed ones, in batches. Unchanged rows are
  * not written (so a rerun changes nothing); user places that carry the same
- * OSM ids are left alone; popularity and IDs are never touched.
+ * OSM ids are left alone; popularity and IDs are never touched. A place in two
+ * extracts stays with the region that had it first while it shows, so only that
+ * region's extract can take it off the map.
  */
 async function upsert(
   db: Client,
@@ -639,14 +641,15 @@ async function upsert(
            name = EXCLUDED.name, "normalizedName" = EXCLUDED."normalizedName",
            "searchText" = EXCLUDED."searchText", names = EXCLUDED.names,
            category = EXCLUDED.category, lat = EXCLUDED.lat, lng = EXCLUDED.lng,
-           "osmRegion" = EXCLUDED."osmRegion", tags = EXCLUDED.tags, "isActive" = true,
+           "osmRegion" = CASE WHEN places."isActive" THEN places."osmRegion" ELSE EXCLUDED."osmRegion" END,
+           tags = EXCLUDED.tags, "isActive" = true,
            "importedAt" = now(), "updatedAt" = now()
          WHERE places.source = 'osm'
            AND (places.name, places."searchText", places.names, places.category, places.lat,
-                places.lng, places."osmRegion", places.tags, places."isActive")
+                places.lng, places.tags, places."isActive")
                IS DISTINCT FROM
                (EXCLUDED.name, EXCLUDED."searchText", EXCLUDED.names, EXCLUDED.category, EXCLUDED.lat,
-                EXCLUDED.lng, EXCLUDED."osmRegion", EXCLUDED.tags, true)
+                EXCLUDED.lng, EXCLUDED.tags, true)
          RETURNING (xmax = 0) AS is_new
        )
        SELECT count(*) FILTER (WHERE is_new) AS inserted,
