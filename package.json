@@ -26,7 +26,7 @@
     "openapi": "node dist/scripts/export-openapi.js",
     "db:seed": "prisma db execute --file prisma/seed.sql",
     "osm:import": "node dist/scripts/osm-import.js",
-    "entitlement:grant": "node dist/scripts/grant-entitlement.js",
+    "pro:grant": "node dist/scripts/grant-pro.js",
     "spots:reset-flames": "node dist/scripts/reset-spot-flames.js"
   },
   "dependencies": {

@@ -188,6 +188,33 @@ describe('Routing (integration)', () => {
       ]);
     });
 
+    it('reaches as far from the line as the setting says', async () => {
+      const config = app.get(ConfigService);
+      const get = config.get.bind(config);
+      jest
+        .spyOn(config, 'get')
+        .mockImplementation((key: string, options?: unknown) =>
+          key === 'APP_ALONG_THE_WAY_WALKING_METERS'
+            ? 1200
+            : get(key, options as never),
+        );
+      try {
+        const { body } = await as(stranger)
+          .get(`/v1/routes?from=${point(FROM)}&to=${point(TO)}`)
+          .expect(200);
+        expect(
+          body.alongTheWay.map((a: AlongBody) => a.place.id).sort(),
+        ).toEqual([near, far].sort());
+        // The filter chips count the same places.
+        expect(body.alongTheWayCounts).toContainEqual({
+          category: 'museum',
+          count: 1,
+        });
+      } finally {
+        jest.restoreAllMocks();
+      }
+    });
+
     it('widens the search when driving and filters by category', async () => {
       const driving = await as(stranger)
         .get(`/v1/routes?from=${point(FROM)}&to=${point(TO)}&mode=driving`)

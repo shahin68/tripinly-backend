@@ -161,6 +161,8 @@ TRANSIT_TIMEOUT_MS=8000  TRANSIT_CACHE_SECONDS=600  TRANSIT_DAILY_QUOTA=20000
 DATABASE_URL=${{PostGIS.DATABASE_URL}}  REDIS_URL=${{Redis.REDIS_URL}}  ORS_API_KEY=(secret)
 Empty until set up: GOOGLE_CLIENT_IDS, REVENUECAT_WEBHOOK_AUTH,
 RESTORE_DATABASE_URL (only during a restore)
+To add with the next release (suggested 2026-12-28): APP_ALONG_THE_WAY_WALKING_METERS=600,
+APP_ALONG_THE_WAY_CYCLING_METERS=500, APP_ALONG_THE_WAY_DRIVING_METERS=1500
 ```
 
 worker (`pindover-worker`): every shared variable as `${{shared.X}}`, plus
@@ -290,6 +292,9 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_ALONG_THE_WAY_PLACES_PER_LEG` | 20      | 1–200     |     | Places along the way each leg (stop to next stop) adds, kept between the min and the max                                            |
 | `APP_ALONG_THE_WAY_MIN_PLACES`     | 40      | 10–1000   |     | Fewest places along a route (A→B always gets this)                                                                                  |
 | `APP_ALONG_THE_WAY_MAX_PLACES`     | 40      | 10–1000   |     | Most places along a route, spread over ten stretches; wins over the min                                                             |
+| `APP_ALONG_THE_WAY_WALKING_METERS` | 250     | 100–2000  |     | How far from a walking route its places may be, in metres, also around the walks of a public transport route                        |
+| `APP_ALONG_THE_WAY_CYCLING_METERS` | 500     | 100–3000  |     | The same for a route by bike                                                                                                        |
+| `APP_ALONG_THE_WAY_DRIVING_METERS` | 1500    | 100–5000  |     | The same for a route by car                                                                                                         |
 | `APP_TRIP_MAX_MEMBERS`             | 50      | ≥ 2       |     | Most people in one trip, owner included                                                                                             |
 | `APP_TRIP_MAX_DAYS`                | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day                                                            |
 | `APP_PRO_TRIP_MAX_MEMBERS`         | 200     | 2–1000    |     | Pro's hidden safety cap on people in one trip. The owner's Pro decides; Pro never sees it                                           |
@@ -728,8 +733,10 @@ app (RevenueCat SDK) ──buys──▶ App Store / Google Play ──▶ Reven
   refund or transfer the api re-reads the customer from RevenueCat and tells all their phones (`pro.changed`).
 - **Keys:** app side the public keys `revenuecat.androidKey` / `revenuecat.iosKey` in `local.properties`; server side
   `REVENUECAT_API_KEY` (v1 secret key, api and worker) and `REVENUECAT_WEBHOOK_AUTH` (api).
-- **Give someone Pro without a purchase** (testing): `npm run entitlement:grant -- <username> routes [days]` in an api
-  shell (no days = forever, 0 = revoke). On staging, developer accounts already have it (`DEV_ACCOUNTS_PRO`).
+- **Give someone Pro without a purchase** (testing, support): Railway → the environment → api → **Console** tab (works
+  in a phone's browser too), or `railway ssh` into the api, then `npm run pro:grant -- <username> 7`. The number is the
+  days: leave it out for forever, `0` ends it now. The person closes and opens the app to see it. A purchase in the
+  store isn't touched. On staging, developer accounts already have Pro (`DEV_ACCOUNTS_PRO`).
 - **Account deletion** deletes the RevenueCat customer too. Step-by-step setup: project files
   `guides/revenuecat-setup.md`.
 
@@ -757,6 +764,7 @@ time the paywall opens. Prices are the only thing the app fills in, always from 
 - **Later, the admin panel** (after the release stages): the perks and paywall words become editable there, so a
   change needs no code. Plan: keep these files as the default and let an admin override any line per language.
   The star screen's words (`GET /v1/me/star`, `i18n/*/star.json`) work the same way and go there too.
+  Giving someone Pro (`npm run pro:grant`) becomes a one-tap action there as well.
 
 If Pro doesn't turn on after a purchase: look for `RevenueCat webhook refused: …` in the api logs. Most often the
 two Authorization values differ; if they look the same, delete the variable on Railway and add it again (Railway

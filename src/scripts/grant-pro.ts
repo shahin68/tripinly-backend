@@ -6,29 +6,24 @@ import { CoreModule } from '../common/core.module';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { BillingModule } from '../modules/billing/billing.module';
 import { EntitlementService } from '../modules/billing/entitlement.service';
-import {
-  PREMIUM_FEATURES,
-  type PremiumFeatureKey,
-} from '../modules/billing/entitlements';
+import { PREMIUM_FEATURES } from '../modules/billing/entitlements';
 
 // The billing services emit pro.changed; here nobody listens.
 @Module({ imports: [CoreModule, EventEmitterModule.forRoot(), BillingModule] })
 class GrantScriptModule {}
 
 /**
- * Grants a premium feature without a purchase, for testing until the
- * RevenueCat webhook is live:
+ * Gives someone Pindover Pro without a purchase, for testing and support:
  *
- *   npm run entitlement:grant -- <username> routes [days]
+ *   npm run pro:grant -- <username> [days]
  *
- * Without days it never expires; 0 days revokes it.
+ * Without days it never ends; 0 days ends it now. A purchase in the store isn't touched.
  */
 async function main(): Promise<void> {
-  const [username, feature, days] = process.argv.slice(2);
-  if (!username || !PREMIUM_FEATURES.includes(feature as PremiumFeatureKey)) {
-    throw new Error(
-      `usage: entitlement:grant <username> <${PREMIUM_FEATURES.join('|')}> [days]`,
-    );
+  const [name, days] = process.argv.slice(2);
+  const username = name?.replace(/^@/, '').toLowerCase();
+  if (!username || (days !== undefined && !/^\d{1,4}$/.test(days))) {
+    throw new Error('usage: npm run pro:grant -- <username> [days]');
   }
   const app = await NestFactory.createApplicationContext(GrantScriptModule, {
     bufferLogs: true,
@@ -36,7 +31,7 @@ async function main(): Promise<void> {
   app.useLogger(app.get(Logger));
   try {
     const user = await app.get(PrismaService).user.findUnique({
-      where: { username: username.toLowerCase() },
+      where: { username },
       select: { id: true },
     });
     if (!user) throw new Error(`no user @${username}`);
@@ -44,13 +39,17 @@ async function main(): Promise<void> {
       days === undefined
         ? null
         : new Date(Date.now() + Number(days) * 86_400_000);
-    await app
-      .get(EntitlementService)
-      .grantManual(user.id, feature as PremiumFeatureKey, expiresAt);
+    for (const feature of PREMIUM_FEATURES) {
+      await app
+        .get(EntitlementService)
+        .grantManual(user.id, feature, expiresAt);
+    }
     app
       .get(Logger)
       .log(
-        `Granted ${feature} to @${username}${expiresAt ? ` until ${expiresAt.toISOString()}` : ''}`,
+        days !== undefined && Number(days) === 0
+          ? `Ended the granted Pro of @${username}`
+          : `@${username} has Pro ${expiresAt ? `until ${expiresAt.toISOString()}` : 'forever'}`,
       );
   } finally {
     await app.close();

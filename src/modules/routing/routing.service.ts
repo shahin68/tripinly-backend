@@ -53,11 +53,11 @@ import { pathMeters, type TransitStep } from './transit/transit.provider';
 
 const ROUTE_CACHE_TTL_SECONDS = 7 * 86_400;
 
-/** Along-the-way search per mode (10-maps-places-routing.md). */
+/** Along-the-way search per mode (10-maps-places-routing.md): how far from the line, and how much the line is simplified. */
 const ALONG = {
-  walking: { bufferMeters: 250, simplifyMeters: 20 },
-  cycling: { bufferMeters: 500, simplifyMeters: 20 },
-  driving: { bufferMeters: 1500, simplifyMeters: 100 },
+  walking: { reach: 'APP_ALONG_THE_WAY_WALKING_METERS', simplifyMeters: 20 },
+  cycling: { reach: 'APP_ALONG_THE_WAY_CYCLING_METERS', simplifyMeters: 20 },
+  driving: { reach: 'APP_ALONG_THE_WAY_DRIVING_METERS', simplifyMeters: 100 },
 } as const satisfies Record<RoutingMode, unknown>;
 /** Stretches of a line the places along the way are spread over; each takes a tenth of the line's share. */
 const ALONG_SEGMENTS = 10;
@@ -644,7 +644,8 @@ export class RoutingService {
     const wkt = `MULTILINESTRING(${parts
       .map((line) => `(${line.map((p) => `${p.lng} ${p.lat}`).join(',')})`)
       .join(',')})`;
-    const { bufferMeters, simplifyMeters } = ALONG[mode];
+    const { reach, simplifyMeters } = ALONG[mode];
+    const bufferMeters = this.config.get(reach, { infer: true });
     return this.prisma.$queryRaw<CategoryCountDto[]>`
       WITH line AS (
         SELECT ST_Transform(ST_Simplify(ST_Transform(ST_GeomFromText(${wkt}, 4326), 3857), ${simplifyMeters}), 4326)::geography AS geog
@@ -684,7 +685,8 @@ export class RoutingService {
     );
     if (line.length < 2) return [];
     const wkt = `LINESTRING(${line.map((p) => `${p.lng} ${p.lat}`).join(',')})`;
-    const { bufferMeters, simplifyMeters } = ALONG[mode];
+    const { reach, simplifyMeters } = ALONG[mode];
+    const bufferMeters = this.config.get(reach, { infer: true });
     const perSegment = Math.ceil(limit / ALONG_SEGMENTS);
 
     const rows = await this.prisma.$queryRaw<
