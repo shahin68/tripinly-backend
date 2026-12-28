@@ -17,6 +17,7 @@ import { createTestApp } from '../utils/create-test-app';
 
 const FIXTURE = join(__dirname, '..', 'fixtures', 'osm', 'sample.osm');
 const REGION = 'europe/test';
+const OTHER_REGION = 'test/other';
 
 /** Needs osmium-tool on the PATH (CI installs it; `apt install osmium-tool` locally). */
 describe('OSM import (integration)', () => {
@@ -504,6 +505,21 @@ describe('OSM import (integration)', () => {
       (await prisma.place.findUniqueOrThrow({ where: { id: gone.id } }))
         .isActive,
     ).toBe(true);
+  });
+
+  it('leaves a place two extracts share to the region that had it first', async () => {
+    await imports.runRegion(REGION, { sourceFile: FIXTURE });
+    const before = await places();
+
+    // The mirror's UK file also holds Northern Ireland, Geofabrik's next one doesn't.
+    const wide = await imports.runRegion(OTHER_REGION, { sourceFile: FIXTURE });
+    expect(wide).toEqual(expect.objectContaining({ inserted: 0, updated: 0 }));
+    const narrow = await imports.runRegion(OTHER_REGION, {
+      sourceFile: variant('narrow', (xml) => withoutNode(xml, 6)),
+    });
+
+    expect(narrow.deactivated).toBe(0);
+    expect(await places()).toEqual(before);
   });
 
   it('skips deactivation when an extract shrinks by more than 20%', async () => {
