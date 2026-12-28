@@ -18,6 +18,20 @@ describe('extractUrls', () => {
     ]);
   });
 
+  it("tries the mirror's own name for the UK last", () => {
+    expect(
+      extractUrls(
+        'europe/great-britain',
+        'https://download.geofabrik.de',
+        OSM_EXTRACT_FALLBACK_DEFAULT,
+      ),
+    ).toEqual([
+      'https://download.geofabrik.de/europe/great-britain-latest.osm.pbf',
+      'https://download.openstreetmap.fr/extracts/europe/great-britain-latest.osm.pbf',
+      'https://download.openstreetmap.fr/extracts/europe/united_kingdom-latest.osm.pbf',
+    ]);
+  });
+
   it('has only Geofabrik when the fallback is turned off', () => {
     expect(
       extractUrls('europe/hungary', 'https://download.geofabrik.de', ''),

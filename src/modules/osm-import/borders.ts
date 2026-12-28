@@ -152,8 +152,7 @@ export async function saveBorders(
        FROM border_staging s
        ON CONFLICT ("osmType", "osmId") DO UPDATE SET
          name = EXCLUDED.name, "adminLevel" = EXCLUDED."adminLevel", "countryCode" = EXCLUDED."countryCode",
-         names = EXCLUDED.names, population = EXCLUDED.population,
-         region = EXCLUDED.region, "updatedAt" = EXCLUDED."updatedAt"`,
+         names = EXCLUDED.names, population = EXCLUDED.population, "updatedAt" = EXCLUDED."updatedAt"`,
       [region],
     );
     await db.query(
