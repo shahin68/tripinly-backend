@@ -40,3 +40,30 @@ export function thumbCrop(
   const crop = -offset / overflow;
   return Math.round(Math.min(1, Math.max(0, crop)) * 1000) / 1000;
 }
+
+/** The card copy's size: about the widest card in Explore (Shahin, 2026-12-28). */
+export const CARD_SIZE = 640;
+
+/**
+ * Makes the square WebP for Explore's cards: the thumb's own cut (`crop`, see `thumbCrop`) at CARD_SIZE, never
+ * enlarged, so a card shows the same part of the picture as its thumb.
+ */
+export async function cardCopy(
+  image: Sharp,
+  crop: number,
+  pictureWidth: number,
+  pictureHeight: number,
+  xmp?: string,
+): Promise<Buffer> {
+  const side = Math.min(pictureWidth, pictureHeight);
+  const card = image
+    .extract({
+      left: Math.round(crop * (pictureWidth - side)),
+      top: Math.round(crop * (pictureHeight - side)),
+      width: side,
+      height: side,
+    })
+    .resize(CARD_SIZE, CARD_SIZE, { withoutEnlargement: true })
+    .webp({ quality: 80 });
+  return (xmp ? card.withXmp(xmp) : card).toBuffer();
+}

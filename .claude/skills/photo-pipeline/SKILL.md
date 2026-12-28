@@ -17,7 +17,7 @@ description: Use for Pindover photo work — pre-signed uploads, upload confirma
 4. **Worker `photo.process`** (idempotent, retries with backoff):
    - Download original; detect real type by magic bytes; reject mismatches → `failed`.
    - Auto-rotate by EXIF orientation, then **strip all metadata** (GPS included).
-   - Produce `thumb` (256 px square crop, for the map pin and lists) and `display` (max 1600 px long edge). Store as `photos/{id}/thumb.webp`, `photos/{id}/display.webp`. Replace the original with the stripped version.
+   - Produce `thumb` (256 px square crop, for the map pin and lists), `card` (at most 640 px square, the thumb's cut, for Explore's cards; `cardCopy`) and `display` (max 1600 px long edge). Store as `photos/{id}/thumb.webp`, `photos/{id}/card.webp`, `photos/{id}/display.webp`. Replace the original with the stripped version.
    - Save width/height; `status = ready`. A trip photo refreshes its stop's cover (`refreshStopCovers`, `marker.cover_changed` when it changed); `kind = avatar` is adopted as the avatar.
    - Emit `photo.ready`.
 5. Photos stuck in `pending_upload` for 24 h are cleaned up by a scheduled job (row + any object).

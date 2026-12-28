@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { PrismaService } from '../../src/common/prisma/prisma.service';
 import { StorageService } from '../../src/common/storage/storage.service';
 import { imageTagsHash } from '../../src/modules/osm-import/osm-transform';
+import { CardBackfillService } from '../../src/modules/photos/card-backfill.service';
 import { placeImageKeys } from '../../src/modules/places/place-image-keys';
 import { PlaceImagesWorkerModule } from '../../src/modules/places/place-images-worker.module';
 import { BrandLogosService } from '../../src/modules/places/brand-logos.service';
@@ -213,6 +214,21 @@ describe('Place images (integration)', () => {
     expect(thumb).toMatchObject({ format: 'webp', width: 256, height: 256 });
     const display = await sharp(await storage.get(keys.display)).metadata();
     expect(display).toMatchObject({ format: 'webp', width: 1280 });
+    // Explore's card copy keeps the credit, also when the deploy's backfill makes it.
+    const card = await sharp(await storage.get(keys.card)).metadata();
+    expect(card).toMatchObject({ format: 'webp', width: 640, height: 640 });
+    expect(card.xmp?.toString()).toContain('Jane Doe');
+    await prisma.placeImage.update({
+      where: { id: main.id },
+      data: { hasCard: false },
+    });
+    await storage.deletePrefix(keys.card);
+    await expect(
+      new CardBackfillService(prisma, storage).run(),
+    ).resolves.toEqual({ made: 1, skipped: 0 });
+    const again = await sharp(await storage.get(keys.card)).metadata();
+    expect(again).toMatchObject({ width: 640, height: 640 });
+    expect(again.xmp?.toString()).toContain('Jane Doe');
     expect(display.exif).toBeUndefined();
     const xmp = display.xmp!.toString();
     expect(xmp).toContain('Jane Doe');

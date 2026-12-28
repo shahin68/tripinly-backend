@@ -312,6 +312,14 @@ export class TripSummaryDto {
   })
   coverThumbUrl: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The cover at up to 640 px square, the thumbnail's cut, for Explore's cards; signed, valid ≥ 1 h. Null without a cover, and while the worker hasn't made this copy yet: show coverThumbUrl then, cached as a thumbnail",
+  })
+  coverCardUrl: string | null;
+
   @ApiProperty()
   dayCount: number;
 

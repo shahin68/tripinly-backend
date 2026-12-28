@@ -7,7 +7,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { sniffImageType } from './image-type';
 import { photoKeys, photoPrefix } from './photo-keys';
-import { attentionThumb } from './thumb-crop';
+import { attentionThumb, cardCopy } from './thumb-crop';
 import { announceCovers, refreshStopCovers } from './stop-covers';
 import { PHOTO_INCLUDE, toPhotoDto } from './photos.dto';
 
@@ -21,7 +21,7 @@ export type ProcessOutcome = 'ready' | 'skipped' | 'deleted';
 /**
  * Turns an upload into safe images (photo-pipeline skill): checks the real
  * type, applies the EXIF rotation, drops all metadata (GPS included), writes
- * thumb and display WebPs and a clean original, then marks the photo ready.
+ * thumb, card and display WebPs and a clean original, then marks the photo ready.
  * A stop's first ready photo becomes its cover while none is picked; anyone
  * who can edit the stop switches it later (Shahin, 2026-11-30). A profile photo
  * becomes its uploader's avatar. Safe to run twice.
@@ -55,6 +55,7 @@ export class PhotoProcessingService {
     let width: number;
     let height: number;
     let thumb: { data: Buffer; crop: number };
+    let card: Buffer;
     let display: Buffer;
     try {
       // rotate() applies the EXIF orientation; sharp writes no metadata unless asked.
@@ -69,6 +70,7 @@ export class PhotoProcessingService {
       width = encoded.info.width;
       height = encoded.info.height;
       thumb = await attentionThumb(oriented.clone(), THUMB_SIZE, width, height);
+      card = await cardCopy(oriented.clone(), thumb.crop, width, height);
       display = await oriented
         .clone()
         .resize(DISPLAY_MAX_EDGE, DISPLAY_MAX_EDGE, {
@@ -84,12 +86,19 @@ export class PhotoProcessingService {
     }
 
     await this.storage.put(keys.thumb, thumb.data, 'image/webp');
+    await this.storage.put(keys.card, card, 'image/webp');
     await this.storage.put(keys.display, display, 'image/webp');
     await this.storage.put(keys.original, clean, type);
 
     const { count } = await this.prisma.photo.updateMany({
       where: { id: photoId, status: 'processing' },
-      data: { status: 'ready', width, height, thumbCrop: thumb.crop },
+      data: {
+        status: 'ready',
+        width,
+        height,
+        thumbCrop: thumb.crop,
+        hasCard: true,
+      },
     });
 
     if (count === 0) {

@@ -1602,11 +1602,26 @@ describe('Social (integration)', () => {
       const explore = await as(stranger)
         .get(`/v1/explore?kind=spots&lat=${ALBERTINA.lat}&lng=${ALBERTINA.lng}`)
         .expect(200);
-      expect(
-        (explore.body.items as { spot: { id: string } }[]).find(
-          (item) => item.spot.id === placeId,
-        )?.spot,
-      ).toMatchObject({ coverPhotoId: photoId });
+      const exploreSpot = (body: { items: { spot: { id: string } }[] }) =>
+        body.items.find((item) => item.spot.id === placeId)?.spot;
+      expect(exploreSpot(explore.body)).toMatchObject({
+        coverPhotoId: photoId,
+        coverCardUrl: expect.stringContaining(`photos/${photoId}/card.webp`),
+      });
+      await app.get(PrismaService).photo.update({
+        where: { id: photoId },
+        data: { hasCard: false },
+      });
+      // No card copy yet: the app shows the thumb.
+      const older = await as(stranger)
+        .get(`/v1/explore?kind=spots&lat=${ALBERTINA.lat}&lng=${ALBERTINA.lng}`)
+        .expect(200);
+      expect(exploreSpot(older.body)).toMatchObject({
+        coverPhotoId: photoId,
+        coverCardUrl: null,
+      });
+      // The map's places don't carry it.
+      expect(await inViewItem(stranger)).not.toHaveProperty('coverCardUrl');
     });
 
     it("keeps the Commons image, with its credit, until one of people's photos has a like", async () => {
