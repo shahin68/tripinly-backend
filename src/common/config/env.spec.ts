@@ -29,8 +29,27 @@ describe('validateEnv', () => {
       APP_ALONG_THE_WAY_PLACES_PER_LEG: 20,
       APP_ALONG_THE_WAY_MIN_PLACES: 40,
       APP_ALONG_THE_WAY_MAX_PLACES: 40,
+      APP_ALONG_THE_WAY_WALKING_METERS: 250,
+      APP_ALONG_THE_WAY_CYCLING_METERS: 500,
+      APP_ALONG_THE_WAY_DRIVING_METERS: 1500,
       APP_NOTIFICATION_MILESTONES: [5, 25, 100, 500, 1000, 5000],
     });
+  });
+
+  it('takes a distance along the way per mode', () => {
+    for (const [mode, max] of [
+      ['WALKING', 2000],
+      ['CYCLING', 3000],
+      ['DRIVING', 5000],
+    ] as const) {
+      const key = `APP_ALONG_THE_WAY_${mode}_METERS` as const;
+      expect(validateEnv({ ...valid, [key]: String(max) })[key]).toBe(max);
+      for (const wrong of ['99', String(max + 1), '300.5']) {
+        expect(() => validateEnv({ ...valid, [key]: wrong })).toThrow(
+          new RegExp(key),
+        );
+      }
+    }
   });
 
   it('takes 10 to 1000 places along the way, 1 to 200 per leg', () => {

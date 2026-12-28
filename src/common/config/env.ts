@@ -125,6 +125,27 @@ export const envSchema = z
       .min(10)
       .max(1000)
       .default(40),
+    /** How far from a route on foot its places along the way may be, also around the walks of a public transport route. */
+    APP_ALONG_THE_WAY_WALKING_METERS: z.coerce
+      .number()
+      .int()
+      .min(100)
+      .max(2000)
+      .default(250),
+    /** The same for a route by bike. */
+    APP_ALONG_THE_WAY_CYCLING_METERS: z.coerce
+      .number()
+      .int()
+      .min(100)
+      .max(3000)
+      .default(500),
+    /** The same for a route by car. */
+    APP_ALONG_THE_WAY_DRIVING_METERS: z.coerce
+      .number()
+      .int()
+      .min(100)
+      .max(5000)
+      .default(1500),
     /** Most place pins the app draws on the map at once, the best known and most liked first. */
     APP_MAP_MAX_PINS: z.coerce.number().int().min(20).max(1000).default(150),
     /**
