@@ -569,6 +569,14 @@ export class SpotSearchQueryDto extends PageQueryDto {
 
 export class SpotDto extends PlaceItemDto {
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The cover at up to 640 px square, the thumbnail's cut, for Explore's cards; signed, valid ≥ 1 h. Null without a cover, and while the worker hasn't made this copy yet: show coverThumbUrl then, cached as a thumbnail",
+  })
+  coverCardUrl: string | null;
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     description: 'From lat/lng, in metres; null without them',

@@ -13,6 +13,8 @@ export const PhotoJobs = {
   CLEANUP: 'cleanup',
   /** Once per deploy: where old thumbs were cut, for photos and Commons images without thumbCrop. */
   BACKFILL_THUMB_CROP: 'backfill-thumb-crop',
+  /** Once per deploy: the 640 px card copy, for photos and Commons images without one. */
+  BACKFILL_CARDS: 'backfill-cards',
 } as const;
 
 export interface ProcessJob {

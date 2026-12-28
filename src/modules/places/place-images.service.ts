@@ -14,7 +14,7 @@ import {
   commonsTitleFromTag,
   filePageUrl,
 } from './commons-metadata';
-import { attentionThumb } from '../photos/thumb-crop';
+import { attentionThumb, cardCopy } from '../photos/thumb-crop';
 import { placeImageKeys, placeImagePrefix } from './place-image-keys';
 import {
   type CommonsImage,
@@ -318,11 +318,12 @@ export class PlaceImagesService {
       return 'rejected';
     }
     let thumb: { data: Buffer; crop: number };
+    let card: Buffer;
     let display: Buffer;
     let size: { width: number; height: number };
     try {
       const original = await this.wikimedia.download(file.thumbUrl);
-      ({ thumb, display, size } = await renderImage(
+      ({ thumb, card, display, size } = await renderImage(
         original,
         xmpFor(buildCredit(image.commonsTitle, check)),
       ));
@@ -338,6 +339,7 @@ export class PlaceImagesService {
     }
     const keys = placeImageKeys(image.id);
     await this.storage.put(keys.thumb, thumb.data, 'image/webp');
+    await this.storage.put(keys.card, card, 'image/webp');
     await this.storage.put(keys.display, display, 'image/webp');
     const { count } = await this.prisma.placeImage.updateMany({
       // An admin may have hidden it meanwhile; hidden stays hidden.
@@ -349,6 +351,7 @@ export class PlaceImagesService {
         width: size.width,
         height: size.height,
         thumbCrop: thumb.crop,
+        hasCard: true,
         mime: file.mime,
         commonsSha1: file.sha1,
         fetchedAt: now,
@@ -392,7 +395,7 @@ function licenseData(commonsTitle: string, license: AcceptedLicense) {
 }
 
 /**
- * A 256 px square thumb and a display copy at most 1280 px wide (never
+ * A 256 px square thumb, a card copy (`cardCopy`) and a display copy at most 1280 px wide (never
  * enlarged), both WebP. Every other metadata (GPS, camera) is dropped; the
  * credit and licence go back in as XMP so the copies keep their notices.
  */
@@ -401,6 +404,7 @@ export async function renderImage(
   xmp: string,
 ): Promise<{
   thumb: { data: Buffer; crop: number };
+  card: Buffer;
   display: Buffer;
   size: { width: number; height: number };
 }> {
@@ -422,8 +426,17 @@ export async function renderImage(
     display.info.height,
     xmp,
   );
+  // Cut from the display copy, whose size the cut was measured in.
+  const card = await cardCopy(
+    sharp(display.data),
+    thumb.crop,
+    display.info.width,
+    display.info.height,
+    xmp,
+  );
   return {
     thumb,
+    card,
     display: display.data,
     size: { width: display.info.width, height: display.info.height },
   };

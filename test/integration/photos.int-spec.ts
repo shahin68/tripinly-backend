@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
 import type { Queue } from 'bullmq';
@@ -8,6 +9,7 @@ import { PhotoCleanupService } from '../../src/modules/photos/photo-cleanup.serv
 import { photoKeys } from '../../src/modules/photos/photo-keys';
 import { PhotoProcessingModule } from '../../src/modules/photos/photo-processing.module';
 import { PhotoProcessingService } from '../../src/modules/photos/photo-processing.service';
+import { CardBackfillService } from '../../src/modules/photos/card-backfill.service';
 import { ThumbCropBackfillService } from '../../src/modules/photos/thumb-crop-backfill.service';
 import { pendingMigrations } from '../../src/common/prisma/migrations';
 import { mkdtempSync, mkdirSync } from 'node:fs';
@@ -175,6 +177,46 @@ describe('Photos (integration)', () => {
           .thumbCrop,
       ).toBe(photo.thumbCrop);
 
+      // Explore's card copy is made with the photo, and by the deploy's backfill for one from before that size.
+      const keys = photoKeys(photo.id);
+      const card = await sharp(await storage.get(keys.card)).metadata();
+      expect([card.format, card.width, card.height]).toEqual([
+        'webp',
+        200,
+        200,
+      ]);
+      await storage.deletePrefix(keys.card);
+      await prisma.photo.update({
+        where: { id: photo.id },
+        data: { hasCard: false },
+      });
+      const cards = app.get(CardBackfillService);
+      await expect(cards.run()).resolves.toEqual({ made: 1, skipped: 0 });
+      expect((await storage.get(keys.card)).length).toBeGreaterThan(0);
+      await expect(cards.run()).resolves.toEqual({ made: 0, skipped: 0 });
+
+      // Deleted while the backfill works on it: its new file goes too.
+      await prisma.photo.update({
+        where: { id: photo.id },
+        data: { hasCard: false },
+      });
+      const put = jest
+        .spyOn(storage, 'put')
+        .mockImplementationOnce(async (key, body, type) => {
+          await prisma.photo.update({
+            where: { id: photo.id },
+            data: { status: 'failed' },
+          });
+          await storage.put(key, body, type);
+        });
+      await expect(cards.run()).resolves.toEqual({ made: 0, skipped: 0 });
+      put.mockRestore();
+      expect(await storage.head(keys.card)).toBeNull();
+      await prisma.photo.update({
+        where: { id: photo.id },
+        data: { status: 'ready', hasCard: true },
+      });
+
       // The worker waits for its build's migrations: a deploy starts it while the api still updates the database.
       expect(await pendingMigrations(prisma)).toEqual([]);
       const dir = mkdtempSync(join(tmpdir(), 'migrations-'));
@@ -191,6 +233,9 @@ describe('Photos (integration)', () => {
       );
       const list = await as(owner).get('/v1/me/trips').expect(200);
       expect(list.body.items[0].coverPhotoId).toBe(photo.id);
+      expect(list.body.items[0].coverCardUrl).toEqual(
+        expect.stringContaining('/card.webp'),
+      );
       expect(list.body.items[0].coverThumbUrl).toEqual(
         expect.stringContaining(photo.id),
       );

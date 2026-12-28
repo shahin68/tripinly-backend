@@ -340,6 +340,7 @@ export class PlacesService {
   private toSpot(row: SpotRow, lang: string): SpotDto {
     return {
       ...toPlaceItem(row, lang, this.brands),
+      coverCardUrl: null,
       distanceMeters: row.distance === null ? null : Math.round(row.distance),
       city: row.city,
     };
@@ -1038,6 +1039,8 @@ export class PlacesService {
         coverImageId: cover?.id ?? null,
         coverSource: cover?.source ?? null,
         coverThumbUrl: cover?.thumbUrl ?? null,
+        // Only Explore's spots carry it: the map's places would double in size.
+        ...('coverCardUrl' in item && { coverCardUrl: cover?.cardUrl ?? null }),
         hotByMe: liked.has(item.id),
         showsHot: flame?.shows ?? false,
         canMarkHot: flame?.can ?? false,

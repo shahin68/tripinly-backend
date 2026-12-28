@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { Prisma } from '../../generated/prisma/client';
-import { thumbUrl } from '../photos/photo-keys';
-import { placeImageThumbUrl } from './place-image-keys';
+import { cardUrl, thumbUrl } from '../photos/photo-keys';
+import { placeImageCardUrl, placeImageThumbUrl } from './place-image-keys';
 import { LISTED } from './spot-sql';
 
 /** A place's image: one of its photos (`trip`) or a Commons image. */
@@ -11,6 +11,8 @@ export interface PlaceCover {
   id: string;
   source: 'trip' | 'commons';
   thumbUrl: string | null;
+  /** The 640 px copy for Explore's cards; null until the worker has made it. */
+  cardUrl: string | null;
 }
 
 /** The best photo first: the most likes, then the first uploaded, so a cover nobody liked stays put (Shahin, 2026-11-29). */
@@ -44,13 +46,15 @@ export class PlaceCoversService {
     if (ids.length === 0) return new Map();
     const [photos, commons] = await Promise.all([
       this.prisma.$queryRaw<
-        { placeId: string; photoId: string; likes: number }[]
+        { placeId: string; id: string; hasCard: boolean; likes: number }[]
       >`
-        SELECT DISTINCT ON (q."placeId") q."placeId" AS "placeId", q.id AS "photoId", q.likes
+        SELECT DISTINCT ON (q."placeId") q."placeId" AS "placeId", q.id, q."hasCard", q.likes
         FROM (${this.representativePhotos(userId, ids)}) q
         ORDER BY q."placeId", ${BEST_PHOTO_FIRST}`,
-      this.prisma.$queryRaw<{ placeId: string; imageId: string }[]>`
-        SELECT DISTINCT ON ("placeId") "placeId", id AS "imageId"
+      this.prisma.$queryRaw<
+        { placeId: string; id: string; hasCard: boolean }[]
+      >`
+        SELECT DISTINCT ON ("placeId") "placeId", id, "hasCard"
         FROM place_images
         WHERE "placeId" = ANY(${ids}::uuid[]) AND status = 'ready'
         ORDER BY "placeId", "likeCount" DESC, rank, id`,
@@ -58,17 +62,19 @@ export class PlaceCoversService {
     const covers = new Map<string, PlaceCover>();
     for (const row of commons) {
       covers.set(row.placeId, {
-        id: row.imageId,
+        id: row.id,
         source: 'commons',
-        thumbUrl: placeImageThumbUrl(this.storage, row.imageId),
+        thumbUrl: placeImageThumbUrl(this.storage, row.id),
+        cardUrl: placeImageCardUrl(this.storage, row),
       });
     }
     for (const row of photos) {
       if (!photoBeatsCommons(row.likes, covers.has(row.placeId))) continue;
       covers.set(row.placeId, {
-        id: row.photoId,
+        id: row.id,
         source: 'trip',
-        thumbUrl: thumbUrl(this.storage, row.photoId),
+        thumbUrl: thumbUrl(this.storage, row.id),
+        cardUrl: cardUrl(this.storage, row),
       });
     }
     return covers;
@@ -81,14 +87,14 @@ export class PlaceCoversService {
    * the place has one (`PUBLIC_ALBUM_PLACE`). No likes needed (Shahin,
    * 2026-11-29); the most liked first. Hidden photos and suspended uploaders
    * are left out. A block with the viewer leaves out the uploader's photos.
-   * Columns: id, placeId, likes, createdAt.
+   * Columns: id, placeId, hasCard, likes, createdAt.
    */
   representativePhotos(userId: string, placeIds: string[]): Prisma.Sql {
     const likes = Prisma.sql`(
       SELECT count(*)::int FROM likes l
       WHERE l."targetType" = 'photo' AND l."targetId" = ph.id AND l."userId" <> ph."uploaderId")`;
     return Prisma.sql`
-      SELECT ph.id, ph."placeId", ${likes} AS likes, ph."createdAt"
+      SELECT ph.id, ph."placeId", ph."hasCard", ${likes} AS likes, ph."createdAt"
       FROM photos ph
       JOIN places p ON p.id = ph."placeId"
       WHERE ph.kind = 'place' AND ph."placeId" = ANY(${placeIds}::uuid[])

@@ -633,7 +633,7 @@ enum PlaceImageStatus {
 }
 
 /// A Wikimedia Commons image of a place, copied to our storage with its credit.
-/// Files: place-images/{id}/thumb.webp and place-images/{id}/display.webp.
+/// Files: place-images/{id}/thumb.webp, card.webp and display.webp.
 model PlaceImage {
   id                  String           @id @default(uuid()) @db.Uuid
   placeId             String           @db.Uuid
@@ -649,6 +649,8 @@ model PlaceImage {
   height              Int?
   /// Where the square thumb was cut along the long side: 0 left/top, 0.5 centre, 1 right/bottom. Null until known.
   thumbCrop           Float?
+  /// Its 640 px copy for Explore's cards is stored; false until the worker has made it.
+  hasCard             Boolean          @default(false)
   mime                String?
   /// sha1 Commons reports for the file; a new one means download again.
   commonsSha1         String?
@@ -891,7 +893,7 @@ enum PhotoKind {
   avatar
 }
 
-/// Storage keys derive from the id: photos/{id}/original, thumb.webp, display.webp.
+/// Storage keys derive from the id: photos/{id}/original, thumb.webp, card.webp, display.webp.
 model Photo {
   id         String      @id @default(uuid()) @db.Uuid
   kind       PhotoKind
@@ -912,6 +914,8 @@ model Photo {
   height     Int?
   /// Where the square thumb was cut along the long side: 0 left/top, 0.5 centre, 1 right/bottom. Null until known.
   thumbCrop  Float?
+  /// Its 640 px copy for Explore's cards is stored; false until the worker has made it.
+  hasCard    Boolean     @default(false)
   /// 0-based gallery order within the marker.
   position   Int
   likeCount  Int         @default(0)

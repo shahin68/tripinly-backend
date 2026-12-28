@@ -22,7 +22,7 @@ import {
 } from 'class-validator';
 import type { PlaceCategory, Prisma } from '../../generated/prisma/client';
 import { HiddenInfoDto } from '../moderation/hidden-info';
-import { thumbUrl, type UrlSigner } from '../photos/photo-keys';
+import { cardUrl, thumbUrl, type UrlSigner } from '../photos/photo-keys';
 import type { PlaceCover } from '../places/place-covers.service';
 import { PUBLIC_STOP_WHERE } from '../places/popularity';
 import {
@@ -446,6 +446,7 @@ export const MARKER_INCLUDE = {
     select: {
       uploaderId: true,
       hiddenAt: true,
+      hasCard: true,
       uploader: { select: { status: true } },
     },
   },
@@ -501,7 +502,7 @@ export function stopCover(
   marker: CoverFields,
   signer: UrlSigner,
   hiddenUserIds: ReadonlySet<string>,
-): { id: string; thumbUrl: string | null } | null {
+): Pick<PlaceCover, 'id' | 'thumbUrl' | 'cardUrl'> | null {
   const photo = marker.coverPhoto;
   if (!marker.coverPhotoId || !photo) return null;
   const visible =
@@ -512,6 +513,10 @@ export function stopCover(
     ? {
         id: marker.coverPhotoId,
         thumbUrl: thumbUrl(signer, marker.coverPhotoId),
+        cardUrl: cardUrl(signer, {
+          id: marker.coverPhotoId,
+          hasCard: photo.hasCard,
+        }),
       }
     : null;
 }
