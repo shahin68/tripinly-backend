@@ -27,7 +27,7 @@ description: Use when building or changing anything behind a Pindover paid entit
 - Staging accepts sandbox and RevenueCat Test Store purchases; production ignores them (`is_sandbox` on the purchase).
 - The sync runs in the request, not as a BullMQ job: RevenueCat retries a failed delivery itself, and the app polls `GET /me` right after a purchase.
 - Account deletion also deletes the RevenueCat customer (`DELETE /v1/subscribers/{app_user_id}`), see the `account-deletion` skill.
-- `EntitlementService` reads the `entitlements` table; `npm run entitlement:grant` still grants one by hand (support, testing).
+- `EntitlementService` reads the `entitlements` table; `npm run pro:grant -- <username> [days]` gives Pro by hand (support, testing).
 
 Route lines and places along the way are **premium** (`routes`); the best order by real travel times is **free for everyone** (product owner, 2026-10-18).
 

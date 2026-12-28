@@ -728,8 +728,10 @@ app (RevenueCat SDK) ──buys──▶ App Store / Google Play ──▶ Reven
   refund or transfer the api re-reads the customer from RevenueCat and tells all their phones (`pro.changed`).
 - **Keys:** app side the public keys `revenuecat.androidKey` / `revenuecat.iosKey` in `local.properties`; server side
   `REVENUECAT_API_KEY` (v1 secret key, api and worker) and `REVENUECAT_WEBHOOK_AUTH` (api).
-- **Give someone Pro without a purchase** (testing): `npm run entitlement:grant -- <username> routes [days]` in an api
-  shell (no days = forever, 0 = revoke). On staging, developer accounts already have it (`DEV_ACCOUNTS_PRO`).
+- **Give someone Pro without a purchase** (testing, support): Railway → the environment → api → **Console** tab (works
+  in a phone's browser too), or `railway ssh` into the api, then `npm run pro:grant -- <username> 7`. The number is the
+  days: leave it out for forever, `0` ends it now. The person closes and opens the app to see it. A purchase in the
+  store isn't touched. On staging, developer accounts already have Pro (`DEV_ACCOUNTS_PRO`).
 - **Account deletion** deletes the RevenueCat customer too. Step-by-step setup: project files
   `guides/revenuecat-setup.md`.
 
