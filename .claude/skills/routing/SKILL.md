@@ -46,7 +46,7 @@ SELECT * FROM (
 ) t WHERE rn <= $perSegment
 ORDER BY frac;
 ```
-- Buffers: walking 250 m, cycling 500 m, driving 1500 m. Tolerance: 20 m walking/cycling, 100 m driving. Defaults `segments = 10`, `perSegment = 4`.
+- Buffers: `APP_ALONG_THE_WAY_WALKING_METERS` / `_CYCLING_METERS` / `_DRIVING_METERS` (defaults 250, 500, 1500). Tolerance: 20 m walking/cycling, 100 m driving. Defaults `segments = 10`, `perSegment = 4`.
 - Exclude places already in the trip (`excludeTripId`) and hidden/blocked previews.
 - `etaFromStartSeconds ≈ frac × route duration`.
 - Web Mercator distances are approximate (fine for ranking); use geography for the `ST_DWithin` filter.

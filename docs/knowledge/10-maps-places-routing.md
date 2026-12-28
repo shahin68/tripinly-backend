@@ -153,7 +153,7 @@ Returns:
 
 **Along-the-way query** (PostGIS):
 
-- Buffer by mode: walking 250 m, cycling 500 m, driving 1500 m (configurable).
+- Buffer by mode, set on Railway (api): `APP_ALONG_THE_WAY_WALKING_METERS` (default 250, 100–2000, also around a transit route's walks), `APP_ALONG_THE_WAY_CYCLING_METERS` (500, 100–3000), `APP_ALONG_THE_WAY_DRIVING_METERS` (1500, 100–5000); 2026-12-28. How many places come back stays the same, so a wider reach spreads them out.
 - Simplify the route line first for long routes (`ST_Simplify` in a metric projection, tolerance ~20 m walking / 100 m driving).
 - `ST_DWithin(place.location, routeLine, buffer)`, active places only, requested categories.
 - Spread results: split the route into N segments by `ST_LineLocatePoint` fraction (e.g. 10) and take the top K per segment (Pindover places by popularity first, then OSM by category priority). How many: a share per leg (`APP_ALONG_THE_WAY_PLACES_PER_LEG`, api, default 20, 1–200) times the route's legs, kept between `APP_ALONG_THE_WAY_MIN_PLACES` (default 40, 10–1000) and `APP_ALONG_THE_WAY_MAX_PLACES` (default 40, 10–1000; the max wins), each of the 10 stretches taking a tenth of it, rounded up (2026-11-10; per leg 2026-12-16).
