@@ -600,7 +600,9 @@ Our own cities, regions and countries for destination search (`destinations`, 20
 import too. After that deploy, run `npm run osm:import` once (all regions): until then the table is empty and search
 asks Photon as before. The log shows `OSM import of europe/austria: 9001 destinations from our borders, 12170 from
 Natural Earth (reloaded)` (Natural Earth is downloaded from GitHub only when our copy is older than 25 days).
-`destinations failed (…)` keeps the ones we had. Check in SQL:
+`destinations failed (…)` keeps the ones we had.
+City centres and populations (2026-12-28) come with the next import of any region, which rebuilds the whole list. To
+have them at once, run the smallest one on the worker: `npm run osm:import -- europe/liechtenstein`. Check in SQL:
 `SELECT source, kind, count(*) FROM destinations GROUP BY 1, 2 ORDER BY 1, 2;`
 
 ---
@@ -973,13 +975,14 @@ pages under `public/<code>/` and the switcher entry, then a `legal_documents` ro
 **Build values** live in the client repo's untracked `local.properties` (never committed; a Gradle `-P` property of
 the same name works in CI):
 
-| Key                                                                                                                         | What                                                                                                       | Without it                                  |
-| --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `MAPS_API_KEY`, `MAPS_API_KEY_IOS`                                                                                          | Google Maps SDK keys (restrict to the app's package and SHA-1 / bundle id before release)                  | the map stays blank                         |
-| `pindover.googleWebClientId`                                                                                                | The backend's Google web client id (not secret)                                                            | no Google sign-in                           |
-| `pindover.devAuthSecret`                                                                                                    | Staging's developer sign-in secret (debug builds)                                                          | no developer sign-in                        |
-| `firebase.projectId`, `firebase.senderId`, `firebase.appId`, `firebase.apiKey`, `firebase.ios.appId`, `firebase.ios.apiKey` | Firebase app values (from `google-services.json` / `GoogleService-Info.plist`, which stay out of the repo) | no push                                     |
-| `revenuecat.androidKey`, `revenuecat.iosKey`                                                                                | RevenueCat public keys (`test_…` for the Test Store now)                                                   | the paywall says purchases aren't available |
+| Key                                                                                                         | What                                                                                                                        | Without it                                  |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `MAPS_API_KEY`, `MAPS_API_KEY_IOS`                                                                          | Google Maps SDK keys (restrict to the app's package and SHA-1 / bundle id before release)                                   | the map stays blank                         |
+| `pindover.googleWebClientId`                                                                                | The backend's Google web client id (not secret)                                                                             | no Google sign-in                           |
+| `pindover.devAuthSecret`                                                                                    | Staging's developer sign-in secret (debug builds)                                                                           | no developer sign-in                        |
+| `firebase.projectId`, `firebase.senderId`, `firebase.ios.appId`, `firebase.ios.apiKey`                      | iOS Firebase app values (from `GoogleService-Info.plist`, which stays out of the repo)                                      | no push on iOS                              |
+| The file `androidApp/google-services.json` (not a key; Firebase console, project settings, the Android app) | Starts Firebase on Android and lets release builds upload the file that keeps crash reports readable; stays out of the repo | no push and no crash reports on Android     |
+| `revenuecat.androidKey`, `revenuecat.iosKey`                                                                | RevenueCat public keys (`test_…` for the Test Store now)                                                                    | the paywall says purchases aren't available |
 
 **Which server:** `-Pbuildkonfig.flavor=local|staging|production` (default staging). Production has no address
 until the domain exists.

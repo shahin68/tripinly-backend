@@ -164,6 +164,70 @@ describe('Destinations: our own cities, regions and countries (integration)', ()
     expect(await save(null)).toEqual({ osm: 3, naturalEarth: 3 });
   });
 
+  it("puts a city on Natural Earth's centre, also after an import without a new copy, and others in the middle", async () => {
+    await seed();
+    const point = (name: string) =>
+      prisma.destination.findFirstOrThrow({
+        where: { name },
+        select: { lat: true, lng: true },
+      });
+    expect(await point('Wien')).toEqual({ lat: 48.2, lng: 16.37 });
+
+    await save(null);
+    expect(await point('Wien')).toEqual({ lat: 48.2, lng: 16.37 });
+    const town = await point('Wiener Neustadt');
+    expect(town.lat).toBeCloseTo(47.805, 3);
+    expect(town.lng).toBeCloseTo(16.225, 3);
+  });
+
+  it("ranks a city without an OSM population by Natural Earth's, before it is typed out", async () => {
+    await border(109166, 'Wien', 4, [16.18, 48.12, 16.58, 48.33], {
+      names: { en: 'Vienna' },
+    });
+    await border(1, 'Viennay', 8, [-0.3, 46.6, -0.2, 46.7], {
+      population: 300,
+    });
+    await border(2, 'Vienne', 6, [-0.1, 46.1, 1.2, 47.1], {
+      population: 438000,
+    });
+    await save([
+      naturalEarth(
+        'city',
+        'Vienna',
+        { en: 'Vienna', de: 'Wien' },
+        [16.37, 48.2],
+        'AT',
+        2_400_000,
+      ),
+    ]);
+    const names = async () =>
+      (await search('Vienn', 'en')).body.items.map(
+        (item: { name: string }) => item.name,
+      );
+    expect(await names()).toEqual(['Vienna', 'Vienne', 'Viennay']);
+
+    await save(null);
+    expect(await names()).toEqual(['Vienna', 'Vienne', 'Viennay']);
+  });
+
+  it('keeps the middle inside a bent border', async () => {
+    // An L of two pieces: its middle lies outside both.
+    await border(1, 'Winkel', 8, [15, 47, 15.1, 48]);
+    const [{ id }] = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM area_borders WHERE name = 'Winkel'`;
+    await prisma.$executeRaw`
+      INSERT INTO area_border_parts ("borderId", geom)
+      VALUES (${id}::uuid, ST_MakeEnvelope(15.1, 47, 16, 47.1, 4326))`;
+    await save(null);
+
+    const { lat, lng } = await prisma.destination.findFirstOrThrow({
+      where: { name: 'Winkel' },
+    });
+    expect(lng <= 15.1 + 1e-9 || lat <= 47.1 + 1e-9).toBe(true);
+    expect(lat).toBeGreaterThan(47.05);
+    expect(lng).toBeGreaterThan(15.05);
+  });
+
   it('finds a city from our borders in the asked language, without Photon', async () => {
     await seed();
 
