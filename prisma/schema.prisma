@@ -518,8 +518,8 @@ model Place {
   createdAt        DateTime                              @default(now())
   updatedAt        DateTime                              @updatedAt
 
-  createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  brand         Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  createdBy     User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  brand         Brand?          @relation(fields: [brandId], references: [id], onDelete: SetNull)
   markers       Marker[]
   images        PlaceImage[]
   photos        Photo[]
@@ -769,21 +769,26 @@ enum OsmImportStatus {
 /// admin_level 2-10), so Explore can keep exactly the places inside a picked one (Shahin, 2026-12-06: no country
 /// mixups). Replaced by every import of its region; geometry simplified to about 10 m.
 model AreaBorder {
-  id          String           @id @default(uuid()) @db.Uuid
-  osmType     OsmType
-  osmId       BigInt
-  name        String
-  adminLevel  Int
+  id             String           @id @default(uuid()) @db.Uuid
+  osmType        OsmType
+  osmId          BigInt
+  name           String
+  adminLevel     Int
   /// A country border's ISO 3166-1 alpha-2 code (OSM tag ISO3166-1), so Explore finds it from a country code alone.
-  countryCode String?
+  countryCode    String?
   /// Names in other languages from OSM name:* tags ({"en":"Vienna","de":"Wien","hu":"Bécs"}), for destination search.
-  names       Json             @default("{}")
+  names          Json             @default("{}")
   /// OSM population tag, when it has one; ranks destinations with the same start.
-  population  Int?
+  population     Int?
+  /// The city's centre and population from Natural Earth, kept across imports; null: the middle of the border and
+  /// [population] are used.
+  centreLat      Float?
+  centreLng      Float?
+  cityPopulation Int?
   /// The import region that last saw it (e.g. europe/hungary).
-  region      String
-  updatedAt   DateTime         @default(now())
-  parts       AreaBorderPart[]
+  region         String
+  updatedAt      DateTime         @default(now())
+  parts          AreaBorderPart[]
 
   @@unique([osmType, osmId])
   @@index([region])

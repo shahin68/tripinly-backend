@@ -184,10 +184,14 @@ export async function fetchNaturalEarth(): Promise<DestinationRow[]> {
   return rows;
 }
 
-/** True while the Natural Earth rows we have are younger than NATURAL_EARTH_MAX_AGE_DAYS. */
+/**
+ * True while the Natural Earth rows we have are younger than NATURAL_EARTH_MAX_AGE_DAYS and gave our borders their
+ * cities' centres.
+ */
 export async function naturalEarthIsFresh(db: Client): Promise<boolean> {
   const { rows } = await db.query<{ fresh: boolean }>(
-    `SELECT coalesce(max("updatedAt") > now() - make_interval(days => $1), false) AS fresh
+    `SELECT coalesce(max("updatedAt") > now() - make_interval(days => $1), false)
+       AND EXISTS (SELECT 1 FROM area_borders WHERE "centreLat" IS NOT NULL) AS fresh
      FROM destinations WHERE source = 'naturalearth'`,
     [NATURAL_EARTH_MAX_AGE_DAYS],
   );
@@ -197,7 +201,10 @@ export async function naturalEarthIsFresh(db: Client): Promise<boolean> {
 /**
  * Rebuilds the destinations from our borders (and from Natural Earth when rows are given), in one transaction:
  * search never sees half of them. Natural Earth regions and cities that one of our borders already is (same
- * name, close by) go, so Vienna is found once, as the OSM border Explore can use. Returns the rows kept per source.
+ * name, close by) go, so Vienna is found once, as the OSM border Explore can use. A new trip's map opens on a
+ * destination's point: the city's centre from Natural Earth, else the middle of the border (Shahin, 2026-12-28). Its
+ * population counts too: Vienna's border has none in OSM, so "Vienn" found only small French towns.
+ * Returns the rows kept per source.
  */
 export async function saveDestinations(
   db: Client,
@@ -227,7 +234,8 @@ export async function saveDestinations(
         LIMIT 1) AS "countryCode"
      FROM area_borders b
      CROSS JOIN LATERAL (
-       SELECT parts.geom, ST_PointOnSurface(parts.geom) AS point
+       -- The middle, or the point of the border closest to it when the middle is outside (a bent or split area).
+       SELECT parts.geom, ST_ClosestPoint(parts.geom, ST_Centroid(parts.geom)) AS point
        FROM (SELECT ST_Collect(p.geom) AS geom FROM area_border_parts p WHERE p."borderId" = b.id) parts
      ) shape
      WHERE b."adminLevel" BETWEEN $1 AND $2 AND shape.geom IS NOT NULL`,
@@ -259,6 +267,27 @@ export async function saveDestinations(
       await db.query(`DELETE FROM destinations WHERE source = 'naturalearth'`);
       await insertDestinations(db, 'naturalearth', naturalEarth);
     }
+    // Kept on the border: the city's own row goes below, and the next import may bring no new Natural Earth copy.
+    await db.query(
+      `UPDATE area_borders b SET "centreLat" = city.lat, "centreLng" = city.lng, "cityPopulation" = city.population
+       FROM (
+         SELECT DISTINCT ON (p."borderId") p."borderId", ne.lat, ne.lng, ne.population
+         FROM destinations ne
+         JOIN area_border_parts p ON ST_Intersects(p.geom, ST_SetSRID(ST_MakePoint(ne.lng, ne.lat), 4326))
+         JOIN area_borders ab ON ab.id = p."borderId"
+         JOIN destinations o ON o."osmType" = ab."osmType" AND o."osmId" = ab."osmId" AND o.source = 'osm'
+         WHERE ne.source = 'naturalearth' AND ne.kind = 'city'
+           AND o."searchText" LIKE '%|' || split_part(substr(ne."searchText", 2), '|', 1) || '|%'
+         ORDER BY p."borderId", ne.population DESC
+       ) city
+       WHERE b.id = city."borderId"`,
+    );
+    await db.query(
+      `UPDATE destinations o SET lat = b."centreLat", lng = b."centreLng",
+         population = greatest(o.population, b."cityPopulation")
+       FROM area_borders b
+       WHERE o.source = 'osm' AND o."osmType" = b."osmType" AND o."osmId" = b."osmId" AND b."centreLat" IS NOT NULL`,
+    );
     await db.query(
       `DELETE FROM destinations ne WHERE ne.source = 'naturalearth' AND ne.kind <> 'country' AND EXISTS (
          SELECT 1 FROM destinations o
