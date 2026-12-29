@@ -161,7 +161,7 @@ TRANSIT_TIMEOUT_MS=8000  TRANSIT_CACHE_SECONDS=600  TRANSIT_DAILY_QUOTA=20000
 DATABASE_URL=${{PostGIS.DATABASE_URL}}  REDIS_URL=${{Redis.REDIS_URL}}  ORS_API_KEY=(secret)
 Empty until set up: GOOGLE_CLIENT_IDS, REVENUECAT_WEBHOOK_AUTH,
 RESTORE_DATABASE_URL (only during a restore)
-To add with the next release (suggested 2026-12-28): APP_ALONG_THE_WAY_WALKING_METERS=600,
+Added by Shahin 2026-12-28: APP_ALONG_THE_WAY_WALKING_METERS=600,
 APP_ALONG_THE_WAY_CYCLING_METERS=500, APP_ALONG_THE_WAY_DRIVING_METERS=1500
 ```
 
@@ -602,7 +602,8 @@ asks Photon as before. The log shows `OSM import of europe/austria: 9001 destina
 Natural Earth (reloaded)` (Natural Earth is downloaded from GitHub only when our copy is older than 25 days).
 `destinations failed (…)` keeps the ones we had.
 City centres and populations (2026-12-28) come with the next import of any region, which rebuilds the whole list. To
-have them at once, run the smallest one on the worker: `npm run osm:import -- europe/liechtenstein`. Check in SQL:
+have them at once, run a small one that the mirror has too, on the worker: `npm run osm:import -- europe/monaco` (the
+mirror has no Liechtenstein, so that one fails while Geofabrik refuses Railway). Check in SQL:
 `SELECT source, kind, count(*) FROM destinations GROUP BY 1, 2 ORDER BY 1, 2;`
 
 ---
