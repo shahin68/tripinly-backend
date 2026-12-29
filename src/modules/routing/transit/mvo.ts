@@ -1,3 +1,5 @@
+import { HttpError, RETRY_WAITS_MS, withRetry } from './retry';
+
 /**
  * The Mobilitätsverbünde Österreich data platform (data.mobilitaetsverbuende.at): Austria's timetables as GTFS.
  * Downloads need a registered login that accepted each data set's licence by hand; the builder signs in with it
@@ -61,6 +63,7 @@ export class MvoClient {
   constructor(
     private readonly username: string,
     private readonly password: string,
+    private readonly waits: readonly number[] = RETRY_WAITS_MS,
   ) {}
 
   /** The data set with this (German) name; the error lists the names there are, to fix a renamed one. */
@@ -98,29 +101,40 @@ export class MvoClient {
     });
   }
 
+  /** Tried again like the downloads: MVO doesn't answer now and then (both nightly runs, 2026-12-29). */
   private async get<T>(path: string): Promise<T> {
-    const response = await fetch(`${MVO_API}${path}`, {
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${await this.token()}`,
+    return withRetry(
+      `MVO ${path}`,
+      async () => {
+        const response = await fetch(`${MVO_API}${path}`, {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${await this.token()}`,
+          },
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (!response.ok) throw new HttpError(response.status);
+        return (await response.json()) as T;
       },
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!response.ok) {
-      throw new Error(`MVO ${path} answered ${response.status}`);
-    }
-    return (await response.json()) as T;
+      this.waits,
+    );
   }
 
   /**
-   * One sign-in per run, reused until shortly before it runs out. A failed sign-in is kept too,
-   * so a run never tries again: repeated sign-ins lock the account on MVO.
+   * One sign-in per run, reused until shortly before it runs out. A refused sign-in is kept too,
+   * so a run never tries again: repeated sign-ins lock the account on MVO. One MVO didn't answer may be tried again.
    */
   private async token(): Promise<string> {
     const current = await this.signIn;
     if (current && current.until >= Date.now()) return current.token;
     this.signIn = this.newToken();
-    return (await this.signIn).token;
+    try {
+      return (await this.signIn).token;
+    } catch (error) {
+      const refused = error instanceof HttpError && error.status < 500;
+      if (!refused) this.signIn = undefined;
+      throw error;
+    }
   }
 
   private async newToken(): Promise<{ token: string; until: number }> {
@@ -142,7 +156,8 @@ export class MvoClient {
     };
     if (!response.ok || !body.access_token) {
       // Never the login itself in a log line.
-      throw new Error(
+      throw new HttpError(
+        response.status,
         `MVO sign-in failed (${response.status}): check MVO_USERNAME/MVO_PASSWORD and that the licences are accepted`,
       );
     }
