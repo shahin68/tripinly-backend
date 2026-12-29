@@ -287,7 +287,7 @@ export class SearchQueryDto {
     enum: SEARCH_SCOPES,
     default: 'all',
     description:
-      '`all`: our places, then Photon addresses and cities. `destination`: only countries, regions, cities and districts (Photon), most important first, for a trip destination',
+      '`all`: our places, then Photon addresses and cities. `destination`: only countries, regions, cities and districts: capitals, big cities, countries, then towns, for a trip destination',
   })
   @IsOptional()
   @IsIn(SEARCH_SCOPES)
