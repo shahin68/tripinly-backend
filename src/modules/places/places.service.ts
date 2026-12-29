@@ -38,7 +38,9 @@ import {
   parseTile,
   snapBbox,
 } from './bbox';
+import { parseCalendarDate } from '../../common/dates/calendar-date';
 import { haversineMeters } from '../routing/geo';
+import { openingLines } from './opening-hours';
 import { normalizePlaceName } from './normalize-name';
 import { placeImageCredit } from './commons-metadata';
 import {
@@ -681,13 +683,16 @@ export class PlacesService {
   }
 
   /** A place by id, if the caller may see it (PlaceMatchingService.isVisible). */
-  /** [tripId]: the trip on screen, left out of the place's trips ("In N other trips"). */
+  /** [tripId]: the trip on screen, left out of the place's trips ("In N other trips"). [date]: the day its opening hours are for. */
   async get(
     userId: string,
     placeId: string,
     lang: string,
     tripId?: string,
+    date?: string,
   ): Promise<PlaceDetailDto> {
+    const day = date ? parseCalendarDate(date) : new Date();
+    if (!day) throw AppException.validation({ date: ['isDate'] });
     const place = await this.prisma.place.findUnique({
       where: { id: placeId },
       select: {
@@ -807,6 +812,7 @@ export class PlacesService {
         cuisine: tags.cuisine ?? null,
         wikidata: tags.wikidata ?? null,
       },
+      openingLines: openingLines(tags.opening_hours, day),
       photoThumbUrls: tripPhotos.flatMap((photo) => photo.thumbUrl ?? []),
       // The first image is the cover (coversOf): Commons first until a photo has a like.
       images:

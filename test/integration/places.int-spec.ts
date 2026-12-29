@@ -2158,6 +2158,14 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           cuisine: null,
           wikidata: null,
         },
+        openingLines: [
+          {
+            fromDay: 1,
+            toDay: 7,
+            state: 'hours',
+            times: [{ from: '08:00', to: '21:00' }],
+          },
+        ],
         photoThumbUrls: [],
         images: [],
         address: null,
@@ -2176,6 +2184,43 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         canAddPhotos: true,
         commentCount: 0,
         attribution: '© OpenStreetMap contributors',
+      });
+    });
+
+    it("shows the opening hours of the day asked for, OSM's text when they can't be read", async () => {
+      const id = await insertPlace(app, {
+        name: 'Strandbar',
+        lat: 48.21,
+        lng: 16.38,
+        tags: { opening_hours: 'May-Sep Mo-Su 10:00-22:00' },
+      });
+      const lines = async (query: string) =>
+        (await as(alice).get(`/v1/places/${id}${query}`).expect(200)).body
+          .openingLines as unknown;
+      expect(await lines('?date=2027-07-14')).toEqual([
+        {
+          fromDay: 1,
+          toDay: 7,
+          state: 'hours',
+          times: [{ from: '10:00', to: '22:00' }],
+        },
+      ]);
+      expect(await lines('?date=2027-01-14')).toMatchObject([
+        { state: 'closedSeason', times: [] },
+      ]);
+      await as(alice).get(`/v1/places/${id}?date=summer`).expect(400);
+      await as(alice).get(`/v1/places/${id}?date=2027-02-30`).expect(400);
+
+      const noted = await insertPlace(app, {
+        name: 'Atelier',
+        lat: 48.21,
+        lng: 16.38,
+        tags: { opening_hours: '"by appointment"' },
+      });
+      const { body } = await as(alice).get(`/v1/places/${noted}`).expect(200);
+      expect(body).toMatchObject({
+        openingLines: null,
+        tags: { openingHours: '"by appointment"' },
       });
     });
 

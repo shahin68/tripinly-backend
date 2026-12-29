@@ -2423,6 +2423,17 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "The day the opening hours are for (their season), a stop's trip day; today when left out",
+            "schema": {
+              "format": "date",
+              "example": "2027-07-14",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9157,7 +9168,7 @@
             "type": "string",
             "nullable": true,
             "example": "Mo-Su 08:00-21:00",
-            "description": "OSM opening_hours syntax"
+            "description": "OSM opening_hours syntax, as it is; shown when openingLines is null"
           },
           "cuisine": {
             "type": "string",
@@ -9175,6 +9186,66 @@
           "openingHours",
           "cuisine",
           "wikidata"
+        ]
+      },
+      "OpeningTimeDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "09:00"
+          },
+          "to": {
+            "type": "string",
+            "nullable": true,
+            "example": "18:00",
+            "description": "Before `from` when it is after midnight; null when the end is open (\"from 09:00\")"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "OpeningLineDto": {
+        "type": "object",
+        "properties": {
+          "fromDay": {
+            "type": "number",
+            "nullable": true,
+            "example": 1,
+            "description": "First day, 1 Monday to 7 Sunday; null together with toDay for public holidays"
+          },
+          "toDay": {
+            "type": "number",
+            "nullable": true,
+            "example": 5,
+            "description": "Last day, the same as fromDay for one day"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "allDay",
+              "open",
+              "closed",
+              "closedSeason"
+            ],
+            "description": "hours (see times), allDay (open 24 hours), open (no times known), closed, closedSeason (closed now, open at another time of the year)"
+          },
+          "times": {
+            "description": "More than one with a break; empty unless hours",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningTimeDto"
+            }
+          }
+        },
+        "required": [
+          "fromDay",
+          "toDay",
+          "state",
+          "times"
         ]
       },
       "ImageCreditDto": {
@@ -9524,6 +9595,14 @@
           "tags": {
             "$ref": "#/components/schemas/PlaceTagsDto"
           },
+          "openingLines": {
+            "nullable": true,
+            "description": "The opening hours to show, Monday to Sunday, public holidays last; null when there are none or they can't be read for sure: show tags.openingHours (added 2026-12-29)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningLineDto"
+            }
+          },
           "photoThumbUrls": {
             "deprecated": true,
             "description": "Use images. Up to 10 photos that may represent the place (same rule as coverThumbUrl), most likes first",
@@ -9652,6 +9731,7 @@
           "osmType",
           "osmId",
           "tags",
+          "openingLines",
           "photoThumbUrls",
           "images",
           "address",

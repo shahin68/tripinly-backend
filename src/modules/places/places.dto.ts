@@ -25,6 +25,7 @@ import type {
   SpotOutReason,
 } from '../../generated/prisma/client';
 import type { EditableField, SpotStateWord } from './spot-rules';
+import { OPENING_STATES, type OpeningState } from './opening-hours';
 import { MAP_SCOPES, type MapScope } from './spot-sql';
 import {
   LocationDto,
@@ -61,6 +62,16 @@ export class PlaceQueryDto {
   @IsOptional()
   @IsUUID()
   tripId?: string;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2027-07-14',
+    description:
+      "The day the opening hours are for (their season), a stop's trip day; today when left out",
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date?: string;
 }
 
 export class BboxQueryDto {
@@ -854,6 +865,53 @@ export class PlaceImageDto {
   uploader: UserSummaryDto | null;
 }
 
+export class OpeningTimeDto {
+  @ApiProperty({ example: '09:00' })
+  from: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '18:00',
+    description:
+      'Before `from` when it is after midnight; null when the end is open ("from 09:00")',
+  })
+  to: string | null;
+}
+
+/** Days in a row with the same hours (Shahin, 2026-12-29). */
+export class OpeningLineDto {
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 1,
+    description:
+      'First day, 1 Monday to 7 Sunday; null together with toDay for public holidays',
+  })
+  fromDay: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 5,
+    description: 'Last day, the same as fromDay for one day',
+  })
+  toDay: number | null;
+
+  @ApiProperty({
+    enum: OPENING_STATES,
+    description:
+      'hours (see times), allDay (open 24 hours), open (no times known), closed, closedSeason (closed now, open at another time of the year)',
+  })
+  state: OpeningState;
+
+  @ApiProperty({
+    type: [OpeningTimeDto],
+    description: 'More than one with a break; empty unless hours',
+  })
+  times: OpeningTimeDto[];
+}
+
 export class PlaceTagsDto {
   @ApiProperty({ type: String, nullable: true })
   website: string | null;
@@ -862,7 +920,8 @@ export class PlaceTagsDto {
     type: String,
     nullable: true,
     example: 'Mo-Su 08:00-21:00',
-    description: 'OSM opening_hours syntax',
+    description:
+      'OSM opening_hours syntax, as it is; shown when openingLines is null',
   })
   openingHours: string | null;
 
@@ -1031,6 +1090,14 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
 
   @ApiProperty({ type: PlaceTagsDto })
   tags: PlaceTagsDto;
+
+  @ApiProperty({
+    type: [OpeningLineDto],
+    nullable: true,
+    description:
+      "The opening hours to show, Monday to Sunday, public holidays last; null when there are none or they can't be read for sure: show tags.openingHours (added 2026-12-29)",
+  })
+  openingLines: OpeningLineDto[] | null;
 
   @ApiProperty({
     type: [String],

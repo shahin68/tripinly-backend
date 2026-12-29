@@ -51,6 +51,8 @@ Two sources in one table (`places.source`):
 
 Stored per place: `brandId` (see Brands below), `name`, `names` (json of `name:<lang>` for localization), `category`, `location`, `source`, `osmType` + `osmId` (osm only, unique), `tags` (small json subset: website, opening_hours, cuisine, brand, brand:wikidata (for brand logos), wikidata, wikipedia, wikimedia_commons, image, addr:street, addr:housenumber, addr:city — the address tells search results with the same name apart), `popularity`, `prominence`, `qrank`, `imageTagsHash`, `isActive`, `importedAt`.
 
+**Opening hours** (Shahin, 2026-12-29) are formatted when a place is opened (`opening-hours.ts`, no library, about 0.01 ms), never stored: the season changes them. It reads the common OSM patterns (about 93% of Austria's) and gives null for anything it can't be sure of (notes, school holidays, sunrise, a few days like `Dec 24 off`, times without days after another rule, a rule without a season after one with a season), where the apps show OSM's text.
+
 **Prominence** (how well known a place is, 0–100) is set by every import as `round(100 × max(Pq, Pt))`:
 
 - `Pq = min(1, log10(1 + QRank) / 6)`. QRank ranks Wikidata items by a year of Wikimedia page views (CC0, no attribution asked; downloaded from `QRANK_URL`, qrank.toolforge.org, a Wikimedia service, not OSM infrastructure). It joins on the `wikidata` tag; with several items (`Q1;Q2`) the best known counts. When QRank can't be read, places keep the ranks they have.
