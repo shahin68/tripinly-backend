@@ -75,7 +75,9 @@ describe('Destinations: our own cities, regions and countries (integration)', ()
     [lng, lat]: [number, number],
     countryCode: string,
     population = 0,
+    isCapital = false,
   ): DestinationRow => ({
+    isCapital,
     kind,
     name,
     names,
@@ -208,6 +210,38 @@ describe('Destinations: our own cities, regions and countries (integration)', ()
 
     await save(null);
     expect(await names()).toEqual(['Vienna', 'Vienne', 'Viennay']);
+  });
+
+  it('lists capitals first, then big cities, countries and towns', async () => {
+    // A city whose border is a state counts as a city; the state of the same name around a city does not.
+    await border(1, 'Parburg', 4, [10, 53, 10.5, 54]);
+    await border(2, 'Parsal', 4, [12, 47, 14, 48], { population: 600_000 });
+    await border(3, 'Parsal', 8, [13, 47.7, 13.1, 47.9]);
+    const at = (name: string, lng: number, lat: number, population: number) =>
+      naturalEarth('city', name, {}, [lng, lat], 'XX', population);
+    await save([
+      naturalEarth('city', 'Paris', {}, [2, 48], 'FR', 400_000, true),
+      naturalEarth('country', 'Paraguay', {}, [-58, -23], 'PY', 7_000_000),
+      at('Parburg', 10.2, 53.5, 1_800_000),
+      at('Parsal', 13.05, 47.8, 200_000),
+      at('Parma', 10.3, 44.8, 190_000),
+    ]);
+    const found = async () =>
+      (await search('par', 'en')).body.items.map(
+        (item: { name: string; type: string }) => `${item.name} ${item.type}`,
+      );
+    const order = [
+      'Paris city',
+      'Parburg state',
+      'Paraguay country',
+      'Parsal state',
+      'Parsal city',
+      'Parma city',
+    ];
+    expect(await found()).toEqual(order);
+
+    await save(null);
+    expect(await found()).toEqual(order);
   });
 
   it('keeps the middle inside a bent border', async () => {

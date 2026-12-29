@@ -45,6 +45,8 @@ export interface DestinationRow {
   } | null;
   countryCode: string | null;
   population: number;
+  /** A country's capital, from Natural Earth. */
+  isCapital?: boolean;
   osmType: 'node' | 'way' | 'relation' | null;
   osmId: string | null;
 }
@@ -144,6 +146,7 @@ export function naturalEarthCity(feature: Feature): DestinationRow | null {
     box,
     countryCode: isoCode(props.ISO_A2),
     population: Math.max(0, Math.round(num(props.POP_MAX) ?? 0)),
+    isCapital: props.FEATURECLA === 'Admin-0 capital',
     osmType: null,
     osmId: null,
   };
@@ -185,13 +188,12 @@ export async function fetchNaturalEarth(): Promise<DestinationRow[]> {
 }
 
 /**
- * True while the Natural Earth rows we have are younger than NATURAL_EARTH_MAX_AGE_DAYS and gave our borders their
- * cities' centres.
+ * True while the Natural Earth rows we have are younger than NATURAL_EARTH_MAX_AGE_DAYS and know the capitals.
  */
 export async function naturalEarthIsFresh(db: Client): Promise<boolean> {
   const { rows } = await db.query<{ fresh: boolean }>(
     `SELECT coalesce(max("updatedAt") > now() - make_interval(days => $1), false)
-       AND EXISTS (SELECT 1 FROM area_borders WHERE "centreLat" IS NOT NULL) AS fresh
+       AND EXISTS (SELECT 1 FROM destinations WHERE "isCapital") AS fresh
      FROM destinations WHERE source = 'naturalearth'`,
     [NATURAL_EARTH_MAX_AGE_DAYS],
   );
@@ -203,7 +205,8 @@ export async function naturalEarthIsFresh(db: Client): Promise<boolean> {
  * search never sees half of them. Natural Earth regions and cities that one of our borders already is (same
  * name, close by) go, so Vienna is found once, as the OSM border Explore can use. A new trip's map opens on a
  * destination's point: the city's centre from Natural Earth, else the middle of the border (Shahin, 2026-12-28). Its
- * population counts too: Vienna's border has none in OSM, so "Vienn" found only small French towns.
+ * population counts too: Vienna's border has none in OSM, so "Vienn" found only small French towns. A city belongs to
+ * one border, the most local one up to a town's (8): Salzburg the city, not Salzburg the state.
  * Returns the rows kept per source.
  */
 export async function saveDestinations(
@@ -266,25 +269,34 @@ export async function saveDestinations(
     if (naturalEarth) {
       await db.query(`DELETE FROM destinations WHERE source = 'naturalearth'`);
       await insertDestinations(db, 'naturalearth', naturalEarth);
+      await db.query(
+        `UPDATE area_borders SET "centreLat" = NULL, "centreLng" = NULL, "cityPopulation" = NULL, "isCapital" = false
+         WHERE "centreLat" IS NOT NULL`,
+      );
     }
     // Kept on the border: the city's own row goes below, and the next import may bring no new Natural Earth copy.
     await db.query(
-      `UPDATE area_borders b SET "centreLat" = city.lat, "centreLng" = city.lng, "cityPopulation" = city.population
+      `UPDATE area_borders b SET "centreLat" = city.lat, "centreLng" = city.lng, "cityPopulation" = city.population,
+         "isCapital" = city."isCapital"
        FROM (
-         SELECT DISTINCT ON (p."borderId") p."borderId", ne.lat, ne.lng, ne.population
+         SELECT DISTINCT ON (home."borderId") home.*
+         FROM (
+         SELECT DISTINCT ON (ne.id) p."borderId", ne.lat, ne.lng, ne.population, ne."isCapital"
          FROM destinations ne
          JOIN area_border_parts p ON ST_Intersects(p.geom, ST_SetSRID(ST_MakePoint(ne.lng, ne.lat), 4326))
          JOIN area_borders ab ON ab.id = p."borderId"
          JOIN destinations o ON o."osmType" = ab."osmType" AND o."osmId" = ab."osmId" AND o.source = 'osm'
          WHERE ne.source = 'naturalearth' AND ne.kind = 'city'
            AND o."searchText" LIKE '%|' || split_part(substr(ne."searchText", 2), '|', 1) || '|%'
-         ORDER BY p."borderId", ne.population DESC
+         ORDER BY ne.id, ab."adminLevel" > 8, ab."adminLevel" DESC
+         ) home
+         ORDER BY home."borderId", home."isCapital" DESC, home.population DESC
        ) city
        WHERE b.id = city."borderId"`,
     );
     await db.query(
       `UPDATE destinations o SET lat = b."centreLat", lng = b."centreLng",
-         population = greatest(o.population, b."cityPopulation")
+         population = greatest(o.population, b."cityPopulation"), "isCity" = true, "isCapital" = b."isCapital"
        FROM area_borders b
        WHERE o.source = 'osm' AND o."osmType" = b."osmType" AND o."osmId" = b."osmId" AND b."centreLat" IS NOT NULL`,
     );
@@ -328,10 +340,10 @@ async function insertDestinations(
     const batch = rows.slice(start, start + INSERT_BATCH);
     await db.query(
       `INSERT INTO destinations (id, source, kind, name, names, "searchText", lat, lng, "minLat", "minLng", "maxLat",
-         "maxLng", "countryCode", population, "osmType", "osmId", "updatedAt")
+         "maxLng", "countryCode", population, "isCity", "isCapital", "osmType", "osmId", "updatedAt")
        SELECT gen_random_uuid(), $1::"DestinationSource", r.* , now()
        FROM unnest($2::text[], $3::text[], $4::jsonb[], $5::text[], $6::float8[], $7::float8[], $8::float8[],
-         $9::float8[], $10::float8[], $11::float8[], $12::text[], $13::int[], $14::"OsmType"[], $15::bigint[]) AS r`,
+         $9::float8[], $10::float8[], $11::float8[], $12::text[], $13::int[], $14::bool[], $15::bool[], $16::"OsmType"[], $17::bigint[]) AS r`,
       [
         source,
         batch.map((row) => row.kind),
@@ -346,6 +358,8 @@ async function insertDestinations(
         batch.map((row) => row.box?.maxLng ?? null),
         batch.map((row) => row.countryCode),
         batch.map((row) => Math.min(row.population, 2_147_483_647)),
+        batch.map((row) => row.kind === 'city'),
+        batch.map((row) => row.isCapital ?? false),
         batch.map((row) => row.osmType),
         batch.map((row) => row.osmId),
       ],

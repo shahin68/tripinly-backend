@@ -146,6 +146,13 @@ export const envSchema = z
       .min(100)
       .max(5000)
       .default(1500),
+    /** City search: a city with at least this many people comes before countries, a smaller one after them. */
+    APP_SEARCH_BIG_CITY_POPULATION: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(50_000_000)
+      .default(500_000),
     /** Most place pins the app draws on the map at once, the best known and most liked first. */
     APP_MAP_MAX_PINS: z.coerce.number().int().min(20).max(1000).default(150),
     /**
