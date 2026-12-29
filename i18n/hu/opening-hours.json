@@ -1,0 +1,19 @@
+{
+  "everyDay": "Minden nap",
+  "publicHolidays": "Ünnepnapok",
+  "allDay": "Éjjel-nappal nyitva",
+  "open": "Nyitva",
+  "closed": "Zárva",
+  "closedSeason": "Az évnek ebben a szakában zárva",
+  "from": "nyitás: {time}",
+  "words": {
+    "publicHolidays": "ünnepnapok",
+    "schoolHolidays": "iskolai szünet",
+    "closed": "zárva",
+    "open": "nyitva",
+    "allDay": "éjjel-nappal nyitva",
+    "sunrise": "napkelte",
+    "sunset": "napnyugta",
+    "easter": "húsvét"
+  }
+}

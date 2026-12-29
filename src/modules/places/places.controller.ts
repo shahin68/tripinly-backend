@@ -187,10 +187,10 @@ export class PlacesController {
   get(
     @CurrentUser() user: AuthUser,
     @Param() { id }: IdParamDto,
-    @Query() { tripId }: PlaceQueryDto,
+    @Query() { tripId, date }: PlaceQueryDto,
     @I18nLang() lang: string,
   ): Promise<PlaceDetailDto> {
-    return this.places.get(user.id, id, lang, tripId);
+    return this.places.get(user.id, id, lang, tripId, date);
   }
 }
 

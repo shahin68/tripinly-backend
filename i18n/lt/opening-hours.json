@@ -1,0 +1,19 @@
+{
+  "everyDay": "Kasdien",
+  "publicHolidays": "Valstybinės šventės",
+  "allDay": "Dirba visą parą",
+  "open": "Atidaryta",
+  "closed": "Uždaryta",
+  "closedSeason": "Šiuo metų laiku uždaryta",
+  "from": "nuo {time}",
+  "words": {
+    "publicHolidays": "valstybinės šventės",
+    "schoolHolidays": "mokinių atostogos",
+    "closed": "uždaryta",
+    "open": "atidaryta",
+    "allDay": "dirba visą parą",
+    "sunrise": "saulėtekis",
+    "sunset": "saulėlydis",
+    "easter": "Velykos"
+  }
+}

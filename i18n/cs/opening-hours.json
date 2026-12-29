@@ -1,0 +1,19 @@
+{
+  "everyDay": "Každý den",
+  "publicHolidays": "Státní svátky",
+  "allDay": "Otevřeno 24 hodin",
+  "open": "Otevřeno",
+  "closed": "Zavřeno",
+  "closedSeason": "V tuto roční dobu zavřeno",
+  "from": "od {time}",
+  "words": {
+    "publicHolidays": "státní svátky",
+    "schoolHolidays": "školní prázdniny",
+    "closed": "zavřeno",
+    "open": "otevřeno",
+    "allDay": "otevřeno 24 hodin",
+    "sunrise": "východ slunce",
+    "sunset": "západ slunce",
+    "easter": "Velikonoce"
+  }
+}

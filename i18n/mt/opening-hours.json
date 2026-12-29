@@ -1,0 +1,19 @@
+{
+  "everyDay": "Kuljum",
+  "publicHolidays": "Festi pubbliċi",
+  "allDay": "Miftuħ 24 siegħa",
+  "open": "Miftuħ",
+  "closed": "Magħluq",
+  "closedSeason": "Magħluq f’dan iż-żmien tas-sena",
+  "from": "ftuħ: {time}",
+  "words": {
+    "publicHolidays": "festi pubbliċi",
+    "schoolHolidays": "vaganzi tal-iskola",
+    "closed": "magħluq",
+    "open": "miftuħ",
+    "allDay": "miftuħ 24 siegħa",
+    "sunrise": "tlugħ ix-xemx",
+    "sunset": "inżul ix-xemx",
+    "easter": "l-Għid"
+  }
+}

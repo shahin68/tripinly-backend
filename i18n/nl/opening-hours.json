@@ -1,0 +1,19 @@
+{
+  "everyDay": "Elke dag",
+  "publicHolidays": "Feestdagen",
+  "allDay": "24 uur open",
+  "open": "Open",
+  "closed": "Gesloten",
+  "closedSeason": "Gesloten in deze tijd van het jaar",
+  "from": "vanaf {time}",
+  "words": {
+    "publicHolidays": "feestdagen",
+    "schoolHolidays": "schoolvakanties",
+    "closed": "gesloten",
+    "open": "open",
+    "allDay": "24 uur open",
+    "sunrise": "zonsopgang",
+    "sunset": "zonsondergang",
+    "easter": "Pasen"
+  }
+}

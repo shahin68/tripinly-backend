@@ -1,0 +1,19 @@
+{
+  "everyDay": "Codziennie",
+  "publicHolidays": "Święta",
+  "allDay": "Czynne całą dobę",
+  "open": "Czynne",
+  "closed": "Zamknięte",
+  "closedSeason": "Zamknięte o tej porze roku",
+  "from": "od {time}",
+  "words": {
+    "publicHolidays": "święta",
+    "schoolHolidays": "ferie szkolne",
+    "closed": "zamknięte",
+    "open": "czynne",
+    "allDay": "czynne całą dobę",
+    "sunrise": "wschód słońca",
+    "sunset": "zachód słońca",
+    "easter": "Wielkanoc"
+  }
+}
