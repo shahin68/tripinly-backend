@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Redis } from 'ioredis';
+import { I18nService } from 'nestjs-i18n';
 import type { Env } from '../../common/config/env';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -40,7 +41,7 @@ import {
 } from './bbox';
 import { parseCalendarDate } from '../../common/dates/calendar-date';
 import { haversineMeters } from '../routing/geo';
-import { openingLines } from './opening-hours';
+import { openingHours, type OpeningHours } from './opening-hours';
 import { normalizePlaceName } from './normalize-name';
 import { placeImageCredit } from './commons-metadata';
 import {
@@ -210,6 +211,7 @@ export class PlacesService {
     private readonly brands: BrandPolicy,
     private readonly spotState: SpotStateService,
     private readonly destinations: DestinationsService,
+    private readonly i18n: I18nService,
   ) {}
 
   async inView(
@@ -682,6 +684,23 @@ export class PlacesService {
     };
   }
 
+  /** OSM's own text if anything goes wrong: opening hours never keep a place from loading (Shahin, 2026-12-29). */
+  private openingHours(
+    text: string | undefined,
+    date: Date,
+    lang: string,
+  ): OpeningHours | null {
+    if (!text) return null;
+    try {
+      return openingHours(text, date, lang, (key, args) =>
+        this.i18n.t(`opening-hours.${key}`, { lang, args }),
+      );
+    } catch (error) {
+      this.logger.warn(`Opening hours not formatted: ${String(error)}`);
+      return { text };
+    }
+  }
+
   /** A place by id, if the caller may see it (PlaceMatchingService.isVisible). */
   /** [tripId]: the trip on screen, left out of the place's trips ("In N other trips"). [date]: the day its opening hours are for. */
   async get(
@@ -812,7 +831,7 @@ export class PlacesService {
         cuisine: tags.cuisine ?? null,
         wikidata: tags.wikidata ?? null,
       },
-      openingLines: openingLines(tags.opening_hours, day),
+      openingHours: this.openingHours(tags.opening_hours, day, lang),
       photoThumbUrls: tripPhotos.flatMap((photo) => photo.thumbUrl ?? []),
       // The first image is the cover (coversOf): Commons first until a photo has a like.
       images:

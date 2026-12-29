@@ -1,0 +1,19 @@
+{
+  "everyDay": "Iga päev",
+  "publicHolidays": "Riigipühad",
+  "allDay": "Avatud ööpäev läbi",
+  "open": "Avatud",
+  "closed": "Suletud",
+  "closedSeason": "Sel aastaajal suletud",
+  "from": "alates {time}",
+  "words": {
+    "publicHolidays": "riigipühad",
+    "schoolHolidays": "koolivaheajad",
+    "closed": "suletud",
+    "open": "avatud",
+    "allDay": "avatud ööpäev läbi",
+    "sunrise": "päikesetõus",
+    "sunset": "päikeseloojang",
+    "easter": "lihavõtted"
+  }
+}

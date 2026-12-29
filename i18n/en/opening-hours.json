@@ -1,0 +1,19 @@
+{
+  "everyDay": "Every day",
+  "publicHolidays": "Public holidays",
+  "allDay": "Open 24 hours",
+  "open": "Open",
+  "closed": "Closed",
+  "closedSeason": "Closed at this time of year",
+  "from": "from {time}",
+  "words": {
+    "publicHolidays": "public holidays",
+    "schoolHolidays": "school holidays",
+    "closed": "closed",
+    "open": "open",
+    "allDay": "open 24 hours",
+    "sunrise": "sunrise",
+    "sunset": "sunset",
+    "easter": "Easter"
+  }
+}

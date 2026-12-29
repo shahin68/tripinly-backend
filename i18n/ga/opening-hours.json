@@ -1,0 +1,19 @@
+{
+  "everyDay": "Gach lá",
+  "publicHolidays": "Laethanta saoire poiblí",
+  "allDay": "Oscailte 24 uair an chloig",
+  "open": "Oscailte",
+  "closed": "Dúnta",
+  "closedSeason": "Dúnta an tráth seo den bhliain",
+  "from": "ó {time}",
+  "words": {
+    "publicHolidays": "laethanta saoire poiblí",
+    "schoolHolidays": "laethanta saoire scoile",
+    "closed": "dúnta",
+    "open": "oscailte",
+    "allDay": "oscailte 24 uair an chloig",
+    "sunrise": "éirí na gréine",
+    "sunset": "luí na gréine",
+    "easter": "an Cháisc"
+  }
+}

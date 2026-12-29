@@ -1,0 +1,19 @@
+{
+  "everyDay": "Tutti i giorni",
+  "publicHolidays": "Festivi",
+  "allDay": "Aperto 24 ore",
+  "open": "Aperto",
+  "closed": "Chiuso",
+  "closedSeason": "Chiuso in questo periodo dell’anno",
+  "from": "dalle {time}",
+  "words": {
+    "publicHolidays": "festivi",
+    "schoolHolidays": "vacanze scolastiche",
+    "closed": "chiuso",
+    "open": "aperto",
+    "allDay": "aperto 24 ore",
+    "sunrise": "alba",
+    "sunset": "tramonto",
+    "easter": "Pasqua"
+  }
+}

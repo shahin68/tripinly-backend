@@ -1,0 +1,19 @@
+{
+  "everyDay": "Joka päivä",
+  "publicHolidays": "Pyhäpäivät",
+  "allDay": "Avoinna 24 tuntia",
+  "open": "Avoinna",
+  "closed": "Suljettu",
+  "closedSeason": "Suljettu tähän aikaan vuodesta",
+  "from": "alkaen {time}",
+  "words": {
+    "publicHolidays": "pyhäpäivät",
+    "schoolHolidays": "koululomat",
+    "closed": "suljettu",
+    "open": "avoinna",
+    "allDay": "avoinna 24 tuntia",
+    "sunrise": "auringonnousu",
+    "sunset": "auringonlasku",
+    "easter": "pääsiäinen"
+  }
+}

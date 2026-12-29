@@ -1,0 +1,19 @@
+{
+  "everyDay": "Κάθε μέρα",
+  "publicHolidays": "Αργίες",
+  "allDay": "Ανοιχτά όλο το 24ωρο",
+  "open": "Ανοιχτά",
+  "closed": "Κλειστά",
+  "closedSeason": "Κλειστά αυτή την εποχή του χρόνου",
+  "from": "από {time}",
+  "words": {
+    "publicHolidays": "αργίες",
+    "schoolHolidays": "σχολικές διακοπές",
+    "closed": "κλειστά",
+    "open": "ανοιχτά",
+    "allDay": "ανοιχτά όλο το 24ωρο",
+    "sunrise": "ανατολή ηλίου",
+    "sunset": "δύση ηλίου",
+    "easter": "Πάσχα"
+  }
+}

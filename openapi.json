@@ -9168,7 +9168,7 @@
             "type": "string",
             "nullable": true,
             "example": "Mo-Su 08:00-21:00",
-            "description": "OSM opening_hours syntax, as it is; shown when openingLines is null"
+            "description": "OSM opening_hours syntax, as it is; openingHours of the place is what to show"
           },
           "cuisine": {
             "type": "string",
@@ -9188,65 +9188,46 @@
           "wikidata"
         ]
       },
-      "OpeningTimeDto": {
+      "DayHoursDto": {
         "type": "object",
         "properties": {
-          "from": {
+          "days": {
             "type": "string",
-            "example": "09:00"
+            "example": "Mon – Fri"
           },
-          "to": {
-            "type": "string",
-            "nullable": true,
-            "example": "18:00",
-            "description": "Before `from` when it is after midnight; null when the end is open (\"from 09:00\")"
-          }
-        },
-        "required": [
-          "from",
-          "to"
-        ]
-      },
-      "OpeningLineDto": {
-        "type": "object",
-        "properties": {
-          "fromDay": {
-            "type": "number",
-            "nullable": true,
-            "example": 1,
-            "description": "First day, 1 Monday to 7 Sunday; null together with toDay for public holidays"
-          },
-          "toDay": {
-            "type": "number",
-            "nullable": true,
-            "example": 5,
-            "description": "Last day, the same as fromDay for one day"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "hours",
-              "allDay",
-              "open",
-              "closed",
-              "closedSeason"
+          "hours": {
+            "example": [
+              "07:15 – 13:30",
+              "15:30 – 20:00"
             ],
-            "description": "hours (see times), allDay (open 24 hours), open (no times known), closed, closedSeason (closed now, open at another time of the year)"
-          },
-          "times": {
-            "description": "More than one with a break; empty unless hours",
+            "description": "More than one with a break, \"Closed\" on closed days",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OpeningTimeDto"
+              "type": "string"
             }
           }
         },
         "required": [
-          "fromDay",
-          "toDay",
-          "state",
-          "times"
+          "days",
+          "hours"
         ]
+      },
+      "OpeningHoursDto": {
+        "type": "object",
+        "properties": {
+          "schedule": {
+            "description": "Monday to Sunday, public holidays last; there only when every word of the OSM text is understood",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayHoursDto"
+            }
+          },
+          "text": {
+            "type": "string",
+            "example": "Mon – Sun 06:30 – sunset",
+            "description": "Without a schedule: OSM's text, translated as far as its words are known, a line for each part"
+          }
+        }
       },
       "ImageCreditDto": {
         "type": "object",
@@ -9595,13 +9576,15 @@
           "tags": {
             "$ref": "#/components/schemas/PlaceTagsDto"
           },
-          "openingLines": {
+          "openingHours": {
             "nullable": true,
-            "description": "The opening hours to show, Monday to Sunday, public holidays last; null when there are none or they can't be read for sure: show tags.openingHours (added 2026-12-29)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OpeningLineDto"
-            }
+            "description": "Null when there are none (added 2026-12-29)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpeningHoursDto"
+              }
+            ]
           },
           "photoThumbUrls": {
             "deprecated": true,
@@ -9731,7 +9714,7 @@
           "osmType",
           "osmId",
           "tags",
-          "openingLines",
+          "openingHours",
           "photoThumbUrls",
           "images",
           "address",

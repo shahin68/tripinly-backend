@@ -25,7 +25,6 @@ import type {
   SpotOutReason,
 } from '../../generated/prisma/client';
 import type { EditableField, SpotStateWord } from './spot-rules';
-import { OPENING_STATES, type OpeningState } from './opening-hours';
 import { MAP_SCOPES, type MapScope } from './spot-sql';
 import {
   LocationDto,
@@ -865,51 +864,34 @@ export class PlaceImageDto {
   uploader: UserSummaryDto | null;
 }
 
-export class OpeningTimeDto {
-  @ApiProperty({ example: '09:00' })
-  from: string;
+/** Days in a row with the same hours. */
+export class DayHoursDto {
+  @ApiProperty({ example: 'Mon – Fri' })
+  days: string;
 
   @ApiProperty({
-    type: String,
-    nullable: true,
-    example: '18:00',
-    description:
-      'Before `from` when it is after midnight; null when the end is open ("from 09:00")',
+    type: [String],
+    example: ['07:15 – 13:30', '15:30 – 20:00'],
+    description: 'More than one with a break, "Closed" on closed days',
   })
-  to: string | null;
+  hours: string[];
 }
 
-/** Days in a row with the same hours (Shahin, 2026-12-29). */
-export class OpeningLineDto {
-  @ApiProperty({
-    type: Number,
-    nullable: true,
-    example: 1,
+/** Either a schedule or a text, never both, in the caller's language and only to be drawn (Shahin, 2026-12-29). */
+export class OpeningHoursDto {
+  @ApiPropertyOptional({
+    type: [DayHoursDto],
     description:
-      'First day, 1 Monday to 7 Sunday; null together with toDay for public holidays',
+      'Monday to Sunday, public holidays last; there only when every word of the OSM text is understood',
   })
-  fromDay: number | null;
+  schedule?: DayHoursDto[];
 
-  @ApiProperty({
-    type: Number,
-    nullable: true,
-    example: 5,
-    description: 'Last day, the same as fromDay for one day',
-  })
-  toDay: number | null;
-
-  @ApiProperty({
-    enum: OPENING_STATES,
+  @ApiPropertyOptional({
+    example: 'Mon – Sun 06:30 – sunset',
     description:
-      'hours (see times), allDay (open 24 hours), open (no times known), closed, closedSeason (closed now, open at another time of the year)',
+      "Without a schedule: OSM's text, translated as far as its words are known, a line for each part",
   })
-  state: OpeningState;
-
-  @ApiProperty({
-    type: [OpeningTimeDto],
-    description: 'More than one with a break; empty unless hours',
-  })
-  times: OpeningTimeDto[];
+  text?: string;
 }
 
 export class PlaceTagsDto {
@@ -921,7 +903,7 @@ export class PlaceTagsDto {
     nullable: true,
     example: 'Mo-Su 08:00-21:00',
     description:
-      'OSM opening_hours syntax, as it is; shown when openingLines is null',
+      'OSM opening_hours syntax, as it is; openingHours of the place is what to show',
   })
   openingHours: string | null;
 
@@ -1092,12 +1074,11 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
   tags: PlaceTagsDto;
 
   @ApiProperty({
-    type: [OpeningLineDto],
+    type: OpeningHoursDto,
     nullable: true,
-    description:
-      "The opening hours to show, Monday to Sunday, public holidays last; null when there are none or they can't be read for sure: show tags.openingHours (added 2026-12-29)",
+    description: 'Null when there are none (added 2026-12-29)',
   })
-  openingLines: OpeningLineDto[] | null;
+  openingHours: OpeningHoursDto | null;
 
   @ApiProperty({
     type: [String],

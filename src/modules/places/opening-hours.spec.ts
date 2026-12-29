@@ -1,4 +1,7 @@
-import { type OpeningLine, openingLines } from './opening-hours';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { I18N_PATH, SUPPORTED_LANGUAGES } from '../../common/i18n/i18n.config';
+import { type OpeningLine, openingHours, openingLines } from './opening-hours';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -43,11 +46,11 @@ describe('openingLines', () => {
     ['Mo-Su off', ['Mon-Sun closed']],
     // The week's end wraps, and a later rule replaces the day.
     [
-      'Fr-Mo 09:00-12:00; Fr 15:00-17:00',
+      'Fr-Mo 09:00-12:00; Fr 10:00-17:00',
       [
         'Mon 09:00-12:00',
         'Tue-Thu closed',
-        'Fri 15:00-17:00',
+        'Fri 10:00-17:00',
         'Sat-Sun 09:00-12:00',
       ],
     ],
@@ -65,7 +68,6 @@ describe('openingLines', () => {
       ['Mon-Fri 07:15-13:30,15:30-20:00', 'Sat-Sun closed', 'PH closed'],
     ],
     ['Fr-Su 09:00+', ['Mon-Thu closed', 'Fri-Sun 09:00+']],
-    ['Mo-Su 12:00-17:00+', ['Mon-Sun 12:00-17:00']],
     ['Mo-Su 17:00-02:00', ['Mon-Sun 17:00-02:00']],
   ])('reads %s', (text, lines) => {
     expect(show(text)).toEqual(lines);
@@ -115,6 +117,10 @@ describe('openingLines', () => {
     // By OSM's rules this Saturday is open all year.
     'Apr-Sep Mo-Fr 09:00-18:00, Sa 09:00-14:00',
     'Apr-Sep Mo-Fr 09:00-18:00; Sa 09:00-14:00; Oct-Mar Mo-Fr 09:00-17:00',
+    'Mo-Fr 08:00-12:00; Mo,Th 13:00-17:00',
+    // Open until 17:00 or later.
+    'Mo-Su 12:00-17:00+',
+    '24/7, Mo 10:00-12:00',
     'Mo-PH 09:00-18:00',
     'Mo-Sa 08:00-20:00; PH-Su 10:00-14:00',
     'Apr 1-Oct 31, Mo-Fr 10:00-18:00',
@@ -129,8 +135,81 @@ describe('openingLines', () => {
   ])("leaves %j to OSM's text", (text) => {
     expect(show(text)).toBeNull();
   });
+});
 
-  it('has none without a text', () => {
-    expect(openingLines(undefined, new Date())).toBeNull();
+describe('openingHours', () => {
+  const hours = (text: string, lang = 'de') => {
+    const texts = JSON.parse(
+      readFileSync(join(I18N_PATH, lang, 'opening-hours.json'), 'utf8'),
+    ) as Record<string, string> & { words: Record<string, string> };
+    return openingHours(text, new Date('2026-12-29'), lang, (key, args) =>
+      (key.startsWith('words.')
+        ? texts.words[key.slice(6)]
+        : texts[key]
+      ).replace('{time}', args?.time ?? ''),
+    );
+  };
+
+  it('is a schedule when every word is understood', () => {
+    expect(hours('Mo-Fr 07:15-13:30,15:30-20:00; PH Off')).toEqual({
+      schedule: [
+        { days: 'Mo – Fr', hours: ['07:15 – 13:30', '15:30 – 20:00'] },
+        { days: 'Sa – So', hours: ['Geschlossen'] },
+        { days: 'Feiertage', hours: ['Geschlossen'] },
+      ],
+    });
+    expect(hours('Mo-Sa 09:00+', 'bg')).toEqual({
+      schedule: [
+        { days: 'Пн – сб', hours: ['от 09:00'] },
+        { days: 'Нд', hours: ['Затворено'] },
+      ],
+    });
+    expect(hours('24/7', 'en')).toEqual({
+      schedule: [{ days: 'Every day', hours: ['Open 24 hours'] }],
+    });
+  });
+
+  it.each([
+    ['Mo-Su 06:30-sunset', 'Mo – So 06:30 – Sonnenuntergang'],
+    [
+      'Mo-Fr 07:32-08:05; PH,SH off',
+      'Mo – Fr 07:32 – 08:05\nFeiertage, Schulferien geschlossen',
+    ],
+    // A note stays as written, ";" in it too.
+    [
+      'Tu-Fr 09:00-17:00 "closed; ring the bell"',
+      'Di – Fr 09:00 – 17:00 closed; ring the bell',
+    ],
+    [
+      'Mo-Fr 09:00-17:00 "Closed in May"',
+      'Mo – Fr 09:00 – 17:00 Closed in May',
+    ],
+    // An hour before sunset, no range.
+    ['Mo-Su 10:00-(sunset-01:00)', 'Mo-Su 10:00-(sunset-01:00)'],
+    ['"by appointment"', 'By appointment'],
+    ['Mo-Fr 09:00-17:00 || "on call', 'Mo – Fr 09:00 – 17:00\nOn call'],
+    // A misspelled part stays as written, the others don't.
+    [
+      'Mo-Fir 09:00-17:00; Su,Tu off; Dec 24 off',
+      'Mo-Fir 09:00-17:00\nSo, Di geschlossen\nDezember 24 geschlossen',
+    ],
+    // No Wednesday.
+    ['We are open on request', 'We are open on request'],
+    ['Mo-Su 12:00-17:00+', 'Mo – So 12:00 – 17:00+'],
+  ])('is a text for %s', (osm, text) => {
+    expect(hours(osm)).toEqual({ text });
+  });
+
+  it.each(SUPPORTED_LANGUAGES)('names days and months in %s', (lang) => {
+    const { text } = hours('Mo-Su sunrise-sunset; Dec off', lang) as {
+      text: string;
+    };
+    expect(text).not.toMatch(/\d|\boff\b/);
+    if (lang !== 'en') expect(text).not.toMatch(/sunrise|sunset/);
+    expect(text.split('\n')).toHaveLength(2);
+  });
+
+  it.each(['""', ' ; ', '-'])('is nothing for %j', (osm) => {
+    expect(hours(osm)).toBeNull();
   });
 });

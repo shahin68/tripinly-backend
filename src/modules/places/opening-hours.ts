@@ -1,19 +1,23 @@
 /**
- * OSM `opening_hours` as lines for people, Monday to Sunday, days in a row with the same hours on one line (Shahin,
- * 2026-12-29). Reads the common patterns only: null for anything else (notes, school holidays, sunrise, typos), where
- * the apps show OSM's own text. Never guesses.
+ * OSM `opening_hours` for people (Shahin, 2026-12-29): a schedule, or a text when any word or time of it isn't understood.
+ * All or nothing, never a guess.
  */
 
-export const OPENING_STATES = [
-  'hours',
-  'allDay',
-  'open',
-  'closed',
-  'closedSeason',
-] as const;
-export type OpeningState = (typeof OPENING_STATES)[number];
+/** Either a schedule or a text, in the reader's language. The apps only draw it. */
+export type OpeningHours = { schedule: DayHours[] } | { text: string };
 
-export interface OpeningTime {
+/** Days in a row with the same hours, more than one with a break. */
+export interface DayHours {
+  days: string;
+  hours: string[];
+}
+
+/** A text of `opening-hours.json`. */
+type Translate = (key: string, args?: Record<string, string>) => string;
+
+type OpeningState = 'hours' | 'allDay' | 'open' | 'closed' | 'closedSeason';
+
+interface OpeningTime {
   from: string;
   to: string | null;
 }
@@ -66,7 +70,8 @@ const DAY_RANGE = `(?:PH(?!\\s*-)|${DAY}(?:\\s*-\\s*${DAY})?)`;
 const MONTH = `(?:${MONTHS.join('|')})(?:\\s+\\d{1,2}(?![:\\d]))?`;
 const MONTH_RANGE = `${MONTH}(?:\\s*-\\s*${MONTH})?`;
 const TIME = '\\d{1,2}:\\d{2}';
-const TIME_RANGE = `${TIME}(?:\\s*-\\s*${TIME}\\+?|\\+)`;
+// Not "12:00-17:00+" (17:00 or later): a plain 17:00 would be wrong.
+const TIME_RANGE = `${TIME}(?:\\s*-\\s*${TIME}|\\+)`;
 const RULE = new RegExp(
   `^(?:(${list(MONTH_RANGE)})\\s*:?\\s*)?(?:(${list(DAY_RANGE)})\\s*:?\\s*)?(${list(TIME_RANGE)}|off|closed|open|24/7)?$`,
 );
@@ -75,28 +80,17 @@ const NEXT_RULE = new RegExp(
   `(?<=:\\d{2}|24/7|\\+|off|closed)\\s*,\\s*(?=${DAY}|PH|${MONTHS.join('|')})`,
 );
 
-/** The hours on [date] (rules for other months are left out), or null when they can't be read for sure. Never throws. */
-export function openingLines(
-  text: string | undefined,
-  date: Date,
-): OpeningLine[] | null {
-  try {
-    return text ? linesOf(text, date) : null;
-  } catch {
-    return null;
-  }
-}
-
-function linesOf(text: string, date: Date): OpeningLine[] | null {
-  const rules = parse(text);
+/** The hours on [date] (rules for other months are left out), or null when they can't be read for sure. */
+export function openingLines(text: string, date: Date): OpeningLine[] | null {
+  const rules = parse(
+    text.replace(/\b(?:off|closed|open)\b/gi, (it) => it.toLowerCase()),
+  );
   if (!rules) return null;
   const now = rules.filter(
     ({ months }) => !months || months.some((range) => isInSeason(range, date)),
   );
   const week = DAYS.map((_, day) =>
-    hoursOf(
-      now.filter(({ days }) => !days || days.some((it) => covers(it, day))),
-    ),
+    hoursOf(now.filter((rule) => appliesOn(rule, day))),
   );
 
   const holidays = hoursOf(now.filter(({ days }) => days?.includes('PH')));
@@ -123,6 +117,121 @@ function linesOf(text: string, date: Date): OpeningLine[] | null {
     : lines;
 }
 
+/** [text]'s hours on [date] in [lang]; null when it says nothing (`""`). */
+export function openingHours(
+  text: string,
+  date: Date,
+  lang: string,
+  t: Translate,
+): OpeningHours | null {
+  const lines = openingLines(text, date);
+  if (lines) return { schedule: schedule(lines, lang, t) };
+  const words = localized(text, lang, t);
+  return words ? { text: words } : null;
+}
+
+function schedule(
+  lines: OpeningLine[],
+  lang: string,
+  t: Translate,
+): DayHours[] {
+  const names = dayNames(lang);
+  const days = ({ fromDay, toDay }: OpeningLine) => {
+    if (fromDay === null || toDay === null) return t('publicHolidays');
+    if (fromDay === 1 && toDay === 7) return t('everyDay');
+    const [from, to] = [names[fromDay - 1], names[toDay - 1]];
+    return capitalized(from === to ? from : `${from} – ${to}`, lang);
+  };
+  return lines.map((line) => ({
+    days: days(line),
+    hours:
+      line.state === 'hours'
+        ? line.times.map(({ from, to }) =>
+            to === null ? t('from', { time: from }) : `${from} – ${to}`,
+          )
+        : [t(line.state)],
+  }));
+}
+
+/** OSM's words that a text gets in the reader's language, with their key in `opening-hours.json`. */
+const WORDS: Record<string, string> = {
+  '24/7': 'allDay',
+  PH: 'publicHolidays',
+  SH: 'schoolHolidays',
+  off: 'closed',
+  closed: 'closed',
+  open: 'open',
+  sunrise: 'sunrise',
+  sunset: 'sunset',
+  easter: 'easter',
+};
+/** A word in the text; a longer one ("Monday") is one of its own. */
+const WORD = /24\/7|\p{L}+/gu;
+const NOTE = /("[^"]*"?)/;
+
+/**
+ * OSM's text, a line for each part between ";" (or "||"). A part is put into the reader's language when all its words are
+ * known, else it stays as written, "(sunset-01:00)" too; so does a note in quotes, without them.
+ */
+function localized(text: string, lang: string, t: Translate): string {
+  const months = new Intl.DateTimeFormat(lang, {
+    // The short ones are numbers in Bulgarian and Lithuanian.
+    month: 'long',
+    timeZone: 'UTC',
+  });
+  const names = new Map([
+    ...dayNames(lang).map((name, day) => [DAYS[day], name] as const),
+    ...MONTHS.map(
+      (month, index) => [month, months.format(Date.UTC(2024, index))] as const,
+    ),
+    ...Object.entries(WORDS).map(
+      ([word, key]) => [word, t(`words.${key}`)] as const,
+    ),
+  ]);
+  // "Off" is common; days and months only as OSM writes them.
+  const nameOf = (word: string) =>
+    names.get(word) ?? names.get(word.toLowerCase());
+  const translated = (part: string) =>
+    part
+      .replace(/(?<=[\p{L}\d])\s*-\s*(?=[\p{L}\d])/gu, ' – ')
+      .replace(/\s*,\s*/g, ', ')
+      .replace(WORD, (word) => nameOf(word) ?? word);
+  return (text.match(/(?:"[^"]*"?|[^;"|])+/g) ?? [])
+    .map((part) => {
+      const pieces = part.split(NOTE);
+      const isKnown = pieces.every(
+        (piece, index) =>
+          index % 2 === 1 ||
+          (!piece.includes('(') && (piece.match(WORD) ?? []).every(nameOf)),
+      );
+      return pieces
+        .map((piece, index) =>
+          index % 2 === 1
+            ? piece.replaceAll('"', '')
+            : isKnown
+              ? translated(piece)
+              : piece,
+        )
+        .join('')
+        .trim();
+    })
+    .filter((line) => /[\p{L}\d]/u.test(line))
+    .map((line) => capitalized(line, lang))
+    .join('\n');
+}
+
+/** Monday first: January 2024 starts on one. */
+function dayNames(lang: string): string[] {
+  const format = new Intl.DateTimeFormat(lang, {
+    weekday: 'short',
+    timeZone: 'UTC',
+  });
+  return DAYS.map((_, day) => format.format(Date.UTC(2024, 0, day + 1)));
+}
+
+const capitalized = (text: string, lang: string) =>
+  text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
+
 function parse(text: string): Rule[] | null {
   const rules: Rule[] = [];
   for (const part of text.trim().split(/\s*;\s*/)) {
@@ -137,13 +246,32 @@ function parse(text: string): Rule[] | null {
 }
 
 /**
- * Hours that by OSM's rules mean something else than their writer most likely meant: "Mo-Fr 08:00-12:00; 13:00-17:00" is a
- * break but replaces the morning, and in "Apr-Sep Mo-Fr 09:00-18:00, Sa 09:00-14:00" the Saturday is open all year.
+ * Hours that by OSM's rules mean something else than their writer most likely meant: "Mo-Fr 08:00-12:00; 13:00-17:00" (or
+ * "; Mo 13:00-17:00") is a break but replaces the morning, and in "Apr-Sep Mo-Fr 09:00-18:00, Sa 09:00-14:00" the Saturday
+ * is open all year.
  */
 const isUnclear = (rule: Rule, before: Rule[]) =>
   rule.opens !== null &&
-  !rule.months &&
-  before.some(({ months }) => months || !rule.days);
+  ((!rule.months && before.some(({ months }) => months || !rule.days)) ||
+    before.some((earlier) =>
+      rule.adds
+        ? // "24/7, Mo 10:00-12:00"
+          earlier.opens !== null &&
+          !(Array.isArray(earlier.opens) && Array.isArray(rule.opens))
+        : isLikelyBreak(earlier, rule),
+    ));
+
+/** On a day both cover in the same season, at other times. */
+const isLikelyBreak = (before: Rule, after: Rule) =>
+  Array.isArray(before.opens) &&
+  Array.isArray(after.opens) &&
+  String(before.months) === String(after.months) &&
+  DAYS.some((_, day) => appliesOn(before, day) && appliesOn(after, day)) &&
+  merged([...before.opens, ...after.opens]).length >=
+    before.opens.length + after.opens.length;
+
+const appliesOn = ({ days }: Rule, day: number) =>
+  !days || days.some((range) => covers(range, day));
 
 function parseRule(text: string, adds: boolean): Rule | null {
   const match = text ? RULE.exec(text) : null;

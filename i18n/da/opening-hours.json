@@ -1,0 +1,19 @@
+{
+  "everyDay": "Hver dag",
+  "publicHolidays": "Helligdage",
+  "allDay": "Døgnåbent",
+  "open": "Åbent",
+  "closed": "Lukket",
+  "closedSeason": "Lukket på denne tid af året",
+  "from": "fra {time}",
+  "words": {
+    "publicHolidays": "helligdage",
+    "schoolHolidays": "skoleferie",
+    "closed": "lukket",
+    "open": "åbent",
+    "allDay": "døgnåbent",
+    "sunrise": "solopgang",
+    "sunset": "solnedgang",
+    "easter": "påske"
+  }
+}

@@ -2158,14 +2158,9 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           cuisine: null,
           wikidata: null,
         },
-        openingLines: [
-          {
-            fromDay: 1,
-            toDay: 7,
-            state: 'hours',
-            times: [{ from: '08:00', to: '21:00' }],
-          },
-        ],
+        openingHours: {
+          schedule: [{ days: 'Every day', hours: ['08:00 – 21:00'] }],
+        },
         photoThumbUrls: [],
         images: [],
         address: null,
@@ -2187,41 +2182,42 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
       });
     });
 
-    it("shows the opening hours of the day asked for, OSM's text when they can't be read", async () => {
-      const id = await insertPlace(app, {
-        name: 'Strandbar',
-        lat: 48.21,
-        lng: 16.38,
-        tags: { opening_hours: 'May-Sep Mo-Su 10:00-22:00' },
-      });
-      const lines = async (query: string) =>
-        (await as(alice).get(`/v1/places/${id}${query}`).expect(200)).body
-          .openingLines as unknown;
-      expect(await lines('?date=2027-07-14')).toEqual([
-        {
-          fromDay: 1,
-          toDay: 7,
-          state: 'hours',
-          times: [{ from: '10:00', to: '22:00' }],
-        },
-      ]);
-      expect(await lines('?date=2027-01-14')).toMatchObject([
-        { state: 'closedSeason', times: [] },
-      ]);
-      await as(alice).get(`/v1/places/${id}?date=summer`).expect(400);
-      await as(alice).get(`/v1/places/${id}?date=2027-02-30`).expect(400);
+    it("shows the opening hours of the day asked for, as a text when they can't be read", async () => {
+      const add = (name: string, opening_hours: string) =>
+        insertPlace(app, {
+          name,
+          lat: 48.21,
+          lng: 16.38,
+          tags: { opening_hours },
+        });
+      const hours = async (id: string, date: string, lang = 'en') =>
+        (
+          await as(alice)
+            .get(`/v1/places/${id}?date=${date}`)
+            .set('Accept-Language', lang)
+            .expect(200)
+        ).body.openingHours as unknown;
 
-      const noted = await insertPlace(app, {
-        name: 'Atelier',
-        lat: 48.21,
-        lng: 16.38,
-        tags: { opening_hours: '"by appointment"' },
+      const bar = await add('Strandbar', 'May-Sep Mo-Su 10:00-22:00');
+      expect(await hours(bar, '2027-07-14')).toEqual({
+        schedule: [{ days: 'Every day', hours: ['10:00 – 22:00'] }],
       });
-      const { body } = await as(alice).get(`/v1/places/${noted}`).expect(200);
-      expect(body).toMatchObject({
-        openingLines: null,
-        tags: { openingHours: '"by appointment"' },
+      expect(await hours(bar, '2027-01-14')).toEqual({
+        schedule: [
+          { days: 'Every day', hours: ['Closed at this time of year'] },
+        ],
       });
+      expect(await hours(bar, '2027-07-14', 'de-AT')).toEqual({
+        schedule: [{ days: 'Täglich', hours: ['10:00 – 22:00'] }],
+      });
+      await as(alice).get(`/v1/places/${bar}?date=summer`).expect(400);
+      await as(alice).get(`/v1/places/${bar}?date=2027-02-30`).expect(400);
+
+      const park = await add('Park', 'Mo-Su 06:30-sunset; PH "ring the bell"');
+      expect(await hours(park, '2027-07-14', 'de')).toEqual({
+        text: 'Mo – So 06:30 – Sonnenuntergang\nFeiertage ring the bell',
+      });
+      expect(await hours(await add('Atelier', '""'), '2027-07-14')).toBeNull();
     });
 
     it('shows the OSM address and counts my trips and public trips with the spot', async () => {
