@@ -2053,7 +2053,7 @@
             "name": "scope",
             "required": false,
             "in": "query",
-            "description": "`all`: our places, then Photon addresses and cities. `destination`: only countries, regions, cities and districts (Photon), most important first, for a trip destination",
+            "description": "`all`: our places, then Photon addresses and cities. `destination`: only countries, regions, cities and districts: capitals, big cities, countries, then towns, for a trip destination",
             "schema": {
               "default": "all",
               "type": "string",
@@ -2141,7 +2141,7 @@
             "name": "scope",
             "required": false,
             "in": "query",
-            "description": "`all`: our places, then Photon addresses and cities. `destination`: only countries, regions, cities and districts (Photon), most important first, for a trip destination",
+            "description": "`all`: our places, then Photon addresses and cities. `destination`: only countries, regions, cities and districts: capitals, big cities, countries, then towns, for a trip destination",
             "schema": {
               "default": "all",
               "type": "string",

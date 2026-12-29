@@ -161,8 +161,9 @@ TRANSIT_TIMEOUT_MS=8000  TRANSIT_CACHE_SECONDS=600  TRANSIT_DAILY_QUOTA=20000
 DATABASE_URL=${{PostGIS.DATABASE_URL}}  REDIS_URL=${{Redis.REDIS_URL}}  ORS_API_KEY=(secret)
 Empty until set up: GOOGLE_CLIENT_IDS, REVENUECAT_WEBHOOK_AUTH,
 RESTORE_DATABASE_URL (only during a restore)
-To add with the next release (suggested 2026-12-28): APP_ALONG_THE_WAY_WALKING_METERS=600,
+Added by Shahin 2026-12-28: APP_ALONG_THE_WAY_WALKING_METERS=600,
 APP_ALONG_THE_WAY_CYCLING_METERS=500, APP_ALONG_THE_WAY_DRIVING_METERS=1500
+To add with the next release (2026-12-29): APP_SEARCH_BIG_CITY_POPULATION=500000
 ```
 
 worker (`pindover-worker`): every shared variable as `${{shared.X}}`, plus
@@ -273,43 +274,44 @@ The ORS quotas are shared with staging (one HeiGIT key). When you change a value
 
 All optional. A value outside its range stops the boot, so check the range first.
 
-| Variable                           | Default | Range     | App | What it changes                                                                                                                     |
-| ---------------------------------- | ------- | --------- | --- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_PLACES_REFRESH_SECONDS`       | 300     | ≥ 10      | ✓   | How old a map square's places get before the app reloads them                                                                       |
-| `APP_PHOTO_MAX_EDGE_PX`            | 2560    | 1024–4096 | ✓   | Longest photo edge the app uploads (bigger = more R2 storage)                                                                       |
-| `APP_PHOTO_JPEG_QUALITY`           | 85      | 50–100    | ✓   | JPEG quality of uploads                                                                                                             |
-| `APP_PHOTO_PARALLEL_UPLOADS`       | 2       | 1–4       | ✓   | Photos uploaded at once                                                                                                             |
-| `APP_PIN_LARGE_MIN_PROMINENCE`     | 95      | 0–100     | ✓   | Prominence from which a pin is largest                                                                                              |
-| `APP_PIN_MEDIUM_MIN_PROMINENCE`    | 60      | 0–100     | ✓   | Prominence from which a pin is middle-sized                                                                                         |
-| `APP_MAP_MAX_PINS`                 | 150     | 20–1000   | ✓   | Most place pins on the map at once                                                                                                  |
-| `APP_MAP_NEW_SPOT_SHARE`           | 33      | 0–100     |     | Per cent of the pins new spots may take below zoom 14 (closer: all show)                                                            |
-| `APP_MAP_FILTER_MIN_PINS`          | 20      | 1–1000    |     | With a category picked, zoom 10–13: tops up with that category's lower-ranked places to this many pins (no category: unchanged)     |
-| `APP_PHOTO_PIN_MIN_PROMINENCE`     | 90      | 0–100     | ✓   | Prominence from which an OSM place's pin shows its photo                                                                            |
-| `APP_MAP_MAX_PHOTO_PINS`           | 100     | 0–500     | ✓   | Most photo pins at once (more = more image downloads)                                                                               |
-| `APP_PIN_DOT_BELOW_ZOOM`           | 14      | 0–22      | ✓   | Below this zoom, place pins are dots                                                                                                |
-| `APP_PIN_GROW_ALL_FROM_ZOOM`       | 18      | 0–22      | ✓   | From this zoom on, every place pin is full (dots too), ignoring room                                                                |
-| `APP_AROUND_MAX_PINS`              | 150     | 10–500    |     | Most places Around a pin sends, spread over the ring                                                                                |
-| `APP_ALONG_THE_WAY_PLACES_PER_LEG` | 20      | 1–200     |     | Places along the way each leg (stop to next stop) adds, kept between the min and the max                                            |
-| `APP_ALONG_THE_WAY_MIN_PLACES`     | 40      | 10–1000   |     | Fewest places along a route (A→B always gets this)                                                                                  |
-| `APP_ALONG_THE_WAY_MAX_PLACES`     | 40      | 10–1000   |     | Most places along a route, spread over ten stretches; wins over the min                                                             |
-| `APP_ALONG_THE_WAY_WALKING_METERS` | 250     | 100–2000  |     | How far from a walking route its places may be, in metres, also around the walks of a public transport route                        |
-| `APP_ALONG_THE_WAY_CYCLING_METERS` | 500     | 100–3000  |     | The same for a route by bike                                                                                                        |
-| `APP_ALONG_THE_WAY_DRIVING_METERS` | 1500    | 100–5000  |     | The same for a route by car                                                                                                         |
-| `APP_TRIP_MAX_MEMBERS`             | 50      | ≥ 2       |     | Most people in one trip, owner included                                                                                             |
-| `APP_TRIP_MAX_DAYS`                | 20      | 1–365     |     | Most days in one trip: its dates at creation, a change of dates, Add day                                                            |
-| `APP_PRO_TRIP_MAX_MEMBERS`         | 200     | 2–1000    |     | Pro's hidden safety cap on people in one trip. The owner's Pro decides; Pro never sees it                                           |
-| `APP_PRO_TRIP_MAX_DAYS`            | 365     | 1–365     |     | Pro's hidden safety cap on days in one trip. The owner's Pro decides (`GET /me` `tripMaxDays`)                                      |
-| `APP_PLACE_RANK_MIN_HOT_COUNT`     | 5       | 1–100000  |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker**                                               |
-| `APP_TRIP_MAX_STOPS_PER_DAY`       | 50      | 1–50      |     | Most stops in one day of a trip, for everyone, Pro too. Max 50: openrouteservice routes 50 points; route and Best route read it too |
-| `APP_TRIPS_PER_USER`               | 10      | 1–10000   |     | Most trips one free person owns; Pro has no limit. After Pro ends all trips count: over it, delete one or get Pro to make a new one |
-| `APP_TRIP_MAX_INVITES`             | 20      | 1–500     |     | Most open invite links in one free trip; a Pro owner's trip has no limit                                                            |
-| `APP_INVITE_TTL_DAYS`              | 7       | 1–90      |     | Days an invite link works                                                                                                           |
-| `APP_PHOTOS_PER_LOCATION`          | 5       | 1–1000    |     | Photos one free person adds at one location: a stop's trip album, a place or a spot. Counted per person; a place has no total cap   |
-| `APP_PRO_PHOTOS_PER_LOCATION`      | 10      | 1–1000    |     | Same for a Pro person                                                                                                               |
-| `APP_PHOTOS_PER_ACCOUNT`           | 200     | 1–100000  |     | Photos one free person has in all (trip and place photos, not the profile photo). After Pro ends all count                          |
-| `APP_PRO_PHOTOS_PER_ACCOUNT`       | 2000    | 1–100000  |     | Same for a Pro person                                                                                                               |
-| `APP_EXPLORE_NEARBY_RADIUS_KM`     | 50      | 1–500     |     | Radius of Explore's Near me, trips and spots                                                                                        |
-| `APP_EXPLORE_MIN_PER_KIND`         | 10      | 0–15      |     | Explore under All: at least this many trips and spots on each page while there are, in a search too                                 |
+| Variable                           | Default | Range         | App | What it changes                                                                                                                                             |
+| ---------------------------------- | ------- | ------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_PLACES_REFRESH_SECONDS`       | 300     | ≥ 10          | ✓   | How old a map square's places get before the app reloads them                                                                                               |
+| `APP_PHOTO_MAX_EDGE_PX`            | 2560    | 1024–4096     | ✓   | Longest photo edge the app uploads (bigger = more R2 storage)                                                                                               |
+| `APP_PHOTO_JPEG_QUALITY`           | 85      | 50–100        | ✓   | JPEG quality of uploads                                                                                                                                     |
+| `APP_PHOTO_PARALLEL_UPLOADS`       | 2       | 1–4           | ✓   | Photos uploaded at once                                                                                                                                     |
+| `APP_PIN_LARGE_MIN_PROMINENCE`     | 95      | 0–100         | ✓   | Prominence from which a pin is largest                                                                                                                      |
+| `APP_PIN_MEDIUM_MIN_PROMINENCE`    | 60      | 0–100         | ✓   | Prominence from which a pin is middle-sized                                                                                                                 |
+| `APP_MAP_MAX_PINS`                 | 150     | 20–1000       | ✓   | Most place pins on the map at once                                                                                                                          |
+| `APP_MAP_NEW_SPOT_SHARE`           | 33      | 0–100         |     | Per cent of the pins new spots may take below zoom 14 (closer: all show)                                                                                    |
+| `APP_MAP_FILTER_MIN_PINS`          | 20      | 1–1000        |     | With a category picked, zoom 10–13: tops up with that category's lower-ranked places to this many pins (no category: unchanged)                             |
+| `APP_PHOTO_PIN_MIN_PROMINENCE`     | 90      | 0–100         | ✓   | Prominence from which an OSM place's pin shows its photo                                                                                                    |
+| `APP_MAP_MAX_PHOTO_PINS`           | 100     | 0–500         | ✓   | Most photo pins at once (more = more image downloads)                                                                                                       |
+| `APP_PIN_DOT_BELOW_ZOOM`           | 14      | 0–22          | ✓   | Below this zoom, place pins are dots                                                                                                                        |
+| `APP_PIN_GROW_ALL_FROM_ZOOM`       | 18      | 0–22          | ✓   | From this zoom on, every place pin is full (dots too), ignoring room                                                                                        |
+| `APP_AROUND_MAX_PINS`              | 150     | 10–500        |     | Most places Around a pin sends, spread over the ring                                                                                                        |
+| `APP_ALONG_THE_WAY_PLACES_PER_LEG` | 20      | 1–200         |     | Places along the way each leg (stop to next stop) adds, kept between the min and the max                                                                    |
+| `APP_ALONG_THE_WAY_MIN_PLACES`     | 40      | 10–1000       |     | Fewest places along a route (A→B always gets this)                                                                                                          |
+| `APP_ALONG_THE_WAY_MAX_PLACES`     | 40      | 10–1000       |     | Most places along a route, spread over ten stretches; wins over the min                                                                                     |
+| `APP_ALONG_THE_WAY_WALKING_METERS` | 250     | 100–2000      |     | How far from a walking route its places may be, in metres, also around the walks of a public transport route                                                |
+| `APP_ALONG_THE_WAY_CYCLING_METERS` | 500     | 100–3000      |     | The same for a route by bike                                                                                                                                |
+| `APP_ALONG_THE_WAY_DRIVING_METERS` | 1500    | 100–5000      |     | The same for a route by car                                                                                                                                 |
+| `APP_SEARCH_BIG_CITY_POPULATION`   | 500000  | 1000–50000000 |     | City search (new trip, Explore's Where): a city with at least this many people comes before countries, a smaller one after them. Capitals always come first |
+| `APP_TRIP_MAX_MEMBERS`             | 50      | ≥ 2           |     | Most people in one trip, owner included                                                                                                                     |
+| `APP_TRIP_MAX_DAYS`                | 20      | 1–365         |     | Most days in one trip: its dates at creation, a change of dates, Add day                                                                                    |
+| `APP_PRO_TRIP_MAX_MEMBERS`         | 200     | 2–1000        |     | Pro's hidden safety cap on people in one trip. The owner's Pro decides; Pro never sees it                                                                   |
+| `APP_PRO_TRIP_MAX_DAYS`            | 365     | 1–365         |     | Pro's hidden safety cap on days in one trip. The owner's Pro decides (`GET /me` `tripMaxDays`)                                                              |
+| `APP_PLACE_RANK_MIN_HOT_COUNT`     | 5       | 1–100000      |     | The bar: flames from which a place is a hot spot (section 8a). **Also on the worker**                                                                       |
+| `APP_TRIP_MAX_STOPS_PER_DAY`       | 50      | 1–50          |     | Most stops in one day of a trip, for everyone, Pro too. Max 50: openrouteservice routes 50 points; route and Best route read it too                         |
+| `APP_TRIPS_PER_USER`               | 10      | 1–10000       |     | Most trips one free person owns; Pro has no limit. After Pro ends all trips count: over it, delete one or get Pro to make a new one                         |
+| `APP_TRIP_MAX_INVITES`             | 20      | 1–500         |     | Most open invite links in one free trip; a Pro owner's trip has no limit                                                                                    |
+| `APP_INVITE_TTL_DAYS`              | 7       | 1–90          |     | Days an invite link works                                                                                                                                   |
+| `APP_PHOTOS_PER_LOCATION`          | 5       | 1–1000        |     | Photos one free person adds at one location: a stop's trip album, a place or a spot. Counted per person; a place has no total cap                           |
+| `APP_PRO_PHOTOS_PER_LOCATION`      | 10      | 1–1000        |     | Same for a Pro person                                                                                                                                       |
+| `APP_PHOTOS_PER_ACCOUNT`           | 200     | 1–100000      |     | Photos one free person has in all (trip and place photos, not the profile photo). After Pro ends all count                                                  |
+| `APP_PRO_PHOTOS_PER_ACCOUNT`       | 2000    | 1–100000      |     | Same for a Pro person                                                                                                                                       |
+| `APP_EXPLORE_NEARBY_RADIUS_KM`     | 50      | 1–500         |     | Radius of Explore's Near me, trips and spots                                                                                                                |
+| `APP_EXPLORE_MIN_PER_KIND`         | 10      | 0–15          |     | Explore under All: at least this many trips and spots on each page while there are, in a search too                                                         |
 
 "Showing more photos on pins" (which of these to turn, biggest effect first) is in `docs/deploy/railway-staging.md`.
 
@@ -564,6 +566,7 @@ nothing changed: set the start command to `node dist/scripts/transit-build.js --
 | `Timetables unchanged; nothing to build`                                             | Normal night; the live package stays                                                                                                        |
 | `Building vienna: timetables changed` (or `cities changed`, `streets due`, `forced`) | A build started                                                                                                                             |
 | `<url>: <reason>; trying again in 1 min`                                             | A download failed (network or 5xx); it tries three times, 1 and 5 minutes apart                                                             |
+| `MVO /data-sets…: … timeout; trying again in 1 min`                                  | The Austrian timetable site didn't answer; tried three times. A refused login is never tried again (MVO would lock it)                      |
 | `Dropping N roads cut at the border`                                                 | The streets came from the mirror; roads crossing the border without their outside points are left out so MOTIS can build. Normal            |
 | `MOTIS import took N s`                                                              | The data is built                                                                                                                           |
 | `Uploaded transit/packages/<time>.tar.gz`                                            | The new package is in R2                                                                                                                    |
@@ -601,8 +604,9 @@ import too. After that deploy, run `npm run osm:import` once (all regions): unti
 asks Photon as before. The log shows `OSM import of europe/austria: 9001 destinations from our borders, 12170 from
 Natural Earth (reloaded)` (Natural Earth is downloaded from GitHub only when our copy is older than 25 days).
 `destinations failed (…)` keeps the ones we had.
-City centres and populations (2026-12-28) come with the next import of any region, which rebuilds the whole list. To
-have them at once, run the smallest one on the worker: `npm run osm:import -- europe/liechtenstein`. Check in SQL:
+City centres and populations (2026-12-28) and the capitals (2026-12-29) come with the next import of any region, which rebuilds the whole list. To
+have them at once, run a small one that the mirror has too, on the worker: `npm run osm:import -- europe/monaco` (the
+mirror has no Liechtenstein, so that one fails while Geofabrik refuses Railway). Check in SQL:
 `SELECT source, kind, count(*) FROM destinations GROUP BY 1, 2 ORDER BY 1, 2;`
 
 ---

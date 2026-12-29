@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../common/config/env';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { Bbox } from './bbox';
 import { normalizePlaceName } from './normalize-name';
@@ -33,12 +35,15 @@ interface DestinationHit {
  */
 @Injectable()
 export class DestinationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
 
   /**
    * Destinations whose name contains what was typed, or nearly (a typo), best first: a name that is exactly it,
-   * then names that start with it, then bigger places, then countries before regions before cities. `startsWith`
-   * says whether any name starts with what was typed.
+   * then names that start with it; of those capitals, then big cities, then the rest by population, where countries
+   * lead and towns follow (Shahin, 2026-12-29). `startsWith` says whether any name starts with what was typed.
    */
   async search(
     query: string,
@@ -47,6 +52,9 @@ export class DestinationsService {
     const typed = normalizePlaceName(query).replace(/\|/g, ' ').trim();
     if (!typed) return { items: [], startsWith: false };
     const like = typed.replace(/[\\%_]/g, (char) => `\\${char}`);
+    const bigCity = this.config.get('APP_SEARCH_BIG_CITY_POPULATION', {
+      infer: true,
+    });
     const rows = await this.prisma.$queryRaw<DestinationHit[]>`
       SELECT d.kind, d.name, d.names, d.lat, d.lng, d."minLat", d."minLng", d."maxLat", d."maxLng",
         d."countryCode", d."osmType"::text AS "osmType", d."osmId",
@@ -61,6 +69,8 @@ export class DestinationsService {
       WHERE d."searchText" LIKE ${`%${like}%`} OR ${typed} <% d."searchText"
       ORDER BY d."searchText" LIKE ${`%|${like}|%`} DESC,
         d."searchText" LIKE ${`%|${like}%`} DESC,
+        d."isCapital" DESC,
+        (d."isCity" AND d.population >= ${bigCity}) DESC,
         d.population DESC,
         CASE d.kind WHEN 'country' THEN 0 WHEN 'state' THEN 1 WHEN 'city' THEN 2 WHEN 'county' THEN 3 ELSE 4 END,
         word_similarity(${typed}, d."searchText") DESC,

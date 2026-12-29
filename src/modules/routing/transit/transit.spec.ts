@@ -291,6 +291,32 @@ describe('MVO data sets', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
     });
 
+    it('tries again when MVO does not answer, the sign-in too', async () => {
+      jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+      const timeout = new DOMException('aborted due to timeout');
+      const fetch = jest
+        .spyOn(global, 'fetch')
+        .mockRejectedValueOnce(timeout)
+        .mockResolvedValueOnce(json({ access_token: 'tok' }))
+        .mockRejectedValueOnce(timeout)
+        .mockResolvedValueOnce(
+          json([{ id: 1, name: 'x', activeVersions: [] }]),
+        );
+      const client = new MvoClient('user', 'secret', [0, 0]);
+      await expect(client.dataSet('x')).resolves.toMatchObject({ id: 1 });
+      expect(fetch).toHaveBeenCalledTimes(4);
+    });
+
+    it('names MVO when it never answers', async () => {
+      jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+      jest
+        .spyOn(global, 'fetch')
+        .mockRejectedValue(new DOMException('aborted due to timeout'));
+      await expect(
+        new MvoClient('user', 'secret', [0, 0]).dataSet('x'),
+      ).rejects.toThrow(/MVO \/data-sets.* failed: .*aborted due to timeout/);
+    });
+
     it('lists the fields when the data sets have no names it knows', async () => {
       jest
         .spyOn(global, 'fetch')

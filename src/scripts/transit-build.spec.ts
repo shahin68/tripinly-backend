@@ -1,4 +1,5 @@
-import { cutRoads, withRetry } from './transit-build';
+import { withRetry } from '../modules/routing/transit/retry';
+import { cutRoads } from './transit-build';
 
 describe('transit builder downloads', () => {
   const url = 'https://download.example/austria-latest.osm.pbf';

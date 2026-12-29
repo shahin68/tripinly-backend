@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { describeError } from '../common/logging/describe-error';
 import { extractUrls, fromFirstThatWorks } from '../common/osm/osm-extracts';
@@ -25,15 +24,18 @@ import {
   versionsTag,
 } from '../modules/routing/transit/mvo';
 import {
+  HttpError,
+  log,
+  RETRY_WAITS_MS,
+  withRetry,
+} from '../modules/routing/transit/retry';
+import {
   TRANSIT_REGIONS,
   type TransitFeed,
   type TransitRegion,
 } from '../modules/routing/transit/transit-regions';
 
 const OSM_MAX_AGE_DAYS = 30;
-/** Downloads fail now and then (a Geofabrik download did, 2026-11-24): try again after 1 and 5 minutes. */
-const RETRY_WAITS_MS = [60_000, 300_000];
-
 type FeedState = TransitManifest['feeds'][string] & { downloaded: boolean };
 /** A feed's files for MOTIS: one per feed, one per timetable year for MVO data sets. */
 type FeedFiles = { name: string; path: string }[];
@@ -410,13 +412,6 @@ async function redeploy(env: TransitJobEnv): Promise<void> {
   log('Transit service redeploy started');
 }
 
-/** An answer the server gave, not a network failure; only a 5xx is worth trying again. */
-class HttpError extends Error {
-  constructor(readonly status: number) {
-    super(`answered ${status}`);
-  }
-}
-
 /** Writes an answer's body to a file; an answer that isn't 2xx throws. */
 async function save(response: Response, file: string): Promise<void> {
   if (!response.ok || !response.body) {
@@ -429,34 +424,6 @@ async function save(response: Response, file: string): Promise<void> {
   );
 }
 
-/**
- * Runs a download again after a network error (also one in the middle of the
- * body) or a 5xx answer, waiting [waits] between tries. The last failure
- * names the file and why: fetch alone only says "fetch failed".
- */
-export async function withRetry<T>(
-  url: string,
-  download: () => Promise<T>,
-  waits: readonly number[] = RETRY_WAITS_MS,
-): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await download();
-    } catch (error) {
-      const reason = describeError(error);
-      const wait = waits[attempt];
-      if (
-        wait === undefined ||
-        (error instanceof HttpError && error.status < 500)
-      ) {
-        throw new Error(`Download of ${url} failed: ${reason}`);
-      }
-      log(`${url}: ${reason}; trying again in ${wait / 60_000} min`);
-      await sleep(wait);
-    }
-  }
-}
-
 function hashFile(file: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const hash = createHash('sha256');
@@ -465,10 +432,6 @@ function hashFile(file: string): Promise<string> {
       .on('end', () => resolve(hash.digest('hex')))
       .on('error', reject);
   });
-}
-
-function log(message: string): void {
-  process.stdout.write(`[transit-build] ${message}\n`);
 }
 
 if (require.main === module) {

@@ -785,6 +785,8 @@ model AreaBorder {
   centreLat      Float?
   centreLng      Float?
   cityPopulation Int?
+  /// That city is a country's capital.
+  isCapital      Boolean          @default(false)
   /// The import region that last saw it (e.g. europe/hungary).
   region         String
   updatedAt      DateTime         @default(now())
@@ -834,6 +836,9 @@ model Destination {
   maxLng      Float?
   countryCode String?
   population  Int               @default(0)
+  /// A city or town, also when its border is a state or a county (Vienna, Munich); ranks destination search.
+  isCity      Boolean           @default(false)
+  isCapital   Boolean           @default(false)
   /// The OSM border, for Explore's `border`; null from Natural Earth.
   osmType     OsmType?
   osmId       BigInt?
