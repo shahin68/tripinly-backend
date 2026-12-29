@@ -2158,6 +2158,9 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
           cuisine: null,
           wikidata: null,
         },
+        openingHours: {
+          schedule: [{ days: 'Every day', hours: ['08:00 – 21:00'] }],
+        },
         photoThumbUrls: [],
         images: [],
         address: null,
@@ -2177,6 +2180,44 @@ describe('Places: in-view, search, nearby, popular (integration)', () => {
         commentCount: 0,
         attribution: '© OpenStreetMap contributors',
       });
+    });
+
+    it("shows the opening hours of the day asked for, as a text when they can't be read", async () => {
+      const add = (name: string, opening_hours: string) =>
+        insertPlace(app, {
+          name,
+          lat: 48.21,
+          lng: 16.38,
+          tags: { opening_hours },
+        });
+      const hours = async (id: string, date: string, lang = 'en') =>
+        (
+          await as(alice)
+            .get(`/v1/places/${id}?date=${date}`)
+            .set('Accept-Language', lang)
+            .expect(200)
+        ).body.openingHours as unknown;
+
+      const bar = await add('Strandbar', 'May-Sep Mo-Su 10:00-22:00');
+      expect(await hours(bar, '2027-07-14')).toEqual({
+        schedule: [{ days: 'Every day', hours: ['10:00 – 22:00'] }],
+      });
+      expect(await hours(bar, '2027-01-14')).toEqual({
+        schedule: [
+          { days: 'Every day', hours: ['Closed at this time of year'] },
+        ],
+      });
+      expect(await hours(bar, '2027-07-14', 'de-AT')).toEqual({
+        schedule: [{ days: 'Täglich', hours: ['10:00 – 22:00'] }],
+      });
+      await as(alice).get(`/v1/places/${bar}?date=summer`).expect(400);
+      await as(alice).get(`/v1/places/${bar}?date=2027-02-30`).expect(400);
+
+      const park = await add('Park', 'Mo-Su 06:30-sunset; PH "ring the bell"');
+      expect(await hours(park, '2027-07-14', 'de')).toEqual({
+        text: 'Mo – So 06:30 – Sonnenuntergang\nFeiertage ring the bell',
+      });
+      expect(await hours(await add('Atelier', '""'), '2027-07-14')).toBeNull();
     });
 
     it('shows the OSM address and counts my trips and public trips with the spot', async () => {

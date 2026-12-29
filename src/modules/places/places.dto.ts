@@ -61,6 +61,16 @@ export class PlaceQueryDto {
   @IsOptional()
   @IsUUID()
   tripId?: string;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2027-07-14',
+    description:
+      "The day the opening hours are for (their season), a stop's trip day; today when left out",
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date?: string;
 }
 
 export class BboxQueryDto {
@@ -854,6 +864,36 @@ export class PlaceImageDto {
   uploader: UserSummaryDto | null;
 }
 
+/** Days in a row with the same hours. */
+export class DayHoursDto {
+  @ApiProperty({ example: 'Mon – Fri' })
+  days: string;
+
+  @ApiProperty({
+    type: [String],
+    example: ['07:15 – 13:30', '15:30 – 20:00'],
+    description: 'More than one with a break, "Closed" on closed days',
+  })
+  hours: string[];
+}
+
+/** Either a schedule or a text, never both, in the caller's language and only to be drawn (Shahin, 2026-12-29). */
+export class OpeningHoursDto {
+  @ApiPropertyOptional({
+    type: [DayHoursDto],
+    description:
+      'Monday to Sunday, public holidays last; there only when every word of the OSM text is understood',
+  })
+  schedule?: DayHoursDto[];
+
+  @ApiPropertyOptional({
+    example: 'Mon – Sun 06:30 – sunset',
+    description:
+      "Without a schedule: OSM's text, translated as far as its words are known, a line for each part",
+  })
+  text?: string;
+}
+
 export class PlaceTagsDto {
   @ApiProperty({ type: String, nullable: true })
   website: string | null;
@@ -862,7 +902,8 @@ export class PlaceTagsDto {
     type: String,
     nullable: true,
     example: 'Mo-Su 08:00-21:00',
-    description: 'OSM opening_hours syntax',
+    description:
+      'OSM opening_hours syntax, as it is; openingHours of the place is what to show',
   })
   openingHours: string | null;
 
@@ -1031,6 +1072,13 @@ export class PlaceDetailDto extends PickType(PlaceItemDto, [
 
   @ApiProperty({ type: PlaceTagsDto })
   tags: PlaceTagsDto;
+
+  @ApiProperty({
+    type: OpeningHoursDto,
+    nullable: true,
+    description: 'Null when there are none (added 2026-12-29)',
+  })
+  openingHours: OpeningHoursDto | null;
 
   @ApiProperty({
     type: [String],

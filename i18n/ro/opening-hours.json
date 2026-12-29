@@ -1,0 +1,19 @@
+{
+  "everyDay": "În fiecare zi",
+  "publicHolidays": "Sărbători legale",
+  "allDay": "Deschis non-stop",
+  "open": "Deschis",
+  "closed": "Închis",
+  "closedSeason": "Închis în această perioadă a anului",
+  "from": "de la {time}",
+  "words": {
+    "publicHolidays": "sărbători legale",
+    "schoolHolidays": "vacanțe școlare",
+    "closed": "închis",
+    "open": "deschis",
+    "allDay": "deschis non-stop",
+    "sunrise": "răsărit",
+    "sunset": "apus",
+    "easter": "Paște"
+  }
+}

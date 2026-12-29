@@ -1,0 +1,19 @@
+{
+  "everyDay": "Katru dienu",
+  "publicHolidays": "Svētku dienas",
+  "allDay": "Atvērts visu diennakti",
+  "open": "Atvērts",
+  "closed": "Slēgts",
+  "closedSeason": "Šajā gadalaikā slēgts",
+  "from": "no {time}",
+  "words": {
+    "publicHolidays": "svētku dienas",
+    "schoolHolidays": "skolēnu brīvlaiks",
+    "closed": "slēgts",
+    "open": "atvērts",
+    "allDay": "atvērts visu diennakti",
+    "sunrise": "saullēkts",
+    "sunset": "saulriets",
+    "easter": "Lieldienas"
+  }
+}

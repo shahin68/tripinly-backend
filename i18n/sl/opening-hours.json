@@ -1,0 +1,19 @@
+{
+  "everyDay": "Vsak dan",
+  "publicHolidays": "Prazniki",
+  "allDay": "Odprto 24 ur",
+  "open": "Odprto",
+  "closed": "Zaprto",
+  "closedSeason": "V tem času leta zaprto",
+  "from": "od {time}",
+  "words": {
+    "publicHolidays": "prazniki",
+    "schoolHolidays": "šolske počitnice",
+    "closed": "zaprto",
+    "open": "odprto",
+    "allDay": "odprto 24 ur",
+    "sunrise": "sončni vzhod",
+    "sunset": "sončni zahod",
+    "easter": "velika noč"
+  }
+}
