@@ -1,14 +1,16 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { promisify } from 'node:util';
 import { describeError } from '../common/logging/describe-error';
 import { extractUrls, fromFirstThatWorks } from '../common/osm/osm-extracts';
+import {
+  FEEDS_PREFIX,
+  feedFiles,
+  refreshCopies,
+  save,
+  staleFeeds,
+} from '../modules/routing/transit/transit-feeds';
 import {
   MOTIS_LOCAL_PORT,
   PACKAGE_PREFIX,
@@ -16,43 +18,36 @@ import {
   readTransitJobEnv,
   run,
   type TransitJobEnv,
-  type TransitManifest,
 } from '../modules/routing/transit/transit-package';
+import { MvoClient } from '../modules/routing/transit/mvo';
 import {
-  MvoClient,
-  newestVersions,
-  versionsTag,
-} from '../modules/routing/transit/mvo';
-import {
-  HttpError,
   log,
   RETRY_WAITS_MS,
   withRetry,
 } from '../modules/routing/transit/retry';
 import {
   TRANSIT_REGIONS,
-  type TransitFeed,
   type TransitRegion,
 } from '../modules/routing/transit/transit-regions';
 
 const OSM_MAX_AGE_DAYS = 30;
-type FeedState = TransitManifest['feeds'][string] & { downloaded: boolean };
-/** A feed's files for MOTIS: one per feed, one per timetable year for MVO data sets. */
-type FeedFiles = { name: string; path: string }[];
 
 /**
  * The transit builder (Railway cron service "transit-builder", daily at any
- * hour): downloads each city's timetables, and when one changed (or the
- * cities did, or the streets are 30 days old) builds the MOTIS data,
- * uploads it to R2 and redeploys the transit service, which only downloads
- * it. Nothing changed: it stops after the downloads.
+ * hour): brings our copies of each city's timetables in R2 up to date
+ * (transit-feeds.ts), and when one changed (or the cities did, or the streets
+ * are 30 days old) builds the MOTIS data, uploads it to R2 and redeploys the
+ * transit service, which only downloads it. Nothing changed: it stops after
+ * the downloads. A timetable source that is down is no failure until
+ * TRANSIT_STALE_DAYS.
  *
  *   node dist/scripts/transit-build.js            # check, build when needed
  *   node dist/scripts/transit-build.js --force    # build anyway
  *   node dist/scripts/transit-build.js --osm vienna.osm.pbf --no-upload   # local try-out
  */
-async function main(): Promise<void> {
-  const args = process.argv.slice(2);
+export async function main(
+  args: string[] = process.argv.slice(2),
+): Promise<void> {
   const option = (name: string): string | undefined => {
     const index = args.indexOf(name);
     return index === -1 ? undefined : args[index + 1];
@@ -69,25 +64,47 @@ async function main(): Promise<void> {
   await mkdir(join(work, 'feeds'), { recursive: true });
 
   const previous = (await store?.manifest()) ?? null;
-  const mvo = mvoClient(env, regions);
-  const feeds: Record<string, FeedState> = {};
-  const files: Record<string, FeedFiles> = {};
-  let feedChanged = false;
-  for (const region of regions) {
-    for (const feed of region.feeds) {
-      const id = `${region.id}:${feed.id}`;
-      const result = await fetchFeed(
-        region,
-        feed,
-        work,
-        force ? undefined : previous?.feeds[id],
-        mvo,
-      );
-      feeds[id] = result.state;
-      files[id] = result.files;
-      if (result.changed) feedChanged = true;
-    }
+  const waits = [...RETRY_WAITS_MS];
+  const sources = { store, work, waits, mvo: mvoClient(env, regions, waits) };
+  const { copies, missing } = await refreshCopies(
+    regions,
+    (await store?.copies()) ?? {},
+    sources,
+    force,
+  );
+  if (store) {
+    await store.saveCopies(copies);
+    await store.prune(
+      FEEDS_PREFIX,
+      Object.values(copies).flatMap((copy) => copy.files.map((f) => f.key)),
+    );
   }
+  // Last, so the feeds that did answer still go live first.
+  const reportMissing = () => {
+    if (missing.length === 0) return;
+    log(`No answer for ${missing.join(', ')}: kept what we had`);
+    const { TRANSIT_STALE_DAYS: days } = env;
+    const stale = staleFeeds(missing, copies, previous?.builtAt, days);
+    if (stale.length > 0) {
+      throw new Error(
+        `no answer for ${stale.join(', ')} for more than ${days} days: look at the source`,
+      );
+    }
+  };
+
+  const uncopied = missing.filter((id) => !copies[id]);
+  if (uncopied.length > 0) {
+    if (!previous) {
+      throw new Error(`No copy of ${uncopied.join(', ')} to build from yet`);
+    }
+    log(
+      `No copy of ${uncopied.join(', ')} yet; the package of ${previous.builtAt} stays live`,
+    );
+    return reportMissing();
+  }
+  const feedChanged = Object.entries(copies).some(
+    ([id, copy]) => copy.sha256 !== previous?.feeds[id]?.sha256,
+  );
   const regionsChanged =
     previous?.regions.join(',') !== env.TRANSIT_REGIONS.join(',');
   const osmOld =
@@ -95,7 +112,7 @@ async function main(): Promise<void> {
     Date.now() - Date.parse(previous.osmAt) > OSM_MAX_AGE_DAYS * 86_400_000;
   if (!force && !feedChanged && !regionsChanged && !osmOld) {
     log('Timetables unchanged; nothing to build');
-    return;
+    return reportMissing();
   }
   log(
     `Building ${env.TRANSIT_REGIONS.join(', ')}: ${
@@ -110,21 +127,10 @@ async function main(): Promise<void> {
             .join(', ')
     }`,
   );
-  // Unchanged feeds were not downloaded (304, or the same MVO versions): get them now.
-  for (const region of regions) {
-    for (const feed of region.feeds) {
-      const id = `${region.id}:${feed.id}`;
-      if (!feeds[id].downloaded) {
-        files[id] = (await fetchFeed(region, feed, work, undefined, mvo)).files;
-      }
-    }
-  }
+  const feeds = await feedFiles(copies, sources);
 
   const osm = localOsm ?? (await streets(env, regions, work));
-  await writeFile(
-    join(work, 'config.yml'),
-    motisConfig(osm, Object.values(files).flat()),
-  );
+  await writeFile(join(work, 'config.yml'), motisConfig(osm, feeds));
   const data = join(work, 'data');
   const started = Date.now();
   await run('motis', ['import', '-c', join(work, 'config.yml'), '-d', data]);
@@ -144,26 +150,29 @@ async function main(): Promise<void> {
     builtAt: new Date().toISOString(),
     regions: env.TRANSIT_REGIONS,
     feeds: Object.fromEntries(
-      Object.entries(feeds).map(([id, { sha256, etag, lastModified }]) => [
-        id,
-        { sha256, etag, lastModified },
-      ]),
+      Object.entries(copies).map(([id, { sha256 }]) => [id, { sha256 }]),
     ),
     osmAt:
       osmOld || regionsChanged || force || !previous
         ? new Date().toISOString()
         : previous.osmAt,
   });
-  await store.prune([key, previous?.package].filter((k) => k !== undefined));
+  // The live one and the one before stay, for a rollback.
+  await store.prune(
+    PACKAGE_PREFIX,
+    [key, previous?.package].filter((k) => k !== undefined),
+  );
   log(`Uploaded ${key}`);
   await redeploy(env);
   await rm(work, { recursive: true, force: true });
+  reportMissing();
 }
 
 /** The MVO login, when a region needs it; missing it stops the build with what to set. */
 function mvoClient(
   env: TransitJobEnv,
   regions: TransitRegion[],
+  waits: number[],
 ): MvoClient | undefined {
   if (!regions.some((region) => region.feeds.some((feed) => feed.mvo))) {
     return undefined;
@@ -173,90 +182,7 @@ function mvoClient(
       'MVO_USERNAME and MVO_PASSWORD must be set on the builder for these regions (data.mobilitaetsverbuende.at login)',
     );
   }
-  return new MvoClient(env.MVO_USERNAME, env.MVO_PASSWORD);
-}
-
-/** Downloads one feed (unless unchanged since [previous]) and names its files for MOTIS. */
-async function fetchFeed(
-  region: TransitRegion,
-  feed: TransitFeed,
-  work: string,
-  previous: TransitManifest['feeds'][string] | undefined,
-  mvo: MvoClient | undefined,
-): Promise<{ changed: boolean; state: FeedState; files: FeedFiles }> {
-  const name = `${region.id}${feed.id}`;
-  const path = (suffix = '') =>
-    join(work, 'feeds', `${region.id}-${feed.id}${suffix}.gtfs.zip`);
-  if (feed.url !== undefined) {
-    return {
-      ...(await downloadFeed(feed.url, path(), previous)),
-      files: [{ name, path: path() }],
-    };
-  }
-  // An MVO data set: its timetable years' versions tell whether anything changed.
-  const dataSet = await mvo!.dataSet(feed.mvo);
-  const versions = newestVersions(dataSet);
-  if (versions.length === 0) {
-    throw new Error(`MVO data set "${feed.mvo}" has no timetable year`);
-  }
-  const tag = versionsTag(versions);
-  const files = versions.map(({ year }) => ({
-    name: `${name}${year}`,
-    path: path(`-${year}`),
-  }));
-  if (previous?.etag === tag) {
-    return {
-      changed: false,
-      state: { ...previous, downloaded: false },
-      files,
-    };
-  }
-  for (const [index, { year }] of versions.entries()) {
-    await withRetry(`MVO ${feed.mvo} ${year}`, async () =>
-      save(await mvo!.file(dataSet, year), files[index].path),
-    );
-  }
-  return {
-    changed: true,
-    state: { sha256: tag, etag: tag, downloaded: true },
-    files,
-  };
-}
-
-/**
- * Downloads a feed unless the server says it is unchanged (ETag or
- * Last-Modified); a download with the same hash counts as unchanged too.
- */
-async function downloadFeed(
-  url: string,
-  file: string,
-  previous: TransitManifest['feeds'][string] | undefined,
-): Promise<{ changed: boolean; state: FeedState }> {
-  const headers: Record<string, string> = {};
-  if (previous?.etag) headers['If-None-Match'] = previous.etag;
-  if (previous?.lastModified) {
-    headers['If-Modified-Since'] = previous.lastModified;
-  }
-  return withRetry(url, async () => {
-    const response = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(10 * 60_000),
-    });
-    if (response.status === 304 && previous) {
-      return { changed: false, state: { ...previous, downloaded: false } };
-    }
-    await save(response, file);
-    const sha256 = await hashFile(file);
-    return {
-      changed: sha256 !== previous?.sha256,
-      state: {
-        sha256,
-        etag: response.headers.get('etag') ?? undefined,
-        lastModified: response.headers.get('last-modified') ?? undefined,
-        downloaded: true,
-      },
-    };
-  });
+  return new MvoClient(env.MVO_USERNAME, env.MVO_PASSWORD, waits);
 }
 
 /**
@@ -347,7 +273,10 @@ export function cutRoads(checkRefs: string): string[] {
 }
 
 /** Street routing and footpaths on; map tiles and geocoding off (we don't use them). */
-export function motisConfig(osm: string, feeds: FeedFiles): string {
+export function motisConfig(
+  osm: string,
+  feeds: { name: string; path: string }[],
+): string {
   const datasets = feeds
     .map(({ name, path }) => `    ${name}:\n      path: ${path}`)
     .join('\n');
@@ -410,28 +339,6 @@ async function redeploy(env: TransitJobEnv): Promise<void> {
     );
   }
   log('Transit service redeploy started');
-}
-
-/** Writes an answer's body to a file; an answer that isn't 2xx throws. */
-async function save(response: Response, file: string): Promise<void> {
-  if (!response.ok || !response.body) {
-    await response.body?.cancel();
-    throw new HttpError(response.status);
-  }
-  await pipeline(
-    Readable.fromWeb(response.body as WebReadableStream),
-    createWriteStream(file),
-  );
-}
-
-function hashFile(file: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const hash = createHash('sha256');
-    createReadStream(file)
-      .on('data', (chunk) => hash.update(chunk))
-      .on('end', () => resolve(hash.digest('hex')))
-      .on('error', reject);
-  });
 }
 
 if (require.main === module) {

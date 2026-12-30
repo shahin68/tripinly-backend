@@ -21,6 +21,7 @@ Two extra services in the same Railway project and environment, built from `dock
 | `TRANSIT_SERVICE_ID`                                                     | `${{transit.RAILWAY_SERVICE_ID}}` (add after step 2 creates `transit`)                                                                                                                                                                               |
 | `RAILWAY_API_TOKEN`                                                      | a **project token** for this environment (Project settings → Tokens). Secret; without it the builder still builds and logs "redeploy the transit service by hand"                                                                                    |
 | `MVO_USERNAME`, `MVO_PASSWORD`                                           | only for `austria`: the login at [data.mobilitaetsverbuende.at](https://data.mobilitaetsverbuende.at) (secret). Register there once by hand, confirm the email and accept the licence on each data set the `austria` recipe names (9 GTFS data sets) |
+| `TRANSIT_STALE_DAYS`                                                     | `7` (default 7, 1–60): how many days a timetable's source may stay silent before a run fails                                                                                                                                                         |
 
 5. Run it once by hand (**Deploy** / "Run now"). The log ends with `Uploaded transit/packages/…` (about 2 minutes: the Austria extract download is most of it).
 
@@ -71,9 +72,15 @@ The builder rebuilds when a data set shows a new version (the platform updates t
 
 Taking a city out works the same way in reverse (api first).
 
+## When a timetable's source is down
+
+The builder keeps its own copy of every timetable file in R2 (`transit/feeds/`, listed in `transit/feeds.json`; Shahin, 2026-12-30). A source that doesn't answer (three tries, then a network error, a timeout, a 5xx or something that isn't a whole zip file) keeps its last copy, the other sources still update, and the run ends normally. The log says `… keeping the last copy of austria:rail` and `No answer for …: kept what we had`. After the first source that is down, the rest of the run tries each request only once, so it doesn't wait for every file.
+
+The run fails only when a source hasn't answered for more than `TRANSIT_STALE_DAYS` days, or at once for what we have to fix ourselves: a refused login, a renamed data set. A timetable that was never copied can't be built from: the live package stays, and its age counts instead.
+
 ## When the builder fails
 
-A failed run shows as **Crashed** on `transit-builder`; the live `transit` service keeps serving its package. Each download (timetables, the MVO sign-in and data set list since 2026-12-29, the Geofabrik extract) is tried three times, 1 and 5 minutes apart, after a network error or a 5xx answer; the log names the file and the reason, e.g. `failed: Download of https://download.geofabrik.de/europe/austria-latest.osm.pbf failed: fetch failed: ECONNRESET read ECONNRESET`. When Geofabrik fails even once (e.g. `ECONNREFUSED`: it refused Railway's servers on 2026-11-30/12-01), the streets come from the OSM France mirror instead (`OSM_EXTRACT_FALLBACK_URL`, default `https://download.openstreetmap.fr/extracts`, empty turns it off), with the same retries; the log says `<reason>; trying <mirror> instead`. A failed run saves nothing, so the next daily run builds again; "Run now" does it at once. A MOTIS import that refuses a feed also stops before the upload.
+A failed run shows as **Crashed** on `transit-builder`; the live `transit` service keeps serving its package. Each download (timetables, the MVO sign-in and data set list since 2026-12-29, the Geofabrik extract) is tried three times, 1 and 5 minutes apart, after a network error or a 5xx answer; the log names the file and the reason, e.g. `failed: Download of https://download.geofabrik.de/europe/austria-latest.osm.pbf failed: fetch failed: ECONNRESET read ECONNRESET`. When Geofabrik fails even once (e.g. `ECONNREFUSED`: it refused Railway's servers on 2026-11-30/12-01), the streets come from the OSM France mirror instead (`OSM_EXTRACT_FALLBACK_URL`, default `https://download.openstreetmap.fr/extracts`, empty turns it off), with the same retries; the log says `<reason>; trying <mirror> instead`. The timetable copies are kept, the package isn't, so the next daily run builds again; "Run now" does it at once. A MOTIS import that refuses a feed also stops before the upload.
 
 ## Rollback
 
