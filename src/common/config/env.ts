@@ -519,12 +519,13 @@ export const envSchema = z
       .string()
       .regex(/^https?:\/\/\S+$/, 'must be an http(s) URL')
       .default('http://transit.railway.internal:8080'),
+    /** How long one try may take; a failed one is tried once more. */
     TRANSIT_TIMEOUT_MS: z.coerce
       .number()
       .int()
       .min(1000)
       .max(30_000)
-      .default(8000),
+      .default(6000),
     /** How long one public transport answer is reused for the same trip and time. */
     TRANSIT_CACHE_SECONDS: z.coerce
       .number()

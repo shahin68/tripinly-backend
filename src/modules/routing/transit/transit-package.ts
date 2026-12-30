@@ -74,6 +74,34 @@ export const transitJobEnvSchema = z.object({
     .default(OSM_EXTRACT_FALLBACK_DEFAULT),
   /** Scratch space; the builder needs about 2 GB, the service about 300 MB per city. */
   TRANSIT_WORK_DIR: z.string().default('/tmp/transit'),
+  /** The transit service keeps its data in memory by itself (transit-warmup.ts). */
+  TRANSIT_WARM_ENABLED: z
+    .enum(['true', 'false', '1', '0'])
+    .default('false')
+    .transform((value) => value === 'true' || value === '1'),
+  /** How often it looks whether the data is still in memory, and the shortest time between two warm-ups. */
+  TRANSIT_WARM_CHECK_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
+  /** It warms up again when less than this is left of what was in memory after the last warm-up. */
+  TRANSIT_WARM_KEEP_PERCENT: z.coerce
+    .number()
+    .int()
+    .min(10)
+    .max(95)
+    .default(80),
+  /** A route slower than this that read from the disk starts a warm-up too. */
+  TRANSIT_WARM_SLOW_MS: z.coerce
+    .number()
+    .int()
+    .min(500)
+    .max(10_000)
+    .default(2000),
+  /** How long a restart may wait for its first warm-up before it takes routes. */
+  TRANSIT_WARM_START_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(180)
+    .default(60),
   /** A Railway project token for this environment: the builder redeploys the transit service with it. */
   RAILWAY_API_TOKEN: optional,
   /** Set by Railway on every service. */

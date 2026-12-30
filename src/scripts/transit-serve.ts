@@ -8,13 +8,18 @@ import {
   readTransitJobEnv,
   run,
 } from '../modules/routing/transit/transit-package';
+import {
+  readUsage,
+  TransitWarmUp,
+  warmUpPaths,
+} from '../modules/routing/transit/transit-warmup';
 
 /**
  * The transit service (Railway service "transit", private network only):
  * downloads the package the builder made, starts MOTIS on it, and answers
  * on $PORT in front of it. Node listens on IPv4 and IPv6, which Railway's
- * private network needs. /api/v1/health answers 503 until MOTIS is ready,
- * so Railway switches to a new deployment only once it can route: no
+ * private network needs. /api/v1/health answers 503 until MOTIS is ready
+ * and warm, so Railway switches to a new deployment only once it can route: no
  * downtime when the builder redeploys it. It never builds and needs no
  * volume.
  */
@@ -49,12 +54,26 @@ async function main(): Promise<void> {
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
 
+  const warmUp = new TransitWarmUp({
+    env,
+    paths: () => warmUpPaths(manifest.regions),
+    ask: async (path) => {
+      const answer = await fetch(`http://127.0.0.1:${MOTIS_LOCAL_PORT}${path}`);
+      await answer.arrayBuffer();
+      if (!answer.ok) throw new Error(String(answer.status));
+    },
+    usage: () => readUsage(motis.pid),
+    log,
+  });
+
   const server = createServer((req, res) => {
     if (!ready) {
       res.writeHead(503, { 'Content-Type': 'application/json' });
       res.end('{"ready":false}');
       return;
     }
+    // Also when the api gives up on it.
+    if (req.url?.startsWith('/api/v5/plan')) res.on('close', warmUp.route());
     const upstream = request(
       {
         host: '127.0.0.1',
@@ -78,10 +97,11 @@ async function main(): Promise<void> {
   server.listen(env.PORT, () => log(`Listening on ${env.PORT}`));
 
   const started = Date.now();
-  while (!ready) {
+  while (!(await healthy())) {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    ready = await healthy();
   }
+  await warmUp.start();
+  ready = true;
   log(`MOTIS ready after ${Math.round((Date.now() - started) / 1000)} s`);
 }
 
