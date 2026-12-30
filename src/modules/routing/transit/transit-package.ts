@@ -12,6 +12,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { z } from 'zod';
 import { OSM_EXTRACT_FALLBACK_DEFAULT } from '../../../common/osm/osm-extracts';
+import type { FeedCopies } from './transit-feeds';
 import { TRANSIT_REGIONS } from './transit-regions';
 
 /**
@@ -20,6 +21,8 @@ import { TRANSIT_REGIONS } from './transit-regions';
  * no volume. Both run from docker/transit.Dockerfile, without a database.
  */
 export const MANIFEST_KEY = 'transit/current.json';
+/** What our copies of the timetable files are (transit-feeds.ts). */
+export const COPIES_KEY = 'transit/feeds.json';
 export const PACKAGE_PREFIX = 'transit/packages/';
 /** MOTIS listens here inside the transit service; Node answers on $PORT in front of it. */
 export const MOTIS_LOCAL_PORT = 8081;
@@ -29,11 +32,8 @@ export interface TransitManifest {
   package: string;
   builtAt: string;
   regions: string[];
-  /** Per feed (region:feed): how the builder recognises an unchanged download. */
-  feeds: Record<
-    string,
-    { sha256: string; etag?: string; lastModified?: string }
-  >;
+  /** Per feed (region:feed): what the package was built from. */
+  feeds: Record<string, { sha256: string }>;
   /** When the streets were last downloaded; refreshed every 30 days. */
   osmAt: string;
 }
@@ -111,6 +111,8 @@ export const transitJobEnvSchema = z.object({
   /** The builder's login at data.mobilitaetsverbuende.at (Austria's timetables); only needed for regions using it. */
   MVO_USERNAME: optional,
   MVO_PASSWORD: optional,
+  /** The builder keeps our copies while a timetable's source is down; after this many days its run fails, to be looked at. */
+  TRANSIT_STALE_DAYS: z.coerce.number().int().min(1).max(60).default(7),
 });
 export type TransitJobEnv = z.infer<typeof transitJobEnvSchema>;
 
@@ -151,32 +153,52 @@ export class PackageStore {
     });
   }
 
-  async manifest(): Promise<TransitManifest | null> {
+  manifest(): Promise<TransitManifest | null> {
+    return this.json<TransitManifest>(MANIFEST_KEY);
+  }
+
+  saveManifest(manifest: TransitManifest): Promise<void> {
+    return this.saveJson(MANIFEST_KEY, manifest);
+  }
+
+  async copies(): Promise<FeedCopies> {
+    return (await this.json<FeedCopies>(COPIES_KEY)) ?? {};
+  }
+
+  saveCopies(copies: FeedCopies): Promise<void> {
+    return this.saveJson(COPIES_KEY, copies);
+  }
+
+  private async json<T>(key: string): Promise<T | null> {
     try {
       const object = await this.client.send(
-        new GetObjectCommand({ Bucket: this.env.R2_BUCKET, Key: MANIFEST_KEY }),
+        new GetObjectCommand({ Bucket: this.env.R2_BUCKET, Key: key }),
       );
       return JSON.parse(
         (await object.Body?.transformToString()) ?? 'null',
-      ) as TransitManifest | null;
+      ) as T | null;
     } catch (error) {
       if (error instanceof NoSuchKey) return null;
       throw error;
     }
   }
 
-  async saveManifest(manifest: TransitManifest): Promise<void> {
+  private async saveJson(key: string, value: unknown): Promise<void> {
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.env.R2_BUCKET,
-        Key: MANIFEST_KEY,
-        Body: JSON.stringify(manifest, null, 2),
+        Key: key,
+        Body: JSON.stringify(value, null, 2),
         ContentType: 'application/json',
       }),
     );
   }
 
-  async upload(key: string, file: string): Promise<void> {
+  async upload(
+    key: string,
+    file: string,
+    contentType = 'application/gzip',
+  ): Promise<void> {
     const { size } = await stat(file);
     await this.client.send(
       new PutObjectCommand({
@@ -184,7 +206,7 @@ export class PackageStore {
         Key: key,
         Body: createReadStream(file),
         ContentLength: size,
-        ContentType: 'application/gzip',
+        ContentType: contentType,
       }),
     );
   }
@@ -200,12 +222,12 @@ export class PackageStore {
     );
   }
 
-  /** Deletes every package but the ones kept (the live one and the one before, for a rollback). */
-  async prune(keep: string[]): Promise<void> {
+  /** Deletes everything under a prefix but the keys kept. */
+  async prune(prefix: string, keep: string[]): Promise<void> {
     const listed = await this.client.send(
       new ListObjectsV2Command({
         Bucket: this.env.R2_BUCKET,
-        Prefix: PACKAGE_PREFIX,
+        Prefix: prefix,
       }),
     );
     for (const object of listed.Contents ?? []) {
