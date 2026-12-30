@@ -39,6 +39,7 @@ interface LegBody {
 const FROM = '48.2027,16.3594';
 const TO = '48.2038,16.3697';
 const GRAZ = '47.0707,15.4395';
+const LINZ = '48.3064,14.2858';
 const route = (query: string) =>
   `/v1/routes?from=${FROM}&to=${TO}&mode=transit&${query}`;
 
@@ -70,6 +71,7 @@ describe('Public transport routes (integration)', () => {
     motis.mode = 'ok';
     motis.rejectAfter = undefined;
     motis.requests = [];
+    motis.stops = [];
     owner = await onboardedUser(app, 'owner');
     rider = await onboardedUser(app, 'rider');
     await prisma.entitlement.createMany({
@@ -215,9 +217,9 @@ describe('Public transport routes (integration)', () => {
       expect(motis.requests).toHaveLength(1);
     });
 
-    it('answers TRANSIT_NO_COVERAGE outside the covered cities, without asking', async () => {
+    it('answers TRANSIT_NO_COVERAGE with both ends outside the covered cities, without asking', async () => {
       const { body } = await as(rider)
-        .get(`/v1/routes?from=${FROM}&to=${GRAZ}&mode=transit`)
+        .get(`/v1/routes?from=${LINZ}&to=${GRAZ}&mode=transit`)
         .expect(422);
       expect(body.error.code).toBe('TRANSIT_NO_COVERAGE');
       expect(motis.requests).toHaveLength(0);
@@ -266,6 +268,58 @@ describe('Public transport routes (integration)', () => {
       expect(motis.requests).toHaveLength(2);
       expect(motis.requests[1].get('preTransitModes')).toBe('WALK,CAR');
       expect(motis.requests[1].get('maxPostTransitTime')).toBe('3600');
+    });
+
+    it.each([
+      ['a pin nothing gets to', TO, true, { lat: 48.2008, lon: 16.3687 }],
+      [
+        'a pin outside the covered cities',
+        GRAZ,
+        false,
+        { lat: 48.195, lon: 16.365 },
+      ],
+    ])(
+      'shows the ride to the last stop before %s, and a straight walk for the rest',
+      async (_, to, isCovered, stop) => {
+        motis.mode = 'stops';
+        motis.stops = [stop];
+        const { body } = await as(rider)
+          .get(
+            `/v1/routes?from=${FROM}&to=${to}&mode=transit&departAt=${MOTIS_FIXTURE_TIME}`,
+          )
+          .expect(200);
+        expect(body.degraded).toBe(true);
+        const steps = (body.route.legs as LegBody[])[0].steps;
+        expect(steps.map((step) => step.kind)).toEqual([
+          'walk',
+          'ride',
+          'walk',
+        ]);
+        // The line starts where the U2 stops and ends at the pin.
+        expect(steps[2].from.name).toBe('Karlsplatz');
+        expect(steps[2].from.time).toBe(steps[1].to.time);
+        const line = decodePolyline(steps[2].polyline);
+        expect(line).toHaveLength(2);
+        expect(`${line[1].lat},${line[1].lng}`).toBe(to);
+        expect(body.route.arrival).toBe(steps[2].to.time);
+        // The whole way is asked for only where both ends are covered.
+        const asked = motis.requests.map((request) => request.get('toPlace'));
+        expect(asked.includes(to)).toBe(isCovered);
+      },
+    );
+
+    it('starts with the straight walk where the start is far from any stop', async () => {
+      motis.mode = 'stops';
+      motis.stops = [{ lat: 48.195, lon: 16.365 }];
+      const { body } = await as(rider)
+        .get(
+          `/v1/routes?from=${GRAZ}&to=${TO}&mode=transit&arriveBy=2026-11-17T10:00:00Z`,
+        )
+        .expect(200);
+      const steps = (body.route.legs as LegBody[])[0].steps;
+      expect(steps[0].kind).toBe('walk');
+      expect(steps[0].from.name).toBeNull();
+      expect(body.degraded).toBe(true);
     });
 
     it('takes a time MOTIS turns down as no trip, and tries the stand-in weeks', async () => {
@@ -362,8 +416,8 @@ describe('Public transport routes (integration)', () => {
       expect(body.route.departure).toBe(legs[0].departure);
       expect(body.route.arrival).toBe(legs[1].arrival);
 
-      // A stop outside Vienna keeps the covered legs: only its own leg is a
-      // straight walk estimate, without asking MOTIS.
+      // A stop outside Vienna keeps the covered legs: its own leg, with no
+      // stop to ride to, is a straight walk estimate.
       await as(owner)
         .post(`/v1/days/${dayId}/markers`)
         .send({ name: 'Graz', location: { lat: 47.0707, lng: 15.4395 } })
@@ -385,6 +439,39 @@ describe('Public transport routes (integration)', () => {
           request.get('toPlace')?.startsWith('47.0707'),
         ),
       ).toBe(false);
+
+      // With a stop on the way it rides there first, and the next leg
+      // leaves only once the straight walk is done.
+      await as(owner)
+        .post(`/v1/days/${dayId}/markers`)
+        .send({ name: 'Back', location: { lat: 48.21, lng: 16.37 } })
+        .expect(201);
+      motis.stops = [{ lat: 48.195, lon: 16.365 }];
+      const part = await as(rider)
+        .get(
+          `/v1/days/${dayId}/route?mode=transit&departAt=2026-11-17T09:43:00.000Z`,
+        )
+        .expect(200);
+      const partLegs = part.body.route.legs as LegBody[];
+      expect(partLegs[2].steps.map((step) => step.kind)).toEqual([
+        'walk',
+        'ride',
+        'walk',
+      ]);
+      expect(Date.parse(partLegs[3].departure)).toBeGreaterThanOrEqual(
+        Date.parse(partLegs[2].arrival),
+      );
+      expect(part.body.degraded).toBe(true);
+    });
+
+    it('is unavailable, not without a connection, when the service fails for a pin outside', async () => {
+      motis.mode = 'error';
+      const { body } = await as(rider)
+        .get(
+          `/v1/routes?from=${FROM}&to=${GRAZ}&mode=transit&departAt=2026-11-17T09:44:00.000Z`,
+        )
+        .expect(503);
+      expect(body.error.code).toBe('ROUTING_UNAVAILABLE');
     });
 
     it('estimates a leg with no connection as a straight walk, degraded', async () => {

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-/** A city with public transport routes: both ends of a route must be inside it. */
+/** A city with public transport routes: at least one end of a route must be inside one. */
 export class TransitAreaDto {
   @ApiProperty({ example: 'vienna' })
   id!: string;
@@ -177,7 +177,7 @@ export class AppConfigDto {
   @ApiProperty({
     type: [TransitAreaDto],
     description:
-      'Where public transport routes (mode=transit) work. The tram button is dimmed where a route would start or end outside every area, and everywhere when this is empty (switched off). Grows as cities are added on the server, without an app update.',
+      'Where public transport routes (mode=transit) work. The tram button is dimmed where a route would start and end outside every area (one covered end is enough: the rest is a straight walk), and everywhere when this is empty (switched off). Grows as cities are added on the server, without an app update.',
   })
   transitAreas!: TransitAreaDto[];
 

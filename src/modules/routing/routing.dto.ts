@@ -39,7 +39,7 @@ class ModeAndCategoriesDto {
     enum: ROUTE_MODES,
     default: 'walking',
     description:
-      'transit: public transport (tram, U-Bahn, train, bus) where app-config `transitAreas` covers both ends; 422 TRANSIT_NO_COVERAGE elsewhere',
+      'transit: public transport (tram, U-Bahn, train, bus) where app-config `transitAreas` covers at least one end; 422 TRANSIT_NO_COVERAGE elsewhere',
   })
   @IsOptional()
   @IsIn(ROUTE_MODES)
@@ -170,7 +170,7 @@ export class RouteLegDto {
   @ApiPropertyOptional({
     type: () => [TransitStepDto],
     description:
-      'transit only: walks and rides in order. A leg without a connection is one straight walk step, with degraded=true',
+      'transit only: walks and rides in order. What public transport cannot do is a straight walk step at that end (or the whole leg), with degraded=true',
   })
   steps?: TransitStepDto[];
 }

@@ -157,14 +157,13 @@ APP_PLACES_REFRESH_SECONDS=180          ORS_MATRIX_DAILY_QUOTA=500
 PHOTON_BASE_URL=https://photon.komoot.io
 TRANSIT_ENABLED=true  TRANSIT_REGIONS=${{pindover-transit-builder.TRANSIT_REGIONS}}
 TRANSIT_BASE_URL=http://pindover-transit.railway.internal:8080
-TRANSIT_TIMEOUT_MS=8000  TRANSIT_CACHE_SECONDS=600  TRANSIT_DAILY_QUOTA=20000
+TRANSIT_TIMEOUT_MS=6000  TRANSIT_CACHE_SECONDS=600  TRANSIT_DAILY_QUOTA=20000
 DATABASE_URL=${{PostGIS.DATABASE_URL}}  REDIS_URL=${{Redis.REDIS_URL}}  ORS_API_KEY=(secret)
 Empty until set up: GOOGLE_CLIENT_IDS, REVENUECAT_WEBHOOK_AUTH,
 RESTORE_DATABASE_URL (only during a restore)
 Added by Shahin 2026-12-28: APP_ALONG_THE_WAY_WALKING_METERS=600,
 APP_ALONG_THE_WAY_CYCLING_METERS=500, APP_ALONG_THE_WAY_DRIVING_METERS=1500
 Added with the 2026-12-29 release: APP_SEARCH_BIG_CITY_POPULATION=500000
-To change with the next release (2026-12-30): TRANSIT_TIMEOUT_MS=6000
 ```
 
 worker (`pindover-worker`): every shared variable as `${{shared.X}}`, plus
@@ -197,7 +196,7 @@ pindover-transit-builder: `R2_*` five as `${{shared.X}}`, `GEOFABRIK_BASE_URL` a
 `TRANSIT_WORK_DIR=/tmp/transit`.
 
 pindover-transit: `R2_*` five as `${{shared.X}}`, `PORT=8080` (matches the api's `TRANSIT_BASE_URL`),
-`TRANSIT_WORK_DIR=/tmp/transit`. To add with the next release (2026-12-30): `TRANSIT_WARM_ENABLED=true`, `TRANSIT_WARM_CHECK_MINUTES=5`,
+`TRANSIT_WORK_DIR=/tmp/transit`. `TRANSIT_WARM_ENABLED=true` (`false` on staging, to save cost), `TRANSIT_WARM_CHECK_MINUTES=5`,
 `TRANSIT_WARM_KEEP_PERCENT=80`, `TRANSIT_WARM_SLOW_MS=2000`, `TRANSIT_WARM_START_SECONDS=60`. Each transit service has its own disk, so each sets its own work folder.
 `NODE_ENV=production` and `TRANSIT_WORK_DIR=/tmp/transit` are also written in the transit image; a Railway value wins.
 `RAILWAY_ENVIRONMENT_ID` comes from Railway. PostGIS and Redis keep their template variables: never change `PGDATA` or
@@ -592,6 +591,10 @@ or time out ("cold"). With `TRANSIT_WARM_ENABLED=true` the service keeps itself 
 asks MOTIS for routes between towns all over the area (`warmUpTowns` in `transit-regions.ts`) before it takes routes.
 Then it does so again only when much of its memory is gone, or when someone's route was slow because of the disk. While
 people's routes are calculated, the warm-up waits. The api also asks once more when a route fails.
+
+Staging (Shahin, 2026-12-30: "cause it costs"): the warm-up is off and Railway's **Serverless** is on for `transit`, so it
+sleeps 5 to 10 minutes after its last route. The first route after that fails or takes about 30 seconds: not a bug, try
+again. Never turn Serverless on for production. The other services never go quiet, so it would save nothing there.
 
 | Line                                                                                                           | Service | Means                                                                                                                              |
 | -------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
