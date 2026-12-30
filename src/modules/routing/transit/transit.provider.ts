@@ -73,6 +73,8 @@ const MODE_VEHICLES: Record<string, TransitVehicle> = {
 
 /** Longest walk to the first station or from the last one. */
 const MAX_WALK_TO_STATION_SECONDS = 30 * 60;
+/** Longest walk between a stop's own point and its platforms. */
+const MAX_WALK_TO_PLATFORM_SECONDS = 2 * 60;
 /** Longest walk all the way, when no ride helps. */
 const MAX_WALK_SECONDS = 60 * 60;
 /**
@@ -81,6 +83,9 @@ const MAX_WALK_SECONDS = 60 * 60;
  * (Shahin, 2026-12-16: "Short walk, else car").
  */
 const MAX_CAR_TO_STATION_SECONDS = 60 * 60;
+/** Most stops MOTIS takes in one reach (its onetomany_max_many is 128). */
+export const MAX_REACHED_STOPS = 100;
+const METERS_PER_DEGREE = 111_195;
 /** MOTIS street modes that are a car. */
 const CAR_MODES = new Set(['CAR', 'CAR_PARKING', 'CAR_DROPOFF']);
 
@@ -112,8 +117,7 @@ export class TransitProvider {
     const toStation = String(
       input.car ? MAX_CAR_TO_STATION_SECONDS : MAX_WALK_TO_STATION_SECONDS,
     );
-    const base = this.config.get('TRANSIT_BASE_URL', { infer: true });
-    const query = new URLSearchParams({
+    const plan = await this.ask<MotisPlan>('/api/v5/plan', {
       fromPlace: `${input.from.lat},${input.from.lng}`,
       toPlace: `${input.to.lat},${input.to.lng}`,
       time: input.time.toISOString(),
@@ -129,8 +133,73 @@ export class TransitProvider {
         postTransitModes: 'WALK,CAR',
       }),
     });
-    const url = `${base.replace(/\/+$/, '')}/api/v5/plan?${query}`;
+    return toPlan(plan);
+  }
+
+  /**
+   * The stops in the box of [radiusMeters] around a point, one per platform,
+   * in no order; null when there are more than MOTIS lists (8,192).
+   */
+  async stops(around: LatLng, radiusMeters: number): Promise<LatLng[] | null> {
+    await this.countCall();
+    const lat = radiusMeters / METERS_PER_DEGREE;
+    const lng = lat / Math.cos((around.lat * Math.PI) / 180);
+    const stops = await this.ask<MotisPlace[] | null>(
+      '/api/v1/map/stops',
+      {
+        min: `${around.lat - lat},${around.lng - lng}`,
+        max: `${around.lat + lat},${around.lng + lng}`,
+      },
+      { 422: null },
+    );
+    return stops?.map((stop) => ({ lat: stop.lat, lng: stop.lon })) ?? null;
+  }
+
+  /**
+   * Seconds from `one` to each of `many` (at most MAX_REACHED_STOPS) leaving
+   * at `time`, or from each of them to `one` arriving by it; null where
+   * public transport doesn't get to within a day.
+   */
+  async reach(input: {
+    one: LatLng;
+    many: LatLng[];
+    time: Date;
+    arriveBy: boolean;
+  }): Promise<(number | null)[]> {
+    await this.countCall();
+    const toStation = String(MAX_WALK_TO_STATION_SECONDS);
+    const toPlatform = String(MAX_WALK_TO_PLATFORM_SECONDS);
+    const point = ({ lat, lng }: LatLng) => `${lat};${lng}`;
+    const { transit_durations: found } = await this.ask<MotisReach>(
+      '/api/experimental/one-to-many-intermodal',
+      {
+        one: point(input.one),
+        many: input.many.map(point).join(','),
+        time: input.time.toISOString(),
+        arriveBy: String(input.arriveBy),
+        maxTravelTime: '1440',
+        // The many are stops themselves: long walks from each cost most of the time.
+        maxPreTransitTime: input.arriveBy ? toPlatform : toStation,
+        maxPostTransitTime: input.arriveBy ? toStation : toPlatform,
+      },
+    );
+    return input.many.map((_, i) => {
+      const seconds = (found[i] ?? []).map((way) => way.duration);
+      return seconds.length > 0 ? Math.min(...seconds) : null;
+    });
+  }
+
+  private async ask<T>(
+    path: string,
+    query: Record<string, string>,
+    /** Statuses that are an answer, and what they mean. */
+    answers: Record<number, T> = {},
+  ): Promise<T> {
+    const base = this.config.get('TRANSIT_BASE_URL', { infer: true });
+    const url = `${base.replace(/\/+$/, '')}${path}?${new URLSearchParams(query)}`;
     const timeout = this.config.get('TRANSIT_TIMEOUT_MS', { infer: true });
+    // What the log lines call it: plan, stops, one-to-many-intermodal.
+    const name = `Transit ${path.slice(path.lastIndexOf('/') + 1)}`;
     for (let attempt = 1; ; attempt++) {
       const started = Date.now();
       let status = 0;
@@ -141,23 +210,24 @@ export class TransitProvider {
         });
         status = response.status;
         if (response.ok) {
-          const plan = toPlan((await response.json()) as MotisPlan);
+          const answer = (await response.json()) as T;
           if (attempt > 1) {
             this.logger.log(
-              `Transit plan answered on the second try after ${Date.now() - started} ms`,
+              `${name} answered on the second try after ${Date.now() - started} ms`,
             );
           }
-          return plan;
+          return answer;
         }
+        if (status in answers) return answers[status];
       } catch (error) {
         this.logger.warn(
-          `Transit plan failed after ${Date.now() - started} ms: ${error instanceof Error ? error.name : 'unknown error'}`,
+          `${name} failed after ${Date.now() - started} ms: ${error instanceof Error ? error.name : 'unknown error'}`,
         );
         if (attempt === 1) continue;
         throw new RoutingUnavailableError('failed');
       }
       this.logger.warn(
-        `Transit plan answered ${status} after ${Date.now() - started} ms`,
+        `${name} answered ${status} after ${Date.now() - started} ms`,
       );
       if (status >= 500 && attempt === 1) continue;
       // MOTIS turns down a time outside the days it loaded (from the build
@@ -203,6 +273,11 @@ export class TransitTimeRejectedError extends Error {
 export interface MotisPlan {
   direct?: MotisItinerary[];
   itineraries?: MotisItinerary[];
+}
+
+/** MOTIS one-to-many-intermodal: per place asked, its ways there (fewer changes, or faster). */
+interface MotisReach {
+  transit_durations: { duration: number }[][];
 }
 
 interface MotisItinerary {

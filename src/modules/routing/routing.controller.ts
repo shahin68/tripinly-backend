@@ -37,7 +37,7 @@ export class RoutingController {
   @ApiOperation({
     summary: 'Route from A to B with places along the way',
     description:
-      'Pindover Pro (403 PREMIUM_REQUIRED otherwise). 503 ROUTING_UNAVAILABLE when openrouteservice fails; straight lines with degraded=true when it is not available (quota used up). mode=transit: public transport leaving at departAt (default now) or arriving by arriveBy, with steps per leg; 422 TRANSIT_NO_COVERAGE outside app-config `transitAreas`, 422 TRANSIT_NO_CONNECTION when nothing runs and it is too far to walk, 503 ROUTING_UNAVAILABLE when the transit service fails or its daily quota is used up.',
+      'Pindover Pro (403 PREMIUM_REQUIRED otherwise). 503 ROUTING_UNAVAILABLE when openrouteservice fails; straight lines with degraded=true when it is not available (quota used up). mode=transit: public transport leaving at departAt (default now) or arriving by arriveBy, with steps per leg; where it cannot go all the way it rides to the closest stop it can reach and the rest is a straight walk step, with degraded=true; 422 TRANSIT_NO_COVERAGE with both ends outside app-config `transitAreas`, 422 TRANSIT_NO_CONNECTION when there is no stop to ride to and it is too far to walk, 503 ROUTING_UNAVAILABLE when the transit service fails or its daily quota is used up.',
   })
   @ApiOkResponse({ type: RouteResponseDto })
   route(
@@ -66,7 +66,7 @@ export class RoutingController {
   @ApiOperation({
     summary: "Route through a day's markers in order",
     description:
-      "Pindover Pro (403 PREMIUM_REQUIRED otherwise). With places along the way (not the trip's own). route is null for fewer than two markers. mode=transit: the first leg leaves at departAt (default now), each next leg when the one before arrives; a leg with no connection is a straight walk estimate with degraded=true; a leg with a stop outside app-config `transitAreas` is a straight walk estimate too; 422 TRANSIT_NO_COVERAGE only when no leg is covered.",
+      "Pindover Pro (403 PREMIUM_REQUIRED otherwise). With places along the way (not the trip's own). route is null for fewer than two markers. mode=transit: the first leg leaves at departAt (default now), each next leg when the one before arrives; a leg that can't go all the way (also with a stop outside app-config `transitAreas`) rides to the closest stop it can reach and the rest is a straight walk step, with degraded=true; 422 TRANSIT_NO_COVERAGE only when none of the stops is covered.",
   })
   @ApiOkResponse({ type: RouteResponseDto })
   dayRoute(
