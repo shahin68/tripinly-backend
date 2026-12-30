@@ -48,10 +48,10 @@ Hungary, so Photon is asked only for what we don't have (small towns abroad, add
 Our own Photon, from [Photon's download page](https://download1.graphhopper.com/public/europe/index.html)
 (version 1.x, packed sizes):
 
-| Index       | Download | RAM                        | Estimated monthly cost                                        |
-| ----------- | -------- | -------------------------- | ------------------------------------------------------------- |
-| Europe      | 32.2 GB  | about 8–16 GB (to measure) | about $110–200 on Railway Pro                                 |
-| Whole world | 63.5 GB  | 64 GB recommended          | about $650+ on Railway; about €40–60 on a rented 64 GB server |
+| Index       | Download | RAM                        | Estimated monthly cost                                                            |
+| ----------- | -------- | -------------------------- | --------------------------------------------------------------------------------- |
+| Europe      | 32.2 GB  | about 8–16 GB (to measure) | about $110–200 on Railway Pro                                                     |
+| Whole world | 63.5 GB  | 64 GB recommended          | about $650+ on Railway; about €85–100 + VAT on a rented 64 GB server (2026-12-29) |
 
 Railway can host it only on Pro: Hobby volumes stop at 5 GB.
 

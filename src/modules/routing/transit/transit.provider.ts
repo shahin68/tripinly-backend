@@ -86,9 +86,10 @@ const CAR_MODES = new Set(['CAR', 'CAR_PARKING', 'CAR_DROPOFF']);
 
 /**
  * Our MOTIS service ("transit" on Railway's private network), the public
- * transport counterpart of openrouteservice. One retry on 5xx. Calls are
- * counted per UTC day against TRANSIT_DAILY_QUOTA. Logs never contain
- * coordinates.
+ * transport counterpart of openrouteservice. One retry after a timeout, a
+ * network error or a 5xx: the first try already brought much of the data
+ * into MOTIS's memory (Shahin, 2026-12-30). Calls are counted per UTC day
+ * against TRANSIT_DAILY_QUOTA. Logs never contain coordinates.
  */
 @Injectable()
 export class TransitProvider {
@@ -139,11 +140,20 @@ export class TransitProvider {
           signal: AbortSignal.timeout(timeout),
         });
         status = response.status;
-        if (response.ok) return toPlan((await response.json()) as MotisPlan);
+        if (response.ok) {
+          const plan = toPlan((await response.json()) as MotisPlan);
+          if (attempt > 1) {
+            this.logger.log(
+              `Transit plan answered on the second try after ${Date.now() - started} ms`,
+            );
+          }
+          return plan;
+        }
       } catch (error) {
         this.logger.warn(
           `Transit plan failed after ${Date.now() - started} ms: ${error instanceof Error ? error.name : 'unknown error'}`,
         );
+        if (attempt === 1) continue;
         throw new RoutingUnavailableError('failed');
       }
       this.logger.warn(

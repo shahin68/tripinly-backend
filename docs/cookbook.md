@@ -163,7 +163,8 @@ Empty until set up: GOOGLE_CLIENT_IDS, REVENUECAT_WEBHOOK_AUTH,
 RESTORE_DATABASE_URL (only during a restore)
 Added by Shahin 2026-12-28: APP_ALONG_THE_WAY_WALKING_METERS=600,
 APP_ALONG_THE_WAY_CYCLING_METERS=500, APP_ALONG_THE_WAY_DRIVING_METERS=1500
-To add with the next release (2026-12-29): APP_SEARCH_BIG_CITY_POPULATION=500000
+Added with the 2026-12-29 release: APP_SEARCH_BIG_CITY_POPULATION=500000
+To change with the next release (2026-12-30): TRANSIT_TIMEOUT_MS=6000
 ```
 
 worker (`pindover-worker`): every shared variable as `${{shared.X}}`, plus
@@ -196,7 +197,8 @@ pindover-transit-builder: `R2_*` five as `${{shared.X}}`, `GEOFABRIK_BASE_URL` a
 `TRANSIT_WORK_DIR=/tmp/transit`.
 
 pindover-transit: `R2_*` five as `${{shared.X}}`, `PORT=8080` (matches the api's `TRANSIT_BASE_URL`),
-`TRANSIT_WORK_DIR=/tmp/transit`. Each transit service has its own disk, so each sets its own work folder.
+`TRANSIT_WORK_DIR=/tmp/transit`. To add with the next release (2026-12-30): `TRANSIT_WARM_ENABLED=true`, `TRANSIT_WARM_CHECK_MINUTES=5`,
+`TRANSIT_WARM_KEEP_PERCENT=80`, `TRANSIT_WARM_SLOW_MS=2000`, `TRANSIT_WARM_START_SECONDS=60`. Each transit service has its own disk, so each sets its own work folder.
 `NODE_ENV=production` and `TRANSIT_WORK_DIR=/tmp/transit` are also written in the transit image; a Railway value wins.
 `RAILWAY_ENVIRONMENT_ID` comes from Railway. PostGIS and Redis keep their template variables: never change `PGDATA` or
 the Postgres name, user and password after the volume exists, and keep PostGIS's TCP proxy (the private
@@ -257,7 +259,7 @@ The ORS quotas are shared with staging (one HeiGIT key). When you change a value
 | `TRANSIT_ENABLED`            | `false`                                   | `true` / `false`       | Public transport routes. Off: the tram button is dimmed everywhere                                                             |
 | `TRANSIT_REGIONS`            | `vienna`                                  | city ids with a recipe | Cities with public transport. Same value on `transit-builder` (section 6)                                                      |
 | `TRANSIT_BASE_URL`           | `http://transit.railway.internal:8080`    | URL                    | Leave unset                                                                                                                    |
-| `TRANSIT_TIMEOUT_MS`         | 8000                                      | 1000–30000             | How long one transit answer may take                                                                                           |
+| `TRANSIT_TIMEOUT_MS`         | 6000                                      | 1000–30000             | How long one try may take; a failed one is tried once more                                                                     |
 | `TRANSIT_CACHE_SECONDS`      | 600                                       | 60–3600                | How long the same transit answer is reused                                                                                     |
 | `TRANSIT_DAILY_QUOTA`        | 20000                                     | 100–1,000,000          | Transit calls per UTC day; past it 503 (guards RAM, not a bill)                                                                |
 
@@ -371,18 +373,23 @@ All optional with safe defaults; what each rule does is in section 8a. None is s
 
 ### transit and transit-builder
 
-| Variable                   | Service | Default           | What it does                                                                  |
-| -------------------------- | ------- | ----------------- | ----------------------------------------------------------------------------- |
-| `R2_*`                     | both    | (required)        | Where packages are stored                                                     |
-| `TRANSIT_REGIONS`          | builder | `vienna`          | Which cities are built                                                        |
-| `RAILWAY_API_TOKEN` 🔑     | builder | unset             | A Railway project token; without it, redeploy `transit` by hand after a build |
-| `TRANSIT_SERVICE_ID`       | builder | unset             | `${{transit.RAILWAY_SERVICE_ID}}`                                             |
-| `MVO_USERNAME` 🔑          | builder | unset             | Login at data.mobilitaetsverbuende.at, needed for `austria`                   |
-| `MVO_PASSWORD` 🔑          | builder | unset             | Its password                                                                  |
-| `GEOFABRIK_BASE_URL`       | builder | Geofabrik         | Where the streets come from                                                   |
-| `OSM_EXTRACT_FALLBACK_URL` | builder | OSM France mirror | Where the streets come from when Geofabrik fails; empty turns it off          |
-| `TRANSIT_WORK_DIR`         | both    | `/tmp/transit`    | Scratch space (builder about 2 GB, service about 300 MB per city)             |
-| `PORT`                     | transit | 8080              | Keep 8080: the api calls that port                                            |
+| Variable                     | Service | Default                | What it does                                                                                                                     |
+| ---------------------------- | ------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `R2_*`                       | both    | (required)             | Where packages are stored                                                                                                        |
+| `TRANSIT_REGIONS`            | builder | `vienna`               | Which cities are built                                                                                                           |
+| `RAILWAY_API_TOKEN` 🔑       | builder | unset                  | A Railway project token; without it, redeploy `transit` by hand after a build                                                    |
+| `TRANSIT_SERVICE_ID`         | builder | unset                  | `${{transit.RAILWAY_SERVICE_ID}}`                                                                                                |
+| `MVO_USERNAME` 🔑            | builder | unset                  | Login at data.mobilitaetsverbuende.at, needed for `austria`                                                                      |
+| `MVO_PASSWORD` 🔑            | builder | unset                  | Its password                                                                                                                     |
+| `GEOFABRIK_BASE_URL`         | builder | Geofabrik              | Where the streets come from                                                                                                      |
+| `OSM_EXTRACT_FALLBACK_URL`   | builder | OSM France mirror      | Where the streets come from when Geofabrik fails; empty turns it off                                                             |
+| `TRANSIT_WORK_DIR`           | both    | `/tmp/transit`         | Scratch space (builder about 2 GB, service about 300 MB per city)                                                                |
+| `PORT`                       | transit | 8080                   | Keep 8080: the api calls that port                                                                                               |
+| `TRANSIT_WARM_ENABLED`       | transit | `false` (true / false) | Keeps the data in memory by itself, so first routes are fast. Costs the RAM of what routes use                                   |
+| `TRANSIT_WARM_CHECK_MINUTES` | transit | 5 (1–60)               | How often it looks whether the data is still in memory (two small numbers, no route), and the shortest time between two warm-ups |
+| `TRANSIT_WARM_KEEP_PERCENT`  | transit | 80 (10–95)             | It warms up again when less than this share of the memory after the last warm-up is left                                         |
+| `TRANSIT_WARM_SLOW_MS`       | transit | 2000 (500–10000)       | A route slower than this that read from the disk starts a warm-up too                                                            |
+| `TRANSIT_WARM_START_SECONDS` | transit | 60 (0–180)             | How long a restart may wait for its first warm-up before it takes routes; the rest goes on in the background                     |
 
 Setup for the two services is in `docs/deploy/transit.md`.
 
@@ -577,6 +584,23 @@ nothing changed: set the start command to `node dist/scripts/transit-build.js --
 **Check it:** the newest file in R2 under `transit/packages/` and `transit/current.json` (`builtAt`, `feeds`); in
 the app, the tram button routes Leopold Museum → Café Sacher. Going back to the package before: see
 "Rollback" in `docs/deploy/transit.md`.
+
+### Public transport stays warm: `transit`
+
+MOTIS reads its timetables and streets from files. What isn't in memory comes from the disk first, so a route can be slow
+or time out ("cold"). With `TRANSIT_WARM_ENABLED=true` the service keeps itself warm (2026-12-30): after a restart it
+asks MOTIS for routes between towns all over the area (`warmUpTowns` in `transit-regions.ts`) before it takes routes.
+Then it does so again only when much of its memory is gone, or when someone's route was slow because of the disk. While
+people's routes are calculated, the warm-up waits. The api also asks once more when a route fails.
+
+| Line                                                                                                           | Service | Means                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `Warm-up because of the start: 43 routes in 2.1 s, 900 disk reads, memory 500 to 850 MB`                       | transit | Normal after every restart                                                                                                         |
+| `Warm-up because of only 60% was still in memory: …`                                                           | transit | Railway had taken memory back. Once in a while is normal; every few minutes: raise the memory or lower `TRANSIT_WARM_KEEP_PERCENT` |
+| `Warm-up because of a route took 3400 ms with 900 disk reads: …`                                               | transit | Someone's route met cold data; the next ones are faster                                                                            |
+| `Transit plan failed after 6001 ms: TimeoutError`, then `Transit plan answered on the second try after 700 ms` | api     | The second try saved the route. Often: look at the transit lines at the same time                                                  |
+
+Many `failed` routes in a warm-up line: MOTIS turned them down, look for its own error above it.
 
 ### OSM import and images by hand
 
@@ -803,25 +827,25 @@ Every outside service, its plan, price and limits, and what must change before p
 https://claude.ai/artifact/MEB4CZ7y68DDbkWENJnUuC, 2026-11-15). Railway bills by the second for what a service
 **uses**, not its limit (about $10 per GB of RAM a month, $20 per vCPU a month, $0.15 per GB of volume a month).
 
-| Service                  | Plan and limit                                                                                                                       | Our use (estimate)                                   | Cost a month        | Where to look                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- | ------------------- | --------------------------------------- |
-| Railway plan             | Hobby: $5 fee includes $5 of usage                                                                                                   | 6 services                                           | $5 + usage above $5 | Workspace → Usage                       |
-| `api`                    | 8 GB RAM per service                                                                                                                 | 300–500 MB                                           | ~$3–6               | api → Metrics                           |
-| `worker`                 | 8 GB RAM, needs ≥ 4 GB for the OSM import                                                                                            | 300–500 MB idle, 3–6 GB for ~1 h each monthly import | ~$4–8               | worker → Metrics (import day)           |
-| `postgres`               | **Volume 5 GB, the Hobby maximum** (can't shrink)                                                                                    | likely 1–2.5 GB                                      | ~$4–7               | the volume → Metrics, SQL in the review |
-| `redis`                  | small                                                                                                                                | < 100 MB                                             | ~$1                 | redis → Metrics                         |
-| `transit`                | runs always                                                                                                                          | ~300 MB per city                                     | ~$3                 | transit → Metrics                       |
-| `transit-builder`        | about a minute a day                                                                                                                 | ~1.5 GB while building                               | cents               | transit-builder → Metrics               |
-| Cloudflare R2            | Free: 10 GB, 1 M writes, 10 M reads a month; then $0.015/GB ($0.0185 from 2027-03-15), $4.50/M writes, $0.36/M reads; downloads free | place images ~0.2 MB each, user photos 3–6 MB each   | $0 now              | R2 → bucket → Metrics                   |
-| Firebase Cloud Messaging | free                                                                                                                                 |                                                      | $0                  | Firebase console                        |
-| RevenueCat               | free until $2,500 revenue a month, then a share of revenue                                                                           |                                                      | $0                  | RevenueCat → Billing                    |
-| openrouteservice         | free: 2,000 routes and 500 matrices a day (our quotas match)                                                                         | Pro users only                                       | $0                  | HeiGIT dashboard                        |
-| Photon (komoot)          | free, fair use, no speed promise: **must be our own before production** (third-party-services.md)                                    | every search                                         | $0                  | —                                       |
-| Resend                   | free: 3,000 a month, 100 a day                                                                                                       | not live                                             | $0                  | resend.com → Usage                      |
-| Google Maps SDK (mobile) | map loads free, billing account required                                                                                             | apps only                                            | $0                  | Google Cloud → Billing                  |
-| GitHub Actions           | free while the repos are public                                                                                                      | every PR                                             | $0                  | GitHub → Billing                        |
+| Service                  | Plan and limit                                                                                                                       | Our use (estimate)                                   | Cost a month                 | Where to look                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- | ---------------------------- | --------------------------------------- |
+| Railway plan             | Hobby: $5 fee includes $5 of usage                                                                                                   | 6 services                                           | $5 + usage above $5          | Workspace → Usage                       |
+| `api`                    | 8 GB RAM per service                                                                                                                 | 300–500 MB                                           | ~$3–6                        | api → Metrics                           |
+| `worker`                 | 8 GB RAM, needs ≥ 4 GB for the OSM import                                                                                            | 300–500 MB idle, 3–6 GB for ~1 h each monthly import | ~$4–8                        | worker → Metrics (import day)           |
+| `postgres`               | **Volume 5 GB, the Hobby maximum** (can't shrink)                                                                                    | likely 1–2.5 GB                                      | ~$4–7                        | the volume → Metrics, SQL in the review |
+| `redis`                  | small                                                                                                                                | < 100 MB                                             | ~$1                          | redis → Metrics                         |
+| `transit`                | runs always                                                                                                                          | Austria: 0.9 GB cold, est. 1.2–2 GB kept warm        | ~$9–20                       | transit → Metrics                       |
+| `transit-builder`        | about a minute a day                                                                                                                 | ~1.5 GB while building                               | cents                        | transit-builder → Metrics               |
+| Cloudflare R2            | Free: 10 GB, 1 M writes, 10 M reads a month; then $0.015/GB ($0.0185 from 2027-03-15), $4.50/M writes, $0.36/M reads; downloads free | place images ~0.37 MB each, user photos 3–6 MB each  | ~$0.65 (52.7 GB, 2026-12-29) | R2 → bucket → Metrics                   |
+| Firebase Cloud Messaging | free                                                                                                                                 |                                                      | $0                           | Firebase console                        |
+| RevenueCat               | free until $2,500 revenue a month, then a share of revenue                                                                           |                                                      | $0                           | RevenueCat → Billing                    |
+| openrouteservice         | free: 2,000 routes and 500 matrices a day (our quotas match)                                                                         | Pro users only                                       | $0                           | HeiGIT dashboard                        |
+| Photon (komoot)          | free, fair use, no speed promise: **must be our own before production** (third-party-services.md)                                    | every search                                         | $0                           | —                                       |
+| Resend                   | free: 3,000 a month, 100 a day                                                                                                       | not live                                             | $0                           | resend.com → Usage                      |
+| Google Maps SDK (mobile) | map loads free, billing account required                                                                                             | apps only                                            | $0                           | Google Cloud → Billing                  |
+| GitHub Actions           | free while the repos are public                                                                                                      | every PR                                             | $0                           | GitHub → Billing                        |
 
-**Estimated total today:** about $15–25 a month, all Railway. **Still to come:** a domain (~€10–15 a year), Apple
+**Estimated total today:** about $25–45 a month, all Railway. **Still to come:** a domain (~€10–15 a year), Apple
 Developer Program ($99 a year), Google Play ($25 once).
 
 **Limits to watch:**
@@ -962,6 +986,7 @@ pages under `public/<code>/` and the switcher entry, then a `legal_documents` ro
 | Pro doesn't turn on after buying                                                       | Webhook refused                                                                             | Section 9                                                                                                           |
 | Routes are straight lines                                                              | No `ORS_API_KEY`, or today's quota is used up                                               | api logs; quotas reset at 00:00 UTC                                                                                 |
 | Tram button dimmed everywhere                                                          | `TRANSIT_ENABLED` off, or `transit` unhealthy                                               | api variable; transit → logs                                                                                        |
+| Public transport routes are slow or fail now and then                                  | `transit` is cold: `TRANSIT_WARM_ENABLED` off, or its memory was taken back                 | Section 7, "Public transport stays warm" (log lines)                                                                |
 | transit-builder **Crashed**                                                            | A download or the build failed; the live service is unaffected                              | Section 7 (log lines); Run now to retry                                                                             |
 | No places on the map                                                                   | No import has run (`OSM_IMPORT_ENABLED` unset on the worker), or `OSM_PINS_ENABLED=false`   | Set it, watch for `OSM import of … succeeded`                                                                       |
 | `fetch failed: redirect count exceeded` in an OSM import                               | Geofabrik is turning us away after many downloads                                           | Stop retries, wait a few hours, run once by hand                                                                    |

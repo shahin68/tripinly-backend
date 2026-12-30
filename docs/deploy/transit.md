@@ -28,8 +28,16 @@ Two extra services in the same Railway project and environment, built from `dock
 
 1. **New service → GitHub repo** `tripinly-backend`, name it exactly `transit` (the api finds it at `transit.railway.internal`).
 2. **Settings → Build:** Dockerfile path `docker/transit.Dockerfile` (start command is the image's default, `node dist/scripts/transit-serve.js`).
-3. **Settings → Deploy:** healthcheck path `/api/v1/health` (503 until MOTIS is ready, so a redeploy switches over without downtime). No public domain.
-4. **Variables:** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (references) and `PORT=8080`.
+3. **Settings → Deploy:** healthcheck path `/api/v1/health` (503 until MOTIS is ready and warm, so a redeploy switches over without downtime). No public domain.
+4. **Variables:** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (references), `PORT=8080`, and the warm-up (Shahin, 2026-12-30; how it works and its log lines: cookbook section 7):
+
+| Variable                     | Default | Range        | What it does                                                                                       |
+| ---------------------------- | ------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| `TRANSIT_WARM_ENABLED`       | `false` | true / false | Keeps the data in memory by itself, so first routes are fast. Costs the RAM of what routes use     |
+| `TRANSIT_WARM_CHECK_MINUTES` | 5       | 1–60         | How often it looks whether the data is still in memory, and the shortest time between two warm-ups |
+| `TRANSIT_WARM_KEEP_PERCENT`  | 80      | 10–95        | It warms up again when less than this share of the memory after the last warm-up is left           |
+| `TRANSIT_WARM_SLOW_MS`       | 2000    | 500–10000    | A route slower than this that read from the disk starts a warm-up too                              |
+| `TRANSIT_WARM_START_SECONDS` | 60      | 0–180        | How long a restart may wait for its first warm-up before it takes routes                           |
 
 ## 3. api
 
@@ -38,7 +46,7 @@ Two extra services in the same Railway project and environment, built from `dock
 | `TRANSIT_ENABLED`       | `false`                                | true/false             | `true` once `transit` is healthy; off, the tram button is dimmed everywhere |
 | `TRANSIT_REGIONS`       | `vienna`                               | city ids with a recipe | shared variable                                                             |
 | `TRANSIT_BASE_URL`      | `http://transit.railway.internal:8080` | http(s) URL            | leave unset                                                                 |
-| `TRANSIT_TIMEOUT_MS`    | 8000                                   | 1000–30000             | leave unset                                                                 |
+| `TRANSIT_TIMEOUT_MS`    | 6000                                   | 1000–30000             | leave unset                                                                 |
 | `TRANSIT_CACHE_SECONDS` | 600                                    | 60–3600                | leave unset                                                                 |
 | `TRANSIT_DAILY_QUOTA`   | 20000                                  | 100–1000000            | leave unset                                                                 |
 
@@ -57,7 +65,7 @@ The builder rebuilds when a data set shows a new version (the platform updates t
 
 ## Adding a city
 
-1. A PR adds its recipe to `src/modules/routing/transit/transit-regions.ts` (feeds, licence, credit, covered box, Geofabrik extract), merged.
+1. A PR adds its recipe to `src/modules/routing/transit/transit-regions.ts` (feeds, licence, credit, covered box, Geofabrik extract, warm-up towns), merged.
 2. Add the id to `TRANSIT_REGIONS` on **transit-builder only** (e.g. `vienna,paris`) and run it: it sees the cities changed, builds both and redeploys `transit`.
 3. Then the same value on the **api** (or the shared variable): the apps get the new area at their next start, no app update.
 
