@@ -42,14 +42,19 @@ import {
   transitAttribution,
   type TransitStepDto,
 } from './routing.dto';
-import { type PlannedTrip, TransitPlanner } from './transit/transit-planner';
+import {
+  type PlannedTrip,
+  straightWalk,
+  straightWalkSeconds,
+  TransitPlanner,
+} from './transit/transit-planner';
 import {
   regionFor,
   TRANSIT_REGIONS,
   type TransitRegion,
   transitCredit,
 } from './transit/transit-regions';
-import { pathMeters, type TransitStep } from './transit/transit.provider';
+import type { TransitStep } from './transit/transit.provider';
 
 const ROUTE_CACHE_TTL_SECONDS = 7 * 86_400;
 
@@ -332,8 +337,8 @@ export class RoutingService {
   /**
    * By public transport, leg by leg: each leg leaves when the one before
    * arrives (no stay times; the route is a rough guide). Places along the
-   * way only near the walks. A leg with no connection at all is a straight
-   * walk estimate and the route is degraded.
+   * way only near the walks. What public transport can't do of a leg is a
+   * straight walk estimate and the route is degraded.
    */
   private async buildTransit(
     userId: string,
@@ -345,13 +350,18 @@ export class RoutingService {
     excludePlaceIds: string[] = [],
   ): Promise<RouteResponseDto> {
     const pairs = waypoints.slice(1).map((to, i) => [waypoints[i], to]);
-    // Each leg rides where both of its stops are covered; a day keeps every
-    // leg that has public transport, the others are straight walks (Shahin,
-    // 2026-12-15: "we should get as much transit as it's available").
+    // Each leg rides as far as public transport goes, also where only one of
+    // its stops is covered; the rest is a straight walk (Shahin, 2026-12-15:
+    // "we should get as much transit as it's available", and 2026-12-30:
+    // "show the last working leg and the rest can be a line").
     const enabled = this.config.get('TRANSIT_ENABLED', { infer: true });
     const ids = this.config.get('TRANSIT_REGIONS', { infer: true });
     const regions = pairs.map((pair) =>
-      enabled ? regionFor(ids, ...pair) : undefined,
+      enabled
+        ? (regionFor(ids, ...pair) ??
+          regionFor(ids, pair[0]) ??
+          regionFor(ids, pair[1]))
+        : undefined,
     );
     if (!regions.some(Boolean)) {
       throw new AppException(
@@ -375,7 +385,9 @@ export class RoutingService {
           trips.push(trip);
           at = trip
             ? new Date(trip.itinerary.arrival)
-            : new Date(at.getTime() + straightWalkSeconds(pair) * 1000);
+            : new Date(
+                at.getTime() + straightWalkSeconds(pair[0], pair[1]) * 1000,
+              );
         }
       }
     } catch (error) {
@@ -395,7 +407,13 @@ export class RoutingService {
     // Legs without a connection: a straight walk from when the last one arrived.
     let clock = time.at;
     const legSteps = trips.map((trip, i) => {
-      const steps = trip?.itinerary.steps ?? [straightWalk(pairs[i], clock)];
+      const steps = trip?.itinerary.steps ?? [
+        straightWalk(
+          { ...pairs[i][0], name: null },
+          { ...pairs[i][1], name: null },
+          clock,
+        ),
+      ];
       clock = new Date(steps[steps.length - 1].to.time);
       return steps;
     });
@@ -459,7 +477,7 @@ export class RoutingService {
       },
       alongTheWay,
       alongTheWayCounts,
-      degraded: trips.some((trip) => !trip),
+      degraded: trips.some((trip) => !trip || trip.partial),
       attribution: transitAttribution(
         transitCredit([
           ...new Set(regions.filter((region) => region !== undefined)),
@@ -479,6 +497,7 @@ export class RoutingService {
       time: time.at,
       arriveBy: time.arriveBy,
       timeZone: region.timeZone,
+      covered: regionFor([region.id], from, to) !== undefined,
     });
   }
 
@@ -762,35 +781,6 @@ function straightLine(points: LatLng[], mode: RoutingMode): ProviderRoute {
     durationSeconds: legs.reduce((sum, leg) => sum + leg.durationSeconds, 0),
     legs,
   };
-}
-
-/** A straight walk at the estimate speed, for a leg with no connection. */
-function straightWalk([from, to]: Waypoint[], at: Date): TransitStep {
-  const seconds = straightWalkSeconds([from, to]);
-  const path = [
-    { lat: from.lat, lng: from.lng },
-    { lat: to.lat, lng: to.lng },
-  ];
-  return {
-    kind: 'walk',
-    vehicle: null,
-    line: null,
-    headsign: null,
-    from: { name: null, ...path[0], time: at.toISOString() },
-    to: {
-      name: null,
-      ...path[1],
-      time: new Date(at.getTime() + seconds * 1000).toISOString(),
-    },
-    stops: 0,
-    distanceMeters: Math.round(pathMeters(path)),
-    durationSeconds: seconds,
-    path,
-  };
-}
-
-function straightWalkSeconds([from, to]: LatLng[]): number {
-  return Math.round(haversineMeters(from, to) / STRAIGHT_LINE_SPEED.walking);
 }
 
 function toStepDto({ path, ...step }: TransitStep): TransitStepDto {
