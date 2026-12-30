@@ -14,6 +14,16 @@ export class HttpError extends Error {
   }
 }
 
+/** A download given up on. `isDown`: its source didn't answer (or with a 5xx), so another day may work. */
+export class DownloadError extends Error {
+  constructor(
+    message: string,
+    readonly isDown: boolean,
+  ) {
+    super(message);
+  }
+}
+
 /**
  * Runs a download again after a network error (also one in the middle of the
  * body) or a 5xx answer, waiting [waits] between tries. The last failure
@@ -30,11 +40,9 @@ export async function withRetry<T>(
     } catch (error) {
       const reason = describeError(error);
       const wait = waits[attempt];
-      if (
-        wait === undefined ||
-        (error instanceof HttpError && error.status < 500)
-      ) {
-        throw new Error(`Download of ${url} failed: ${reason}`);
+      const isDown = !(error instanceof HttpError && error.status < 500);
+      if (wait === undefined || !isDown) {
+        throw new DownloadError(`Download of ${url} failed: ${reason}`, isDown);
       }
       log(`${url}: ${reason}; trying again in ${wait / 60_000} min`);
       await sleep(wait);
