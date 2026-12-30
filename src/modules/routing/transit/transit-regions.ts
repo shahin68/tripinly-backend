@@ -16,6 +16,11 @@ export interface TransitRegion {
   feeds: TransitFeed[];
   /** Geofabrik extract the streets (walking to and from stops) are cut from. */
   osmExtract: string;
+  /**
+   * Towns spread over the area, [lat, lng]: the transit service asks for routes from each to the next to keep the
+   * area in memory (transit-warmup.ts).
+   */
+  warmUpTowns: [number, number][];
 }
 
 /**
@@ -56,6 +61,16 @@ export const TRANSIT_REGIONS: Record<string, TransitRegion> = {
       },
     ],
     osmExtract: 'europe/austria',
+    warmUpTowns: [
+      [48.2065, 16.3655], // Inner city
+      [48.2325, 16.4135], // Kagran
+      [48.2575, 16.4005], // Floridsdorf
+      [48.2475, 16.3565], // Heiligenstadt
+      [48.1975, 16.2615], // Hütteldorf
+      [48.1375, 16.2835], // Liesing
+      [48.1745, 16.3775], // Favoriten
+      [48.1695, 16.4755], // Simmering
+    ],
   },
   /**
    * All of Austria (Shahin, 2026-12-16): trains from the railway data set, every other line from the regional
@@ -79,6 +94,51 @@ export const TRANSIT_REGIONS: Record<string, TransitRegion> = {
       mvo('kaernten', 'Fahrplandaten Verkehrsverbund Kärntner Linien (GTFS)'),
     ],
     osmExtract: 'europe/austria',
+    warmUpTowns: [
+      [48.2065, 16.3655], // Vienna
+      [48.2035, 15.6256], // St. Pölten
+      [48.4102, 15.6033], // Krems
+      [47.8151, 16.2432], // Wiener Neustadt
+      [48.123, 14.872], // Amstetten
+      [48.6033, 15.1689], // Zwettl
+      [48.77, 14.985], // Gmünd
+      [48.57, 16.5767], // Mistelbach
+      [47.8456, 16.5233], // Eisenstadt
+      [47.2894, 16.205], // Oberwart
+      [47.059, 16.324], // Güssing
+      [47.0707, 15.4395], // Graz
+      [47.3765, 15.091], // Leoben
+      [47.41, 15.268], // Bruck an der Mur
+      [47.28, 15.97], // Hartberg
+      [46.782, 15.538], // Leibnitz
+      [47.111, 14.169], // Murau
+      [47.567, 14.242], // Liezen
+      [46.6247, 14.3053], // Klagenfurt
+      [46.6111, 13.8558], // Villach
+      [46.799, 13.496], // Spittal an der Drau
+      [46.84, 14.844], // Wolfsberg
+      [46.829, 12.769], // Lienz
+      [48.3069, 14.2858], // Linz
+      [48.1575, 14.0289], // Wels
+      [48.04, 14.419], // Steyr
+      [47.918, 13.799], // Gmunden
+      [48.211, 13.488], // Ried im Innkreis
+      [48.572, 13.99], // Rohrbach
+      [48.511, 14.504], // Freistadt
+      [47.7981, 13.0467], // Salzburg
+      [47.35, 13.204], // St. Johann im Pongau
+      [47.323, 12.796], // Zell am See
+      [47.128, 13.811], // Tamsweg
+      [47.2682, 11.3933], // Innsbruck
+      [47.583, 12.169], // Kufstein
+      [47.139, 10.565], // Landeck
+      [47.484, 10.718], // Reutte
+      [47.239, 10.739], // Imst
+      [47.446, 12.392], // Kitzbühel
+      [47.5031, 9.7471], // Bregenz
+      [47.237, 9.598], // Feldkirch
+      [47.154, 9.822], // Bludenz
+    ],
   },
 };
 
