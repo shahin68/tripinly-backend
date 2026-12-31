@@ -9,9 +9,9 @@ This file records the map architecture decided with the product owner. It overri
 | Map display                                 | **Google Maps SDK** (Android + iOS) with Google's own POI icons **hidden** via map style                   | Client                     | Free on mobile                                 |
 | Places shown on the map                     | **Our own `places` table**: Pindover places (added/liked by users) + **OpenStreetMap POIs imported by us** | Backend (Postgres/PostGIS) | Free                                           |
 | Place search (search box)                   | 1) our `places` table (POIs by name), 2) **Photon** (OSM geocoder) for addresses, streets, cities          | Backend proxies both       | Free (public Photon at first, self-host later) |
-| Routing (route lines, travel times, matrix) | **openrouteservice (ORS)**                                                                                 | Backend calls it           | Free plan to start, paid/self-host later       |
-| Places along a route                        | PostGIS query on our `places` table against the ORS route line                                             | Backend                    | Free                                           |
-| Best order (free)                           | ORS matrix + our own ordering algorithm (Google Routes only if the product owner decides later)            | Backend                    | Free/low                                       |
+| Routing (route lines, travel times, matrix) | **Our own Valhalla**, **openrouteservice (ORS)** when it can't answer                                      | Backend calls them         | Railway usage; ORS free plan                   |
+| Places along a route                        | PostGIS query on our `places` table against the route line                                                 | Backend                    | Free                                           |
+| Best order (free)                           | Travel times from Valhalla or ORS + our own ordering algorithm (no Google routes, Shahin 2026-12-31)       | Backend                    | Free/low                                       |
 
 ## Legal rules (non-negotiable)
 
@@ -130,7 +130,17 @@ The old `/places/popular` endpoint becomes a thin variant of this (Pindover plac
 - `scope=destination` (a trip's destination): our destinations first; Photon only when none of our names starts with `q` (a small town abroad, a typo), restricted to its area layers (`layer=country,state,county,city,district`, so no addresses, streets, POIs or farms), in Photon's importance order with countries, regions and cities ahead of counties and districts, after ours. The same name within 30 km appears once (Vienna the city, not also the state). Our places are skipped.
 - Rate limit per user. Debounce is the client's job (≥ 300 ms, ≥ 2 chars).
 
-## Routing — openrouteservice
+## Routing — our own Valhalla, openrouteservice behind it (2026-12-31)
+
+`RoutingProvider` is `FallbackRoutingProvider`: with `VALHALLA_ENABLED` it asks our Valhalla service (`docs/deploy/valhalla.md`) and
+goes to openrouteservice when Valhalla is asleep or starting (`/status` not answered within `VALHALLA_READY_MS`, which also wakes
+it; a yes is remembered for a minute), has no answer within `VALHALLA_TIMEOUT_MS`, or finds no way. One map of all Europe, so
+routes cross borders. Valhalla's own rules here: walking avoids ferries unless there is no other way (`use_ferry` 0.1) and takes
+mountain paths up to "demanding" (`max_hiking_difficulty` 3); a pin without a way gets a second try with any well-connected road
+within 100 m. How many answers came from each: Redis hash `routing:answered:YYYY-MM-DD`, kept two days. Its routes say
+`"attribution": "© OpenStreetMap contributors"`, openrouteservice's name it too. No Google routes, not even as a backup.
+
+### openrouteservice
 
 Host: `https://api.heigit.org/openrouteservice` (`ORS_BASE_URL`; api.openrouteservice.org was shut down on 2026-08-24, and the same keys work on the new host). Profiles: `foot-walking` (default), `driving-car`, `cycling-regular`. ORS has no public transport: `mode=transit` goes to our MOTIS service instead (see "Public transport" below).
 
@@ -209,7 +219,7 @@ Returns:
 
 **Failures:** no connection (nothing runs, too far to walk or drive, and no stop closer that can be reached) → A→B 422 `TRANSIT_NO_CONNECTION`; on a day route that leg is a straight walk estimate (5 km/h) and `degraded: true`. Transit service timeout (`TRANSIT_TIMEOUT_MS`), network error or 5xx, each tried once more, or its daily quota (`TRANSIT_DAILY_QUOTA`, counted in Redis, warning at 80%) → 503 `ROUTING_UNAVAILABLE`.
 
-**Warm (Shahin, 2026-12-30):** MOTIS's files only answer fast while they are in memory. The transit service keeps them there itself (`transit-warmup.ts`, `TRANSIT_WARM_*`): routes between the region's `warmUpTowns` after a restart and before it reports healthy, then again only when its memory shrank or a real route was slow with disk reads. A new region needs its own towns, spread over the whole area.
+**Warm (Shahin, 2026-12-30; switched off on production too since 2026-12-31, to save cost):** MOTIS's files only answer fast while they are in memory. The transit service keeps them there itself (`transit-warmup.ts`, `TRANSIT_WARM_*`): routes between the region's `warmUpTowns` after a restart and before it reports healthy, then again only when its memory shrank or a real route was slow with disk reads. A new region needs its own towns, spread over the whole area.
 
 **Caching:** each MOTIS answer (mapped, not the raw 200 KB) is cached by rounded points, the minute and arrive-by for `TRANSIT_CACHE_SECONDS` (default 600). Timetables change, so not for 7 days like street routes.
 

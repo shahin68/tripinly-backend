@@ -330,7 +330,7 @@ export class RoutingService {
       alongTheWay,
       alongTheWayCounts,
       degraded,
-      attribution: ROUTING_ATTRIBUTION,
+      attribution: route.attribution ?? ROUTING_ATTRIBUTION,
     };
   }
 
