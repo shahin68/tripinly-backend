@@ -13,11 +13,11 @@ Two services in the same Railway project and environment, both from `docker/valh
 
 Expected sizes, **estimates from Austria and Germany until the first Europe build ran**:
 
-|        | valhalla                                                         | valhalla-builder                                              |
-| ------ | ---------------------------------------------------------------- | ------------------------------------------------------------- |
-| Volume | about 37 GB, up to 80 GB while a new map comes in: 100 GB        | 200 to 250 GB, emptied after                                  |
-| Memory | 0.5 to 2 GB awake. Set a limit of 2 GB, it reads from the volume | at most 24 GB (Germany, a fifth of Europe, stayed under 4 GB) |
-| Cost   | $6 to 8 a month asleep, up to $20 more awake                     | $5 to 10 per map                                              |
+|        | valhalla                                                         | valhalla-builder                                                                                                                                            |
+| ------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Volume | about 30 to 37 GB, up to 80 GB while a new map comes in: 100 GB  | 200 to 250 GB, emptied after                                                                                                                                |
+| Memory | 0.5 to 2 GB awake. Set a limit of 2 GB, it reads from the volume | Germany, about a fifth of Europe, needed 4.7 GB at its peak with 4 threads (it ran out of a 4 GB limit). Expected 6 to 12 GB for Europe, 24 GB is the limit |
+| Cost   | $6 to 8 a month asleep, up to $20 more awake                     | $5 to 10 per map                                                                                                                                            |
 
 ## 1. valhalla-builder (first, so a map exists)
 
