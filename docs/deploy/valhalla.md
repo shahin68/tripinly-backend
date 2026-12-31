@@ -8,7 +8,7 @@ Two services in the same Railway project and environment, both from `docker/valh
 
 | Service            | What it does                                                                                                 | Runs                                 |
 | ------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `valhalla-builder` | Downloads Europe's streets, builds one map of them, tests it with real routes and uploads it to R2           | cron, weekly; builds about monthly   |
+| `valhalla-builder` | Downloads Europe's streets, builds one map of them, tests it with real routes and uploads it to R2           | cron, weekly; builds every 3 months  |
 | `valhalla`         | Copies the newest map from R2 to its volume and answers on the private network (`valhalla.railway.internal`) | while people ask for routes (sleeps) |
 
 Expected sizes, **estimates from Austria and Germany until the first Europe build ran**:
@@ -33,7 +33,7 @@ Expected sizes, **estimates from Austria and Germany until the first Europe buil
 | the five `R2_*`             | references to the shared variables                                                |                                            |
 | `VALHALLA_WORK_DIR`         | `/data`                                                                           | the volume's mount path                    |
 | `VALHALLA_REGIONS`          | `europe,africa/canary-islands`                                                    | Geofabrik regions                          |
-| `VALHALLA_MAP_MAX_AGE_DAYS` | `30`                                                                              | 1–365                                      |
+| `VALHALLA_MAP_MAX_AGE_DAYS` | `90`                                                                              | 1–365                                      |
 | `VALHALLA_BUILD_THREADS`    | `4`                                                                               | 1–32, more is faster and needs more memory |
 | `GEOFABRIK_BASE_URL`        | `https://download.geofabrik.de` (a reference to the shared variable)              | URL                                        |
 | `OSM_EXTRACT_FALLBACK_URL`  | `https://download.openstreetmap.fr/extracts` (a reference to the shared variable) | URL, empty turns the mirror off            |

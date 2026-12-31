@@ -56,7 +56,7 @@ export const valhallaJobEnvSchema = z.object({
     )
     .pipe(z.array(z.string().regex(/^[a-z][a-z0-9/-]*$/)).min(1)),
   /** The builder makes a new map once this one is this old. */
-  VALHALLA_MAP_MAX_AGE_DAYS: whole(1, 365, 30),
+  VALHALLA_MAP_MAX_AGE_DAYS: whole(1, 365, 90),
   /** Builder: more is faster and needs more memory. */
   VALHALLA_BUILD_THREADS: whole(1, 32, 4),
   /** Routes calculated at the same time. */
