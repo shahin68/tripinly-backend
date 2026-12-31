@@ -9,6 +9,8 @@ export interface ProviderRoute {
   durationSeconds: number;
   /** One per pair of consecutive waypoints. */
   legs: { distanceMeters: number; durationSeconds: number }[];
+  /** The credit to show with it; openrouteservice's when left out. */
+  attribution?: string;
 }
 
 /**

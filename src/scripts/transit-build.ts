@@ -16,9 +16,9 @@ import {
   PACKAGE_PREFIX,
   PackageStore,
   readTransitJobEnv,
-  run,
   type TransitJobEnv,
 } from '../modules/routing/transit/transit-package';
+import { run } from '../modules/routing/route-server-job';
 import { MvoClient } from '../modules/routing/transit/mvo';
 import {
   log,

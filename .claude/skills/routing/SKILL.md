@@ -5,7 +5,7 @@ description: Use for Pindover routes — openrouteservice integration, route lin
 
 # Routing
 
-Design and response shapes: `docs/knowledge/10-maps-places-routing.md`. Provider: **openrouteservice** behind a `RoutingProvider` interface (so it can be swapped or self-hosted later).
+Design and response shapes: `docs/knowledge/10-maps-places-routing.md`. `RoutingProvider` is `FallbackRoutingProvider`: our own **Valhalla** first (`docs/deploy/valhalla.md`), **openrouteservice** when it can't answer (2026-12-31). No Google routes.
 
 ## RoutingProvider interface
 
