@@ -196,7 +196,7 @@ pindover-transit-builder: `R2_*` five as `${{shared.X}}`, `GEOFABRIK_BASE_URL` a
 `TRANSIT_WORK_DIR=/tmp/transit`, `TRANSIT_STALE_DAYS=7`.
 
 pindover-transit: `R2_*` five as `${{shared.X}}`, `PORT=8080` (matches the api's `TRANSIT_BASE_URL`),
-`TRANSIT_WORK_DIR=/tmp/transit`. `TRANSIT_WARM_ENABLED=true` (`false` on staging, to save cost), `TRANSIT_WARM_CHECK_MINUTES=5`,
+`TRANSIT_WORK_DIR=/tmp/transit`. `TRANSIT_WARM_ENABLED=false` (staging too; Shahin turned it off on 2026-12-31 to save cost, people's routes warm it), `TRANSIT_WARM_CHECK_MINUTES=5`,
 `TRANSIT_WARM_KEEP_PERCENT=80`, `TRANSIT_WARM_SLOW_MS=2000`, `TRANSIT_WARM_START_SECONDS=60`. Each transit service has its own disk, so each sets its own work folder.
 `NODE_ENV=production` and `TRANSIT_WORK_DIR=/tmp/transit` are also written in the transit image; a Railway value wins.
 `RAILWAY_ENVIRONMENT_ID` comes from Railway. PostGIS and Redis keep their template variables: never change `PGDATA` or
@@ -251,7 +251,7 @@ The ORS quotas are shared with staging (one HeiGIT key). When you change a value
 | `REVENUECAT_API_KEY` 🔑      | unset                                     | `sk_…` (v1)            | The webhook and "sync my purchase" read a customer's purchases with it (also on the **worker**: deletion removes the customer) |
 | `REVENUECAT_WEBHOOK_AUTH` 🔑 | unset                                     | long random            | The webhook's password, the same value as in RevenueCat. Unset: every webhook call is refused, Pro never turns on by itself    |
 | `ORS_API_KEY` 🔑             | unset                                     | HeiGIT key             | Street routes and best order. Unset: routes are straight lines                                                                 |
-| `ORS_BASE_URL`               | `https://api.heigit.org/openrouteservice` | URL                    | Leave unset                                                                                                                    |
+| `ORS_BASE_URL`               | `https://api.heigit.org/openrouteservice` | URL                    | Set it to the default on both environments                                                                                     |
 | `ORS_DIRECTIONS_DAILY_QUOTA` | 2000                                      | ≥ 1                    | Street routes per UTC day before falling back to straight lines (the free plan's limit)                                        |
 | `ORS_MATRIX_DAILY_QUOTA`     | 500                                       | ≥ 1                    | Best-order calculations per UTC day before falling back to straight-line distance                                              |
 | `PHOTON_BASE_URL`            | `https://photon.komoot.io`                | URL                    | Address and city search. Public instance now; our own before launch                                                            |
@@ -598,7 +598,7 @@ the app, the tram button routes Leopold Museum → Café Sacher. Going back to t
 ### Public transport stays warm: `transit`
 
 MOTIS reads its timetables and streets from files. What isn't in memory comes from the disk first, so a route can be slow
-or time out ("cold"). With `TRANSIT_WARM_ENABLED=true` the service keeps itself warm (2026-12-30): after a restart it
+or time out ("cold"). Since 2026-12-31 the switch is off on production too (Shahin: to save cost, people's routes warm it up). With `TRANSIT_WARM_ENABLED=true` the service keeps itself warm (2026-12-30): after a restart it
 asks MOTIS for routes between towns all over the area (`warmUpTowns` in `transit-regions.ts`) before it takes routes.
 Then it does so again only when much of its memory is gone, or when someone's route was slow because of the disk. While
 people's routes are calculated, the warm-up waits. The api also asks once more when a route fails.
