@@ -32,13 +32,13 @@ Two extra services in the same Railway project and environment, built from `dock
 3. **Settings → Deploy:** healthcheck path `/api/v1/health` (503 until MOTIS is ready and warm, so a redeploy switches over without downtime). No public domain.
 4. **Variables:** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (references), `PORT=8080`, and the warm-up (Shahin, 2026-12-30; how it works and its log lines: cookbook section 7):
 
-| Variable                     | Default | Range        | What it does                                                                                                                                        |
-| ---------------------------- | ------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRANSIT_WARM_ENABLED`       | `false` | true / false | Keeps the data in memory by itself, so first routes are fast. Costs the RAM of what routes use. Off on staging and, since 2026-12-31, on production |
-| `TRANSIT_WARM_CHECK_MINUTES` | 5       | 1–60         | How often it looks whether the data is still in memory, and the shortest time between two warm-ups                                                  |
-| `TRANSIT_WARM_KEEP_PERCENT`  | 80      | 10–95        | It warms up again when less than this share of the memory after the last warm-up is left                                                            |
-| `TRANSIT_WARM_SLOW_MS`       | 2000    | 500–10000    | A route slower than this that read from the disk starts a warm-up too                                                                               |
-| `TRANSIT_WARM_START_SECONDS` | 60      | 0–180        | How long a restart may wait for its first warm-up before it takes routes                                                                            |
+| Variable                     | Default | Range        | What it does                                                                                                 |
+| ---------------------------- | ------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `TRANSIT_WARM_ENABLED`       | `false` | true / false | Keeps the data in memory by itself, so first routes are fast. Costs the RAM of what routes use. Staging: off |
+| `TRANSIT_WARM_CHECK_MINUTES` | 5       | 1–60         | How often it looks whether the data is still in memory, and the shortest time between two warm-ups           |
+| `TRANSIT_WARM_KEEP_PERCENT`  | 80      | 10–95        | It warms up again when less than this share of the memory after the last warm-up is left                     |
+| `TRANSIT_WARM_SLOW_MS`       | 2000    | 500–10000    | A route slower than this that read from the disk starts a warm-up too                                        |
+| `TRANSIT_WARM_START_SECONDS` | 60      | 0–180        | How long a restart may wait for its first warm-up before it takes routes                                     |
 
 ## 3. api
 
