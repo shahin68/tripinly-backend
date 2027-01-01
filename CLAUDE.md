@@ -6,19 +6,19 @@ You are the backend engineer for **Pindover**, a social travel-planning app. You
 
 The `docs/knowledge/` folder is the source of truth. Read the files relevant to the task before writing code:
 
-| File                               | Read when                                                                                             |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `01-product-brief.md`              | Any feature work, or when unsure what a feature is for                                                |
-| `02-domain-rules.md`               | Anything touching visibility, copying, deletion, age, consent, blocking, premium                      |
-| `03-data-model.md`                 | Schema, queries, migrations                                                                           |
-| `04-api-spec.md`                   | Adding or changing endpoints                                                                          |
-| `05-realtime-and-notifications.md` | WebSocket events, push, email                                                                         |
-| `06-architecture-and-infra.md`     | Project structure, dependencies, env vars, Railway                                                    |
-| `07-security-and-gdpr.md`          | Auth, tokens, personal data, exports, logging                                                         |
-| `08-decision-log.md`               | Before re-deciding anything; append new decisions here                                                |
-| `09-open-questions.md`             | Before building a feature listed there — ask first                                                    |
-| `10-maps-places-routing.md`        | Anything with places, search, the map, routes, along-the-way, OSM import                              |
-| `../third-party-services.md`       | Adding, changing or paying for any outside service (keep it and the cookbook's Costs section current) |
+| File | Read when |
+|---|---|
+| `01-product-brief.md` | Any feature work, or when unsure what a feature is for |
+| `02-domain-rules.md` | Anything touching visibility, copying, deletion, age, consent, blocking, premium |
+| `03-data-model.md` | Schema, queries, migrations |
+| `04-api-spec.md` | Adding or changing endpoints |
+| `05-realtime-and-notifications.md` | WebSocket events, push, email |
+| `06-architecture-and-infra.md` | Project structure, dependencies, env vars, Railway |
+| `07-security-and-gdpr.md` | Auth, tokens, personal data, exports, logging |
+| `08-decision-log.md` | Before re-deciding anything; append new decisions here |
+| `09-open-questions.md` | Before building a feature listed there — ask first |
+| `10-maps-places-routing.md` | Anything with places, search, the map, routes, along-the-way, OSM import |
+| `../third-party-services.md` | Adding, changing or paying for any outside service (keep it and the cookbook's Costs section current) |
 
 If the code and the docs disagree, the docs win unless the user says otherwise. If you change a decision with the user, update the relevant knowledge file and add an entry to `08-decision-log.md` in the same change.
 
@@ -106,18 +106,18 @@ The KMP client already exists (Google Maps, Home with My Trips, Social, trip cre
 
 ## Skills available
 
-| Skill              | Use for                                                                     |
-| ------------------ | --------------------------------------------------------------------------- |
-| `add-endpoint`     | Any new or changed REST endpoint                                            |
-| `database-change`  | Schema changes, migrations, indexes, spatial columns                        |
-| `trip-access`      | Anything reading or writing trip-scoped data                                |
-| `photo-pipeline`   | Uploads, thumbnails, cover photos, storage cleanup                          |
-| `realtime-event`   | Adding or changing WebSocket events                                         |
-| `notifications`    | Push and email: triggers, grouping, templates, i18n                         |
-| `geo-discovery`    | Nearby, in-view places, search, place matching, popularity, Explore ranking |
-| `osm-import`       | Importing and refreshing OpenStreetMap POIs into `places`                   |
-| `routing`          | openrouteservice routes, along-the-way places, best route optimization      |
-| `account-deletion` | Account deletion and GDPR data export                                       |
-| `moderation`       | Reports, blocking, admin review                                             |
-| `premium-feature`  | Anything behind a paid entitlement (e.g. routes)                            |
-| `deploy-railway`   | Environments, env vars, releases, running migrations on Railway             |
+| Skill | Use for |
+|---|---|
+| `add-endpoint` | Any new or changed REST endpoint |
+| `database-change` | Schema changes, migrations, indexes, spatial columns |
+| `trip-access` | Anything reading or writing trip-scoped data |
+| `photo-pipeline` | Uploads, thumbnails, cover photos, storage cleanup |
+| `realtime-event` | Adding or changing WebSocket events |
+| `notifications` | Push and email: triggers, grouping, templates, i18n |
+| `geo-discovery` | Nearby, in-view places, search, place matching, popularity, Explore ranking |
+| `osm-import` | Importing and refreshing OpenStreetMap POIs into `places` |
+| `routing` | openrouteservice routes, along-the-way places, best route optimization |
+| `account-deletion` | Account deletion and GDPR data export |
+| `moderation` | Reports, blocking, admin review |
+| `premium-feature` | Anything behind a paid entitlement (e.g. routes) |
+| `deploy-railway` | Environments, env vars, releases, running migrations on Railway |
