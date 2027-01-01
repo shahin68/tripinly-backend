@@ -8051,6 +8051,62 @@
           "startDate"
         ]
       },
+      "SearchCityDto": {
+        "type": "object",
+        "properties": {
+          "west": {
+            "type": "number",
+            "example": 16.18
+          },
+          "south": {
+            "type": "number",
+            "example": 48.12
+          },
+          "east": {
+            "type": "number",
+            "example": 16.58
+          },
+          "north": {
+            "type": "number",
+            "example": 48.32
+          }
+        },
+        "required": [
+          "west",
+          "south",
+          "east",
+          "north"
+        ]
+      },
+      "TripDestinationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Paris"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "view": {
+            "nullable": true,
+            "description": "What the map shows while the trip has no stops: a city around its centre, wider the more people live there, a country or region whole. Null for a trip with stops and when unknown: the app then opens on `location` (Shahin, 2027-01-01)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SearchCityDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "location",
+          "view"
+        ]
+      },
       "TripMemberDto": {
         "type": "object",
         "properties": {
@@ -8283,7 +8339,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/DestinationDto"
+                "$ref": "#/components/schemas/TripDestinationDto"
               }
             ]
           },
@@ -8805,33 +8861,6 @@
         "required": [
           "tiles",
           "attribution"
-        ]
-      },
-      "SearchCityDto": {
-        "type": "object",
-        "properties": {
-          "west": {
-            "type": "number",
-            "example": 16.18
-          },
-          "south": {
-            "type": "number",
-            "example": 48.12
-          },
-          "east": {
-            "type": "number",
-            "example": 16.58
-          },
-          "north": {
-            "type": "number",
-            "example": 48.32
-          }
-        },
-        "required": [
-          "west",
-          "south",
-          "east",
-          "north"
         ]
       },
       "SearchResultDto": {

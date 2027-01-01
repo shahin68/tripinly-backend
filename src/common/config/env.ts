@@ -153,6 +153,13 @@ export const envSchema = z
       .min(1_000)
       .max(50_000_000)
       .default(500_000),
+    /**
+     * How many km wide an empty trip's map shows a town of 10,000 people. A bigger city shows more, a village less
+     * (destinations.service.ts, viewOf).
+     */
+    APP_CITY_VIEW_TOWN_KM: z.coerce.number().min(1).max(10).default(3),
+    /** The widest an empty trip's map shows a city, in km. */
+    APP_CITY_VIEW_MAX_KM: z.coerce.number().min(5).max(60).default(20),
     /** Most place pins the app draws on the map at once, the best known and most liked first. */
     APP_MAP_MAX_PINS: z.coerce.number().int().min(20).max(1000).default(150),
     /**

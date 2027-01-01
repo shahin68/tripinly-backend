@@ -28,6 +28,7 @@ import {
   mayDeleteStop,
 } from '../markers/stop-deletion';
 import { coverPeople } from '../markers/markers.dto';
+import { DestinationsService } from '../places/destinations.service';
 import { PlaceCoversService } from '../places/place-covers.service';
 import { takeOffTrip } from '../photos/stop-covers';
 import {
@@ -43,6 +44,7 @@ import { TripAccessService } from './trip-access.service';
 import {
   dayDate,
   destinationColumns,
+  toDestination,
   tripDetailInclude,
   toTripDto,
   myHiddenTrips,
@@ -106,6 +108,7 @@ export class TripsService {
     private readonly popularity: PopularityService,
     private readonly limits: LimitsService,
     private readonly photoJobs: PhotoJobsService,
+    private readonly destinations: DestinationsService,
   ) {}
 
   /** Most open invite links in one trip: APP_TRIP_MAX_INVITES, none for a Pro owner (null). */
@@ -208,28 +211,41 @@ export class TripsService {
     const placeIds = trip.days.flatMap((day) =>
       day.markers.map((m) => m.placeId),
     );
-    const [hidden, liked, saved, joinRequest, covers, mineHidden, stopsHidden] =
-      await Promise.all([
-        this.blocks.blockedAmong(userId, people),
-        likedAmong(
-          this.prisma,
-          userId,
-          { type: 'trip', ids: [trip.id] },
-          { type: 'place', ids: placeIds },
-        ),
-        this.prisma.tripSave.count({ where: { tripId, userId } }),
-        this.prisma.tripJoinRequest.findUnique({
-          where: { tripId_userId: { tripId, userId } },
-          select: { status: true },
-        }),
-        this.covers.coversOf(userId, placeIds),
-        myHiddenTrips(this.prisma, userId, [trip]),
-        myHiddenStops(
-          this.prisma,
-          userId,
-          trip.days.flatMap((day) => day.markers),
-        ),
-      ]);
+    const destination = toDestination(trip);
+    const [
+      hidden,
+      liked,
+      saved,
+      joinRequest,
+      covers,
+      mineHidden,
+      stopsHidden,
+      view,
+    ] = await Promise.all([
+      this.blocks.blockedAmong(userId, people),
+      likedAmong(
+        this.prisma,
+        userId,
+        { type: 'trip', ids: [trip.id] },
+        { type: 'place', ids: placeIds },
+      ),
+      this.prisma.tripSave.count({ where: { tripId, userId } }),
+      this.prisma.tripJoinRequest.findUnique({
+        where: { tripId_userId: { tripId, userId } },
+        select: { status: true },
+      }),
+      this.covers.coversOf(userId, placeIds),
+      myHiddenTrips(this.prisma, userId, [trip]),
+      myHiddenStops(
+        this.prisma,
+        userId,
+        trip.days.flatMap((day) => day.markers),
+      ),
+      // Only an empty trip's map shows its destination.
+      destination && !placeIds.length
+        ? this.destinations.viewOf(destination)
+        : null,
+    ]);
     return toTripDto(
       trip,
       role,
@@ -244,6 +260,7 @@ export class TripsService {
         hiddenStops: stopsHidden,
       },
       covers,
+      view,
     );
   }
 

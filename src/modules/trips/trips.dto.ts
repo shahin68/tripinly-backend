@@ -18,6 +18,7 @@ import {
 import type { Page } from '../../common/pagination/pagination';
 import { LocationDto, MarkerDto } from '../markers/markers.dto';
 import { HiddenInfoDto } from '../moderation/hidden-info';
+import { SearchCityDto } from '../places/places.dto';
 import { UserSummaryDto } from '../users/user-summary';
 import { VISIBILITIES, type VisibilityValue } from '../users/users.dto';
 import { MAX_USERNAMES_PER_REQUEST } from './trip-limits';
@@ -44,6 +45,17 @@ export class DestinationDto {
   @ValidateNested()
   @Type(() => LocationDto)
   location: LocationDto;
+}
+
+/** The destination as a trip answers it. */
+export class TripDestinationDto extends DestinationDto {
+  @ApiProperty({
+    type: () => SearchCityDto,
+    nullable: true,
+    description:
+      'What the map shows while the trip has no stops: a city around its centre, wider the more people live there, a country or region whole. Null for a trip with stops and when unknown: the app then opens on `location` (Shahin, 2027-01-01)',
+  })
+  view: SearchCityDto | null;
 }
 
 export class CreateTripDto {
@@ -198,8 +210,8 @@ export class TripDto {
   })
   daysLocked: boolean;
 
-  @ApiProperty({ type: DestinationDto, nullable: true })
-  destination: DestinationDto | null;
+  @ApiProperty({ type: TripDestinationDto, nullable: true })
+  destination: TripDestinationDto | null;
 
   @ApiProperty({ enum: VISIBILITIES })
   visibility: VisibilityValue;
