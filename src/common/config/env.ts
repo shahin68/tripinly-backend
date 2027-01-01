@@ -521,6 +521,15 @@ export const envSchema = z
       .enum(['true', 'false', '1', '0'])
       .default('true')
       .transform((value) => value === 'true' || value === '1'),
+    /**
+     * Off, the apps draw Google's map in their own style instead of the one on our Map IDs in Google Cloud. Google
+     * bills every map opened with a Map ID past 10,000 a month, without one it's free (Shahin, 2027-01-01). Served as
+     * app-config mapIdsEnabled; the apps read it at their start, an open map keeps its style.
+     */
+    GOOGLE_MAP_IDS_ENABLED: z
+      .enum(['true', 'false', '1', '0'])
+      .default('true')
+      .transform((value) => value === 'true' || value === '1'),
     /** The transit service, on Railway's private network. */
     TRANSIT_BASE_URL: z
       .string()

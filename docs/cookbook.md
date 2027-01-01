@@ -150,6 +150,7 @@ APP_PHOTO_PIN_MIN_PROMINENCE=80         APP_VOTE_WEIGHT_TRUSTED=3
 APP_PHOTOS_PER_ACCOUNT=20               BRAND_LOGOS_ENABLED=true
 APP_PHOTOS_PER_LOCATION=1               BRAND_LOGOS_SHOWN=(same 30 brands as staging)
 APP_PIN_DOT_BELOW_ZOOM=10               LOGO_ANIMATIONS_ENABLED=true
+GOOGLE_MAP_IDS_ENABLED=true
 APP_PIN_GROW_ALL_FROM_ZOOM=18           OSM_PINS_ENABLED=true
 APP_PIN_LARGE_MIN_PROMINENCE=94         ORS_BASE_URL=https://api.heigit.org/openrouteservice
 APP_PIN_MEDIUM_MIN_PROMINENCE=60        ORS_DIRECTIONS_DAILY_QUOTA=2000
@@ -265,12 +266,13 @@ The ORS quotas are shared with staging (one HeiGIT key). When you change a value
 
 **What the map shows**
 
-| Variable                  | Default | Values                                     | What it does                                                                                                                |
-| ------------------------- | ------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `OSM_PINS_ENABLED`        | `true`  | `true` / `false`                           | OpenStreetMap places at all (section 6). App: `osmPinsEnabled`                                                              |
-| `LOGO_ANIMATIONS_ENABLED` | `true`  | `true` / `false`                           | The living logo (sign-in, tabs' bar) moves; `false` keeps it still. App: `logoAnimationsEnabled`, kept from the last answer |
-| `BRAND_LOGOS_ENABLED`     | `false` | `true` / `false`                           | Brand logos on square pins, the brand picker, "Brand store" on new spots                                                    |
-| `BRAND_LOGOS_SHOWN`       | empty   | names or Wikidata ids, e.g. `Zara,Q178516` | The only brands whose logo shows                                                                                            |
+| Variable                  | Default | Values                                     | What it does                                                                                                                                                                                                       |
+| ------------------------- | ------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OSM_PINS_ENABLED`        | `true`  | `true` / `false`                           | OpenStreetMap places at all (section 6). App: `osmPinsEnabled`                                                                                                                                                     |
+| `LOGO_ANIMATIONS_ENABLED` | `true`  | `true` / `false`                           | The living logo (sign-in, tabs' bar) moves; `false` keeps it still. App: `logoAnimationsEnabled`, kept from the last answer                                                                                        |
+| `GOOGLE_MAP_IDS_ENABLED`  | `true`  | `true` / `false`                           | Maps open with our Google Map IDs (the style in Google Cloud). Google bills those past 10,000 a month. `false`: the app's own style, always free, without buildings. App: `mapIdsEnabled`, from the next app start |
+| `BRAND_LOGOS_ENABLED`     | `false` | `true` / `false`                           | Brand logos on square pins, the brand picker, "Brand store" on new spots                                                                                                                                           |
+| `BRAND_LOGOS_SHOWN`       | empty   | names or Wikidata ids, e.g. `Zara,Q178516` | The only brands whose logo shows                                                                                                                                                                                   |
 
 **Tuning numbers (`APP_…`)**
 
@@ -884,7 +886,7 @@ https://claude.ai/artifact/MEB4CZ7y68DDbkWENJnUuC, 2026-11-15). Railway bills by
 | openrouteservice         | free: 2,000 routes and 500 matrices a day (our quotas match)                                                                         | Pro users only                                       | $0                           | HeiGIT dashboard                        |
 | Photon (komoot)          | free, fair use, no speed promise: **must be our own before production** (third-party-services.md)                                    | every search                                         | $0                           | —                                       |
 | Resend                   | free: 3,000 a month, 100 a day                                                                                                       | not live                                             | $0                           | resend.com → Usage                      |
-| Google Maps SDK (mobile) | map loads free, billing account required                                                                                             | apps only                                            | $0                           | Google Cloud → Billing                  |
+| Google Maps SDK (mobile) | with a Map ID each map opened counts: 10,000 a month free, then $7 per 1,000; free without one (`GOOGLE_MAP_IDS_ENABLED=false`)      | apps only                                            | $0 up to 10,000 maps a month | Google Cloud → Billing                  |
 | GitHub Actions           | free while the repos are public                                                                                                      | every PR                                             | $0                           | GitHub → Billing                        |
 
 **Estimated total today:** about $25–45 a month, all Railway. **Still to come:** a domain (~€10–15 a year), Apple
