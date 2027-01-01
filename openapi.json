@@ -550,6 +550,7 @@
             "name": "fcmToken",
             "required": true,
             "in": "path",
+            "description": "The Firebase installation ID (body: isInstallationId true), or an older build's push token",
             "schema": {
               "type": "string"
             }
@@ -587,6 +588,7 @@
             "name": "fcmToken",
             "required": true,
             "in": "path",
+            "description": "The Firebase installation ID (body: isInstallationId true), or an older build's push token",
             "schema": {
               "type": "string"
             }
@@ -7559,6 +7561,11 @@
             "type": "string",
             "example": "hu-HU",
             "description": "Device language, used to localize push"
+          },
+          "isInstallationId": {
+            "type": "boolean",
+            "default": false,
+            "description": "The path holds a Firebase installation ID. Left out by older app builds, which send a push token"
           }
         },
         "required": [

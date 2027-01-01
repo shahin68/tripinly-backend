@@ -349,12 +349,16 @@ describe('Onboarding, profile, consents and devices (integration)', () => {
       await request(server())
         .put(`/v1/me/devices/${fcmToken}`)
         .auth(bob.accessToken, auth)
-        .send({ platform: 'ios', locale: 'en' })
+        .send({ platform: 'ios', locale: 'en', isInstallationId: true })
         .expect(204);
 
       const devices = await prisma.device.findMany();
       expect(devices).toEqual([
-        expect.objectContaining({ userId: bob.userId, locale: 'en' }),
+        expect.objectContaining({
+          userId: bob.userId,
+          locale: 'en',
+          isInstallationId: true,
+        }),
       ]);
 
       // Alice can no longer remove Bob's device.

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsLatitude,
   IsLongitude,
@@ -209,7 +210,10 @@ export class UsernameAvailabilityDto {
 export const PLATFORMS = ['ios', 'android'] as const;
 
 export class FcmTokenParamDto {
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      "The Firebase installation ID (body: isInstallationId true), or an older build's push token",
+  })
   @IsString()
   @Length(20, 4096)
   @Matches(/^[A-Za-z0-9:_\-.]+$/)
@@ -229,6 +233,15 @@ export class RegisterDeviceDto {
   @MaxLength(35)
   @Matches(LOCALE_PATTERN)
   locale: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'The path holds a Firebase installation ID. Left out by older app builds, which send a push token',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isInstallationId?: boolean;
 }
 
 export class SearchUsersQueryDto extends PageQueryDto {
