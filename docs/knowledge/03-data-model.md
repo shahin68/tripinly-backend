@@ -24,7 +24,7 @@ All tables have `id uuid` (primary key) and `createdAt`; mutable tables also hav
 
 **legal_documents** — `documentType`, `version`, `locale`, `url`, `publishedAt`, `requiresReconsent`.
 
-**devices** — user → users, `fcmToken` (unique), `platform` (`ios` | `android`), `locale`, `lastSeenAt`.
+**devices** — user → users, `fcmToken` (unique; the Firebase installation ID, or an older app build's push token), `isInstallationId` (which of the two, default false), `platform` (`ios` | `android`), `locale`, `lastSeenAt`.
 
 **username_holds** — `username`, `releasedAt` (freed handles reserved for 30 days).
 

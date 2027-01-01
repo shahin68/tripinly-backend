@@ -43,7 +43,9 @@ export class PushService {
             status: true,
             locale: true,
             notificationSettings: true,
-            devices: { select: { fcmToken: true, locale: true } },
+            devices: {
+              select: { fcmToken: true, isInstallationId: true, locale: true },
+            },
           },
         },
       },
@@ -86,6 +88,7 @@ export class PushService {
       }
       return {
         token: device.fcmToken,
+        isInstallationId: device.isInstallationId,
         title: text.title,
         body: text.body,
         data: {
