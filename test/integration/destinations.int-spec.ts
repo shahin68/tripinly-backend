@@ -182,6 +182,158 @@ describe('Destinations: our own cities, regions and countries (integration)', ()
     expect(town.lng).toBeCloseTo(16.225, 3);
   });
 
+  it("prefers OpenStreetMap's own centre, and finds a town's people there", async () => {
+    await seed();
+    await prisma.areaBorder.updateMany({
+      where: { name: 'Wien' },
+      data: { osmCentreLat: 48.2084, osmCentreLng: 16.3725 },
+    });
+    await border(7, 'Rust', 6, [16.6, 47.75, 16.8, 47.85]);
+    await prisma.areaBorder.updateMany({
+      where: { name: 'Rust' },
+      data: {
+        osmCentreLat: 47.8003,
+        osmCentreLng: 16.6749,
+        osmCentrePopulation: 1980,
+      },
+    });
+    await save(null);
+    expect(
+      await prisma.destination.findFirstOrThrow({ where: { name: 'Wien' } }),
+    ).toMatchObject({
+      lat: 48.2084,
+      lng: 16.3725,
+      population: 2_400_000,
+      isCity: true,
+    });
+    expect(
+      await prisma.destination.findFirstOrThrow({ where: { name: 'Rust' } }),
+    ).toMatchObject({
+      lat: 47.8003,
+      lng: 16.6749,
+      population: 1980,
+      isCity: true,
+    });
+  });
+
+  describe("an empty trip's view", () => {
+    interface View {
+      west: number;
+      south: number;
+      east: number;
+      north: number;
+    }
+    /** What a trip to [name] at this point answers. */
+    const viewOf = async (
+      name: string,
+      lng: number,
+      lat: number,
+    ): Promise<View | null> => {
+      const { body } = await as(alice)
+        .post('/v1/trips')
+        .send({
+          title: name,
+          startDate: '2027-05-01',
+          destination: { name, location: { lat, lng } },
+        })
+        .expect(201);
+      expect(body.destination).toMatchObject({ name, location: { lat, lng } });
+      return body.destination.view;
+    };
+    const km = (view: View | null) => ({
+      tall: (view!.north - view!.south) * 111.2,
+      wide:
+        (view!.east - view!.west) *
+        111.2 *
+        Math.cos((((view!.north + view!.south) / 2) * Math.PI) / 180),
+    });
+    const middle = (view: View | null) => [
+      (view!.east + view!.west) / 2,
+      (view!.north + view!.south) / 2,
+    ];
+
+    it('shows a city around its centre, wider the more people live there', async () => {
+      await seed();
+      const vienna = await viewOf('Vienna', 16.37, 48.2);
+      expect(km(vienna).wide).toBeCloseTo(11.8, 1);
+      expect(km(vienna).tall).toBeCloseTo(11.8, 1);
+      const town = await viewOf('Wiener Neustadt', 16.225, 47.805);
+      expect(km(town).wide).toBeCloseTo(4.4, 1);
+    });
+
+    it('opens an old trip with a shifted point on the centre, in any language', async () => {
+      await seed();
+      const [lng, lat] = middle(await viewOf('Bécs', 16.3, 48.23));
+      expect(lng).toBeCloseTo(16.37, 6);
+      expect(lat).toBeCloseTo(48.2, 6);
+    });
+
+    it('keeps villages, towns nobody counted and giants within limits', async () => {
+      await border(1, 'Dorf', 8, [15, 47, 15.1, 47.1], { population: 40 });
+      await border(2, 'Ort', 8, [13, 47, 13.1, 47.1]);
+      await save([
+        naturalEarth('city', 'Tokyo', {}, [139.7, 35.7], 'JP', 37_000_000),
+      ]);
+      expect(km(await viewOf('Dorf', 15.05, 47.05)).wide).toBeCloseTo(1.5, 2);
+      expect(km(await viewOf('Ort', 13.05, 47.05)).wide).toBeCloseTo(3, 2);
+      expect(km(await viewOf('Tokyo', 139.7, 35.7)).wide).toBeCloseTo(20, 1);
+    });
+
+    it('shows a country or state whole, and the one picked when a city has its name', async () => {
+      await border(1, 'Salzburg', 4, [12.1, 46.9, 14, 48.1]);
+      await border(2, 'Salzburg', 8, [12.95, 47.3, 13.15, 47.6], {
+        population: 150_000,
+      });
+      await seed();
+      expect(await viewOf('Austria', 14.1, 47.6)).toEqual({
+        west: 14,
+        south: 47.5,
+        east: 14.2,
+        north: 47.7,
+      });
+      expect(km(await viewOf('Salzburg', 13.05, 47.45)).wide).toBeCloseTo(
+        5.9,
+        1,
+      );
+      const picked = await prisma.destination.findFirstOrThrow({
+        where: { name: 'Salzburg', kind: 'state' },
+      });
+      const whole = await viewOf('Salzburg', picked.lng, picked.lat);
+      expect(whole!.west).toBeCloseTo(12.1, 6);
+      expect(whole!.north).toBeCloseTo(48.1, 6);
+    });
+
+    it('is only for a trip without stops', async () => {
+      await seed();
+      const { body: trip } = await as(alice)
+        .post('/v1/trips')
+        .send({
+          title: 'Vienna',
+          startDate: '2027-05-01',
+          destination: {
+            name: 'Vienna',
+            location: { lat: 48.2, lng: 16.37 },
+          },
+        })
+        .expect(201);
+      expect(trip.destination.view).not.toBeNull();
+      await as(alice)
+        .post(`/v1/days/${trip.days[0].id}/markers`)
+        .send({ name: 'Pin', location: { lat: 48.21, lng: 16.37 } })
+        .expect(201);
+      const { body } = await as(alice).get(`/v1/trips/${trip.id}`).expect(200);
+      expect(body.destination).toMatchObject({ name: 'Vienna', view: null });
+    });
+
+    it("has none for a place we don't know, or one of the same name far away", async () => {
+      await seed();
+      expect(await viewOf('Nowhere', 16.37, 48.2)).toBeNull();
+      expect(await viewOf('100%', 16.37, 48.2)).toBeNull();
+      // Vienna, Virginia.
+      expect(await viewOf('Vienna', -77.26, 38.9)).toBeNull();
+    });
+  });
+
   it("ranks a city without an OSM population by Natural Earth's, before it is typed out", async () => {
     await border(109166, 'Wien', 4, [16.18, 48.12, 16.58, 48.33], {
       names: { en: 'Vienna' },

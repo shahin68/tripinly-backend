@@ -28,6 +28,7 @@ import {
   USER_SUMMARY_SELECT,
   type UserSummaryRow,
 } from '../users/user-summary';
+import type { Bbox } from '../places/bbox';
 import type { DestinationDto, TripDto, TripSummaryDto } from './trips.dto';
 
 type Summary = UserSummaryRow;
@@ -170,7 +171,8 @@ export function myHiddenTrips(
  * They are left out of the member list and shown as no creator on markers,
  * and their cover photos aren't shown. `likedIds`: the trip and markers the
  * viewer liked. `placeCovers`: the stops' places' images, for stops without a
- * cover of their own.
+ * cover of their own. `destinationView`: what its map shows while it has no
+ * stops (DestinationsService.viewOf).
  */
 export function toTripDto(
   trip: TripWithDetails,
@@ -180,7 +182,9 @@ export function toTripDto(
   likedIds: ReadonlySet<string> = new Set(),
   viewer: TripViewerState = NO_VIEWER_STATE,
   placeCovers: ReadonlyMap<string, PlaceCover> = new Map(),
+  destinationView: Bbox | null = null,
 ): TripDto {
+  const destination = toDestination(trip);
   const cover = tripCover(
     trip.days.flatMap((day) => day.markers),
     trip.photos[0],
@@ -194,7 +198,16 @@ export function toTripDto(
     startDate: trip.startDate ? toCalendarDate(trip.startDate) : null,
     endDate: trip.endDate ? toCalendarDate(trip.endDate) : null,
     daysLocked: tripDaysLocked(trip),
-    destination: toDestination(trip),
+    destination: destination && {
+      name: destination.name,
+      location: destination.location,
+      view: destinationView && {
+        west: destinationView.minLng,
+        south: destinationView.minLat,
+        east: destinationView.maxLng,
+        north: destinationView.maxLat,
+      },
+    },
     visibility: trip.visibility,
     owner: toUserSummary(trip.owner, signer),
     myRole: myRole ?? 'viewer',

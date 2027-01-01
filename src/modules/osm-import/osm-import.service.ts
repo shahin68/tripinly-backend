@@ -22,6 +22,7 @@ import { REDIS } from '../../common/redis/redis.module';
 import { OsmImportStatus } from '../../generated/prisma/client';
 import { clearInViewCache } from '../places/places-cache';
 import { BORDER_TAG_FILTER, saveBorders } from './borders';
+import { CENTRE_PLACE_FILTER, saveCentres } from './centres';
 import {
   type DestinationRow,
   fetchNaturalEarth,
@@ -361,6 +362,7 @@ export class OsmImportService {
           'tags-filter',
           source,
           BORDER_TAG_FILTER,
+          CENTRE_PLACE_FILTER,
           '-o',
           filtered,
           '--overwrite',
@@ -383,6 +385,7 @@ export class OsmImportService {
         { timeout: OSMIUM_TIMEOUT_MS },
       );
       const saved = await saveBorders(db, region, exported);
+      if (saved > 0) await this.importCentres(db, region, filtered, workDir);
       if (saved === 0) {
         this.logger.warn(
           `OSM import of ${region}: the extract had no borders; kept the ones we have`,
@@ -393,6 +396,41 @@ export class OsmImportService {
     } catch (error) {
       this.logger.error(
         `OSM import of ${region}: borders failed (${describeError(error)}); kept the ones we have`,
+      );
+    }
+  }
+
+  /**
+   * The cities' and towns' centres from the filtered borders and places (centres.ts). A failure keeps the centres it
+   * had: the borders themselves are saved.
+   */
+  private async importCentres(
+    db: Client,
+    region: string,
+    filtered: string,
+    workDir: string,
+  ): Promise<void> {
+    try {
+      const centres = join(workDir, 'centres.opl');
+      await run(
+        'osmium',
+        [
+          'tags-filter',
+          '--omit-referenced',
+          filtered,
+          'r/boundary=administrative',
+          CENTRE_PLACE_FILTER,
+          '-o',
+          centres,
+          '--overwrite',
+        ],
+        { timeout: OSMIUM_TIMEOUT_MS },
+      );
+      const saved = await saveCentres(db, centres);
+      this.logger.log(`OSM import of ${region}: ${saved} city centres saved`);
+    } catch (error) {
+      this.logger.error(
+        `OSM import of ${region}: city centres failed (${describeError(error)}); kept the ones we have`,
       );
     }
   }

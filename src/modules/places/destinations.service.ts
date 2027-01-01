@@ -10,6 +10,13 @@ import type { SearchResultDto } from './places.dto';
 const DESTINATION_LIMIT = 12;
 /** A city's box for the map search comes from a border from state (4) down to town (8), the most local one. */
 const CITY_LEVELS = { min: 4, max: 8 } as const;
+/** A trip's saved point this far from a destination of its name is still that one: old trips have shifted points. */
+const SAME_DESTINATION_METERS = 30_000;
+/** Closer than this it is the very one that was picked (the city, not the county of the same name). */
+const PICKED_METERS = 50;
+const KM_PER_DEGREE = 111.2;
+/** The town APP_CITY_VIEW_TOWN_KM speaks of. */
+const TOWN_PEOPLE = 10_000;
 
 interface DestinationHit {
   kind: string;
@@ -79,6 +86,70 @@ export class DestinationsService {
     return {
       items: rows.map((row) => toResult(row, lang)),
       startsWith: rows.some((row) => row.prefix),
+    };
+  }
+
+  /**
+   * What an empty trip's map shows for its destination (Shahin, 2027-01-01): a city around its centre, wider the more
+   * people live there; a country, region or district whole. Found by name near the trip's point, so trips made before
+   * the centres were exact open right too. Null when it isn't ours (a small town abroad).
+   */
+  async viewOf(destination: {
+    name: string;
+    location: { lat: number; lng: number };
+  }): Promise<Bbox | null> {
+    const name = normalizePlaceName(destination.name)
+      .replace(/\|/g, ' ')
+      .trim();
+    if (!name) return null;
+    const like = `%|${name.replace(/[\\%_]/g, (char) => `\\${char}`)}|%`;
+    const { lat, lng } = destination.location;
+    const [row] = await this.prisma.$queryRaw<
+      (Pick<
+        DestinationHit,
+        'lat' | 'lng' | 'minLat' | 'minLng' | 'maxLat' | 'maxLng'
+      > & { isCity: boolean; population: number })[]
+    >`
+      SELECT d.lat, d.lng, d."minLat", d."minLng", d."maxLat", d."maxLng", d."isCity", d.population
+      FROM destinations d
+      CROSS JOIN LATERAL (
+        SELECT ST_Distance(ST_MakePoint(d.lng, d.lat)::geography, ST_MakePoint(${lng}, ${lat})::geography) AS meters
+      ) away
+      WHERE d."searchText" LIKE ${like} AND away.meters <= ${SAME_DESTINATION_METERS}
+      ORDER BY away.meters <= ${PICKED_METERS} DESC, d."isCity" DESC, away.meters
+      LIMIT 1`;
+    if (!row) return null;
+    if (row.isCity) return this.cityView(row);
+    const { minLat, minLng, maxLat, maxLng } = row;
+    return minLat !== null &&
+      minLng !== null &&
+      maxLat !== null &&
+      maxLng !== null
+      ? { minLat, minLng, maxLat, maxLng }
+      : null;
+  }
+
+  /** Twice the width for 16 times the people: 3 km for a town of 10,000, 11 km for Vienna. */
+  private cityView(city: {
+    lat: number;
+    lng: number;
+    population: number;
+  }): Bbox {
+    const town = this.config.get('APP_CITY_VIEW_TOWN_KM', { infer: true });
+    const max = this.config.get('APP_CITY_VIEW_MAX_KM', { infer: true });
+    // Nobody counted: shown like a small town.
+    const people = city.population || TOWN_PEOPLE;
+    const km = Math.min(
+      max,
+      Math.max(town / 2, town * (people / TOWN_PEOPLE) ** 0.25),
+    );
+    const latHalf = km / 2 / KM_PER_DEGREE;
+    const lngHalf = latHalf / Math.cos((city.lat * Math.PI) / 180);
+    return {
+      minLat: city.lat - latHalf,
+      minLng: city.lng - lngHalf,
+      maxLat: city.lat + latHalf,
+      maxLng: city.lng + lngHalf,
     };
   }
 

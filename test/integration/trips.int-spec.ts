@@ -142,6 +142,8 @@ describe('Trips, days and members (integration)', () => {
       expect(trip.destination).toEqual({
         name: 'Paris',
         location: { lat: 48.8566, lng: 2.3522 },
+        // No destinations here: the app opens on the point.
+        view: null,
       });
       const { body } = await as(owner).get(`/v1/trips/${trip.id}`).expect(200);
       expect(body.destination).toEqual(trip.destination);
@@ -432,13 +434,13 @@ describe('Trips, days and members (integration)', () => {
         .patch(`/v1/trips/${trip.id}`)
         .send({ destination: paris })
         .expect(200);
-      expect(set.body.destination).toEqual(paris);
+      expect(set.body.destination).toEqual({ ...paris, view: null });
 
       const titled = await as(owner)
         .patch(`/v1/trips/${trip.id}`)
         .send({ title: 'Paris in spring' })
         .expect(200);
-      expect(titled.body.destination).toEqual(paris);
+      expect(titled.body.destination).toEqual({ ...paris, view: null });
 
       const cleared = await as(owner)
         .patch(`/v1/trips/${trip.id}`)
