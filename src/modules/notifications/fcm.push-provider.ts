@@ -11,8 +11,9 @@ import {
   type PushResult,
 } from './push.provider';
 
-/** FCM error codes meaning the token will never work again. */
+/** FCM error codes meaning the token or installation ID will never work again. */
 const UNREGISTERED = new Set([
+  'messaging/installation-id-not-registered',
   'messaging/registration-token-not-registered',
   'messaging/invalid-registration-token',
 ]);
@@ -43,7 +44,9 @@ export class FcmPushProvider extends PushProvider implements OnModuleDestroy {
     if (!this.messaging || messages.length === 0) return [];
     const response = await this.messaging.sendEach(
       messages.map((message) => ({
-        token: message.token,
+        ...(message.isInstallationId
+          ? { fid: message.token }
+          : { token: message.token }),
         notification: { title: message.title, body: message.body },
         data: message.data,
         android: {

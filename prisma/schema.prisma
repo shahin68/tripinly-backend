@@ -196,13 +196,16 @@ model LegalDocument {
 }
 
 model Device {
-  id         String         @id @default(uuid()) @db.Uuid
-  userId     String         @db.Uuid
-  fcmToken   String         @unique
-  platform   DevicePlatform
-  locale     String
-  lastSeenAt DateTime       @default(now())
-  createdAt  DateTime       @default(now())
+  id               String         @id @default(uuid()) @db.Uuid
+  userId           String         @db.Uuid
+  /// The Firebase installation ID, or the push token of an app build from before 2027.
+  fcmToken         String         @unique
+  /// fcmToken is an installation ID: sent to as `fid`, not as `token`.
+  isInstallationId Boolean        @default(false)
+  platform         DevicePlatform
+  locale           String
+  lastSeenAt       DateTime       @default(now())
+  createdAt        DateTime       @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

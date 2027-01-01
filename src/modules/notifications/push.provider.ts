@@ -1,5 +1,7 @@
 export interface PushMessage {
   token: string;
+  /** token is a Firebase installation ID, not a push token of an older app build. */
+  isInstallationId: boolean;
   title: string;
   body: string;
   /** String values only (FCM data payload). */

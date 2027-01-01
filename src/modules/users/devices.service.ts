@@ -5,9 +5,10 @@ import type { DevicePlatform } from '../../generated/prisma/client';
 export interface DeviceRegistration {
   platform: DevicePlatform;
   locale: string;
+  isInstallationId?: boolean;
 }
 
-/** Push devices. An FCM token belongs to whoever registered it last. */
+/** Push devices. An installation ID (or an older build's FCM token) belongs to whoever registered it last. */
 @Injectable()
 export class DevicesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -15,15 +16,21 @@ export class DevicesService {
   async register(
     userId: string,
     fcmToken: string,
-    input: DeviceRegistration,
+    { platform, locale, isInstallationId = false }: DeviceRegistration,
   ): Promise<void> {
-    const now = new Date();
+    const device = {
+      userId,
+      platform,
+      locale,
+      isInstallationId,
+      lastSeenAt: new Date(),
+    };
     // Upserting by token also moves a shared phone's token to the new account,
     // so the previous user stops receiving pushes on it.
     await this.prisma.device.upsert({
       where: { fcmToken },
-      create: { userId, fcmToken, ...input, lastSeenAt: now },
-      update: { userId, ...input, lastSeenAt: now },
+      create: { fcmToken, ...device },
+      update: device,
     });
   }
 
