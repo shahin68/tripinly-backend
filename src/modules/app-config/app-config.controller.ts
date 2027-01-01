@@ -70,6 +70,9 @@ export class AppConfigController {
       logoAnimationsEnabled: this.config.get('LOGO_ANIMATIONS_ENABLED', {
         infer: true,
       }),
+      mapIdsEnabled: this.config.get('GOOGLE_MAP_IDS_ENABLED', {
+        infer: true,
+      }),
       spotDescriptionMaxChars: this.config.get(
         'APP_SPOT_DESCRIPTION_MAX_CHARS',
         { infer: true },

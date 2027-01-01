@@ -118,8 +118,10 @@ describe('validateEnv', () => {
       ...valid,
       GOOGLE_CLIENT_IDS: ' ',
       DEV_AUTH_ENABLED: 'true',
+      GOOGLE_MAP_IDS_ENABLED: 'false',
     });
     expect(env.GOOGLE_CLIENT_IDS).toBeUndefined();
+    expect(env.GOOGLE_MAP_IDS_ENABLED).toBe(false);
     expect(env.DEV_AUTH_ENABLED).toBe(true);
   });
 
@@ -136,6 +138,7 @@ describe('validateEnv', () => {
       DEPLOY_ENV: 'local',
       PORT: 3000,
       DEV_AUTH_ENABLED: false,
+      GOOGLE_MAP_IDS_ENABLED: true,
     });
   });
 

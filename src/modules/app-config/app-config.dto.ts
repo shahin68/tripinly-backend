@@ -196,6 +196,13 @@ export class AppConfigDto {
   logoAnimationsEnabled!: boolean;
 
   @ApiProperty({
+    example: true,
+    description:
+      "Whether maps open with their Google Map ID and Google's cloud style (GOOGLE_MAP_IDS_ENABLED); Google bills each such map past a monthly free number. Off: the apps use their own style, which is free. The apps keep the last value and start with true before the first answer; an open map keeps its style.",
+  })
+  mapIdsEnabled!: boolean;
+
+  @ApiProperty({
     example: 200,
     description:
       "Longest custom spot description (APP_SPOT_DESCRIPTION_MAX_CHARS); the field's counter and the server's limit",
