@@ -610,7 +610,16 @@ people's routes are calculated, the warm-up waits. The api also asks once more w
 
 Staging (Shahin, 2026-12-30: "cause it costs"): the warm-up is off and Railway's **Serverless** is on for `transit`, so it
 sleeps 5 to 10 minutes after its last route. The first route after that fails or takes about 30 seconds: not a bug, try
-again. Never turn Serverless on for production. The other services never go quiet, so it would save nothing there.
+again. The other services never go quiet, so it would save nothing there.
+
+Production sleeps the same way until launch (Shahin, 2027-01-01: nobody has the app yet), which saves about $20 a month.
+**Bring it back before launch**, both steps on production's `transit`, then deploy:
+
+1. Settings > Deploy > turn **Serverless** off. The warm-up alone doesn't keep the service awake: it asks MOTIS inside the
+   service, and Railway only counts traffic that leaves it.
+2. Variables > `TRANSIT_WARM_ENABLED=true`.
+
+**Check it:** the log shows `Warm-up because of the start: …`, and a route after 15 quiet minutes is fast.
 
 | Line                                                                                                           | Service | Means                                                                                                                              |
 | -------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |

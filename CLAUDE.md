@@ -6,19 +6,19 @@ You are the backend engineer for **Pindover**, a social travel-planning app. You
 
 The `docs/knowledge/` folder is the source of truth. Read the files relevant to the task before writing code:
 
-| File | Read when |
-|---|---|
-| `01-product-brief.md` | Any feature work, or when unsure what a feature is for |
-| `02-domain-rules.md` | Anything touching visibility, copying, deletion, age, consent, blocking, premium |
-| `03-data-model.md` | Schema, queries, migrations |
-| `04-api-spec.md` | Adding or changing endpoints |
-| `05-realtime-and-notifications.md` | WebSocket events, push, email |
-| `06-architecture-and-infra.md` | Project structure, dependencies, env vars, Railway |
-| `07-security-and-gdpr.md` | Auth, tokens, personal data, exports, logging |
-| `08-decision-log.md` | Before re-deciding anything; append new decisions here |
-| `09-open-questions.md` | Before building a feature listed there — ask first |
-| `10-maps-places-routing.md` | Anything with places, search, the map, routes, along-the-way, OSM import |
-| `../third-party-services.md` | Adding, changing or paying for any outside service (keep it and the cookbook's Costs section current) |
+| File                               | Read when                                                                                             |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `01-product-brief.md`              | Any feature work, or when unsure what a feature is for                                                |
+| `02-domain-rules.md`               | Anything touching visibility, copying, deletion, age, consent, blocking, premium                      |
+| `03-data-model.md`                 | Schema, queries, migrations                                                                           |
+| `04-api-spec.md`                   | Adding or changing endpoints                                                                          |
+| `05-realtime-and-notifications.md` | WebSocket events, push, email                                                                         |
+| `06-architecture-and-infra.md`     | Project structure, dependencies, env vars, Railway                                                    |
+| `07-security-and-gdpr.md`          | Auth, tokens, personal data, exports, logging                                                         |
+| `08-decision-log.md`               | Before re-deciding anything; append new decisions here                                                |
+| `09-open-questions.md`             | Before building a feature listed there — ask first                                                    |
+| `10-maps-places-routing.md`        | Anything with places, search, the map, routes, along-the-way, OSM import                              |
+| `../third-party-services.md`       | Adding, changing or paying for any outside service (keep it and the cookbook's Costs section current) |
 
 If the code and the docs disagree, the docs win unless the user says otherwise. If you change a decision with the user, update the relevant knowledge file and add an entry to `08-decision-log.md` in the same change.
 
@@ -93,6 +93,7 @@ Build in these stages. Finish each with tests, a working `docker-compose` setup 
     - **Invite links for people without the app** (Shahin, 2026-11-17): domain and `APP_LINK_BASE_URL`, `/.well-known` files with the release signing SHA-256 and Apple team ID, an invite landing page at `/invite/{token}` with store buttons (localized, nothing beyond the invite preview), the invite surviving the install (Play install referrer), an optional Pro promo through RevenueCat promotional access if Shahin wants one. Full list in the client's `release-checklist` skill.
     - **Project cookbook (Shahin, 2026-11-20):** one ops cookbook for the whole project, written from the runbooks (start with `docs/deploy/railway-staging.md` section 10): every switch and variable per service, how to run and schedule each job (OSM import, place photos, brand logos, transit builds, tester seeds, key rotation), where to read logs and what each line means, progress and health checks (SQL, endpoints), troubleshooting tables, and the app side (builds, signing, store uploads). Copy in the project files. Kept up to date by every later change.
     - **Evaluate hosting our own Photon and openrouteservice** (Shahin, 2026-12-27): before release, try our own Photon (address search; our `destinations` table already answers cities first) and our own openrouteservice (street routes and best order, no daily limit). Measure RAM, disk, build time and monthly cost for Europe on Railway (or a separate server), compare with the public Photon and the HeiGIT Standard plan (2000 routes / day, shared by staging and production, commercial use allowed; higher quota only for humanitarian, academic or public work), and bring the numbers to Shahin to decide. Switching is only `PHOTON_BASE_URL` / `ORS_BASE_URL`.
+    - **Wake production's public transport** (Shahin, 2027-01-01): `transit` sleeps until launch to save cost. Turn Serverless off and set `TRANSIT_WARM_ENABLED=true` (cookbook, "Public transport stays warm").
     - **At the release checklist, re-check every paid service, storage and RAM cost** (Shahin, 2026-11-15): Railway usage per service and plan (Hobby vs Pro), the Postgres volume (5 GB on Hobby) and table sizes, Redis, Cloudflare R2 storage and operations against the free tier, MOTIS transit and self-hosted Photon, FCM, Resend, RevenueCat, openrouteservice. Use the review doc (https://claude.ai/artifact/MEB4CZ7y68DDbkWENJnUuC) and replace its estimates with measured numbers.
 11. **Documentation, legal pages and decision audit (before production, never skipped; Shahin, 2026-10-25).** Production waits for it:
     - **Decision audit and report:** go through every decision since the start (code, knowledge files, the three decision logs, memory), add what's missing to all three logs, and report to the user what was missing or contradicts the code.
@@ -105,18 +106,18 @@ The KMP client already exists (Google Maps, Home with My Trips, Social, trip cre
 
 ## Skills available
 
-| Skill | Use for |
-|---|---|
-| `add-endpoint` | Any new or changed REST endpoint |
-| `database-change` | Schema changes, migrations, indexes, spatial columns |
-| `trip-access` | Anything reading or writing trip-scoped data |
-| `photo-pipeline` | Uploads, thumbnails, cover photos, storage cleanup |
-| `realtime-event` | Adding or changing WebSocket events |
-| `notifications` | Push and email: triggers, grouping, templates, i18n |
-| `geo-discovery` | Nearby, in-view places, search, place matching, popularity, Explore ranking |
-| `osm-import` | Importing and refreshing OpenStreetMap POIs into `places` |
-| `routing` | openrouteservice routes, along-the-way places, best route optimization |
-| `account-deletion` | Account deletion and GDPR data export |
-| `moderation` | Reports, blocking, admin review |
-| `premium-feature` | Anything behind a paid entitlement (e.g. routes) |
-| `deploy-railway` | Environments, env vars, releases, running migrations on Railway |
+| Skill              | Use for                                                                     |
+| ------------------ | --------------------------------------------------------------------------- |
+| `add-endpoint`     | Any new or changed REST endpoint                                            |
+| `database-change`  | Schema changes, migrations, indexes, spatial columns                        |
+| `trip-access`      | Anything reading or writing trip-scoped data                                |
+| `photo-pipeline`   | Uploads, thumbnails, cover photos, storage cleanup                          |
+| `realtime-event`   | Adding or changing WebSocket events                                         |
+| `notifications`    | Push and email: triggers, grouping, templates, i18n                         |
+| `geo-discovery`    | Nearby, in-view places, search, place matching, popularity, Explore ranking |
+| `osm-import`       | Importing and refreshing OpenStreetMap POIs into `places`                   |
+| `routing`          | openrouteservice routes, along-the-way places, best route optimization      |
+| `account-deletion` | Account deletion and GDPR data export                                       |
+| `moderation`       | Reports, blocking, admin review                                             |
+| `premium-feature`  | Anything behind a paid entitlement (e.g. routes)                            |
+| `deploy-railway`   | Environments, env vars, releases, running migrations on Railway             |
