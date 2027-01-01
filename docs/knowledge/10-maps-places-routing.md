@@ -4,14 +4,14 @@ This file records the map architecture decided with the product owner. It overri
 
 ## The stack
 
-| Part                                        | Choice                                                                                                     | Runs where                 | Cost                                           |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------- |
-| Map display                                 | **Google Maps SDK** (Android + iOS) with Google's own POI icons **hidden** via map style                   | Client                     | Free on mobile                                 |
-| Places shown on the map                     | **Our own `places` table**: Pindover places (added/liked by users) + **OpenStreetMap POIs imported by us** | Backend (Postgres/PostGIS) | Free                                           |
-| Place search (search box)                   | 1) our `places` table (POIs by name), 2) **Photon** (OSM geocoder) for addresses, streets, cities          | Backend proxies both       | Free (public Photon at first, self-host later) |
-| Routing (route lines, travel times, matrix) | **openrouteservice (ORS)**                                                                                 | Backend calls it           | Free plan to start, paid/self-host later       |
-| Places along a route                        | PostGIS query on our `places` table against the ORS route line                                             | Backend                    | Free                                           |
-| Best order (free)                           | ORS matrix + our own ordering algorithm (Google Routes only if the product owner decides later)            | Backend                    | Free/low                                       |
+| Part                                        | Choice                                                                                                     | Runs where                 | Cost                                                                                |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------- |
+| Map display                                 | **Google Maps SDK** (Android + iOS) with Google's own POI icons **hidden** via map style                   | Client                     | Free without a Map ID; with one 10,000 maps a month free (`GOOGLE_MAP_IDS_ENABLED`) |
+| Places shown on the map                     | **Our own `places` table**: Pindover places (added/liked by users) + **OpenStreetMap POIs imported by us** | Backend (Postgres/PostGIS) | Free                                                                                |
+| Place search (search box)                   | 1) our `places` table (POIs by name), 2) **Photon** (OSM geocoder) for addresses, streets, cities          | Backend proxies both       | Free (public Photon at first, self-host later)                                      |
+| Routing (route lines, travel times, matrix) | **openrouteservice (ORS)**                                                                                 | Backend calls it           | Free plan to start, paid/self-host later                                            |
+| Places along a route                        | PostGIS query on our `places` table against the ORS route line                                             | Backend                    | Free                                                                                |
+| Best order (free)                           | ORS matrix + our own ordering algorithm (Google Routes only if the product owner decides later)            | Backend                    | Free/low                                                                            |
 
 ## Legal rules (non-negotiable)
 

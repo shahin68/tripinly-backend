@@ -54,6 +54,7 @@ describe('App config (integration)', () => {
       ],
       osmPinsEnabled: true,
       logoAnimationsEnabled: true,
+      mapIdsEnabled: true,
     });
   });
 

@@ -6752,6 +6752,11 @@
             "example": true,
             "description": "Whether the apps' living logo moves (LOGO_ANIMATIONS_ENABLED). Off: it stays still everywhere. The apps keep the last value and start with true before the first answer; the phone's reduce-motion setting also keeps it still."
           },
+          "mapIdsEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether maps open with their Google Map ID and Google's cloud style (GOOGLE_MAP_IDS_ENABLED); Google bills each such map past a monthly free number. Off: the apps use their own style, which is free. The apps keep the last value and start with true before the first answer; an open map keeps its style."
+          },
           "spotDescriptionMaxChars": {
             "type": "number",
             "example": 200,
@@ -6814,6 +6819,7 @@
           "transitAreas",
           "osmPinsEnabled",
           "logoAnimationsEnabled",
+          "mapIdsEnabled",
           "spotDescriptionMaxChars",
           "spotPromotedDays",
           "appealMaxChars",
