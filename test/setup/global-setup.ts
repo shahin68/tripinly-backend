@@ -5,7 +5,6 @@ import { Client } from 'pg';
 import { GenericContainer } from 'testcontainers';
 import { MOTIS_STUB_URL } from '../utils/motis-stub';
 import { ORS_STUB_KEY, ORS_STUB_URL } from '../utils/ors-stub';
-import { VALHALLA_STUB_URL } from '../utils/valhalla-stub';
 import { PHOTON_STUB_URL } from '../utils/photon-stub';
 
 const S3_KEY = process.env.TEST_S3_ACCESS_KEY ?? 'minioadmin';
@@ -116,8 +115,6 @@ export default async function globalSetup(): Promise<void> {
     // test/utils/ors-stub.ts listens here.
     ORS_BASE_URL: ORS_STUB_URL,
     ORS_API_KEY: ORS_STUB_KEY,
-    // test/utils/valhalla-stub.ts listens here, for the tests that switch it on.
-    VALHALLA_BASE_URL: VALHALLA_STUB_URL,
     // test/utils/motis-stub.ts listens here; Vienna (the default region) is on.
     TRANSIT_ENABLED: 'true',
     TRANSIT_BASE_URL: MOTIS_STUB_URL,

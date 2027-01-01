@@ -1,14 +1,17 @@
+import { spawn } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { z } from 'zod';
 import {
-  jobEnvShape,
-  JobStore,
-  optional,
-  readJobEnv,
-} from '../route-server-job';
+  DeleteObjectCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  NoSuchKey,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { z } from 'zod';
+import { OSM_EXTRACT_FALLBACK_DEFAULT } from '../../../common/osm/osm-extracts';
 import type { FeedCopies } from './transit-feeds';
 import { TRANSIT_REGIONS } from './transit-regions';
 
@@ -35,6 +38,12 @@ export interface TransitManifest {
   osmAt: string;
 }
 
+const optional = z
+  .string()
+  .trim()
+  .transform((value) => (value === '' ? undefined : value))
+  .optional();
+
 /** The variables the transit service and builder read (no database). */
 export const transitJobEnvSchema = z.object({
   TRANSIT_REGIONS: z
@@ -51,7 +60,18 @@ export const transitJobEnvSchema = z.object({
         .array(z.string().refine((id) => Object.hasOwn(TRANSIT_REGIONS, id)))
         .min(1),
     ),
-  ...jobEnvShape,
+  R2_ACCOUNT_ID: optional,
+  R2_ENDPOINT: optional,
+  R2_ACCESS_KEY_ID: z.string().min(1),
+  R2_SECRET_ACCESS_KEY: z.string().min(1),
+  R2_BUCKET: z.string().min(1),
+  PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+  GEOFABRIK_BASE_URL: z.string().default('https://download.geofabrik.de'),
+  /** Where the streets come from when Geofabrik fails; empty turns it off. */
+  OSM_EXTRACT_FALLBACK_URL: z
+    .string()
+    .trim()
+    .default(OSM_EXTRACT_FALLBACK_DEFAULT),
   /** Scratch space; the builder needs about 2 GB, the service about 300 MB per city. */
   TRANSIT_WORK_DIR: z.string().default('/tmp/transit'),
   /** The transit service keeps its data in memory by itself (transit-warmup.ts). */
@@ -96,12 +116,41 @@ export const transitJobEnvSchema = z.object({
 });
 export type TransitJobEnv = z.infer<typeof transitJobEnvSchema>;
 
-export const readTransitJobEnv = (): TransitJobEnv =>
-  readJobEnv(transitJobEnvSchema);
+export function readTransitJobEnv(): TransitJobEnv {
+  const result = transitJobEnvSchema.safeParse(
+    Object.fromEntries(
+      Object.entries(process.env).filter(([, value]) => value?.trim()),
+    ),
+  );
+  if (!result.success) {
+    // Names only, never values.
+    throw new Error(
+      `Invalid environment: ${result.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
+    );
+  }
+  if (!result.data.R2_ENDPOINT && !result.data.R2_ACCOUNT_ID) {
+    throw new Error('Invalid environment: set R2_ACCOUNT_ID or R2_ENDPOINT');
+  }
+  return result.data;
+}
 
-export class PackageStore extends JobStore {
-  constructor(env: TransitJobEnv) {
-    super(env);
+export class PackageStore {
+  private readonly client: S3Client;
+
+  constructor(private readonly env: TransitJobEnv) {
+    this.client = new S3Client({
+      region: 'auto',
+      endpoint:
+        env.R2_ENDPOINT ??
+        `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+      forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+      credentials: {
+        accessKeyId: env.R2_ACCESS_KEY_ID,
+        secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+      },
+    });
   }
 
   manifest(): Promise<TransitManifest | null> {
@@ -120,6 +169,31 @@ export class PackageStore extends JobStore {
     return this.saveJson(COPIES_KEY, copies);
   }
 
+  private async json<T>(key: string): Promise<T | null> {
+    try {
+      const object = await this.client.send(
+        new GetObjectCommand({ Bucket: this.env.R2_BUCKET, Key: key }),
+      );
+      return JSON.parse(
+        (await object.Body?.transformToString()) ?? 'null',
+      ) as T | null;
+    } catch (error) {
+      if (error instanceof NoSuchKey) return null;
+      throw error;
+    }
+  }
+
+  private async saveJson(key: string, value: unknown): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.env.R2_BUCKET,
+        Key: key,
+        Body: JSON.stringify(value, null, 2),
+        ContentType: 'application/json',
+      }),
+    );
+  }
+
   async upload(
     key: string,
     file: string,
@@ -128,7 +202,7 @@ export class PackageStore extends JobStore {
     const { size } = await stat(file);
     await this.client.send(
       new PutObjectCommand({
-        Bucket: this.bucket,
+        Bucket: this.env.R2_BUCKET,
         Key: key,
         Body: createReadStream(file),
         ContentLength: size,
@@ -139,7 +213,7 @@ export class PackageStore extends JobStore {
 
   async download(key: string, file: string): Promise<void> {
     const object = await this.client.send(
-      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      new GetObjectCommand({ Bucket: this.env.R2_BUCKET, Key: key }),
     );
     if (!object.Body) throw new Error(`Empty object ${key}`);
     await pipeline(
@@ -147,4 +221,41 @@ export class PackageStore extends JobStore {
       createWriteStream(file),
     );
   }
+
+  /** Deletes everything under a prefix but the keys kept. */
+  async prune(prefix: string, keep: string[]): Promise<void> {
+    const listed = await this.client.send(
+      new ListObjectsV2Command({
+        Bucket: this.env.R2_BUCKET,
+        Prefix: prefix,
+      }),
+    );
+    for (const object of listed.Contents ?? []) {
+      if (object.Key && !keep.includes(object.Key)) {
+        await this.client.send(
+          new DeleteObjectCommand({
+            Bucket: this.env.R2_BUCKET,
+            Key: object.Key,
+          }),
+        );
+      }
+    }
+  }
+}
+
+/** Runs a command, its output passed through; rejects on a non-zero exit. */
+export function run(
+  command: string,
+  args: string[],
+  cwd?: string,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', (code) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`${command} ${args[0] ?? ''} exited with ${code}`)),
+    );
+  });
 }

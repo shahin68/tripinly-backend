@@ -492,24 +492,6 @@ export const envSchema = z
       .positive()
       .default(2000),
     ORS_MATRIX_DAILY_QUOTA: z.coerce.number().int().positive().default(500),
-    // Our own street routes: the "valhalla" service on Railway.
-    // openrouteservice answers whenever it can't (docs/deploy/valhalla.md).
-    /** Off, every walk, bike and car route comes from openrouteservice. */
-    VALHALLA_ENABLED: booleanFlag,
-    /** The valhalla service, on Railway's private network. */
-    VALHALLA_BASE_URL: z
-      .string()
-      .regex(/^https?:\/\/\S+$/, 'must be an http(s) URL')
-      .default('http://valhalla.railway.internal:8080'),
-    /** How long it may take to say it is awake; then openrouteservice takes the route. */
-    VALHALLA_READY_MS: z.coerce.number().int().min(100).max(3000).default(500),
-    /** How long one route may take; then openrouteservice takes it. */
-    VALHALLA_TIMEOUT_MS: z.coerce
-      .number()
-      .int()
-      .min(1000)
-      .max(10_000)
-      .default(4000),
     // Public transport routes: our MOTIS service ("transit" on Railway). The
     // tram button shows only where TRANSIT_ENABLED and TRANSIT_REGIONS say.
     /** Switches public transport routes on; off, the apps show the tram button dimmed everywhere. */
