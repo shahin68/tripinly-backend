@@ -406,6 +406,94 @@ describe('OSM import (integration)', () => {
     });
   });
 
+  describe("a city's centre", () => {
+    /** The sample with a square border around it, its members, and place points. */
+    const withBorder = (
+      name: string,
+      level: number,
+      members: string,
+      places: [id: number, name: string, place: string, lat: number][],
+    ) =>
+      variant('centre', (xml) =>
+        xml
+          .replace(
+            '  <way id="10"',
+            places
+              .map(
+                ([id, placeName, place, lat]) =>
+                  `  <node id="${id}" version="1" lat="${lat}" lon="16.395"><tag k="name" v="${placeName}"/><tag k="place" v="${place}"/><tag k="population" v="900"/></node>\n`,
+              )
+              .join('') + '  <way id="10"',
+          )
+          .replace(
+            '</osm>',
+            `  <relation id="50" version="1"><member type="way" ref="20" role="outer"/>${members}<tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="admin_level" v="${level}"/><tag k="name" v="${name}"/></relation>\n</osm>`,
+          ),
+      );
+    const centre = async (file: string) => {
+      const { status } = await imports.runRegion(REGION, { sourceFile: file });
+      expect(status).toBe('succeeded');
+      const { osmCentreLat, osmCentrePopulation } =
+        await prisma.areaBorder.findFirstOrThrow({ where: { osmId: 50n } });
+      return [osmCentreLat, osmCentrePopulation];
+    };
+    const newCentre = async (file: string) => {
+      await prisma.areaBorder.deleteMany({ where: { osmId: 50n } });
+      return centre(file);
+    };
+    const ADMIN = '<member type="node" ref="400" role="admin_centre"/>';
+    const LABEL = '<member type="node" ref="401" role="label"/>';
+
+    it("is the border's admin_centre, then its label, then the place of its name inside it", async () => {
+      const places: [number, string, string, number][] = [
+        [400, 'Hauptort', 'village', 48.221],
+        [401, 'Augarten', 'suburb', 48.222],
+        [402, 'Augarten', 'hamlet', 48.223],
+        [403, 'Augarten', 'town', 48.224],
+        [404, 'Augarten', 'city', 48.9],
+      ];
+      expect(
+        await centre(withBorder('Augarten', 8, LABEL + ADMIN, places)),
+      ).toEqual([48.221, 900]);
+      expect(await centre(withBorder('Augarten', 8, LABEL, places))).toEqual([
+        48.222, 900,
+      ]);
+      expect(await centre(withBorder('Augarten', 8, '', places))).toEqual([
+        48.224, 900,
+      ]);
+      // An extract that cuts the centre off keeps the one we have.
+      expect(await centre(withBorder('Augarten', 8, '', []))).toEqual([
+        48.224, 900,
+      ]);
+      // A border town that the neighbouring country's import saw first.
+      await prisma.areaBorder.updateMany({
+        where: { osmId: 50n },
+        data: { region: 'europe/neighbour', osmCentreLat: null },
+      });
+      expect(await centre(withBorder('Augarten', 8, ADMIN, places))).toEqual([
+        48.221, 900,
+      ]);
+    });
+
+    it('is only for a border that is the city itself, not a district around it', async () => {
+      const places: [number, string, string, number][] = [
+        [400, 'Graz', 'city', 48.221],
+      ];
+      expect(await centre(withBorder('Graz', 6, ADMIN, places))).toEqual([
+        48.221, 900,
+      ]);
+      expect(await centre(withBorder('Graz am See', 6, ADMIN, places))).toEqual(
+        [48.221, 900],
+      );
+      expect(
+        await newCentre(withBorder('Graz-Umgebung', 6, ADMIN, places)),
+      ).toEqual([null, null]);
+      expect(
+        await newCentre(withBorder('Bezirk Graz', 6, ADMIN, places)),
+      ).toEqual([null, null]);
+    });
+  });
+
   it('updates ranks without counting the place as changed', async () => {
     await imports.runRegion(REGION, {
       sourceFile: FIXTURE,

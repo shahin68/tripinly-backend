@@ -204,7 +204,7 @@ export async function naturalEarthIsFresh(db: Client): Promise<boolean> {
  * Rebuilds the destinations from our borders (and from Natural Earth when rows are given), in one transaction:
  * search never sees half of them. Natural Earth regions and cities that one of our borders already is (same
  * name, close by) go, so Vienna is found once, as the OSM border Explore can use. A new trip's map opens on a
- * destination's point: the city's centre from Natural Earth, else the middle of the border (Shahin, 2026-12-28). Its
+ * destination's point: the city's centre from OpenStreetMap, else from Natural Earth, else the middle of the border. Its
  * population counts too: Vienna's border has none in OSM, so "Vienn" found only small French towns. A city belongs to
  * one border, the most local one up to a town's (8): Salzburg the city, not Salzburg the state.
  * Returns the rows kept per source.
@@ -299,6 +299,13 @@ export async function saveDestinations(
          population = greatest(o.population, b."cityPopulation"), "isCity" = true, "isCapital" = b."isCapital"
        FROM area_borders b
        WHERE o.source = 'osm' AND o."osmType" = b."osmType" AND o."osmId" = b."osmId" AND b."centreLat" IS NOT NULL`,
+    );
+    // OpenStreetMap's own centre is the exact one, and small towns have only that (Shahin, 2027-01-01).
+    await db.query(
+      `UPDATE destinations o SET lat = b."osmCentreLat", lng = b."osmCentreLng",
+         population = greatest(o.population, b."osmCentrePopulation"), "isCity" = true
+       FROM area_borders b
+       WHERE o.source = 'osm' AND o."osmType" = b."osmType" AND o."osmId" = b."osmId" AND b."osmCentreLat" IS NOT NULL`,
     );
     await db.query(
       `DELETE FROM destinations ne WHERE ne.source = 'naturalearth' AND ne.kind <> 'country' AND EXISTS (

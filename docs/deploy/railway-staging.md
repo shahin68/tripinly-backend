@@ -70,7 +70,7 @@ Project → **Settings** → **Shared Variables** → environment `staging` → 
    - `REDIS_URL` → **Add Reference** → `redis` → `REDIS_URL`.
    - `DEV_AUTH_ENABLED` = `true` and `DEV_AUTH_SECRET` 🔑 = from step 2 (test sign-in while Google and Apple aren't set up; refused on production).
    - `DEV_ACCOUNTS_PRO` = `true` (dev sign-in accounts get every Pro feature, e.g. routes, until the paywall exists; needs `DEV_AUTH_ENABLED`; refused on production). The smoke test's route step needs it.
-   - `ORS_API_KEY` 🔑 = your openrouteservice key (optional; without it routes are straight lines). Leave `ORS_BASE_URL` unset: it defaults to `https://api.heigit.org/openrouteservice`, and keys from the openrouteservice dashboard work there.
+   - `ORS_API_KEY` 🔑 = your openrouteservice key (optional; without it routes are straight lines). Set `ORS_BASE_URL=https://api.heigit.org/openrouteservice`; keys from the openrouteservice dashboard work there.
 4. **Deploy.** The first deploy runs all migrations.
 
 ## 6. The `worker` service
@@ -196,6 +196,8 @@ Each one is optional and has a default. A value outside its range stops the api 
 | `APP_ALONG_THE_WAY_CYCLING_METERS`  | 500     | 100–3000      | The same for a route by bike                                                                                                                                                                     |
 | `APP_ALONG_THE_WAY_DRIVING_METERS`  | 1500    | 100–5000      | The same for a route by car                                                                                                                                                                      |
 | `APP_SEARCH_BIG_CITY_POPULATION`    | 500000  | 1000–50000000 | City search (new trip, Explore's Where): a city with at least this many people comes before countries, a smaller one after them. Capitals always come first                                      |
+| `APP_CITY_VIEW_TOWN_KM`             | 3       | 1–10          | How wide the map opens on a town of 10,000 people while a trip has no stops, in km. A bigger city gets more, a village less (never under half of it)                                             |
+| `APP_CITY_VIEW_MAX_KM`              | 20      | 5–60          | The widest the map opens on a city then, in km. Countries and regions always show whole                                                                                                          |
 | `APP_PHOTO_PIN_MIN_PROMINENCE`      | 90      | 0–100         | Prominence from which an OSM place's pin shows its photo (spots and places with flames always do)                                                                                                |
 | `APP_MAP_MAX_PHOTO_PINS`            | 100     | 0–500         | Most photo pins at once                                                                                                                                                                          |
 | `APP_PIN_DOT_BELOW_ZOOM`            | 14      | 0–22          | Below this camera zoom, place pins are small dots                                                                                                                                                |

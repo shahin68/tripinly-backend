@@ -164,6 +164,7 @@ RESTORE_DATABASE_URL (only during a restore)
 Added by Shahin 2026-12-28: APP_ALONG_THE_WAY_WALKING_METERS=600,
 APP_ALONG_THE_WAY_CYCLING_METERS=500, APP_ALONG_THE_WAY_DRIVING_METERS=1500
 Added with the 2026-12-29 release: APP_SEARCH_BIG_CITY_POPULATION=500000
+Added with the city centres (2027-01-01): APP_CITY_VIEW_TOWN_KM=3, APP_CITY_VIEW_MAX_KM=20
 ```
 
 worker (`pindover-worker`): every shared variable as `${{shared.X}}`, plus
@@ -196,7 +197,7 @@ pindover-transit-builder: `R2_*` five as `${{shared.X}}`, `GEOFABRIK_BASE_URL` a
 `TRANSIT_WORK_DIR=/tmp/transit`, `TRANSIT_STALE_DAYS=7`.
 
 pindover-transit: `R2_*` five as `${{shared.X}}`, `PORT=8080` (matches the api's `TRANSIT_BASE_URL`),
-`TRANSIT_WORK_DIR=/tmp/transit`. `TRANSIT_WARM_ENABLED=true` (`false` on staging, to save cost), `TRANSIT_WARM_CHECK_MINUTES=5`,
+`TRANSIT_WORK_DIR=/tmp/transit`. `TRANSIT_WARM_ENABLED=false` (staging too; Shahin turned it off on 2026-12-31 to save cost, people's routes warm it), `TRANSIT_WARM_CHECK_MINUTES=5`,
 `TRANSIT_WARM_KEEP_PERCENT=80`, `TRANSIT_WARM_SLOW_MS=2000`, `TRANSIT_WARM_START_SECONDS=60`. Each transit service has its own disk, so each sets its own work folder.
 `NODE_ENV=production` and `TRANSIT_WORK_DIR=/tmp/transit` are also written in the transit image; a Railway value wins.
 `RAILWAY_ENVIRONMENT_ID` comes from Railway. PostGIS and Redis keep their template variables: never change `PGDATA` or
@@ -251,7 +252,7 @@ The ORS quotas are shared with staging (one HeiGIT key). When you change a value
 | `REVENUECAT_API_KEY` 🔑      | unset                                     | `sk_…` (v1)            | The webhook and "sync my purchase" read a customer's purchases with it (also on the **worker**: deletion removes the customer) |
 | `REVENUECAT_WEBHOOK_AUTH` 🔑 | unset                                     | long random            | The webhook's password, the same value as in RevenueCat. Unset: every webhook call is refused, Pro never turns on by itself    |
 | `ORS_API_KEY` 🔑             | unset                                     | HeiGIT key             | Street routes and best order. Unset: routes are straight lines                                                                 |
-| `ORS_BASE_URL`               | `https://api.heigit.org/openrouteservice` | URL                    | Leave unset                                                                                                                    |
+| `ORS_BASE_URL`               | `https://api.heigit.org/openrouteservice` | URL                    | Set it to the default on both environments                                                                                     |
 | `ORS_DIRECTIONS_DAILY_QUOTA` | 2000                                      | ≥ 1                    | Street routes per UTC day before falling back to straight lines (the free plan's limit)                                        |
 | `ORS_MATRIX_DAILY_QUOTA`     | 500                                       | ≥ 1                    | Best-order calculations per UTC day before falling back to straight-line distance                                              |
 | `PHOTON_BASE_URL`            | `https://photon.komoot.io`                | URL                    | Address and city search. Public instance now; our own before launch                                                            |
@@ -298,6 +299,8 @@ All optional. A value outside its range stops the boot, so check the range first
 | `APP_ALONG_THE_WAY_CYCLING_METERS` | 500     | 100–3000      |     | The same for a route by bike                                                                                                                                |
 | `APP_ALONG_THE_WAY_DRIVING_METERS` | 1500    | 100–5000      |     | The same for a route by car                                                                                                                                 |
 | `APP_SEARCH_BIG_CITY_POPULATION`   | 500000  | 1000–50000000 |     | City search (new trip, Explore's Where): a city with at least this many people comes before countries, a smaller one after them. Capitals always come first |
+| `APP_CITY_VIEW_TOWN_KM`            | 3       | 1–10          |     | How wide the map opens on a town of 10,000 people while a trip has no stops, in km. A bigger city gets more, a village less (never under half of it)        |
+| `APP_CITY_VIEW_MAX_KM`             | 20      | 5–60          |     | The widest the map opens on a city then, in km. Countries and regions always show whole                                                                     |
 | `APP_TRIP_MAX_MEMBERS`             | 50      | ≥ 2           |     | Most people in one trip, owner included                                                                                                                     |
 | `APP_TRIP_MAX_DAYS`                | 20      | 1–365         |     | Most days in one trip: its dates at creation, a change of dates, Add day                                                                                    |
 | `APP_PRO_TRIP_MAX_MEMBERS`         | 200     | 2–1000        |     | Pro's hidden safety cap on people in one trip. The owner's Pro decides; Pro never sees it                                                                   |
@@ -598,7 +601,7 @@ the app, the tram button routes Leopold Museum → Café Sacher. Going back to t
 ### Public transport stays warm: `transit`
 
 MOTIS reads its timetables and streets from files. What isn't in memory comes from the disk first, so a route can be slow
-or time out ("cold"). With `TRANSIT_WARM_ENABLED=true` the service keeps itself warm (2026-12-30): after a restart it
+or time out ("cold"). Since 2026-12-31 the switch is off on production too (Shahin: to save cost, people's routes warm it up). With `TRANSIT_WARM_ENABLED=true` the service keeps itself warm (2026-12-30): after a restart it
 asks MOTIS for routes between towns all over the area (`warmUpTowns` in `transit-regions.ts`) before it takes routes.
 Then it does so again only when much of its memory is gone, or when someone's route was slow because of the disk. While
 people's routes are calculated, the warm-up waits. The api also asks once more when a route fails.
@@ -644,7 +647,32 @@ Natural Earth (reloaded)` (Natural Earth is downloaded from GitHub only when our
 `destinations failed (…)` keeps the ones we had.
 City centres and populations (2026-12-28) and the capitals (2026-12-29) come with the next import of any region, which rebuilds the whole list. To
 have them at once, run a small one that the mirror has too, on the worker: `npm run osm:import -- europe/monaco` (the
-mirror has no Liechtenstein, so that one fails while Geofabrik refuses Railway). Check in SQL:
+mirror has no Liechtenstein, so that one fails while Geofabrik refuses Railway).
+
+**How wide a city opens (2027-01-01):** a trip without stops opens on its city, sized by how many people live there.
+Two variables on `pindover-api` set it, in both environments. A change works right after the redeploy, also for old
+trips, with no import and no app update. Trips with stops always open fitted to their stops.
+
+- `APP_CITY_VIEW_TOWN_KM` (3, range 1–10): how many kilometres wide a town of 10,000 people opens. Every other city
+  grows or shrinks from this number, so 4 opens every city about a third wider and 2 a third closer.
+- `APP_CITY_VIEW_MAX_KM` (20, range 5–60): the widest any city opens, however many people it has. Lower it when the
+  biggest cities open too far out. Countries and regions always show whole.
+
+| People       | Opens this wide with 3 and 20 |
+| ------------ | ----------------------------- |
+| 1,000        | about 1.7 km                  |
+| 10,000       | 3 km                          |
+| 100,000      | about 5 km                    |
+| 300,000      | about 7 km (Graz)             |
+| 2,000,000    | about 11 km (Vienna)          |
+| 20,000,000 + | 20 km, the limit              |
+
+A city whose people we don't know opens like a town of 10,000.
+
+**OSM's own city centres (2027-01-01)** come region by region: a country's cities move to their real centre with that
+country's next import, so import every region once after that deploy. The log shows `OSM import of europe/austria: 1995
+city centres saved`, `city centres failed (…)` keeps the ones we had. Trips need nothing: the map's view is worked out
+each time a trip without stops is opened. Check in SQL:
 `SELECT source, kind, count(*) FROM destinations GROUP BY 1, 2 ORDER BY 1, 2;`
 
 ---
