@@ -79,7 +79,21 @@ openrouteservice took about 3.7 GB of memory for it.
 
 53 of 54 answers were identical, the last one (a sum of 2,500 travel times) differed by 46 s in 2.3 million.
 
-**In the workspace, 2 GB:** 20 people at once, 400 routes: median 77–123 ms. Best order of 50 stops: 0.5 s by car, 0.7 s
+**The real thing, sorted** (workspace, Austria with strip and hills, built by `ors-builder`, `ors` started cold, 2 GB of
+memory, the same slow disk):
+
+|                                        |                                                   |
+| -------------------------------------- | ------------------------------------------------- |
+| Build                                  | sorting 11 min, openrouteservice 15 (unsorted 21) |
+| Test routes that found a way           | 300 of 300                                        |
+| Map                                    | 2.5 GB on disk, 1.3 GB packed                     |
+| Ready after a cold start               | 11 s, first routes included                       |
+| First routes of 4 stops, 8 cities      | 9–75 ms, 1–6 MB read                              |
+| Vienna to Graz                         | 55 ms by car, 100 ms by bike                      |
+| Best order, 50 stops                   | 0.3 s by car, 0.2 s by bike, 1.5 s walking        |
+| Memory afterwards, file cache left out | 0.4 GB                                            |
+
+**In the workspace, 2 GB, unsorted:** 20 people at once, 400 routes: median 77–123 ms. Best order of 50 stops: 0.5 s by car, 0.7 s
 by bike, 1.7 s walking.
 
 ## What we learned
