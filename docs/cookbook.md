@@ -474,9 +474,8 @@ and search for a well-known sight: only users' spots come back. In SQL, what is 
 On: walk, bike and car routes and Best order come from `ors` where we have a map, without a daily limit. The free
 openrouteservice takes the rest by itself: other countries, `ors` asleep, slow or down, or a faster way may lead outside
 our map. Off: everything from the free one, as before. The apps see no difference. Which countries:
-`OWN_ORS_COUNTRIES` on `ors-builder`. Who answered each new route: api logs, search `openrouteservice takes`. Ours:
-`Our own openrouteservice takes a walking route in 412 ms (8 of 12 today)`. The free one:
-`The free openrouteservice takes … (4 of 12 today)`, with the reason. More in `docs/deploy/own-ors.md`.
+`OWN_ORS_COUNTRIES` on `ors-builder`. How many routes still go to the free one: api logs, search
+`The free openrouteservice takes` (the end of the line counts today's). More in `docs/deploy/own-ors.md`.
 
 ### Brand logos: `BRAND_LOGOS_ENABLED`, `BRAND_LOGOS_SHOWN` (api)
 

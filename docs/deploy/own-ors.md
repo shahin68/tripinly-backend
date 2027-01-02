@@ -97,20 +97,19 @@ If one country fails, the others still get theirs, and the run ends red so you n
 
 ## Log lines
 
-| Line                                                                                            | Where       | Means                                                                                                     |
-| ----------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------- |
-| `europe/austria: the map of … is new enough`                                                    | ors-builder | Nothing to do today. Normal                                                                               |
-| `europe/austria: building, the map is 30 days old`                                              | ors-builder | A build starts, about an hour                                                                             |
-| `driving-car: 100 routes tested, 1 without a way`                                               | ors-builder | Fine: one town centre closed to cars                                                                      |
-| `europe/austria: no new map, the old one stays: …`                                              | ors-builder | The reason is in the line. Tomorrow it tries again                                                        |
-| `Ready after 6.0 s: europe/austria of …`                                                        | ors         | It answers                                                                                                |
-| `No map in storage yet: run the ors-builder service once`                                       | ors         | The builder hasn't finished its first map                                                                 |
-| `No new maps: …`, then `Ready after …`                                                          | ors         | The new maps didn't run, the old ones answer on. Usually too little memory: raise `OWN_ORS_HEAP_MB`       |
-| `The new maps did not run before; the old ones stay`                                            | ors         | It tries the same maps again only after a redeploy or a change of its variables                           |
-| `Our own openrouteservice takes a walking route in 412 ms (8 of 12 today)`                      | api         | Ours answered, and how long it took. "8 of 12": how many of today's new routes in our countries ours took |
-| `The free openrouteservice takes a driving route, ours: was asleep or starting (3 of 40 today)` | api         | Normal with Serverless. "3 of 40": how many of today's routes in our countries went to the free one       |
-| `… ours: a way outside its map may be faster …`                                                 | api         | The border check. Often: widen `OWN_ORS_STRIP_KM`                                                         |
-| `… ours: failed (TimeoutError) after 4001 ms …`, `… answered 500 …`                             | api         | Often: look at `ors` → Metrics → Memory and its logs                                                      |
+| Line                                                                                            | Where       | Means                                                                                               |
+| ----------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------- |
+| `europe/austria: the map of … is new enough`                                                    | ors-builder | Nothing to do today. Normal                                                                         |
+| `europe/austria: building, the map is 30 days old`                                              | ors-builder | A build starts, about an hour                                                                       |
+| `driving-car: 100 routes tested, 1 without a way`                                               | ors-builder | Fine: one town centre closed to cars                                                                |
+| `europe/austria: no new map, the old one stays: …`                                              | ors-builder | The reason is in the line. Tomorrow it tries again                                                  |
+| `Ready after 6.0 s: europe/austria of …`                                                        | ors         | It answers                                                                                          |
+| `No map in storage yet: run the ors-builder service once`                                       | ors         | The builder hasn't finished its first map                                                           |
+| `No new maps: …`, then `Ready after …`                                                          | ors         | The new maps didn't run, the old ones answer on. Usually too little memory: raise `OWN_ORS_HEAP_MB` |
+| `The new maps did not run before; the old ones stay`                                            | ors         | It tries the same maps again only after a redeploy or a change of its variables                     |
+| `The free openrouteservice takes a driving route, ours: was asleep or starting (3 of 40 today)` | api         | Normal with Serverless. "3 of 40": how many of today's routes in our countries went to the free one |
+| `… ours: a way outside its map may be faster …`                                                 | api         | The border check. Often: widen `OWN_ORS_STRIP_KM`                                                   |
+| `… ours: failed (TimeoutError) after 4001 ms …`, `… answered 500 …`                             | api         | Often: look at `ors` → Metrics → Memory and its logs                                                |
 
 ## Rollback
 
