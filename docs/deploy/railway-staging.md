@@ -70,7 +70,7 @@ Project → **Settings** → **Shared Variables** → environment `staging` → 
    - `REDIS_URL` → **Add Reference** → `redis` → `REDIS_URL`.
    - `DEV_AUTH_ENABLED` = `true` and `DEV_AUTH_SECRET` 🔑 = from step 2 (test sign-in while Google and Apple aren't set up; refused on production).
    - `DEV_ACCOUNTS_PRO` = `true` (dev sign-in accounts get every Pro feature, e.g. routes, until the paywall exists; needs `DEV_AUTH_ENABLED`; refused on production). The smoke test's route step needs it.
-   - `ORS_API_KEY` 🔑 = your openrouteservice key (optional; without it routes are straight lines). Set `ORS_BASE_URL=https://api.heigit.org/openrouteservice`; keys from the openrouteservice dashboard work there. Our own openrouteservice (two more services, `OWN_ORS_*`): `docs/deploy/own-ors.md`; until it runs set `OWN_ORS_ENABLED=false` and the other four `OWN_ORS_*` of its section 3.
+   - `ORS_API_KEY` 🔑 = your openrouteservice key (optional; without it routes are straight lines). Set `ORS_BASE_URL=https://api.heigit.org/openrouteservice`; keys from the openrouteservice dashboard work there.
 4. **Deploy.** The first deploy runs all migrations.
 
 ## 6. The `worker` service

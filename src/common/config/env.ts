@@ -499,33 +499,6 @@ export const envSchema = z
       .positive()
       .default(2000),
     ORS_MATRIX_DAILY_QUOTA: z.coerce.number().int().positive().default(500),
-    // Our own copy of openrouteservice ("ors" on Railway), one map per country:
-    // it answers first, ORS_BASE_URL takes what it can't (docs/deploy/own-ors.md).
-    /** Off, every route comes from ORS_BASE_URL. */
-    OWN_ORS_ENABLED: booleanFlag,
-    OWN_ORS_BASE_URL: z
-      .string()
-      .regex(/^https?:\/\/\S+$/, 'must be an http(s) URL')
-      .default('http://ors.railway.internal:8080'),
-    /** How long to wait to hear whether it is awake. */
-    OWN_ORS_READY_MS: z.coerce.number().int().min(100).max(3000).default(500),
-    /** How long a route or best order may take there. */
-    OWN_ORS_TIMEOUT_MS: z.coerce
-      .number()
-      .int()
-      .min(1000)
-      .max(10_000)
-      .default(4000),
-    /**
-     * Driving: the fastest anyone gets ahead, straight line over time. Ours is used only when no way outside its map
-     * could beat it at this speed. Higher is stricter: more routes go to ORS_BASE_URL.
-     */
-    OWN_ORS_TOP_SPEED_KMH: z.coerce
-      .number()
-      .int()
-      .min(80)
-      .max(200)
-      .default(110),
     // Public transport routes: our MOTIS service ("transit" on Railway). The
     // tram button shows only where TRANSIT_ENABLED and TRANSIT_REGIONS say.
     /** Switches public transport routes on; off, the apps show the tram button dimmed everywhere. */

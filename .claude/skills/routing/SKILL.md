@@ -5,7 +5,7 @@ description: Use for Pindover routes — openrouteservice integration, route lin
 
 # Routing
 
-Design and response shapes: `docs/knowledge/10-maps-places-routing.md`. Provider: **openrouteservice** behind a `RoutingProvider` interface (`FallbackRoutingProvider`: our own copy first, `own-ors/`, HeiGIT's free service behind it, `ors.provider.ts`; both share `ors-api.ts`). Our maps, services and the border check: `docs/deploy/own-ors.md`.
+Design and response shapes: `docs/knowledge/10-maps-places-routing.md`. Provider: **openrouteservice** behind a `RoutingProvider` interface (so it can be swapped or self-hosted later).
 
 ## RoutingProvider interface
 

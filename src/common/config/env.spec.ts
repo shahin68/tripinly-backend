@@ -232,21 +232,6 @@ describe('validateEnv', () => {
     expect(validateEnv({ ...valid, PORT: '8080' }).PORT).toBe(8080);
   });
 
-  it('keeps our own openrouteservice off until it is switched on', () => {
-    expect(validateEnv({ ...valid })).toMatchObject({
-      OWN_ORS_ENABLED: false,
-      OWN_ORS_BASE_URL: 'http://ors.railway.internal:8080',
-      OWN_ORS_READY_MS: 500,
-      OWN_ORS_TIMEOUT_MS: 4000,
-      OWN_ORS_TOP_SPEED_KMH: 110,
-    });
-    expect(
-      validateEnv({ ...valid, OWN_ORS_ENABLED: 'true' }).OWN_ORS_ENABLED,
-    ).toBe(true);
-    expect(() =>
-      validateEnv({ ...valid, OWN_ORS_TOP_SPEED_KMH: '60' }),
-    ).toThrow(/OWN_ORS_TOP_SPEED_KMH/);
-  });
   it('needs at least one like for a place to rank by likes', () => {
     expect(
       validateEnv({ ...valid, APP_PLACE_RANK_MIN_HOT_COUNT: '3' })

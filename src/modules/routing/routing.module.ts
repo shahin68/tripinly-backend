@@ -2,9 +2,7 @@ import { Module } from '@nestjs/common';
 import { MarkersModule } from '../markers/markers.module';
 import { PlacesModule } from '../places/places.module';
 import { TripsModule } from '../trips/trips.module';
-import { FallbackRoutingProvider } from './fallback.provider';
 import { OrsProvider } from './ors.provider';
-import { OwnOrsProvider } from './own-ors/own-ors.provider';
 import { RoutingController } from './routing.controller';
 import { RoutingProvider } from './routing.provider';
 import { RoutingService } from './routing.service';
@@ -18,9 +16,7 @@ import { TransitProvider } from './transit/transit.provider';
     RoutingService,
     TransitPlanner,
     TransitProvider,
-    OwnOrsProvider,
-    OrsProvider,
-    { provide: RoutingProvider, useClass: FallbackRoutingProvider },
+    { provide: RoutingProvider, useClass: OrsProvider },
   ],
 })
 export class RoutingModule {}
