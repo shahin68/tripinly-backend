@@ -177,7 +177,9 @@ Returns:
 
 **Resilience:** ORS timeouts (5 s), 429s and 5xx (retried once) → `ROUTING_UNAVAILABLE` (503) for route requests; the optimize endpoint falls back to straight-line with `mode: "straight_line"` and `degraded: true`.
 
-**Quota:** ORS calls are counted per UTC day in Redis (`ORS_DIRECTIONS_DAILY_QUOTA`, default 2000; `ORS_MATRIX_DAILY_QUOTA`, default 500, the free plan). A warning is logged at 80%; past 100% (or with no `ORS_API_KEY`) route requests return straight segments between the points with `degraded: true` and times from typical speeds (5, 15, 40 km/h), and optimize falls back to straight line. Report quota exhaustion to the product owner.
+**Our own openrouteservice first (2027-01-02, story log #592):** with `OWN_ORS_ENABLED`, `FallbackRoutingProvider` asks our own copy (the `ors` service, one map per country, Austria first) when one map holds every stop, and HeiGIT's free service for everything else. Ours is used only when no way outside its map could be faster (`Border.couldBeFasterOutside`: straight to the map's edge and on to the next stop at top speed), so borders need no stitched maps. Asleep, slow, down or no way found: the free one. Same requests, same answers, same attribution; answers are cached 7 days whoever gave them. Setup, maps and log lines: `docs/deploy/own-ors.md`.
+
+**Quota (the free service only):** ORS calls are counted per UTC day in Redis (`ORS_DIRECTIONS_DAILY_QUOTA`, default 2000; `ORS_MATRIX_DAILY_QUOTA`, default 500, the free plan). A warning is logged at 80%; past 100% (or with no `ORS_API_KEY`) route requests return straight segments between the points with `degraded: true` and times from typical speeds (5, 15, 40 km/h), and optimize falls back to straight line. Report quota exhaustion to the product owner.
 
 ## Public transport — our MOTIS service (2026-11-15)
 

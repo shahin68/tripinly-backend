@@ -1,18 +1,22 @@
 import { spawn } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
-import { createServer, request } from 'node:http';
 import { join } from 'node:path';
 import {
   MOTIS_LOCAL_PORT,
   PackageStore,
   readTransitJobEnv,
-  run,
 } from '../modules/routing/transit/transit-package';
 import {
   readUsage,
   TransitWarmUp,
   warmUpPaths,
 } from '../modules/routing/transit/transit-warmup';
+import { run } from '../modules/routing/route-server-job';
+import {
+  askLocal,
+  serveInFront,
+  untilHealthy,
+} from '../modules/routing/route-server-front';
 
 /**
  * The transit service (Railway service "transit", private network only):
@@ -57,72 +61,27 @@ async function main(): Promise<void> {
   const warmUp = new TransitWarmUp({
     env,
     paths: () => warmUpPaths(manifest.regions),
-    ask: async (path) => {
-      const answer = await fetch(`http://127.0.0.1:${MOTIS_LOCAL_PORT}${path}`);
-      await answer.arrayBuffer();
-      if (!answer.ok) throw new Error(String(answer.status));
-    },
+    ask: (path) => askLocal(MOTIS_LOCAL_PORT, path),
     usage: () => readUsage(motis.pid),
     log,
   });
 
-  const server = createServer((req, res) => {
-    if (!ready) {
-      res.writeHead(503, { 'Content-Type': 'application/json' });
-      res.end('{"ready":false}');
-      return;
-    }
-    // Also when the api gives up on it.
-    if (req.url?.startsWith('/api/v5/plan')) res.on('close', warmUp.route());
-    const upstream = request(
-      {
-        host: '127.0.0.1',
-        port: MOTIS_LOCAL_PORT,
-        path: req.url,
-        method: req.method,
-        headers: req.headers,
-      },
-      (answer) => {
-        res.writeHead(answer.statusCode ?? 502, answer.headers);
-        answer.pipe(res);
-      },
-    );
-    upstream.on('error', () => {
-      if (!res.headersSent) res.writeHead(502);
-      res.end();
-    });
-    req.pipe(upstream);
+  serveInFront({
+    port: env.PORT,
+    upstreamPort: MOTIS_LOCAL_PORT,
+    isReady: () => ready,
+    onRequest: (path, res) => {
+      // Also when the api gives up on it.
+      if (path.startsWith('/api/v5/plan')) res.on('close', warmUp.route());
+    },
+    log,
   });
-  // No host: IPv6 and IPv4 where the machine has both.
-  server.listen(env.PORT, () => log(`Listening on ${env.PORT}`));
 
   const started = Date.now();
-  while (!(await healthy())) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
+  await untilHealthy(MOTIS_LOCAL_PORT, '/api/v1/health');
   await warmUp.start();
   ready = true;
   log(`MOTIS ready after ${Math.round((Date.now() - started) / 1000)} s`);
-}
-
-function healthy(): Promise<boolean> {
-  return new Promise((resolve) => {
-    const req = request(
-      {
-        host: '127.0.0.1',
-        port: MOTIS_LOCAL_PORT,
-        path: '/api/v1/health',
-        timeout: 2000,
-      },
-      (res) => {
-        res.resume();
-        resolve(res.statusCode === 200);
-      },
-    );
-    req.on('error', () => resolve(false));
-    req.on('timeout', () => req.destroy());
-    req.end();
-  });
 }
 
 function log(message: string): void {
