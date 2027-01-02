@@ -80,6 +80,7 @@ another provider (SES, Brevo, plain SMTP) is a small change.
 
 ## Revisit list
 
+- [ ] Our own openrouteservice when the free limit gets close: a rented server with a fast disk, see `docs/own-ors/README.md`
 - [ ] Host our own Photon before production (Europe or whole world, Railway Pro or a rented server)
 - [ ] At the release checklist, replace the estimates with measured usage: Railway per service, Postgres volume,
       R2 storage and operations, ORS requests a day
