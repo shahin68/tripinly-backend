@@ -63,7 +63,7 @@ until the daily count resets. It gives no paid plan.
 Since 2027-01-02 we run our own copy of the program (LGPL-3.0, unchanged) on Railway, country by country, Austria first
 (`docs/deploy/own-ors.md`, switched on with `OWN_ORS_ENABLED`). The free service stays behind it for the rest of the
 world. Estimate for Austria, to be measured: about $2 a month asleep, up to about $20 always awake, under $1 for a
-monthly build, and about 3 GB in R2. Its maps are made from OpenStreetMap (mirror download.openstreetmap.fr) and heights from
+build every 3 months, and about 3 GB in R2. Its maps are made from OpenStreetMap (mirror download.openstreetmap.fr) and heights from
 the open [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/): free, with a credit to their sources
 ([list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)), to be added to the app's licences page with
 the legal pages. Neither sees any user data.

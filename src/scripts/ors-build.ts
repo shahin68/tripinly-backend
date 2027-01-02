@@ -17,6 +17,7 @@ import {
   becomeNode,
   countryName,
   type CountryMap,
+  type FailedCountry,
   HEIGHT_PREFIX,
   heightKey,
   MAP_VERSION,
@@ -26,8 +27,8 @@ import {
   readOwnOrsJobEnv,
 } from '../modules/routing/own-ors/own-ors-map';
 import {
-  ORS_LOCAL_PORT,
-  ORS_PATH,
+  type AskOrs,
+  askOrs,
   OrsServer,
   profileName,
 } from '../modules/routing/own-ors/own-ors-server';
@@ -39,6 +40,8 @@ const TOOLS = process.env.ORS_TOOLS ?? '/opt/ors';
 /** Emptied before and after each country; about 15 GB for Austria. */
 const WORK = join(tmpdir(), 'ors-build');
 const TEST_TOWNS = 100;
+/** Enough to read the roads that all long routes share. */
+const FIRST_TOWNS = 10;
 /** A town centre may be closed to cars; a broken map fails nearly everywhere. */
 const MAX_FAILED_SHARE = 0.2;
 
@@ -47,8 +50,9 @@ const MAX_FAILED_SHARE = 0.2;
  * map for each country whose last one is OWN_ORS_MAP_MAX_AGE_DAYS old or was
  * made with other settings, tries routes between its towns and uploads it.
  * The ors service fetches it by itself. With nothing due it stops at once. It
- * needs no volume. A country that fails keeps its old map, and the run fails
- * once the others are done.
+ * needs no volume. A country that fails keeps its old map and is skipped: the
+ * others go on, and it gets another try after OWN_ORS_RETRY_DAYS. Every
+ * finished country is saved at once, so a stopped run loses only its last one.
  *
  *   node dist/scripts/ors-build.js
  */
@@ -56,34 +60,67 @@ async function main(): Promise<void> {
   const env = readOwnOrsJobEnv();
   await becomeNode(WORK);
   const store = new MapStore(env);
-  let { countries: maps } = await store.manifest();
-
-  const gone = maps.filter(
-    (map) => !env.OWN_ORS_COUNTRIES.includes(map.country),
+  await buildAll(env, store, (country, signal) =>
+    build(env, store, country, signal),
   );
+  await rm(WORK, { recursive: true, force: true }).catch(() => undefined);
+}
+
+export async function buildAll(
+  env: OwnOrsJobEnv,
+  store: Pick<MapStore, 'manifest' | 'saveManifest' | 'prune'>,
+  buildMap: (country: string, signal: AbortSignal) => Promise<CountryMap>,
+): Promise<void> {
+  const saved = await store.manifest();
+  const wanted = ({ country }: { country: string }) =>
+    env.OWN_ORS_COUNTRIES.includes(country);
+  let maps = saved.countries.filter(wanted);
+  let failed = (saved.failed ?? []).filter(wanted);
+  const save = () => store.saveManifest({ countries: maps, failed });
+
+  const gone = saved.countries.filter((map) => !wanted(map));
   if (gone.length) {
-    maps = maps.filter((map) => !gone.includes(map));
-    await store.saveManifest({ countries: maps });
+    await save();
     for (const { country } of gone) {
       await store.prune(mapPrefix(countryName(country)), []);
       log(`Removed ${country}`);
     }
   }
 
-  const failed: string[] = [];
-  for (const country of env.OWN_ORS_COUNTRIES) {
+  const settings = buildSettings(env);
+  for (const country of inOrder(env.OWN_ORS_COUNTRIES, failed)) {
     const old = maps.find((map) => map.country === country);
     const reason = whyBuild(old, env);
+    const failure = failed.find((other) => other.country === country);
+    const others = failed.filter((other) => other !== failure);
     if (!reason) {
       log(`${country}: the map of ${old?.builtAt} is new enough`);
+      if (failure) {
+        failed = others;
+        await save();
+      }
+      continue;
+    }
+    if (failure && !isWorthAnotherTry(failure, settings, env)) {
+      log(`${country}: skipped, it failed on ${failure.at}: ${failure.why}`);
       continue;
     }
     log(`${country}: building, ${reason}`);
     const signal = AbortSignal.timeout(env.OWN_ORS_BUILD_MAX_MINUTES * 60_000);
+    const failedWith = (why: string) => {
+      const at = new Date().toISOString();
+      failed = [...others, { country, at, why, settings }];
+      return save();
+    };
+    // Out of memory ends this whole run: nobody could write it down then.
+    await failedWith(failure?.why.endsWith(STOPPED) ? STOPPED_AGAIN : STOPPED);
+    let done = false;
     try {
-      const map = await build(env, store, country, signal);
+      const map = await buildMap(country, signal);
       maps = [...maps.filter((other) => other !== old), map];
-      await store.saveManifest({ countries: maps });
+      failed = others;
+      await save();
+      done = true;
       // The one before stays, for a rollback.
       await store.prune(
         mapPrefix(countryName(country)),
@@ -91,15 +128,57 @@ async function main(): Promise<void> {
       );
       log(`${country}: uploaded ${map.map} (${megabytes(map.sizeBytes)})`);
     } catch (error) {
-      failed.push(country);
       const why = signal.aborted
         ? `it took longer than ${env.OWN_ORS_BUILD_MAX_MINUTES} min`
         : describeError(error);
-      log(`${country}: no new map, the old one stays: ${why}`);
+      log(
+        `${country}: no new map, ${old ? 'the old one stays' : 'skipped'}: ${why}`,
+      );
+      // Done: only the cleaning up failed.
+      if (!done) await failedWith(why);
     }
   }
-  await rm(WORK, { recursive: true, force: true }).catch(() => undefined);
-  if (failed.length) throw new Error(`No new map of ${failed.join(', ')}`);
+  log(`${maps.length} of ${env.OWN_ORS_COUNTRIES.length} countries have a map`);
+  for (const { country, at, why } of failed) {
+    log(`Failed: ${country} on ${at}: ${why}`);
+  }
+}
+
+export const STOPPED = 'the run was stopped in the middle, maybe out of memory';
+const STOPPED_AGAIN = `twice in a row ${STOPPED}`;
+
+/** What may make a country work that failed before. */
+const buildSettings = (env: OwnOrsJobEnv) =>
+  [
+    MAP_VERSION,
+    `${env.OWN_ORS_STRIP_KM} km`,
+    `${env.OWN_ORS_BUILD_HEAP_MB} MB`,
+    `${env.OWN_ORS_BUILD_MAX_MINUTES} min`,
+    env.OWN_ORS_SOURCE_URL,
+  ].join(', ');
+
+/** Failed ones last, the longest waiting first: one that ends the run never blocks the rest. */
+export function inOrder(
+  countries: string[],
+  failed: FailedCountry[],
+): string[] {
+  const at = (country: string) =>
+    failed.find((other) => other.country === country)?.at ?? '';
+  return [...countries].sort((a, b) => at(a).localeCompare(at(b)));
+}
+
+export function isWorthAnotherTry(
+  failure: FailedCountry,
+  settings: string,
+  { OWN_ORS_RETRY_DAYS }: Pick<OwnOrsJobEnv, 'OWN_ORS_RETRY_DAYS'>,
+  now = Date.now(),
+): boolean {
+  return (
+    // A new deployment stops a run too, so this says little about the country the first time.
+    failure.why === STOPPED ||
+    failure.settings !== settings ||
+    now - Date.parse(failure.at) >= OWN_ORS_RETRY_DAYS * 86_400_000
+  );
 }
 
 /** Why a new map is due; null when it isn't. */
@@ -109,7 +188,7 @@ export function whyBuild(
   now = Date.now(),
 ): string | null {
   if (!old) return 'no map yet';
-  if (old.version !== MAP_VERSION) return 'openrouteservice changed';
+  if (old.version !== MAP_VERSION) return 'maps are made differently now';
   if (old.stripKm !== env.OWN_ORS_STRIP_KM) return 'the strip changed';
   const days = (now - Date.parse(old.builtAt)) / 86_400_000;
   return days >= env.OWN_ORS_MAP_MAX_AGE_DAYS
@@ -130,6 +209,7 @@ async function build(
     await rm(file(old), { recursive: true, force: true });
     await mkdir(file(old), { recursive: true });
   }
+  const cutOut = file('in/cut.osm.pbf');
   const streets = file('in/streets.osm.pbf');
 
   const border = await widenBorder(env, country, file('in'), signal);
@@ -138,10 +218,15 @@ async function build(
     cut(
       `${env.OWN_ORS_SOURCE_URL}/extracts/${continent}-latest.osm.pbf`,
       file('in/strip.geojson'),
-      streets,
+      cutOut,
       signal,
     ),
   );
+  const towns = await readTowns(cutOut, file('in/towns'), signal);
+  await timed('Sorting the streets', () =>
+    run('python3', [join(TOOLS, 'sort.py'), cutOut, streets], { signal }),
+  );
+  await rm(cutOut);
   log(`The streets are ${megabytes((await stat(streets)).size)}`);
   await timed('Heights', () =>
     fetchHeights(store, tilesOf(border), file('heights'), signal),
@@ -158,8 +243,7 @@ async function build(
     ),
   );
   try {
-    const towns = await readTowns(streets, file('in/towns'), signal);
-    await assertGoodMap(name, townPairs(towns), askServer(signal));
+    await assertGoodMap(name, townPairs(towns), askOrs(signal));
     if (!server.isRunning) throw new Error('openrouteservice stopped');
   } finally {
     await server.stop();
@@ -182,6 +266,7 @@ async function build(
     stripKm: env.OWN_ORS_STRIP_KM,
     version: MAP_VERSION,
     border,
+    towns: spread(towns, FIRST_TOWNS),
   };
 }
 
@@ -319,10 +404,15 @@ export function pickTowns(opl: string, most = TEST_TOWNS): LatLng[] {
   const towns = [...opl.matchAll(/ x(-?[\d.]+) y(-?[\d.]+)/g)].map(
     ([, lng, lat]) => ({ lat: Number(lat), lng: Number(lng) }),
   );
-  const step = Math.max(1, towns.length / most);
+  return spread(towns, most);
+}
+
+/** At most this many, from the whole list. */
+function spread<T>(list: T[], most: number): T[] {
+  const step = Math.max(1, list.length / most);
   return Array.from(
-    { length: Math.min(most, towns.length) },
-    (_, i) => towns[Math.floor(i * step)],
+    { length: Math.min(most, list.length) },
+    (_, i) => list[Math.floor(i * step)],
   );
 }
 
@@ -336,29 +426,11 @@ export function townPairs(towns: LatLng[]): LatLng[][] {
   });
 }
 
-type Ask = (path: string, body: object) => Promise<void>;
-
-const askServer =
-  (signal: AbortSignal): Ask =>
-  async (path, body) => {
-    const answer = await fetch(
-      `http://127.0.0.1:${ORS_LOCAL_PORT}${ORS_PATH}${path}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal,
-      },
-    );
-    await answer.arrayBuffer();
-    if (!answer.ok) throw new Error(String(answer.status));
-  };
-
 /** Asks the new map for ways between its towns before anyone else does. */
 export async function assertGoodMap(
   name: string,
   pairs: LatLng[][],
-  ask: Ask,
+  ask: AskOrs,
 ): Promise<void> {
   if (!pairs.length) throw new Error('No two towns on this map to test with');
   for (const profile of Object.values(ORS_PROFILES)) {

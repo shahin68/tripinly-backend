@@ -1,8 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ORS_PROFILES } from '../ors-api';
+import { directionsBody, directionsPath, ORS_PROFILES } from '../ors-api';
 import { untilHealthy } from '../route-server-front';
+import { type CountryMap, countryName } from './own-ors-map';
 
 /** openrouteservice listens here inside its service; Node answers on $PORT in front of it. */
 export const ORS_LOCAL_PORT = 8082;
@@ -117,6 +118,47 @@ export function orsConfig({ maps, build }: OrsSettings): object {
       },
     },
   };
+}
+
+export type AskOrs = (path: string, body: object) => Promise<void>;
+
+/** Asks openrouteservice in this service, past the front; throws unless it has a way. */
+export const askOrs =
+  (signal: AbortSignal): AskOrs =>
+  async (path, body) => {
+    const answer = await fetch(
+      `http://127.0.0.1:${ORS_LOCAL_PORT}${ORS_PATH}${path}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      },
+    );
+    await answer.arrayBuffer();
+    if (!answer.ok) throw new Error(String(answer.status));
+  };
+
+/**
+ * One long route after the other through each country's towns, each way of
+ * travel: wakes Java up and reads the few roads every long route uses (some
+ * MB, not the map), so the first traveller doesn't wait for that.
+ */
+export async function firstRoutes(
+  maps: CountryMap[],
+  ask: AskOrs,
+): Promise<void> {
+  for (const { country, towns } of maps) {
+    for (const profile of Object.values(ORS_PROFILES)) {
+      const path = directionsPath(profileName(countryName(country), profile));
+      for (const [i, town] of towns.slice(1).entries()) {
+        // No way between two towns is no reason to stop.
+        await ask(path, directionsBody([towns[i], town])).catch(
+          () => undefined,
+        );
+      }
+    }
+  }
 }
 
 interface StartOptions {

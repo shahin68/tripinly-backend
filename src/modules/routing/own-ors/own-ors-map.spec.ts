@@ -96,7 +96,8 @@ describe('the variables of the ors services', () => {
     expect(readOwnOrsJobEnv()).toMatchObject({
       OWN_ORS_COUNTRIES: ['europe/austria'],
       OWN_ORS_STRIP_KM: 50,
-      OWN_ORS_MAP_MAX_AGE_DAYS: 30,
+      OWN_ORS_MAP_MAX_AGE_DAYS: 90,
+      OWN_ORS_RETRY_DAYS: 3,
       OWN_ORS_BUILD_MAX_MINUTES: 180,
       OWN_ORS_WORK_DIR: '/data',
     });

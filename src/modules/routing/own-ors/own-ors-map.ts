@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 import { describeError } from '../../../common/logging/describe-error';
 import { jobEnvShape, JobStore, readJobEnv } from '../route-server-job';
+import type { LatLng } from '../geo';
 import type { Ring } from './own-ors-border';
 
 /**
@@ -24,11 +25,12 @@ export const mapPrefix = (name: string) => `ors/maps/${name}/`;
 export const HEIGHT_PREFIX = 'ors/heights/';
 export const heightKey = (tile: string) => `${HEIGHT_PREFIX}${tile}.hgt.zip`;
 /**
- * openrouteservice (docker/ors.Dockerfile) and our settings for building
- * (own-ors-server.ts). Change it with either: the builder then makes every
- * map again, and the ors service leaves maps of another version alone.
+ * openrouteservice (docker/ors.Dockerfile), our settings for building
+ * (own-ors-server.ts) and the order of the streets (docker/ors/sort.py).
+ * Change it with any of them: the builder then makes every map again, and the
+ * ors service leaves maps of another version alone.
  */
-export const MAP_VERSION = 'ors-10.2.0/1';
+export const MAP_VERSION = 'ors-10.2.0/2';
 
 export interface CountryMap {
   /** As on the mirror, e.g. europe/austria. */
@@ -41,10 +43,22 @@ export interface CountryMap {
   version: string;
   /** Where the map ends: the country's border widened by the strip. */
   border: Ring[];
+  /** Some towns all over it, for the first routes after a start. */
+  towns: LatLng[];
+}
+
+/** A country whose last build failed. */
+export interface FailedCountry {
+  country: string;
+  at: string;
+  why: string;
+  /** What it was built with: after a change it is worth trying again at once. */
+  settings: string;
 }
 
 export interface OwnOrsManifest {
   countries: CountryMap[];
+  failed?: FailedCountry[];
 }
 
 /**
@@ -79,7 +93,9 @@ export const ownOrsJobEnvSchema = z.object({
   /** How far a map goes past the country's border. */
   OWN_ORS_STRIP_KM: whole(0, 300, 50),
   /** The builder makes a new map once the last one is this old. */
-  OWN_ORS_MAP_MAX_AGE_DAYS: whole(1, 365, 30),
+  OWN_ORS_MAP_MAX_AGE_DAYS: whole(1, 365, 90),
+  /** The builder tries a country that failed again after this long. */
+  OWN_ORS_RETRY_DAYS: whole(0, 90, 3),
   /** Per country; past it the build stops and the old map stays. */
   OWN_ORS_BUILD_MAX_MINUTES: whole(10, 600, 180),
   OWN_ORS_BUILD_HEAP_MB: whole(1000, 64_000, 3000),
@@ -125,7 +141,7 @@ export class MapStore extends JobStore {
   }
 
   saveManifest(manifest: OwnOrsManifest): Promise<void> {
-    return this.saveJson(MANIFEST_KEY, manifest);
+    return this.retry(() => this.saveJson(MANIFEST_KEY, manifest));
   }
 
   async upload(key: string, file: string): Promise<void> {

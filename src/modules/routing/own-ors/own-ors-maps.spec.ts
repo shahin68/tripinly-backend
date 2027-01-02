@@ -15,6 +15,7 @@ const map = (
   map: `ors/maps/${countryName(country)}/${name}.tar.gz`,
   sizeBytes: 1,
   builtAt: '',
+  towns: [],
   stripKm: 50,
   version,
   border: [],

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { describeError } from '../common/logging/describe-error';
 import type { ServedCountry } from '../modules/routing/own-ors/own-ors.provider';
 import {
@@ -8,6 +9,8 @@ import {
 } from '../modules/routing/own-ors/own-ors-map';
 import { OwnOrsMaps } from '../modules/routing/own-ors/own-ors-maps';
 import {
+  askOrs,
+  firstRoutes,
   ORS_LOCAL_PORT,
   OrsServer,
 } from '../modules/routing/own-ors/own-ors-server';
@@ -17,6 +20,8 @@ import { serveInFront } from '../modules/routing/route-server-front';
 const LOOK_FOR_NEW_MAPS_MS = 6 * 60 * 60_000;
 /** It takes seconds; after this long something is wrong with a map. */
 const START_MS = 5 * 60_000;
+/** With many countries the first routes go on behind the travellers' ones. */
+const FIRST_ROUTES_MS = 10_000;
 
 /**
  * The ors service (Railway service "ors", private network only): our own
@@ -64,10 +69,17 @@ async function main(): Promise<void> {
           signal: AbortSignal.timeout(START_MS),
           onCrash: (code) => {
             log(`openrouteservice stopped (${code})`);
+            // On its first routes: these maps don't run, the old ones may.
+            if (!countries.length) return;
             process.exit(1);
           },
         },
       );
+      await Promise.race([
+        firstRoutes(served, askOrs(AbortSignal.timeout(START_MS))),
+        sleep(FIRST_ROUTES_MS),
+      ]);
+      if (!server.isRunning) throw new Error('it stopped on its first routes');
       countries = served.map(({ country, border }) => ({
         name: countryName(country),
         border,
