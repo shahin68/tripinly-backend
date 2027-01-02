@@ -5,6 +5,15 @@ import type { Env } from '../../common/config/env';
 import { REDIS } from '../../common/redis/redis.module';
 import type { LatLng } from './geo';
 import {
+  directionsBody,
+  directionsPath,
+  matrixBody,
+  matrixPath,
+  ORS_PROFILES,
+  readDirections,
+  readMatrix,
+} from './ors-api';
+import {
   type ProviderRoute,
   RoutingProvider,
   type RoutingMode,
@@ -12,17 +21,12 @@ import {
 } from './routing.provider';
 
 const TIMEOUT_MS = 5_000;
-const PROFILES: Record<RoutingMode, string> = {
-  walking: 'foot-walking',
-  cycling: 'cycling-regular',
-  driving: 'driving-car',
-};
 
 type Kind = 'directions' | 'matrix';
 
 /**
- * openrouteservice (routing skill). Coordinates go out as [lng, lat]. One
- * retry on 5xx, none on 429. Calls are counted per UTC day against the plan
+ * HeiGIT's openrouteservice, free and worldwide (routing skill). One retry
+ * on 5xx, none on 429. Calls are counted per UTC day against the plan
  * quota; past it, callers fall back to straight lines. Logs never contain
  * coordinates.
  */
@@ -40,44 +44,22 @@ export class OrsProvider extends RoutingProvider {
   async route(points: LatLng[], mode: RoutingMode): Promise<ProviderRoute> {
     const body = await this.call(
       'directions',
-      `/v2/directions/${PROFILES[mode]}/geojson`,
-      {
-        coordinates: points.map((p) => [p.lng, p.lat]),
-        // Snap markers to the nearest road however far (parks, squares, peaks).
-        radiuses: points.map(() => -1),
-      },
+      directionsPath(ORS_PROFILES[mode]),
+      directionsBody(points),
     );
-    const feature = (body as OrsDirections).features?.[0];
-    const coordinates = feature?.geometry?.coordinates;
-    if (!feature || !Array.isArray(coordinates)) {
-      throw new RoutingUnavailableError('failed');
-    }
-    const summary = feature.properties?.summary ?? {};
-    const segments = feature.properties?.segments ?? [];
-    return {
-      line: coordinates.map(([lng, lat]) => ({ lat, lng })),
-      distanceMeters: summary.distance ?? 0,
-      durationSeconds: summary.duration ?? 0,
-      legs: points.slice(1).map((_, i) => ({
-        distanceMeters: segments[i]?.distance ?? 0,
-        durationSeconds: segments[i]?.duration ?? 0,
-      })),
-    };
+    return readDirections(body, points);
   }
 
   async matrix(
     points: LatLng[],
     mode: RoutingMode,
   ): Promise<(number | null)[][]> {
-    const body = await this.call('matrix', `/v2/matrix/${PROFILES[mode]}`, {
-      locations: points.map((p) => [p.lng, p.lat]),
-      metrics: ['duration'],
-    });
-    const durations = (body as { durations?: unknown }).durations;
-    if (!Array.isArray(durations) || durations.length !== points.length) {
-      throw new RoutingUnavailableError('failed');
-    }
-    return durations as (number | null)[][];
+    const body = await this.call(
+      'matrix',
+      matrixPath(ORS_PROFILES[mode]),
+      matrixBody(points),
+    );
+    return readMatrix(body, points);
   }
 
   private async call(
@@ -150,14 +132,4 @@ export class OrsProvider extends RoutingProvider {
       this.logger.warn(`ORS ${kind} at 80% of the daily quota (${quota})`);
     }
   }
-}
-
-interface OrsDirections {
-  features?: {
-    geometry?: { coordinates?: [number, number][] };
-    properties?: {
-      summary?: { distance?: number; duration?: number };
-      segments?: { distance?: number; duration?: number }[];
-    };
-  }[];
 }

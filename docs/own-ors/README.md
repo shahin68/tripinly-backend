@@ -1,20 +1,13 @@
-# Our own openrouteservice: what we built, what we learned, how to come back
+# Our own openrouteservice: what we measured and learned
 
-Written 2027-01-02, the day it ran on staging with Austria (Shahin: "so we can one day come back and redo"). Read this
-first if we ever host our own routes again. The click-by-click Railway setup, every variable and every log line are in
-[`railway-setup.md`](railway-setup.md).
+The story behind `docs/deploy/own-ors.md` (setup, variables, log lines), started on 2027-01-02 with Austria on staging.
 
 ## In short
 
-- **It works.** openrouteservice 10.2.0 with our own map of Austria answered walk, bike and car routes, most of them in
-  under 0.1 s, without a daily limit, and the app needed no change.
-- **Why we stopped:** the goal is the whole world. On Railway that doesn't fit our limits: a service's own disk ends at
-  100 GB, the attached disk is too slow, memory costs $10 per GB a month. Nobody has the app yet and the free
-  openrouteservice covers the world with 2,000 routes and 500 best orders a day.
-- **What it needs:** a server with a **fast disk of its own** (NVMe). Memory matters much less than we thought, see
-  lesson 2.
-- **When to come back:** the api log says the daily quota of openrouteservice is used up, or the free service gets
-  unreliable. About 400 Pro users with 5 new routes a day reach the limit (estimate).
+- openrouteservice 10.2.0 with our own map of Austria answers walk, bike and car routes, without a daily limit, and the
+  app needed no change.
+- The maps stay on the disk. What made Railway's volume too slow at first was the map's random order, see lesson 1.
+- **Nobody has built a country bigger than Austria with this yet**: memory and time of that build are the open question.
 
 ## How it is built
 
@@ -28,18 +21,19 @@ stuck), and the doubt about a fixed strip, which became the **border check per r
 
 ## The days
 
-| When                | What happened                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 2026-12-31 to 01-01 | Valhalla for all of Europe in one build on Railway: unfinished after more than 19 hours, reverted (story log #587) |
-| 2027-01-01          | Austria with openrouteservice tried in the workspace: works. Then again with a 50 km strip and hills               |
-| 2027-01-02 00:08    | Go. Built behind the switch `OWN_ORS_ENABLED` (backend PR 236, story log #592)                                     |
-| 09:36 to 10:25      | Set up on staging. Railway built the map in 38 minutes, `ors` was ready after 3.6 s                                |
-| 10:33 to 11:10      | 4 of the first 12 routes took longer than 4 s, so the free service answered. Cause: the attached disk              |
-| 11:06               | Keeping the whole map in memory rejected: about $1,200 a month for the world                                       |
-| 11:12 to 11:49      | Disks measured, map moved to the container's own disk: no timeout anymore                                          |
-| 11:39               | The api log names who answered each route and how fast (PR 237, story log #593)                                    |
-| 12:04               | Memory ceiling of 2 GB: as fast as before, about $18 a month                                                       |
-| 12:15               | Stopped: Austria is solved, the world is too much for Railway and for now (story log #594)                         |
+| When                | What happened                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-31 to 01-01 | Valhalla for all of Europe in one build on Railway: unfinished after more than 19 hours, reverted (story log #587)      |
+| 2027-01-01          | Austria with openrouteservice tried in the workspace: works. Then again with a 50 km strip and hills                    |
+| 2027-01-02 00:08    | Go. Built behind the switch `OWN_ORS_ENABLED` (backend PR 236, story log #592)                                          |
+| 09:36 to 10:25      | Set up on staging. Railway built the map in 38 minutes, `ors` was ready after 3.6 s                                     |
+| 10:33 to 11:10      | 4 of the first 12 routes took longer than 4 s, so the free service answered. Cause: the attached disk                   |
+| 11:06               | Keeping the whole map in memory rejected: about $1,200 a month for the world                                            |
+| 11:12 to 11:49      | Disks measured, map moved to the container's own disk: no timeout anymore                                               |
+| 11:39               | The api log names who answered each route and how fast (PR 237, story log #593)                                         |
+| 12:04               | Memory ceiling of 2 GB: as fast as before, about $18 a month                                                            |
+| 12:15 to 12:27      | Nearly given up: the world doesn't fit on a container's disk. Shahin: "figure out what we can do to have this ORS"      |
+| 13:16 to 13:55      | Shahin: "If it is slow, there's something we're doing wrong". Right: the map's order. Sorted, it is fast on a slow disk |
 
 ## The numbers
 
@@ -74,18 +68,30 @@ openrouteservice took about 3.7 GB of memory for it.
 | Container's disk, map cleared from memory before | 10     | 0                                    | 426 ms            | 23–85 ms   |
 | Container's disk, memory ceiling 2 GB            | 10     | 0                                    | 530 ms            | 22–89 ms   |
 
+**Sorted or not** (workspace, Austria without strip and hills, 2 GB of memory, a disk held at 1,278 reads per second):
+
+|                                   | As OpenStreetMap comes | Sorted by place  |
+| --------------------------------- | ---------------------- | ---------------- |
+| First walking route after a start | 1.5–1.9 s, 178 MB      | 0.5 s, 32 MB     |
+| First car route                   | 0.8 s, 107 MB          | 0.09 s, 14 MB    |
+| A day of 4 stops, walking         | 123 ms, up to 530      | 25 ms, up to 37  |
+| Best order, 50 stops, walking     | 1.8 s, up to 2.9       | 1.4 s, up to 2.1 |
+
+53 of 54 answers were identical, the last one (a sum of 2,500 travel times) differed by 46 s in 2.3 million.
+
 **In the workspace, 2 GB:** 20 people at once, 400 routes: median 77–123 ms. Best order of 50 stops: 0.5 s by car, 0.7 s
 by bike, 1.7 s walking.
 
 ## What we learned
 
-1. **The disk decides.** A route reads thousands of small pieces from all over the map. On Railway's attached disk the
-   first route in a new area took over 4 s, on the container's own disk under 0.6 s.
+1. **The order on the disk decides.** openrouteservice numbers crossings and roads in the order of its file, and in
+   OpenStreetMap's order neighbours lie far apart, so one route read from all over the map. Sorted by place it reads 5 to
+   8 times less, see "Sorted or not" above.
 2. **Memory is a nice-to-have.** The map stays on disk (`graphs_data_access: MMAP`) and the system keeps recently read
    pieces in free memory. Railway counts and bills that. A ceiling (**ors → Settings → Deploy → Replica Limits**, 2 GB)
    stops it, and the routes stayed as fast. Without one it climbed to 2.8 GB within 10 routes.
-3. **The container's own disk is empty after every deploy**, and after a sleep too (expected, not tried). Then the map is
-   downloaded again, under 2 minutes for Austria, and the free service answers meanwhile.
+3. **The container's own disk is empty after every deploy** and ends at 100 GB. It was fast enough, but the maps belong
+   on the volume (up to 1 TB).
 4. **Test with a cold map.** Right after a download the whole map is in memory and everything looks fast. Clear it first,
    see below.
 5. **A country's map needs more than the country.** Salzburg to Innsbruck runs over Germany. With Austria alone it took
@@ -96,53 +102,24 @@ by bike, 1.7 s walking.
 8. **Walking ignores hills**, always 5 km/h. They only change cycling times.
 9. **One build per country.** A build that fails costs one country one night, not weeks.
 
-## Coming back
+## On the way to the world
 
-**The code** was taken out of `develop` on 2027-01-02, the free openrouteservice does every route again. It is all in
-git, in two merges: `7a8c1f9` (PR 236) and `6415e56` (PR 237), both with the label `own-ors`. To bring it back, on a new
-branch from `develop`, revert the two commits that took it out, the newer one first:
+| Map             | Street files | Map on disk, estimate                  |
+| --------------- | ------------ | -------------------------------------- |
+| Austria + strip | 2.0 GB       | 2.6 GB, measured                       |
+| Europe          | 41 GB        | about 50 GB, more with strips          |
+| The world       | about 97 GB  | about 120 GB, up to 200 GB with strips |
 
-```sh
-git log --oneline --grep "Revert PR 23"     # shows both
-git revert <Revert PR 236> <Revert PR 237>
-```
+1. Compare about 100 routes with the free service: at least 95% within 5% of its time. Still to do.
+2. A week on staging, then production.
+3. A big country (Germany) on staging, for the memory and time of its build, then country by country. Norway, Sweden,
+   Finland and Iceland last: heights are only tested up to 60° north.
+4. How many countries one openrouteservice can hold in its memory is not measured yet.
+5. Cutting reads the whole continent once per country. With many countries, cut several in one pass.
+6. Name the source of the height data on the licences page before production.
 
-Only to look at it: `git show 6415e56:src/scripts/ors-build.ts`, or https://github.com/shahin68/tripinly-backend/tree/6415e56.
-Then run all checks: the code around it will have moved on.
-
-**On Railway (Austria or a few countries):** follow `railway-setup.md` with three changes that we found after writing it:
-
-- no attached disk for `ors`, and `OWN_ORS_WORK_DIR=/tmp/maps`
-- memory ceiling of 2 GB for `ors` (more countries: measure again)
-- up to 100 GB of maps per service, and Railway has said that this may shrink
-
-**On a rented server (Europe, the world):** the same Docker image, `docker/ors.Dockerfile`, runs anywhere. Builder and
-server only need the R2 keys and their variables. What's missing and has to be made then:
-
-- a way in for the api: today `ors` has no login, because Railway's network is private. Never put it on the internet
-  without one
-- updates, a restart after a crash, and an alert when it is down. The free service covers for it meanwhile
-
-| Map             | Street files | Map on disk, estimate                  | Where                      |
-| --------------- | ------------ | -------------------------------------- | -------------------------- |
-| Austria + strip | 2.0 GB       | 2.6 GB, measured                       | Railway, about $18 a month |
-| Europe          | 41 GB        | about 50 GB, more with strips          | a rented server            |
-| The world       | about 97 GB  | about 120 GB, up to 200 GB with strips | a rented server            |
-
-Twice that on disk, for new maps next to the old ones. Seen on 2027-01-02: Hetzner, used server with 64 GB memory and
-2 × 512 GB NVMe, from €53 a month plus tax, no setup fee, paid by the hour. Check the prices again.
-
-**In this order:**
-
-1. Measure the server's disk first, with the script below. At least the numbers of Railway's container disk.
-2. Austria, then a big country (Germany). **Nobody has built a country bigger than Austria with this yet**: memory and
-   time of the build are the open question. openrouteservice's own docs name 128 GB per way of travel for the whole
-   planet in one build, which is why we go country by country.
-3. Compare about 100 routes with the free service: at least 95% within 5% of its time. **This check was still to do when
-   we stopped.**
-4. A week on staging, then production, then country by country. Norway, Sweden, Finland and Iceland last: heights are
-   only tested up to 60° north.
-5. Name the source of the height data on the licences page before production.
+If Railway's volume ever gets too small or slow: the same image runs on a rented server with its own fast disk, but
+`ors` has no login, because Railway's network is private. Never put it on the internet without one.
 
 Other ways we saw: HeiGIT, the makers of openrouteservice, have ready-built maps of the whole world in a closed beta
 (support@smartmobility.heigit.org). Worth asking first: it would save us all the building.
@@ -161,7 +138,7 @@ def cached():
     except Exception: return "?"
 before, size = cached(), 0
 os.sync()
-for folder, _, names in os.walk("/tmp/maps"):
+for folder, _, names in os.walk("/data"):
     for name in names:
         f = os.open(os.path.join(folder, name), os.O_RDONLY)
         size += os.fstat(f).st_size
