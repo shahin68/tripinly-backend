@@ -123,5 +123,6 @@ def stop(*_):
     sys.exit("stopped")
 
 
-signal.signal(signal.SIGTERM, stop)
-main()
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, stop)
+    main()

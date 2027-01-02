@@ -60,6 +60,17 @@ async function main(): Promise<void> {
   const env = readOwnOrsJobEnv();
   await becomeNode(WORK);
   const store = new MapStore(env);
+  await buildAll(env, store, (country, signal) =>
+    build(env, store, country, signal),
+  );
+  await rm(WORK, { recursive: true, force: true }).catch(() => undefined);
+}
+
+export async function buildAll(
+  env: OwnOrsJobEnv,
+  store: Pick<MapStore, 'manifest' | 'saveManifest' | 'prune'>,
+  buildMap: (country: string, signal: AbortSignal) => Promise<CountryMap>,
+): Promise<void> {
   const saved = await store.manifest();
   const wanted = ({ country }: { country: string }) =>
     env.OWN_ORS_COUNTRIES.includes(country);
@@ -102,10 +113,10 @@ async function main(): Promise<void> {
       return save();
     };
     // Out of memory ends this whole run: nobody could write it down then.
-    await failedWith(failure?.why === STOPPED ? STOPPED_AGAIN : STOPPED);
+    await failedWith(failure?.why.endsWith(STOPPED) ? STOPPED_AGAIN : STOPPED);
     let done = false;
     try {
-      const map = await build(env, store, country, signal);
+      const map = await buildMap(country, signal);
       maps = [...maps.filter((other) => other !== old), map];
       failed = others;
       await save();
@@ -127,7 +138,6 @@ async function main(): Promise<void> {
       if (!done) await failedWith(why);
     }
   }
-  await rm(WORK, { recursive: true, force: true }).catch(() => undefined);
   log(`${maps.length} of ${env.OWN_ORS_COUNTRIES.length} countries have a map`);
   for (const { country, at, why } of failed) {
     log(`Failed: ${country} on ${at}: ${why}`);

@@ -1,9 +1,12 @@
 import {
   type CountryMap,
+  type OwnOrsManifest,
+  ownOrsJobEnvSchema,
   MAP_VERSION,
 } from '../modules/routing/own-ors/own-ors-map';
 import {
   assertGoodMap,
+  buildAll,
   inOrder,
   isWorthAnotherTry,
   pickTowns,
@@ -59,6 +62,103 @@ describe('ors builder', () => {
     expect(
       isWorthAnotherTry({ ...failed[0], why: STOPPED }, 's', env, now),
     ).toBe(true);
+  });
+
+  describe('a run over several countries', () => {
+    const env = ownOrsJobEnvSchema.parse({
+      R2_ACCESS_KEY_ID: 'k',
+      R2_SECRET_ACCESS_KEY: 's',
+      R2_BUCKET: 'b',
+      OWN_ORS_COUNTRIES: 'europe/austria,europe/italy',
+    });
+    let saved: OwnOrsManifest;
+    let asked: string[];
+    const why = () => saved.failed?.map((one) => `${one.country}: ${one.why}`);
+    const run = (fails: Record<string, () => Error>, cleaning = true) =>
+      buildAll(
+        env,
+        {
+          manifest: () => Promise.resolve(saved),
+          saveManifest: (manifest) => {
+            saved = structuredClone(manifest);
+            return Promise.resolve();
+          },
+          prune: () =>
+            cleaning ? Promise.resolve() : Promise.reject(new Error('down')),
+        },
+        (country) => {
+          asked.push(country);
+          if (fails[country]) return Promise.reject(fails[country]());
+          return Promise.resolve({
+            country,
+            map: country,
+            sizeBytes: 1,
+            builtAt: new Date().toISOString(),
+            stripKm: env.OWN_ORS_STRIP_KM,
+            version: MAP_VERSION,
+            border: [],
+            towns: [],
+          });
+        },
+      );
+    const built = () => saved.countries.map(({ country }) => country);
+
+    beforeEach(() => {
+      saved = { countries: [] };
+      asked = [];
+      jest.useFakeTimers({ doNotFake: ['setTimeout'] });
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('skips one that fails, lists it, and builds it some days later', async () => {
+      await run({ 'europe/austria': () => new Error('no heights') });
+      expect(built()).toEqual(['europe/italy']);
+      expect(why()).toEqual(['europe/austria: no heights']);
+
+      await run({});
+      expect(asked).toEqual(['europe/austria', 'europe/italy']);
+
+      jest.setSystemTime(Date.now() + 3 * 86_400_000);
+      await run({});
+      expect(built()).toEqual(['europe/italy', 'europe/austria']);
+      expect(saved.failed).toEqual([]);
+    });
+
+    it('tries one that ended the whole run last, and from the second time on waits', async () => {
+      const stopped = () => {
+        // As after running out of memory: what was saved before is all there is.
+        const before = structuredClone(saved);
+        return Object.assign(new Error('killed'), { before });
+      };
+      const die = async () => {
+        let left: OwnOrsManifest | undefined;
+        await run({
+          'europe/austria': () => {
+            const error = stopped();
+            left = error.before;
+            return error;
+          },
+        });
+        saved = left ?? saved;
+      };
+      await die();
+      expect(why()).toEqual([`europe/austria: ${STOPPED}`]);
+      await die();
+      expect(asked.slice(2)).toEqual(['europe/italy', 'europe/austria']);
+      await run({});
+      expect(asked).toHaveLength(4);
+      jest.setSystemTime(Date.now() + 3 * 86_400_000);
+      await die();
+      asked = [];
+      await run({});
+      expect(asked).toEqual([]);
+    });
+
+    it('does not call a map failed when only cleaning up after it did', async () => {
+      await run({}, false);
+      expect(built()).toEqual(['europe/austria', 'europe/italy']);
+      expect(saved.failed).toEqual([]);
+    });
   });
 
   it('names every height tile the map touches', () => {

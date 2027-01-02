@@ -100,7 +100,7 @@ by bike, 1.7 s walking.
    the mountains had no route by car.
 7. **Keep our own copy of the heights.** The build dies when a height file can't be fetched. They are in R2, `ors/heights/`.
 8. **Walking ignores hills**, always 5 km/h. They only change cycling times.
-9. **One build per country.** A build that fails costs one country one night, not weeks.
+9. **One build per country.** A build that fails costs one country a few days, not the whole world weeks.
 
 ## On the way to the world
 

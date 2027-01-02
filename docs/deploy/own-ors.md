@@ -42,7 +42,8 @@ Where maps overlap, the one that goes on farthest around the stops answers.
 | `OWN_ORS_BUILD_HEAP_MB`     | `3000`                              | 1000–64000      | openrouteservice's memory while building. A bigger country needs more                                            |
 | `OWN_ORS_SOURCE_URL`        | `https://download.openstreetmap.fr` | URL             | The mirror: `/polygons/<country>.poly` and `/extracts/<continent>-latest.osm.pbf`                                |
 
-5. **Run now** once. About an hour for Austria. The log ends with `europe/austria: uploaded ors/maps/…`.
+5. **Run now** once. About an hour for Austria. The log ends with `europe/austria: uploaded ors/maps/…` and
+   `1 of 1 countries have a map`.
 
 ## 2. ors
 
