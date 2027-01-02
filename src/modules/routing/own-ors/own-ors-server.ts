@@ -7,6 +7,8 @@ import { untilHealthy } from '../route-server-front';
 /** openrouteservice listens here inside its service; Node answers on $PORT in front of it. */
 export const ORS_LOCAL_PORT = 8082;
 export const ORS_PATH = '/ors';
+/** Hides a warning about its library for OpenStreetMap's files; only the builder reads one, from the mirror. */
+const QUIET = '-Dcom.google.protobuf.use_unsafe_pre22_gencode';
 const JAR = process.env.ORS_JAR ?? '/opt/ors/ors.jar';
 
 /** The same name in the map's folder, the settings and the url: europe-austria-driving-car. */
@@ -151,7 +153,7 @@ export class OrsServer {
     // JSON is YAML.
     await writeFile(configFile, JSON.stringify(orsConfig(settings)));
     const server = new OrsServer(
-      spawn('java', [`-Xmx${heapMb}m`, '-XX:+UseG1GC', '-jar', JAR], {
+      spawn('java', [`-Xmx${heapMb}m`, '-XX:+UseG1GC', QUIET, '-jar', JAR], {
         env: { ...process.env, ORS_CONFIG_LOCATION: configFile },
         // It makes a folder "logs" where it runs.
         cwd: dirname(configFile),
