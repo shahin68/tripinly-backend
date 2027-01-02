@@ -52,9 +52,14 @@ export class FallbackRoutingProvider extends RoutingProvider {
     if (!this.config.get('OWN_ORS_ENABLED', { infer: true })) {
       return ask(this.free);
     }
+    const started = Date.now();
     try {
       const answer = await ask(this.own);
-      await this.count('own');
+      const took = Date.now() - started;
+      const share = await this.count('own');
+      this.logger.log(
+        `Our own openrouteservice takes a ${what} in ${took} ms${share}`,
+      );
       return answer;
     } catch (error) {
       const reason =
@@ -74,15 +79,15 @@ export class FallbackRoutingProvider extends RoutingProvider {
     return ask(this.free);
   }
 
-  /** Today's share of the free service within our countries. */
+  /** Which share of today's answers in our countries [answeredBy] gave. */
   private async count(answeredBy: 'own' | 'free'): Promise<string> {
     const key = `routing:answered:${new Date().toISOString().slice(0, 10)}`;
     try {
       await this.redis.hincrby(key, answeredBy, 1);
       await this.redis.expire(key, 2 * 86_400);
-      if (answeredBy === 'own') return '';
-      const { own = 0, free = 0 } = await this.redis.hgetall(key);
-      return ` (${free} of ${Number(own) + Number(free)} today)`;
+      const answers = { own: 0, free: 0, ...(await this.redis.hgetall(key)) };
+      const all = Number(answers.own) + Number(answers.free);
+      return ` (${answers[answeredBy]} of ${all} today)`;
     } catch {
       // Without Redis there is only the reason.
       return '';
